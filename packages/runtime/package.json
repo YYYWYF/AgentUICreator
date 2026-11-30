@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-runtime",
-  "version": "0.0.13",
+  "version": "0.0.14",
   "description": "Canonical Conversation runtime adapter for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -63,7 +63,7 @@
     "@za38.03/agent-ui-renderer": "workspace:*"
   },
   "peerDependencies": {
-    "@za38.03/agent-ui-core": "0.0.13",
+    "@za38.03/agent-ui-core": "0.0.14",
     "react": ">=18 <20",
     "react-dom": ">=18 <20"
   },
@@ -878,6 +878,115 @@
                   "id": "bundled-agent-ui-updates",
                   "version": "0.0.13",
                   "summary": "随独立 Web Component 构建纳入本次 Runtime 与 Plugins 的工具展示、消息身份及会话交互更新。",
+                  "kind": "fix"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-11-30-0.0.14",
+          "publishedAt": "2026-11-30T02:33:53.424Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.14",
+              "requires": {},
+              "historyFrom": "0.0.13",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.14",
+              "requires": {},
+              "historyFrom": "0.0.13",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.14",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-renderer": "0.0.14"
+              },
+              "historyFrom": "0.0.13",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.14",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-renderer": "0.0.14",
+                "@za38.03/agent-ui-runtime": "0.0.14"
+              },
+              "historyFrom": "0.0.13",
+              "changes": [
+                {
+                  "id": "composer-container-resize",
+                  "version": "0.0.14",
+                  "summary": "输入框在容器宽度变化、面板收起再展开及快速重新打开后重新测量高度，保留草稿、焦点、选区和公开 ref。",
+                  "kind": "fix",
+                  "pluginId": "composer"
+                },
+                {
+                  "id": "conversation-date-group-order",
+                  "version": "0.0.14",
+                  "summary": "会话列表按今天、昨天、更早分组且标题不重复；组内历史记录保留接口分页顺序，无有效日期的记录放在今天组前面，全部无日期时不分组。",
+                  "kind": "fix",
+                  "pluginId": "conversation-thread-list"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.14",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-web-component": "0.0.14",
+                "@za38.03/agent-ui-plugins": "0.0.14",
+                "@za38.03/agent-ui-runtime": "0.0.14"
+              },
+              "historyFrom": "0.0.13",
+              "changes": [
+                {
+                  "id": "rsbuild-dock-same-origin",
+                  "version": "0.0.14",
+                  "summary": "Rsbuild Dock 脚本通过业务工程开发服务器同源转发，兼容已有 html.crossorigin 配置。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "creator-http-uuid-compatibility",
+                  "version": "0.0.14",
+                  "summary": "Creator 会话、消息、运行及业务页面 URL 请求使用兼容的 UUID 生成方法，避免局域网 HTTP 环境缺少 crypto.randomUUID 时出错。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "creator-documentation-consistency",
+                  "version": "0.0.14",
+                  "summary": "补齐随包文案参考中的会话列表“加载更多”字段，并同步文档示例与打包验证。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-web-component",
+              "version": "0.0.14",
+              "requires": {
+                "@za38.03/agent-ui-plugins": "0.0.14",
+                "@za38.03/agent-ui-runtime": "0.0.14",
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-renderer": "0.0.14"
+              },
+              "historyFrom": "0.0.13",
+              "changes": [
+                {
+                  "id": "bundled-composer-and-conversation-fixes",
+                  "version": "0.0.14",
+                  "summary": "独立 Web Component 构建纳入输入框高度恢复和会话日期分组修复。",
                   "kind": "fix"
                 }
               ]

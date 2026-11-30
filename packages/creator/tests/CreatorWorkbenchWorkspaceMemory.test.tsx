@@ -115,6 +115,40 @@ it("asks for a project on first use without implicitly selecting the launch dire
   expect(localStorage.getItem(key)).toBeNull();
 });
 
+it("opens, sends a message and starts a new conversation without native randomUUID", async () => {
+  vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+  vi.mocked(getWorkspaceState).mockResolvedValue(ready("/work/project"));
+  const requests: { threadId: string; runId: string; messages: { id: string }[] }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url !== CREATOR_API_PATH) return Response.json({ commands: [] });
+    const input = JSON.parse(String(init?.body)) as typeof requests[number];
+    requests.push(input);
+    return new Response([
+      { type: "RUN_STARTED", threadId: input.threadId, runId: input.runId },
+      { type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId },
+    ].map(event => `data: ${JSON.stringify(event)}\n\n`).join(""), { headers: { "Content-Type": "text/event-stream" } });
+  }));
+  const { container } = await mount();
+  const input = container.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Hello");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    container.querySelector(".creator-panel-composer")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(requests).toHaveLength(1);
+  const request = requests[0]!;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  expect(request.threadId).toMatch(uuid);
+  expect(request.runId).toMatch(uuid);
+  expect(request.messages[0]?.id).toMatch(uuid);
+  await act(async () => { container.querySelector<HTMLButtonElement>(".creator-composer-clear")!.click(); });
+  const saved = JSON.parse(sessionStorage.getItem("agent-ui-creator-conversation:workspace-1")!) as { threadId: string };
+  expect(saved.threadId).toMatch(uuid);
+  expect(saved.threadId).not.toBe(request.threadId);
+});
+
 it.each(["/work/项目 alpha", "C:\\work\\项目 alpha"])("remembers and restores the selected path after the server restarts: %s", async displayPath => {
   vi.mocked(getWorkspaceState).mockResolvedValueOnce(ready(displayPath));
   const first = await mount();

@@ -77,18 +77,18 @@ function daysAgo(days: number) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12).toISOString();
 }
 
-it.each(["en-US", "zh-CN"] as const)("%s preserves server order while labeling local days and refreshing metadata", async locale => {
+it.each(["en-US", "zh-CN"] as const)("%s orders local-day groups from newest to oldest and refreshes metadata", async locale => {
   const records: ConversationSummary[] = [
     { id: "older", title: "Older conversation", updatedAt: daysAgo(3) },
     { id: "yesterday", title: "Yesterday conversation", updatedAt: daysAgo(1) },
     { id: "today", title: "Today conversation", updatedAt: daysAgo(0) },
   ];
   const f = await fixture(records, locale);
-  const labels = locale === "zh-CN" ? ["更早", "昨天", "今天"] : ["Earlier", "Yesterday", "Today"];
+  const labels = locale === "zh-CN" ? ["今天", "昨天", "更早"] : ["Today", "Yesterday", "Earlier"];
   expect(f.labels()).toEqual(labels);
   const list = f.host.querySelector('[data-slot="aui_thread-list-items"]')!;
   expect([...list.children].map(node => node.querySelector('[data-slot="aui_thread-list-item-trigger"]')?.textContent ?? node.textContent)).toEqual([
-    labels[0], "Older conversation", labels[1], "Yesterday conversation", labels[2], "Today conversation",
+    labels[0], "Today conversation", labels[1], "Yesterday conversation", labels[2], "Older conversation",
   ]);
   expect(f.runtime.threads.getItemById("yesterday").getState().lastMessageAt).toEqual(new Date(daysAgo(1)));
 
@@ -97,11 +97,11 @@ it.each(["en-US", "zh-CN"] as const)("%s preserves server order while labeling l
   await until(() => f.labels().length === 2);
   expect(f.labels()).toEqual([labels[0], labels[2]]);
   expect([...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
-    .toEqual(records.map(item => item.title));
+    .toEqual(["Yesterday conversation", "Today conversation", "Older conversation"]);
   expect(f.runtime.threads.getItemById("yesterday").getState().lastMessageAt).toEqual(new Date(daysAgo(0)));
 });
 
-it("keeps interleaved dates and missing timestamps in server order without duplicate group keys", async () => {
+it("merges interleaved date groups, leading with undated rows and retaining backend order within groups", async () => {
   const errors = vi.spyOn(console, "error");
   const records: ConversationSummary[] = [
     { id: "old", title: "Old first", updatedAt: daysAgo(3) },
@@ -113,8 +113,8 @@ it("keeps interleaved dates and missing timestamps in server order without dupli
   ];
   const f = await fixture(records);
   expect([...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
-    .toEqual(records.map(item => item.title));
-  expect(f.labels()).toEqual(["Earlier", "Today", "Yesterday", "Today"]);
+    .toEqual(["Missing fifth", "Invalid sixth", "Today second", "Today fourth", "Yesterday third", "Old first"]);
+  expect(f.labels()).toEqual(["Today", "Yesterday", "Earlier"]);
   const search = f.host.querySelector<HTMLInputElement>('[data-slot="aui_thread-list-search"] input')!;
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -124,6 +124,21 @@ it("keeps interleaved dates and missing timestamps in server order without dupli
   expect([...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
     .toEqual(["Today second", "Today fourth"]);
   expect(errors.mock.calls.some(([message]) => typeof message === "string" && message.includes("same key"))).toBe(false);
+});
+
+it("keeps a local new conversation ahead of persisted history after reload", async () => {
+  const f = await fixture([
+    { id: "old", title: "Earlier history", updatedAt: daysAgo(3) },
+    { id: "today", title: "Today history", updatedAt: daysAgo(0) },
+  ]);
+  await act(async () => {
+    await f.runtime.threads.switchToNewThread();
+    await f.runtime.threads.mainItem.initialize();
+    await f.runtime.threads.reload();
+  });
+  expect(f.labels()).toEqual(["Today", "Earlier"]);
+  expect([...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
+    .toEqual(["New Chat", "Today history", "Earlier history"]);
 });
 
 it("keeps missing or invalid timestamps ungrouped and preserves valid archived timestamps", async () => {

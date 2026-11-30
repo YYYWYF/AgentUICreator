@@ -18,7 +18,8 @@ async function bridge() {
   return port;
 }
 
-it("obtains the current business URL on the selected workspace's authenticated port", async () => {
+it.each([true, false])("obtains the current business URL on the selected workspace's authenticated port (native UUID: %s)", async nativeUuid => {
+  if (!nativeUuid) vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
   const port = await bridge();
   const result = requestBusinessPageUrl("workspace");
   const message = port.postMessage.mock.calls.at(-1)![0];

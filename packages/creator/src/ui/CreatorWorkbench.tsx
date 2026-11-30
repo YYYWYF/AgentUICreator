@@ -26,7 +26,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import type { Message } from "@ag-ui/client";
+import { randomUUID, type Message } from "@ag-ui/client";
 import ReactMarkdown from "react-markdown";
 import { AlertCircle, ArrowLeft, ArrowUp, Bot, ChevronDown, FlaskConical, FolderOpen, PanelsTopLeft, Plug, RotateCcw, RefreshCw, Settings, Sparkles, Square, UserRound, X } from "lucide-react";
 import { Button } from "./components/button.js";
@@ -533,7 +533,7 @@ function parsedAgentMessages(value: unknown): Message[] {
 }
 
 function emptyConversation(): StoredCreatorConversation {
-  return { threadId: crypto.randomUUID(), items: [], agentMessages: [] };
+  return { threadId: randomUUID(), items: [], agentMessages: [] };
 }
 
 function storedConversation(workspaceId: string, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES): StoredCreatorConversation {
@@ -548,7 +548,7 @@ function storedConversation(workspaceId: string, localeMessages: CreatorLocaleMe
         (item): item is CreatorMessage => item.kind === "message",
       );
       return {
-        threadId: crypto.randomUUID(),
+        threadId: randomUUID(),
         items,
         agentMessages: creatorAgentMessages(textMessages),
       };
@@ -1419,7 +1419,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     if (parsed.kind !== "command") return;
     if (commandInFlight.current || isRunning || runInFlightRef.current || workspaceBusy || undoRunId || reapplyRunId || hasPendingCreatorQuestion(itemsRef.current) || workspaceState?.status !== "ready") return;
     if (parsed.id === "" || (["enable", "disable", "takeover"].includes(parsed.id) && parsed.args.length === 0)) { setInput(parsed.id === "" ? "/" : `/${parsed.id} `); commandState.show(); return; }
-    const activity: CreatorCommandActivity = { kind: "command", id: crypto.randomUUID(), commandId: parsed.id, status: "running", ...(parsed.args[0] ? { value: parsed.args[0] } : {}) };
+    const activity: CreatorCommandActivity = { kind: "command", id: randomUUID(), commandId: parsed.id, status: "running", ...(parsed.args[0] ? { value: parsed.args[0] } : {}) };
     const fail = (error: string) => updateItems(current => current.map(item => item.kind === "command" && item.id === activity.id ? { ...item, status: "failed", error } : item));
     if (!["sync", "enable", "disable", "takeover"].includes(parsed.id)) { updateItems(current => [...current, activity]); fail(formatLocaleMessage(localeMessages.commands.unknownCommand, parsed.id)); return; }
     let selectedOption: import("../commands/types.js").CreatorCommandOption | undefined;
@@ -1497,10 +1497,10 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     const runWorkspaceId = workspaceIdRef.current;
     if (runWorkspaceId === undefined) return;
     if (reconnectRunId === undefined && storedRun(runWorkspaceId, agent.threadId, localeMessages)) {
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
       return;
     }
-    const runId = reconnectRunId ?? crypto.randomUUID();
+    const runId = reconnectRunId ?? randomUUID();
     let completed = false;
     runInFlightRef.current = true;
     const updateRunItems = (updater: (current: CreatorConversationItem[]) => CreatorConversationItem[]) => {
@@ -1511,7 +1511,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     setIsRunning(true);
     setRunAccepted(false);
     if (response === undefined && reconnectRunId === undefined) {
-      const userMessageId = crypto.randomUUID();
+      const userMessageId = randomUUID();
       updateItems((current) => [...current, { kind: "message", id: userMessageId, role: "user", content: request }]);
       agent.addMessage({ id: userMessageId, role: "user", content: request });
     } else if (response !== undefined) {
@@ -1548,7 +1548,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
             kind,
             name: event.stepName,
             ...(kind === "started" && stageIndex === undefined
-              ? { id: crypto.randomUUID() }
+              ? { id: randomUUID() }
               : {}),
             metadata: event.metadata,
           },
@@ -1700,7 +1700,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
             ),
             {
               kind: "message",
-              id: crypto.randomUUID(),
+              id: randomUUID(),
               role: "error",
               content: questionExpired ? localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart
                 : creatorRunOutcomeText(event.metadata, event.message, localeMessages),
@@ -1749,7 +1749,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
             ...current,
             {
               kind: "message",
-              id: crypto.randomUUID(),
+              id: randomUUID(),
               role: "assistant",
               content: localeMessages.creatorWorkbench.creatorCompletedThisRequest,
               receipt,
@@ -1792,7 +1792,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           ),
           {
             kind: "message",
-            id: crypto.randomUUID(),
+            id: randomUUID(),
             role: "error",
             content: message,
           },
@@ -1824,7 +1824,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       await agent.control("stop");
     } catch (error) {
       setStopBusy(false);
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error",
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
         content: error instanceof Error ? error.message : String(error) }]);
     }
   };
@@ -1836,7 +1836,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       await agent.control("abandon", question.interruptId);
       updateItems(current => [...current.map(item => item.kind === "question" && item.id === question.id
         ? { ...item, status: "stale" as const } : item),
-        { kind: "message", id: crypto.randomUUID(), role: "assistant",
+        { kind: "message", id: randomUUID(), role: "assistant",
           content: localeMessages.creatorWorkbench.thisDevelopmentTaskWasAbandonedPreviouslyCommittedChanges }]);
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String(error.code) : "";
@@ -1846,7 +1846,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           ? { ...item, status: "stale" as const } : item));
         return;
       }
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error",
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
         content: message }]);
     }
   };
@@ -1862,7 +1862,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         : item));
       setSetupValidationEpoch(current => current + 1);
     } catch (error) {
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error",
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
         content: error instanceof Error ? error.message : String(error) }]);
     } finally {
       setUndoRunId(null);
@@ -1880,7 +1880,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         : item));
       setSetupValidationEpoch(current => current + 1);
     } catch (error) {
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error",
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
         content: error instanceof Error ? error.message : String(error) }]);
     } finally {
       setReapplyRunId(null);
@@ -1893,10 +1893,10 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       return;
     }
     if (storedRun(workspaceIdRef.current!, agentRef.current!.threadId, localeMessages)) {
-      updateItems(current => [...current, { kind: "message", id: crypto.randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
+      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
       return;
     }
-    const nextThreadId = crypto.randomUUID();
+    const nextThreadId = randomUUID();
     const agent = new CreatorAgentClient(workspaceIdRef.current!, nextThreadId);
     agentRef.current = agent;
     itemsRef.current = [];

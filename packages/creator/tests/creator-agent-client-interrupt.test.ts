@@ -18,6 +18,23 @@ function stream(events: Record<string, unknown>[]): Response {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Creator AG-UI 0.0.59 compatibility", () => {
+  it.each(["run", "resume"] as const)("generates the default %s ID without native randomUUID", async action => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      const input = JSON.parse(String(init.body)) as { runId: string; threadId: string };
+      return stream([
+        { type: "RUN_STARTED", threadId: input.threadId, runId: input.runId },
+        { type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const client = new CreatorAgentClient("workspace-1", "thread-1");
+    if (action === "run") await client.run({});
+    else await client.resumeInterrupt("interrupt-1", { layout: ["sidebar"] }, {});
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(client.currentRunId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
   it("reports an expired worker run without falling back to a new execution", async () => {
     const fetcher = vi.fn(async () => Response.json({ code: "CREATOR_RUN_NOT_FOUND" }, { status: 404 }));
     vi.stubGlobal("fetch", fetcher);

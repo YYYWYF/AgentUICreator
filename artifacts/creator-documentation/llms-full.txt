@@ -952,7 +952,7 @@ url: /plugins/conversation-thread-list.md
 
 ## 功能与效果
 
-提供标题搜索、归档、会话操作和自定义时间或业务分组。默认按接口返回顺序展示，加载更多的记录追加到末尾，不按时间重新排序。
+提供标题搜索、归档、会话操作和自定义时间或业务分组。默认按今天、昨天、更早的顺序分组，组内历史记录保留接口返回顺序；加载更多的记录归入对应日期组。
 
 ### 会话列表
 
@@ -1277,7 +1277,7 @@ export function RenameAndDeleteOnly(props: ComponentProps<typeof CanonicalConver
 
 ### 默认历史列表按什么分组？ \{#默认历史列表按什么分组}
 
-默认保留接口返回顺序，只为相邻记录加上今天、昨天、更早的日期标签，不跨记录移动或合并分组。同一日期标签可能出现多次。所有可见记录都没有日期时不分组；部分记录没有日期时，按今天标记并保留原位置。前面的项目示例可以选择不同的分组或排序规则。
+默认根据后端返回的会话时间，按浏览器本地日期归入今天、昨天、更早三个组，并按此顺序展示，每组只显示一次标题。组内有日期的历史记录保留接口返回顺序，分页记录加入对应组；本地新会话等没有有效日期的记录放在今天组前面。所有可见记录都没有日期时不分组。前面的项目示例可以选择不同的分组或排序规则。
 
 ### 接口返回 group 后，默认列表会自动分组吗？ \{#接口返回-group-后默认列表会自动分组吗}
 
@@ -9746,6 +9746,8 @@ export default defineConfig(async ({ command }) => {
 });
 ```
 
+可以保留工程已有的 `html.crossorigin` 配置；适配器通过工程开发服务器同源转发 Dock 脚本，无需为 Creator 关闭跨域校验。
+
 安装模板后，按 [Rsbuild 样式配置](/development/react.md#rsbuild-样式配置)准备生成助理界面的 Tailwind CSS。
 
 ## Webpack 5
@@ -17042,7 +17044,7 @@ url: /development/locale-reference.md
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、476 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 39 个命名空间、477 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -17075,6 +17077,7 @@ url: /development/locale-reference.md
 | `starterSuggestions.nextLabel`          | <code>"办理新卡、挂失与日常用卡"</code>             | <code>"Apply for cards, report loss and manage"</code>                                                 |
 | `starterSuggestions.nextPrompt`         | <code>"请介绍银行卡申请、挂失和日常用卡的常见办理方式。"</code> | <code>"How can I apply for a bank card, report a lost card, and manage everyday card services?"</code> |
 | `threadList.historyTitle`               | <code>"历史会话"</code>                     | <code>"Conversation history"</code>                                                                    |
+| `threadList.loadMore`                   | <code>"加载更多"</code>                     | <code>"Load more"</code>                                                                               |
 | `threadList.retry`                      | <code>"重试"</code>                       | <code>"Retry"</code>                                                                                   |
 | `threadList.newChat`                    | <code>"新会话"</code>                      | <code>"New Chat"</code>                                                                                |
 | `threadList.moreOptions`                | <code>"更多选项"</code>                     | <code>"More options"</code>                                                                            |
@@ -17615,6 +17618,19 @@ url: /updates/release-notes.md
 | 外观、语言与账号 | Agent 名称与头像、浅色/深色/紫色主题、中英文切换、登录入口、账号信息和退出登录。         |
 
 附件、语音、评价、认证和历史记录等能力需要相应业务服务支持；Lexical 输入和动态界面等扩展按需配置。页面效果、插件选用与配置见[功能与插件](/plugins/index.md)。
+
+## 0.0.14 版本说明
+
+本次六个公开包 Core、Renderer、Runtime、Plugins、Creator 和 Web Component 均准备为 `0.0.14`。此处记录源码交付内容，不代表 npm 已发布。
+
+- **Creator Dock**：Rsbuild 通过业务工程的开发服务器同源加载 Dock 脚本，可以保留原有 `html.crossorigin` 配置。
+- **Creator 的 HTTP 兼容性**：会话、消息、运行及业务页面 URL 请求改用兼容的 UUID 方法，修复局域网 HTTP 环境缺少 `crypto.randomUUID()` 时的错误。
+- **输入框高度**：容器变窄、面板收起再展开或快速重新打开后，重新计算高度，并保留草稿、焦点和选区。
+- **会话日期分组**：固定按“今天 → 昨天 → 更早”排列，同组标题只出现一次；组内历史记录保留接口分页顺序，分页记录加入对应组。新建会话等没有有效日期的记录放在“今天”组前面；全部没有日期时不分组。
+- **Web Component**：独立构建包含本次输入框和会话列表修复。
+- **文档与交付校验**：补齐“加载更多”文案参考，修正文档示例提取、合并文档识别及打包测试资源，并修复 Mock 工具流测试的类型错误。
+
+本次没有新增 API 或数据格式迁移要求。会话列表会跨记录合并日期组，因此整体展示顺序可能与接口顺序不同；项目自定义分组仍由项目控制。已接管 Composer 或会话列表源码的项目，需要单独审查并同步本地实现；仅升级 npm 依赖不会覆盖本地源码。
 
 ## 如何更新插件
 

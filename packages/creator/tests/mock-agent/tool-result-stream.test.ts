@@ -16,7 +16,8 @@ it('lists a selectable tool streaming demo and emits delayed chunks before one c
   try {
     const collecting = (async () => {
       for await (const event of runOfficialMockScenario(input, 'tool-result-stream')) {
-        events.push({ event: EventSchemas.parse(event), at: Date.now() });
+        EventSchemas.parse(event);
+        events.push({ event, at: Date.now() });
       }
     })();
     await vi.runAllTimersAsync();

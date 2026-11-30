@@ -10,7 +10,7 @@
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、476 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 39 个命名空间、477 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -43,6 +43,7 @@
 | `starterSuggestions.nextLabel`          | <code>"办理新卡、挂失与日常用卡"</code>             | <code>"Apply for cards, report loss and manage"</code>                                                 |
 | `starterSuggestions.nextPrompt`         | <code>"请介绍银行卡申请、挂失和日常用卡的常见办理方式。"</code> | <code>"How can I apply for a bank card, report a lost card, and manage everyday card services?"</code> |
 | `threadList.historyTitle`               | <code>"历史会话"</code>                     | <code>"Conversation history"</code>                                                                    |
+| `threadList.loadMore`                   | <code>"加载更多"</code>                     | <code>"Load more"</code>                                                                               |
 | `threadList.retry`                      | <code>"重试"</code>                       | <code>"Retry"</code>                                                                                   |
 | `threadList.newChat`                    | <code>"新会话"</code>                      | <code>"New Chat"</code>                                                                                |
 | `threadList.moreOptions`                | <code>"更多选项"</code>                     | <code>"More options"</code>                                                                            |

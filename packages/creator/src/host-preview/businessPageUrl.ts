@@ -1,9 +1,10 @@
+import { randomUUID } from "@ag-ui/client";
 import { CREATOR_BUSINESS_PAGE_REQUEST, CREATOR_BUSINESS_PAGE_RESULT } from "./protocol.js";
 
 /** Ask the existing authenticated Host bridge for the current page URL. */
 export function requestBusinessPageUrl(workspaceId: string): Promise<string | undefined> {
   return new Promise(resolve => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomUUID();
     const finish = (url?: string) => {
       clearTimeout(timer);
       window.removeEventListener(CREATOR_BUSINESS_PAGE_RESULT, result);

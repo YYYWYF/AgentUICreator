@@ -38,8 +38,9 @@ export const useStartOfToday = () =>
 export type ThreadListGroup = { id: string; label: string; indices: number[] };
 
 /**
- * Filters the thread list by title and labels adjacent matches by last activity
- * (Today, Yesterday, Earlier), preserving the runtime's server/page order.
+ * Filters the thread list by title and groups last activity into Today,
+ * Yesterday and Earlier, preserving server/page order within each dated group.
+ * Undated conversations, including local new threads, lead the Today group.
  * `groups` is null when no thread carries a date
  * or while the local day start is unknown during server render and hydration,
  * in which case `filteredIndices` keeps the runtime order.
@@ -66,32 +67,22 @@ export const useThreadListGroups = (searchQuery = '') => {
     const yesterday = new Date(startOfToday);
     yesterday.setDate(yesterday.getDate() - 1);
     const startOfYesterday = yesterday.getTime();
-    const result: ThreadListGroup[] = [];
-    const seenLabels = new Set<string>();
-    for (const index of filteredIndices) {
+    const result: ThreadListGroup[] = [
+      { id: 'Today', label: messages.today, indices: [] },
+      { id: 'Yesterday', label: messages.yesterday, indices: [] },
+      { id: 'Earlier', label: messages.earlier, indices: [] },
+    ];
+    const groupsById = new Map(result.map((group) => [group.id, group]));
+    const undated = filteredIndices.filter((index) => !dates[index]);
+    const dated = filteredIndices.filter((index) => dates[index]);
+    for (const index of [...undated, ...dated]) {
       const id = dateGroupLabel(dates[index], startOfToday, startOfYesterday);
-      const lastGroup = result[result.length - 1];
-      if (lastGroup?.label === id) {
-        lastGroup.indices.push(index);
-      } else {
-        const groupId = seenLabels.has(id) ? `${id}:${threadIds[index]}` : id;
-        seenLabels.add(id);
-        result.push({ id: groupId, label: id, indices: [index] });
-      }
+      groupsById.get(id)?.indices.push(index);
     }
     return {
       threadIds,
       filteredIndices,
-      groups: result.map((group) => ({
-        ...group,
-        label:
-          (
-            { Today: messages.today, Yesterday: messages.yesterday, Earlier: messages.earlier } as Record<
-              string,
-              string
-            >
-          )[group.label] ?? group.label,
-      })),
+      groups: result.filter((group) => group.indices.length > 0),
     };
   }, [threadIds, threadItems, query, startOfToday, messages]);
 };

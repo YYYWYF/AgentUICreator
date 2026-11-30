@@ -23,7 +23,7 @@ test('documented thin application examples compile against installed public decl
   let index = 0;
   for (const name of ['development/component-customization.md', 'plugins/conversation-suggestions.mdx']) {
     const text = await readFile(path.join(repository, 'website/docs', name), 'utf8');
-    const snippet = [...text.matchAll(/```tsx\r?\n([\s\S]*?)\r?\n```/gu)].map(match => match[1])
+    const snippet = [...text.matchAll(/```tsx(?:[ \t]+[^\r\n]*)?\r?\n([\s\S]*?)\r?\n```/gu)].map(match => match[1])
       .find(code => code.includes('export const ') && code.includes('@za38.03/agent-ui-plugins/'));
     assert(snippet, `Missing complete thin-application example: ${name}`);
     await writeFile(path.join(root, `example${index++}.tsx`), snippet);
@@ -47,7 +47,7 @@ test('guide interaction examples compile against public declarations', async t =
     ['web-component-api.md', 'export function listenAgentReady'],
   ]) {
     const source = await readFile(path.join(repository, 'website/docs/development', name), 'utf8');
-    const snippet = [...source.matchAll(/```tsx?\r?\n([\s\S]*?)\r?\n```/gu)]
+    const snippet = [...source.matchAll(/```tsx?(?:[ \t]+[^\r\n]*)?\r?\n([\s\S]*?)\r?\n```/gu)]
       .map(match => match[1]).find(code => code.includes(marker));
     assert(snippet, `Missing interaction example: ${name}`);
     assert.doesNotMatch(snippet, /\bany\b/u, `Project example must not use any: ${name}`);
@@ -85,11 +85,14 @@ test('plugin pages describe usage before customization and compile against publi
     path.join(root, 'services/auth/session.ts'));
   await writeFile(path.join(root, 'services/conversations.ts'), "export * from '@za38.03/agent-ui-plugins/conversation-service';\n");
   const catalog = JSON.parse(await readFile(path.join(repository, 'packages/plugins/src/catalog/plugin-delivery.json'), 'utf8'));
+  // Opening controls share the side panel article, as in the website checker.
+  const articleOwners = new Map([['workbench-panel-actions', 'workbench-panel']]);
   let count = 0;
   for (const { id } of catalog) {
+    const articleId = articleOwners.get(id) ?? id;
     let text;
     for (const extension of ['mdx', 'md']) {
-      try { text = await readFile(path.join(repository, 'website/docs/plugins', `${id}.${extension}`), 'utf8'); break; }
+      try { text = await readFile(path.join(repository, 'website/docs/plugins', `${articleId}.${extension}`), 'utf8'); break; }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
     assert(text, `Missing plugin page: ${id}`);
@@ -108,7 +111,7 @@ test('plugin pages describe usage before customization and compile against publi
       `Component API tables belong after the feature examples: ${id}`);
     // Built-in plugin behavior needs explanation, not an artificial number of prop demos.
     // Compile complete examples across the page, including snippets in the API reference.
-    const snippets = [...new Set([...text.matchAll(/```tsx\r?\n([\s\S]*?)\r?\n```/gu)]
+    const snippets = [...new Set([...text.matchAll(/```tsx(?:[ \t]+[^\r\n]*)?\r?\n([\s\S]*?)\r?\n```/gu)]
       .map(match => match[1])
       .filter(code => /^import /mu.test(code) && /^export (?:function|const|async function) /mu.test(code)))];
     const directory = path.join(root, 'plugins', id);
@@ -155,7 +158,7 @@ test('documented Composer adapters omit missing submissions and preserve explici
   ];
   for (const [index, { page, fields, target }] of examples.entries()) {
     const text = await readFile(path.join(repository, 'website/docs', page), 'utf8');
-    const snippets = [...text.matchAll(/```tsx\r?\n([\s\S]*?)\r?\n```/gu)].map(match => match[1]);
+    const snippets = [...text.matchAll(/```tsx(?:[ \t]+[^\r\n]*)?\r?\n([\s\S]*?)\r?\n```/gu)].map(match => match[1]);
     const snippet = snippets.find(code => code.includes('export const requestAdapter:'));
     assert(snippet, `Missing complete request adapter: ${page}`);
     await writeFile(path.join(root, `example-${index}.tsx`), snippet);
@@ -205,7 +208,7 @@ test('documented history grouping covers local calendar boundaries and business 
   const require = createRequire(new URL('../packages/creator/package.json', import.meta.url));
   const ts = require('typescript-ui-audit');
   const text = await readFile(new URL('../website/docs/plugins/conversation-thread-list.mdx', import.meta.url), 'utf8');
-  const snippet = [...text.matchAll(/```tsx\r?\n([\s\S]*?)\r?\n```/gu)]
+  const snippet = [...text.matchAll(/```tsx(?:[ \t]+[^\r\n]*)?\r?\n([\s\S]*?)\r?\n```/gu)]
     .map(match => match[1]).find(code => code.includes('export function recentGroup'));
   assert(snippet, 'Missing complete history grouping recipe');
   const source = ts.createSourceFile('history.tsx', snippet, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -336,11 +339,13 @@ function zipEntries(zip) {
 
 async function copyIntranetAssets(root) {
   const creator = path.join(root, 'packages/creator');
-  for (const name of ['src/ui/creator-workbench.css', 'src/ui/components/creator-ui.css', 'src/ui/components/LICENSE.md', 'src/ui/setup/creator-project-setup.css', 'src/agent/prompts.json', 'dist/cli.js']) {
+  for (const name of ['src/ui/creator-workbench.css', 'src/ui/components/creator-ui.css', 'src/ui/components/LICENSE.md', 'src/ui/setup/creator-project-setup.css', 'src/agent/prompts.json', 'src/mock-agent/builtins/context-retrieval-sample.json', 'dist/cli.js']) {
     const file = path.join(creator, name);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, name.endsWith('.json') ? '{}' : '// prepared asset');
   }
+  // The real TypeScript build creates this directory before asset copying.
+  await mkdir(path.join(creator, 'dist/mock-agent/builtins'), { recursive: true });
   await mkdir(path.join(creator, 'scripts'), { recursive: true });
   await cp(new URL('../packages/creator/scripts/copy-assets.mjs', import.meta.url), path.join(creator, 'scripts/copy-assets.mjs'));
   const result = spawnSync(process.execPath, ['scripts/copy-assets.mjs'], { cwd: creator, encoding: 'utf8' });

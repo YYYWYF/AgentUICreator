@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "packageName": "@za38.03/agent-ui-creator",
-  "packageVersion": "0.0.12",
+  "packageVersion": "0.0.14",
   "versions": {
-    "@za38.03/agent-ui-core": "0.0.12",
-    "@za38.03/agent-ui-renderer": "0.0.12",
-    "@za38.03/agent-ui-runtime": "0.0.12",
-    "@za38.03/agent-ui-plugins": "0.0.12",
-    "@za38.03/agent-ui-web-component": "0.0.12",
-    "@za38.03/agent-ui-creator": "0.0.12"
+    "@za38.03/agent-ui-core": "0.0.14",
+    "@za38.03/agent-ui-renderer": "0.0.14",
+    "@za38.03/agent-ui-runtime": "0.0.14",
+    "@za38.03/agent-ui-plugins": "0.0.14",
+    "@za38.03/agent-ui-web-component": "0.0.14",
+    "@za38.03/agent-ui-creator": "0.0.14"
   },
-  "sourceDigest": "16aec15ae5371996957ae8bd88991a5ce9161da21ed2348c36dd1c3f76a48154",
+  "sourceDigest": "95f1452fe6d4b142282a15b7d4722a055b4b057296dbdc4eb115c27f52644998",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 284509,
-      "sha256": "6088e742fb448b307712675e9ae53bf173723aeba8e619802c18900608eafe73"
+      "bytes": 284667,
+      "sha256": "c74b91bef440a8af155f167cbcbab203bf44b219f18b12f14797d2a1b13781bb"
     },
     {
       "path": "creator-index.md",
@@ -94,8 +94,8 @@
     },
     {
       "path": "development/locale-reference.md",
-      "bytes": 122385,
-      "sha256": "e2b7e75917ce61a9960e351cf994e9c7a008708f022ed00aef44bf9b04e04862"
+      "bytes": 122584,
+      "sha256": "780599741ee44737e27ef35524485fffc383fc9d0060b6e1678b779288141248"
     },
     {
       "path": "development/localization.md",
@@ -244,8 +244,8 @@
     },
     {
       "path": "guide/creator-dock-rsbuild-webpack.md",
-      "bytes": 6176,
-      "sha256": "461229cb1b49b8b39bf1ec0fea16ae3820b24d817781e1a0aa6805505a526efb"
+      "bytes": 6336,
+      "sha256": "a70374f31c3b3a8e17adcee594222e10c08a3489c40d144d59d5a9b2df459d8a"
     },
     {
       "path": "guide/creator-dock-vite.md",
@@ -284,8 +284,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1094633,
-      "sha256": "ddf4d4be5a073713e3777d2a833024f2dce18ec246f4e96512838134dd1428c7"
+      "bytes": 1096668,
+      "sha256": "cffadf88a27486a23f88ae184aa860b0bbdad81c765b96038372bf936922c972"
     },
     {
       "path": "llms.txt",
@@ -399,8 +399,8 @@
     },
     {
       "path": "plugins/conversation-thread-list.md",
-      "bytes": 21076,
-      "sha256": "c07cfa979f7eca1d93d76d51b97d4bb7492b58bba34ddf91237101c186c04eaa"
+      "bytes": 21193,
+      "sha256": "3525bc50377bc9502ac0f864a0fbcdd7424a8906268a7658188b242b85a28a37"
     },
     {
       "path": "plugins/copy-action.md",
@@ -769,8 +769,8 @@
     },
     {
       "path": "updates/release-notes.md",
-      "bytes": 3527,
-      "sha256": "11821e41ca2153fd65ca9ad541c0492635b8dcd6bf4b6963fb9b8a786dab8a27"
+      "bytes": 5086,
+      "sha256": "4d977150ad8c237849e7a0a7e1d8553fcb404b996c2325aae17de99e6d96117f"
     },
     {
       "path": "what-is-agent-ui/index.md",

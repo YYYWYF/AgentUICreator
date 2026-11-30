@@ -1,4 +1,4 @@
-import { HttpAgent, type AgentSubscriber, type Message, type RunAgentResult } from "@ag-ui/client";
+import { HttpAgent, randomUUID, type AgentSubscriber, type Message, type RunAgentResult } from "@ag-ui/client";
 import { CREATOR_API_PATH, CREATOR_CONTROL_API_PATH } from "../shared.js";
 import { CREATOR_WORKSPACE_ID_HEADER } from "../workspace/types.js";
 import { questionFromInterrupt, type CreatorQuestionActivity } from "./creatorInterruptTypes.js";
@@ -30,7 +30,7 @@ export class CreatorAgentClient {
   addMessage(message: Message): void { this.#agent.addMessage(message); }
   abort(): void { this.#agent.abortRun(); }
 
-  run(subscriber: CreatorRunSubscriber, runId: string = crypto.randomUUID()): Promise<RunAgentResult> {
+  run(subscriber: CreatorRunSubscriber, runId: string = randomUUID()): Promise<RunAgentResult> {
     this.#reconnecting = false;
     this.#currentRunId = runId;
     return this.#agent.runAgent({ runId }, this.#subscriber(subscriber));
@@ -42,7 +42,7 @@ export class CreatorAgentClient {
     return this.#agent.runAgent({ runId }, this.#subscriber(subscriber));
   }
 
-  resumeInterrupt(interruptId: string, answers: Record<string, string[]>, subscriber: CreatorRunSubscriber, runId: string = crypto.randomUUID()): Promise<RunAgentResult> {
+  resumeInterrupt(interruptId: string, answers: Record<string, string[]>, subscriber: CreatorRunSubscriber, runId: string = randomUUID()): Promise<RunAgentResult> {
     this.#reconnecting = false;
     this.#currentRunId = runId;
     return this.#agent.runAgent({ runId, forwardedProps: { command: { resume: { interruptId, answers } } } }, this.#subscriber(subscriber));
