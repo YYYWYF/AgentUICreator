@@ -808,6 +808,7 @@ export const enUS = {
     "errorDuringToolExecution": "Error during tool execution",
     "longRunningToolsAndWaiting": "Long-running tools and waiting",
     "streamToolResults": "Stream tool results in chunks",
+    "toolResultContentArray": "Tool returns text, images, audio, video and files",
     "multipleMessages": "Multiple messages",
     "multimodalInput": "Multimodal input",
     "attachments": "Attachments",
@@ -1080,6 +1081,7 @@ export const enUS = {
     "thisQuestionSAgentExecutionHasExpiredStart": "This question's Agent execution has expired. Start a new request."
   },
   "mockDescriptions": {
+    "tool-result-content-array": "Return a standard content array in TOOL_CALL_RESULT. Expand the tool group to see text, an image, audio, video and a file with the existing tool-result component. All sample assets work offline.",
     "tool-timeline-thinking": "Compare placeholder-only, reasoning-only and both; expand three same-name tools and original details.",
     "thinking-placeholder": "Stream reasoning with ThinkingIndicator enabled and the Reasoning display instance disabled.",
     "parallel-tools": "Run three tools concurrently in a deterministic interleaved order.",

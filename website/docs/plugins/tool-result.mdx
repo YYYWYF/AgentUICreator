@@ -418,10 +418,11 @@ export function ConversationToolResultPlugin(props: PluginProps) {
 <span id="api"></span>
 <span id="当前工具调用的数据与操作"></span>
 
-以下配置传给插件入口的 `Implementation`；工具调用数据由现有作用域提供。复杂属性可点击名称查看下面的子属性表。`—` 表示未设置。
+以下属性传给插件入口 `ConversationToolResultPlugin`（示例中别名为 `Implementation`）。生成项目的 `plugins/tool-result/index.tsx` 从 `conversation.tool-fallback` 作用域取得当前调用数据，再传给该入口；展示配置也在这个应用层入口中设置。复杂属性可点击名称查看下面的子属性表。`—` 表示未设置。
 
 | 参数 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| [`tool`](#tool-input) | 当前工具调用的数据、状态和操作回调；由应用层透传，未提供时不渲染卡片 | `ConversationToolResultProps` | — |
 | [`components`](#components) | 替换指定区域或结果组件，未配置的使用默认组件 | 组件映射 | — |
 | [`renderToolCall`](#render-tool-call) | 统一组合工具调用的布局 | `({ header, defaultView }) => ReactNode` | — |
 | `expanded` | 受控展开状态 | `boolean` | — |
@@ -443,6 +444,31 @@ export function ConversationToolResultPlugin(props: PluginProps) {
 根容器还支持 `id`、`role`、`onClick`、`aria-label` 和 `aria-describedby`。外观属性作用于默认区域，自定义组件自行决定其 UI。
 
 普通工具成功完成时自动收起，之后仍可手动展开；流式中间结果、失败和取消不会触发成功收起。设置 `expanded` 后由应用控制。`resultOnly` 仍应用 Result 和片段组件，但不调用 Header、ApprovalCard 或 `renderToolCall`。
+
+### tool：入口调用参数 {#tool-input}
+
+`tool` 是插件入口实际接收的属性，类型为 `ConversationToolResultProps`。其中 `toolCallId`、`toolName`、`args` 和 `status` 必填，其余调用字段按运行时提供的内容透传。生成项目通常已完成接线，业务定制应保留已有调用标识、状态和操作回调。
+
+| 字段 | 内容 |
+| --- | --- |
+| `type` | 可选的 `'tool-call'` 标记 |
+| `toolCallId` | 当前调用的唯一标识，`string` |
+| `toolName` | 工具名称，`string` |
+| `args` | 工具入参，`unknown`，使用前校验业务结构 |
+| `argsText` | 可选的入参文本，`string`；流式传输时可能尚未完整 |
+| `result` | 可选的工具结果，`unknown`；普通文字、业务 JSON 或约定的内容片段数组 |
+| `status` | 调用状态对象；`type` 为 `running`、`complete`、`incomplete` 或 `requires-action`。`incomplete` 可带 `reason`、`error`，`requires-action` 可带 `reason` |
+| `isPreliminary` | 可选的 `boolean`，表示当前结果是流式中间结果，最终结果尚未确定 |
+| `isError` | 可选的 `boolean`，表示工具结果是否为错误 |
+| `messages` | 可选的关联消息数组，沿用运行时提供的数据 |
+| `approval`、`interrupt` | 可选的原生审批或中断数据 |
+| `decisionRequest` | 可选的命令审批数据，含 `description` 和后端允许的 `allowedDecisions` |
+| `responseDeliveryStatus` | 可选的 `'queued'`，表示交互回复已排队、尚未发送 |
+| `addResult`、`respondToApproval`、`resume`、`resumeInterrupt`、`submitDecision`、`unstable_recordInteraction` | 可选的原有操作回调，含义见[工具操作](#tool-methods)；定制结果时保留它们 |
+| `artifact` | 可选的工具附加产物，`unknown`；不会自动作为文件片段渲染 |
+| `timing`、`mcp`、`providerMetadata`、`modelContent`、`parentId`、`unstable_interactions` | 可选的计时、MCP、提供方元数据、模型内容、父级标识和交互记录；沿用当前安装版本的公开类型，不参与默认文件格式识别 |
+
+该类型还包含上表中的展示属性。插件入口先展开 `tool`，再应用入口直接传入的展示属性；同名属性以入口直接传入的值为准。`renderSlot`、`renderScopedSlot` 属于框架注入参数，入口不会将它们作为工具数据传给内部卡片。
 
 ### components {#components}
 
@@ -472,12 +498,14 @@ Header、Args、Approval、ApprovalCard、Result、Error 接收以下参数：
 
 | 参数 | 内容 |
 | --- | --- |
-| `tool` | 工具调用数据，常用字段为 `toolCallId`、`toolName`、`args`、`argsText`、`status`、`result`、`isPreliminary` |
+| `tool` | 只读的工具调用数据 `ToolCallData`，包含[入口调用参数](#tool-input)中的数据字段；不含 `type`、展示配置和操作回调，操作通过 `methods` 提供 |
 | `methods` | 当前可用的原有工具操作，见[methods](#tool-methods) |
 | `approval` | [approval](#hook)；普通工具可能为空 |
 | `result` | [result](#result-props) |
 | `error` | 执行错误；没有时为空。有值时包含原始 `error`、格式化 `errorText`、`status` 和取消标记 `cancelled` |
 | `defaultView` | 对应区域的默认 React 节点，已应用内部组件配置；ApprovalCard 中为不含 header 的默认内容区 |
+
+这里的 `tool` 是框架传给自定义区域组件的数据，与入口的 `tool` 属性用途不同。`tool.result` 是该卡片收到的结果值，`result` 则是包含 `value`、`text`、`kind`、`parts` 的展示对象；`result.value` 与 `tool.result` 对应。
 
 ##### approval：审批数据与操作 {#hook}
 

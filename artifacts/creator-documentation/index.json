@@ -10,12 +10,12 @@
     "@za38.03/agent-ui-web-component": "0.0.14",
     "@za38.03/agent-ui-creator": "0.0.14"
   },
-  "sourceDigest": "95f1452fe6d4b142282a15b7d4722a055b4b057296dbdc4eb115c27f52644998",
+  "sourceDigest": "c1866871a324f00caf74dbdab4dc422ab3c9e6f7699eb4423d491aeddb62dacb",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 284667,
-      "sha256": "c74b91bef440a8af155f167cbcbab203bf44b219f18b12f14797d2a1b13781bb"
+      "bytes": 284847,
+      "sha256": "b866e965f8d306ef4c9a1f5ce02f246fcf31ab3f3cc427e4d60a0e6723f096e0"
     },
     {
       "path": "creator-index.md",
@@ -284,8 +284,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1096668,
-      "sha256": "cffadf88a27486a23f88ae184aa860b0bbdad81c765b96038372bf936922c972"
+      "bytes": 1103379,
+      "sha256": "2ff58d74e37eee8b09c3a64fd605f7a7793bdca336da0609098d011d56e514dd"
     },
     {
       "path": "llms.txt",
@@ -544,8 +544,8 @@
     },
     {
       "path": "plugins/tool-result.md",
-      "bytes": 32504,
-      "sha256": "9fdc0e2acf44f50b6b3e251d42cdb45862f3ffff203766eec771a135ecb38889"
+      "bytes": 39215,
+      "sha256": "e313c624a316a92339bb204b2dd610ae63f631d3387ac8f10af84dc5caa2bc7d"
     },
     {
       "path": "plugins/tool-timeline.md",

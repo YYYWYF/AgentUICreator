@@ -808,6 +808,7 @@ export const zhCN = {
     "errorDuringToolExecution": "工具调用期间发生错误",
     "longRunningToolsAndWaiting": "耗时工具运行与等待",
     "streamToolResults": "工具结果逐段输出",
+    "toolResultContentArray": "工具返回文字、图片、音频、视频和文件",
     "multipleMessages": "多条消息",
     "multimodalInput": "多模态输入",
     "attachments": "附件",
@@ -1080,6 +1081,7 @@ export const zhCN = {
     "thisQuestionSAgentExecutionHasExpiredStart": "这个问题对应的 Agent 执行状态已经失效，请重新发起请求。"
   },
   "mockDescriptions": {
+    "tool-result-content-array": "TOOL_CALL_RESULT 直接返回标准 content 数组。展开工具组，由现有 tool-result 组件展示文字、图片、音频、视频和文件；演示素材无需外网。",
     "tool-timeline-thinking": "切换简洁占位、详细思考和两者组合；展开三次同名工具的摘要及原始详情。",
     "thinking-placeholder": "持续 reasoning 时的简洁占位；启用 ThinkingIndicator 并关闭 Reasoning 展示实例。",
     "parallel-tools": "三个工具以确定性的交错顺序并行执行。",

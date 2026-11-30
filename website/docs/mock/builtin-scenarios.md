@@ -69,6 +69,7 @@ title: "内置演示场景"
 | `thinking-placeholder` | Thinking Placeholder | 持续 reasoning 时的简洁占位演示；启用 ThinkingIndicator 并关闭 Reasoning 展示实例。 |
 | `cancel-before-first-output` | Cancel Before First Output | 运行开始后等待 10 秒再输出；等待期间点击 Stop 可查看空响应取消展示。 |
 | `file-output` | Tool Result：File Output | Backend generate_file 返回虚拟 PDF URL，由按工具名注册的界面展示官方文件卡片和下载入口。 |
+| `tool-result-content-array` | 工具返回多种内容块 | `TOOL_CALL_RESULT.content` 直接返回标准数组，由现有 tool-result 组件依次展示文字、图片、音频、视频和文件。展开工具组查看；素材随 Creator 提供，无需外网。 |
 | `frontend-tool-open-dialog` | Frontend Tool · Open Dialog | 标准 AG-UI 工具调用 → 浏览器弹窗能力 → Tool Result → continuation。 |
 | `frontend-tool-fill-form` | Human Tool · Conversation Form | 会话内收集多个字段，校验并整体提交 ToolMessage 后继续 Agent。 |
 | `ask-user-question` | 询问用户偏好 | Frontend Human Tool · 思考、提问、选择、ToolMessage、继续回答 |

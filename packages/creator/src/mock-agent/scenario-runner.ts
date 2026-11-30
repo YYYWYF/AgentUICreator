@@ -5,7 +5,10 @@ import {
   EventType,
   type AGUIEvent,
   type RunAgentInput,
+  type ToolCallResultEvent,
+  type ContentPart,
 } from "@ag-ui/core";
+import { ContentPartSchema } from '@ag-ui/core/schemas';
 
 import {
   validateMockScenario,
@@ -41,8 +44,11 @@ function normalizeDelay(value: number | undefined, fallback: number): number {
   return Number.isFinite(value) ? Math.max(0, value ?? fallback) : fallback;
 }
 
-function serializeToolValue(value: unknown): string {
+function serializeToolValue(value: unknown): ToolCallResultEvent['content'] {
   if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    if (ContentPartSchema.array().safeParse(value).success) return value as ContentPart[];
+  }
   const serialized = JSON.stringify(value);
   return serialized === undefined ? String(value) : serialized;
 }

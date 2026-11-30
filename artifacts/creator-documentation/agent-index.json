@@ -2861,14 +2861,14 @@
       "path": "plugins/tool-result.md",
       "title": "工具调用卡片（tool-result）",
       "summary": "",
-      "sha256": "9fdc0e2acf44f50b6b3e251d42cdb45862f3ffff203766eec771a135ecb38889",
+      "sha256": "e313c624a316a92339bb204b2dd610ae63f631d3387ac8f10af84dc5caa2bc7d",
       "sections": [
         {
           "id": "s1",
           "title": "工具调用卡片（tool-result）",
           "level": 1,
           "start": 0,
-          "end": 25176
+          "end": 30593
         },
         {
           "id": "s3",
@@ -2980,91 +2980,98 @@
           "title": "属性与 API",
           "level": 2,
           "start": 12895,
-          "end": 25176
+          "end": 30593
         },
         {
-          "id": "s427",
+          "id": "s428",
+          "title": "tool：入口调用参数 \\{#tool-input}",
+          "level": 3,
+          "start": 16687,
+          "end": 21392
+        },
+        {
+          "id": "s453",
           "title": "components \\{#components}",
           "level": 3,
-          "start": 16164,
-          "end": 23869
+          "start": 21392,
+          "end": 29286
         },
         {
-          "id": "s449",
+          "id": "s475",
           "title": "区域组件参数 \\{#component-props}",
           "level": 4,
-          "start": 18127,
-          "end": 21871
+          "start": 23355,
+          "end": 27288
         },
         {
-          "id": "s462",
+          "id": "s490",
           "title": "approval：审批数据与操作 \\{#hook}",
           "level": 5,
-          "start": 19089,
-          "end": 20679
+          "start": 24506,
+          "end": 26096
         },
         {
-          "id": "s481",
+          "id": "s509",
           "title": "methods：工具操作 \\{#tool-methods}",
           "level": 5,
-          "start": 20679,
-          "end": 21360
+          "start": 26096,
+          "end": 26777
         },
         {
-          "id": "s493",
+          "id": "s521",
           "title": "result：结果数据 \\{#result-props}",
           "level": 5,
-          "start": 21360,
-          "end": 21871
+          "start": 26777,
+          "end": 27288
         },
         {
-          "id": "s504",
+          "id": "s532",
           "title": "Header、Args 参数 \\{#header-args-props}",
           "level": 4,
-          "start": 21871,
-          "end": 22422
+          "start": 27288,
+          "end": 27839
         },
         {
-          "id": "s515",
+          "id": "s543",
           "title": "ApprovalCard 参数 \\{#approval-card-props}",
           "level": 4,
-          "start": 22422,
-          "end": 23075
+          "start": 27839,
+          "end": 28492
         },
         {
-          "id": "s527",
+          "id": "s555",
           "title": "Text 参数 \\{#text-props}",
           "level": 4,
-          "start": 23075,
-          "end": 23335
+          "start": 28492,
+          "end": 28752
         },
         {
-          "id": "s535",
+          "id": "s563",
           "title": "Image、Audio、Video、File 参数 \\{#media-props}",
           "level": 4,
-          "start": 23335,
-          "end": 23869
+          "start": 28752,
+          "end": 29286
         },
         {
-          "id": "s550",
+          "id": "s578",
           "title": "renderToolCall \\{#render-tool-call}",
           "level": 3,
-          "start": 23869,
-          "end": 24271
+          "start": 29286,
+          "end": 29688
         },
         {
-          "id": "s561",
+          "id": "s589",
           "title": "approvalClassNames / approvalStyles \\{#approval-appearance}",
           "level": 3,
-          "start": 24271,
-          "end": 24645
+          "start": 29688,
+          "end": 30062
         },
         {
-          "id": "s574",
+          "id": "s602",
           "title": "resolveFile \\{#resolve-file}",
           "level": 3,
-          "start": 24645,
-          "end": 25176
+          "start": 30062,
+          "end": 30593
         }
       ]
     },

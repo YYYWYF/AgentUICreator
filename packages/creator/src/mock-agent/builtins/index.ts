@@ -8,6 +8,7 @@ import { quoteReplyScenario } from "./quote-reply.js";
 import { sourceCitationsScenario } from "./source-citations.js";
 import { multimodalInputScenario } from "./multimodal-input.js";
 import { fileOutputScenario } from "./file-output.js";
+import { toolResultContentArrayScenario } from './tool-result-content-array.js';
 import { frontendToolFillFormScenario } from "./frontend-tool-fill-form.js";
 import { askUserQuestionScenario } from "./ask-user-question.js";
 import { frontendToolOpenDialogScenario } from "./frontend-tool-open-dialog.js";
@@ -51,6 +52,7 @@ export {
   sourceCitationsScenario,
   cancelBeforeFirstOutputScenario,
   fileOutputScenario,
+  toolResultContentArrayScenario,
   multimodalInputScenario,
   frontendToolOpenDialogScenario,
   frontendToolFillFormScenario,
@@ -85,6 +87,7 @@ export {
 };
 
 export const backendReferenceMockScenarios: MockScenario[] = [
+  toolResultContentArrayScenario,
   composerMentionContextScenario,
   webSearchScenario,
   retrievalChunksScenario,
