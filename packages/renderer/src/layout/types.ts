@@ -46,6 +46,8 @@ export interface PanelNode {
   minWidth?: number | undefined;
   maxWidth?: number | undefined;
   resizable?: boolean | undefined;
+  /** Enables a manual toggle between width and this compact width. */
+  collapsedWidth?: number | undefined;
 }
 
 /** A physical Layout outlet interpreted by the host's Slot runtime. */

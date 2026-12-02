@@ -12,7 +12,7 @@
   {
     "type": "custom-link",
     "label": "常见调整示例",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -65,7 +65,7 @@
   {
     "type": "custom-link",
     "label": "检查修改结果",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -83,8 +83,8 @@
   {
     "type": "custom-link",
     "label": "Creator 配置与命令",
-    "collapsible": true,
-    "collapsed": true,
+    "collapsible": false,
+    "collapsed": false,
     "items": [
       {
         "type": "custom-link",

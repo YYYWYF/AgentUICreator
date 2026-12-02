@@ -10,6 +10,7 @@ import { skillsMessageDataAdapter, readConversationSkillData } from '../src/plug
 import { requestAdapter as defaultRequestAdapter } from '../src/plugins/composer/adapters/application-request-adapter.js';
 import { PluginInstanceProvider } from '@za38.03/agent-ui-runtime/plugin-api';
 import type { AgentFrontendToolSource } from '@za38.03/agent-ui-core';
+import { findAgUiMessage } from './support/ag-ui-message.js';
 
 const controllerFactory = () => createComposerInputController({ messageData: skillsMessageDataAdapter });
 let tree: ReactTestRenderer | undefined;
@@ -96,6 +97,7 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
     secondData(data: ComposerData, options?: ComposerDataOptions) { second.setData(data, options); },
     clearData() { composer.clearData(); },
     get composer() { return composer; },
+    message(id: string) { return native.thread.getMessageById(findAgUiMessage(native.thread.getState().messages, id).id); },
     async send(text: string) { await act(async () => { native.thread.composer.setText(text); native.thread.composer.send(); }); },
     async settle(count: number) { await until(() => runs.length === count && !native.thread.getState().isRunning); },
     async close() { await act(async () => tree!.unmount()); tree = undefined; },
@@ -280,7 +282,7 @@ it('recomputes edit/reload and excludes removed references', async () => {
   const f = await fixture(external);
   const one = await f.select({ id: 'one' }), two = await f.select({ id: 'two' });
   await f.send(`${one} ${two} Question`); await f.settle(1);
-  await act(async () => f.native.thread.getMessageById('answer-A-0').reload()); await f.settle(2);
+  await act(async () => f.message('answer-A-0').reload()); await f.settle(2);
   expect(f.runs[1]!.input.forwardedProps).toEqual({ ctx: { selected: [{ id: 'one' }, { id: 'two' }] } });
   const user = f.native.thread.getState().messages.find(message => message.role === 'user')!;
   await act(async () => {
@@ -411,7 +413,7 @@ it('keeps the next unbound draft out of an edit and restores unbound data from n
   const history: ConversationLoadedThread = { messages: f.native.thread.getState().messages as unknown as ConversationLoadedThread['messages'] };
   await f.close();
   const restored = await fixture(forwardData, { history });
-  await act(async () => restored.native.thread.getMessageById('answer-A-1').reload()); await restored.settle(1);
+  await act(async () => restored.message('answer-A-1').reload()); await restored.settle(1);
   expect(restored.runs[0]!.input.forwardedProps).toEqual({ ctx: { tenant: 'host' }, 'standalone:test': { draft: 'original' } });
 });
 
@@ -596,7 +598,7 @@ it('keeps the message skill for retry/edit and restores it from public history m
   await act(async () => { f.composer.setData(original); });
   await f.send('Original'); await f.settle(1);
   await act(async () => { f.composer.setData({ id: 'report', label: 'Next' }); });
-  await act(async () => f.native.thread.getMessageById('answer-A-0').reload()); await f.settle(2);
+  await act(async () => f.message('answer-A-0').reload()); await f.settle(2);
   expect(f.runs[1]!.input.forwardedProps).toHaveProperty('ctx.skill', original);
   const user = f.native.thread.getState().messages.find(message => message.role === 'user')!;
   await act(async () => {

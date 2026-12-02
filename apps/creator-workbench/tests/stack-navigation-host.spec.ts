@@ -89,7 +89,7 @@ test('project workspace placeholder switches through the default menu and preser
     await expect(composer).toHaveValue('保留在当前会话的草稿');
     await expect(conversation).toContainText('wire:finished');
     expect(await conversationNode!.evaluate(element => element.isConnected)).toBe(true);
-    await menu.getByRole('button', { name: '收起侧栏', exact: true }).click();
+    await page.locator('.app-ui-layout-panel-toggle').click();
     await menu.getByRole('button', { name: '项目空间', exact: true }).click();
     await expect(workspace).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('workspace-collapsed-menu.png'), fullPage: true });
@@ -126,8 +126,8 @@ test('independent view Plugins preserve chat identity, drafts and an AG-UI strea
     const conversationNode = await conversation.elementHandle();
     const composerNode = await composer.elementHandle();
     const featureIcon = await menu.getByRole('button', { name: '功能菜单', exact: true }).locator('svg').elementHandle();
-    await menu.getByRole('button', { name: '收起侧栏', exact: true }).click();
-    await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(48);
+    await page.locator('.app-ui-layout-panel-toggle').click();
+    await expect.poll(async () => Math.round((await page.locator('.app-ui-layout-collapsible-panel').boundingBox())!.width)).toBe(48);
     await expect(menu.getByRole('button', { name: '功能菜单', exact: true }).locator('svg')).toBeVisible();
     expect(await featureIcon!.evaluate(element => element.isConnected)).toBe(true);
     await menu.getByRole('button', { name: '功能菜单', exact: true }).click();
@@ -151,9 +151,9 @@ test('independent view Plugins preserve chat identity, drafts and an AG-UI strea
     await menu.getByRole('button', { name: '新建会话', exact: true }).click();
     await expect(stack).toHaveAttribute('data-active-view', 'chat');
     await expect(composer).toBeEditable();
-    await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(48);
-    await menu.getByRole('button', { name: '展开侧栏', exact: true }).click();
-    await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(280);
+    await expect.poll(async () => Math.round((await page.locator('.app-ui-layout-collapsible-panel').boundingBox())!.width)).toBe(48);
+    await page.locator('.app-ui-layout-panel-toggle').click();
+    await expect.poll(async () => Math.round((await page.locator('.app-ui-layout-collapsible-panel').boundingBox())!.width)).toBe(280);
     await menu.getByRole('button', { name: '功能菜单', exact: true }).click();
     await page.locator('[data-slot="aui_thread-list-item-trigger"]').filter({ hasText: 'keep running while hidden' }).click();
     await expect(stack).toHaveAttribute('data-active-view', 'chat');
@@ -164,44 +164,62 @@ test('independent view Plugins preserve chat identity, drafts and an AG-UI strea
   } finally { if (fixture.pendingCount() > 0) fixture.finishRun(); await fixture.close(); }
 });
 
-test('Platform menu reuses shadcn Sidebar and keeps original icons when collapsed', async ({ page }, testInfo) => {
+test('Platform sidebar keeps sibling Plugins mounted and preserves menu icons when narrowed', async ({ page }, testInfo) => {
   const fixture = await createConnectionHostFixture({ mode: 'platform' });
   try {
     await fixture.writeHostEntry(`import {createRoot} from 'react-dom/client';import {Agent} from './agent-ui';import './host.css';createRoot(document.getElementById('root')!).render(<Agent endpoint=${JSON.stringify(fixture.agentEndpoint)}/>);`);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(fixture.hostOrigin);
     const menu = page.locator('[data-ui-plugin="navigation-menu"]');
-    const buttons = menu.locator('[data-sidebar="menu-button"]');
+    const buttons = menu.locator('.navigation-menu-item');
     await expect(buttons).toHaveCount(4);
     await expect(buttons).toHaveText(['新建会话', '项目空间', '知识库', '工作流']);
     await expect(menu.getByRole('button', { name: '聊天', exact: true })).toHaveCount(0);
     const icons = await buttons.locator('svg').elementHandles();
     const history = page.locator('[data-ui-plugin="conversation-thread-list"]');
+    const identity = page.locator('[data-ui-plugin="agent-identity"]');
+    const identityNode = await identity.elementHandle();
+    expect(await menu.locator('[data-ui-plugin="agent-identity"], [data-ui-plugin="conversation-thread-list"]').count()).toBe(0);
+    expect(await page.locator('[data-ui-plugin="agent-identity"], [data-ui-plugin="navigation-menu"], [data-ui-plugin="conversation-thread-list"]').evaluateAll(elements => {
+      const parents = elements.map(element => element.closest('[data-layout-type="slot"]')?.parentElement);
+      return parents.length === 3 && parents[0]?.getAttribute('data-layout-type') === 'column' &&
+        parents.every(parent => parent === parents[0]);
+    })).toBe(true);
     const historyNode = await history.elementHandle();
     const search = history.locator('[data-slot="aui_thread-list-search"] input');
     const row = history.locator('[data-slot="aui_thread-list-item"]').first();
     await expect(row).toBeVisible();
     const buttonBox = (await buttons.first().boundingBox())!;
+    const identityBox = (await identity.boundingBox())!;
+    expect(buttonBox.y).toBeCloseTo(identityBox.y + identityBox.height, 1);
     for (const region of [search, row]) {
       const box = (await region.boundingBox())!;
       expect(box.x).toBeCloseTo(buttonBox.x, 1);
       expect(box.width).toBeCloseTo(buttonBox.width, 1);
     }
-    const avatarBox = (await menu.locator('.agent-identity-logo').boundingBox())!;
+    const avatarBox = (await page.locator('.agent-identity-logo').boundingBox())!;
     const menuIconBox = (await buttons.first().locator('.navigation-menu-icon').boundingBox())!;
     expect(avatarBox.x + avatarBox.width / 2).toBeCloseTo(menuIconBox.x + menuIconBox.width / 2, 1);
     const composer = page.locator('[data-ui-plugin="composer"]').getByRole('textbox');
     await composer.fill('继续分析当前项目');
+    await search.fill('sidebar search');
     const composerNode = await composer.elementHandle();
     const beforeWidth = (await page.locator('[data-layout-type="stack"]').first().boundingBox())!.width;
     await page.screenshot({ path: testInfo.outputPath('sidebar-expanded.png'), fullPage: true });
-    await menu.getByRole('button', { name: '收起侧栏', exact: true }).click();
-    await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(48);
-    const collapsedBox = (await menu.boundingBox())!;
-    const triggerBox = (await menu.getByRole('button', { name: '展开侧栏', exact: true }).boundingBox())!;
+    await page.locator('.app-ui-layout-panel-toggle').click();
+    await expect.poll(async () => Math.round((await page.locator('.app-ui-layout-collapsible-panel').boundingBox())!.width)).toBe(48);
+    const collapsedBox = (await page.locator('.app-ui-layout-collapsible-panel').boundingBox())!;
+    const triggerBox = (await page.locator('.app-ui-layout-panel-toggle').boundingBox())!;
     expect(triggerBox.x + triggerBox.width / 2).toBeCloseTo(collapsedBox.x + collapsedBox.width / 2, 1);
+    const firstMenuBox = (await buttons.first().boundingBox())!;
+    expect(firstMenuBox.y - triggerBox.y - triggerBox.height).toBeCloseTo(10, 1);
     for (const icon of icons) expect(await icon.evaluate(element => element instanceof Element && element.isConnected && element.getBoundingClientRect().width === 16)).toBe(true);
     await expect(history).toBeHidden();
+    await expect(search).toHaveValue('sidebar search');
+    await expect(menu.locator('.navigation-menu-label').first()).toBeHidden();
+    await expect(identity).toBeHidden();
+    await expect(page.locator('.agent-identity-heading')).toBeHidden();
+    expect(await identityNode!.evaluate(element => element.isConnected)).toBe(true);
     expect(await historyNode!.evaluate(element => element.isConnected)).toBe(true);
     expect((await page.locator('[data-layout-type="stack"]').first().boundingBox())!.width).toBeGreaterThan(beforeWidth);
     await expect(composer).toHaveValue('继续分析当前项目');
@@ -209,13 +227,35 @@ test('Platform menu reuses shadcn Sidebar and keeps original icons when collapse
     await menu.getByRole('button', { name: '新建会话', exact: true }).hover();
     const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: '新建会话' });
     await expect(tooltip).toBeVisible();
-    await menu.getByRole('button', { name: '展开侧栏', exact: true }).click();
+    await page.locator('.app-ui-layout-panel-toggle').click();
     await expect(history).toBeVisible();
+    await expect(search).toHaveValue('sidebar search');
+    await expect(identity).toBeVisible();
+    await expect(page.locator('.agent-identity-heading')).toBeVisible();
     expect(await composerNode!.evaluate(element => element.isConnected)).toBe(true);
-    // The shared desktop primitives also work inside a container below md width.
+    // The outer layout responds to the available surface, independently of Plugins.
     await page.setViewportSize({ width: 760, height: 900 });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('button', { name: '新建会话', exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 480, height: 900 });
+    const panel = page.locator('.app-ui-layout-collapsible-panel');
+    await expect(panel).toHaveAttribute('data-layout-panel-state', 'expanded');
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(280);
+    await expect(page.locator('dialog, [data-layout-responsive]')).toHaveCount(0);
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('.navigation-menu-label').first()).toBeVisible();
+    await page.locator('.app-ui-layout-panel-toggle').click();
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(48);
+    await expect(history).toBeHidden();
+    await expect(identity).toBeHidden();
+    await expect(menu.locator('.navigation-menu-label').first()).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(panel).toHaveAttribute('data-layout-panel-state', 'compact');
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(48);
+    await page.locator('.app-ui-layout-panel-toggle').click();
+    await expect(history).toBeVisible();
+    await expect(search).toHaveValue('sidebar search');
+    expect(await historyNode!.evaluate(element => element.isConnected)).toBe(true);
   } finally { if (fixture.pendingCount() > 0) fixture.finishRun(); await fixture.close(); }
 });
 

@@ -19,7 +19,7 @@
 
 - 设置默认主题、修改品牌色与样式：[主题与样式](/development/theme-and-styling.md)。
 - 由业务页面控制主题并接收切换：[主题切换配置](/development/agent-options.md#主题切换)。
-- 在自定义插件中读取主题或使用主题服务：[内置领域 Hook](/development/plugin-api.md#内置领域-hook)。
+- 在自定义插件中读取主题或使用主题服务：[`usePluginService`](/reference/use-plugin-service.md)。
 
 ## 常见定制
 
@@ -82,6 +82,8 @@ export function ThemeAwareChart({ renderChart }: {
 ```
 
 `renderChart` 接项目当前图表组件，收到 `light` 或 `dark`。普通文字、边框和背景优先使用前面示例中的语义 CSS 变量。
+
+***
 
 ## 属性与 API
 

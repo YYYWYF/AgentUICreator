@@ -707,6 +707,23 @@ export interface ConversationThreadListGroup {
   indices: number[];
 }
 
+/** Read-only list metadata; callbacks never change the canonical Thread state. */
+export interface ConversationThreadListEntry {
+  readonly id: string;
+  readonly title?: string | undefined;
+  readonly lastMessageAt?: Date | undefined;
+  readonly custom?: Readonly<Record<string, unknown>> | undefined;
+}
+
+export interface ConversationThreadListOptions {
+  /** Omitted: keep Today / Yesterday / Earlier. Called for regular rows only. */
+  groupBy?: ((item: ConversationThreadListEntry, context: { /** Current local day start; refreshed at midnight. */ readonly now: Date }) => string) | undefined;
+  /** Group order and localized headings. Unlisted groups follow in first-seen order, using their ID as the heading. */
+  groups?: readonly { readonly id: string; readonly label: string }[] | undefined;
+  /** Sort within each group (and the archive section); omitted: keep the existing order. */
+  sortCompare?: ((a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number) | undefined;
+}
+
 export interface ConversationThreadListGroups {
   threadIds: readonly string[];
   filteredIndices: readonly number[];
@@ -715,8 +732,9 @@ export interface ConversationThreadListGroups {
 
 export function useConversationThreadListGroups(
   searchQuery = "",
+  options: ConversationThreadListOptions = {},
 ): ConversationThreadListGroups {
-  return useInternalConversationThreadListGroups(searchQuery) as unknown as ConversationThreadListGroups;
+  return useInternalConversationThreadListGroups(searchQuery, options) as unknown as ConversationThreadListGroups;
 }
 
 export function ConversationThreadListItem(props: ConversationThreadListItemProps = {}) {

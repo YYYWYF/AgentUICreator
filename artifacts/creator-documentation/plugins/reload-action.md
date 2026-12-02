@@ -70,6 +70,8 @@ export function CheckedReload({ canRetry }: { canRetry: () => boolean }) {
 }
 ```
 
+***
+
 ## 属性与 API
 
 

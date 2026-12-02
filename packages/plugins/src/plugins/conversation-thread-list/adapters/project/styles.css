@@ -11,6 +11,10 @@
   padding: 4px 12px 12px;
 }
 
+.conversation-thread-list-plugin:where(.app-ui-layout-collapsible-panel[data-layout-panel-state="compact"] *) {
+  display: none;
+}
+
 .conversation-thread-list-plugin > [data-slot="aui_thread-list-root"] {
   min-width: 0;
   min-height: 0;

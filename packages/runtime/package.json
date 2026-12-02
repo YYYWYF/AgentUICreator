@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-runtime",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "description": "Canonical Conversation runtime adapter for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -53,17 +53,17 @@
   "dependencies": {
     "@ag-ui/client": "1.0.3",
     "@assistant-ui/react": "0.15.31",
-    "@assistant-ui/react-ag-ui": "0.1.0",
+    "@assistant-ui/react-ag-ui": "0.1.13",
     "@assistant-ui/react-langgraph": "0.14.29",
     "rxjs": "7.8.1",
-    "@assistant-ui/core": "0.3.35",
+    "@assistant-ui/core": "0.3.38",
     "@ag-ui/core": "1.0.3",
     "zod": "4.5.4",
     "lucide-react": "1.41.0",
     "@za38.03/agent-ui-renderer": "workspace:*"
   },
   "peerDependencies": {
-    "@za38.03/agent-ui-core": "0.0.14",
+    "@za38.03/agent-ui-core": "0.0.15",
     "react": ">=18 <20",
     "react-dom": ">=18 <20"
   },
@@ -987,6 +987,148 @@
                   "id": "bundled-composer-and-conversation-fixes",
                   "version": "0.0.14",
                   "summary": "独立 Web Component 构建纳入输入框高度恢复和会话日期分组修复。",
+                  "kind": "fix"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-02-0.0.15",
+          "publishedAt": "2026-12-02T08:10:34.154Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.15",
+              "requires": {},
+              "historyFrom": "0.0.14",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.15",
+              "requires": {},
+              "historyFrom": "0.0.14",
+              "changes": [
+                {
+                  "id": "collapsible-layout-panel",
+                  "version": "0.0.15",
+                  "summary": "Panel 支持 collapsedWidth，收起和展开时保留已挂载的子内容。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.15",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.15",
+                "@za38.03/agent-ui-renderer": "0.0.15"
+              },
+              "historyFrom": "0.0.14",
+              "changes": [
+                {
+                  "id": "collapsible-panel-contract",
+                  "version": "0.0.15",
+                  "summary": "布局模型与编译器支持 Panel 的 collapsedWidth 配置。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.15",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.15",
+                "@za38.03/agent-ui-renderer": "0.0.15",
+                "@za38.03/agent-ui-runtime": "0.0.15"
+              },
+              "historyFrom": "0.0.14",
+              "changes": [
+                {
+                  "id": "conversation-list-custom-grouping",
+                  "version": "0.0.15",
+                  "summary": "会话列表支持自定义分组、组标题及组内排序，归档列表支持同一排序配置。",
+                  "kind": "feature",
+                  "pluginId": "conversation-thread-list"
+                },
+                {
+                  "id": "navigation-panel-composition",
+                  "version": "0.0.15",
+                  "summary": "导航菜单移除 header、content、defaultOpen 参数和内部侧栏插槽；需要这些功能的应用应迁移到布局 Panel 与独立语义 Slot 组合。",
+                  "kind": "breaking",
+                  "pluginId": "navigation-menu"
+                },
+                {
+                  "id": "conversation-scroll-boundary",
+                  "version": "0.0.15",
+                  "summary": "调整会话区域与输入区布局，约束滚动边界并保留弹性容器中的输入区域。",
+                  "kind": "fix",
+                  "pluginId": "conversation-surface"
+                },
+                {
+                  "id": "internal-plugin-version-baseline",
+                  "version": "0.0.15",
+                  "summary": "官方插件内部版本统一保持 0.0.1，与 npm 包版本独立。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.15",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.15",
+                "@za38.03/agent-ui-web-component": "0.0.15",
+                "@za38.03/agent-ui-plugins": "0.0.15",
+                "@za38.03/agent-ui-runtime": "0.0.15"
+              },
+              "historyFrom": "0.0.14",
+              "changes": [
+                {
+                  "id": "creator-stop-normal-completion",
+                  "version": "0.0.15",
+                  "summary": "用户停止时正常结束事件流，关闭未结束的消息和工具帧，保留输出及已有修改的撤销回执。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "panel-initialization-and-operations",
+                  "version": "0.0.15",
+                  "summary": "平台初始化模板和布局操作支持可收起 Panel，导航与会话列表使用独立 Slot 组合。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "multimodal-tool-result-demo",
+                  "version": "0.0.15",
+                  "summary": "Mock Agent 增加标准工具 ContentPart 数组演示，覆盖文本、图片、音频、视频和文档。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "documentation-reorganization",
+                  "version": "0.0.15",
+                  "summary": "重新整理 React、Web Component、协议、API 与文案参考，更新组件定制和随包离线文档。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-web-component",
+              "version": "0.0.15",
+              "requires": {
+                "@za38.03/agent-ui-plugins": "0.0.15",
+                "@za38.03/agent-ui-runtime": "0.0.15",
+                "@za38.03/agent-ui-core": "0.0.15",
+                "@za38.03/agent-ui-renderer": "0.0.15"
+              },
+              "historyFrom": "0.0.14",
+              "changes": [
+                {
+                  "id": "bundled-layout-and-plugin-updates",
+                  "version": "0.0.15",
+                  "summary": "独立 Web Component 构建纳入本次 Panel 布局、会话列表和导航菜单更新；导航菜单旧参数迁移要求同 Plugins。",
                   "kind": "fix"
                 }
               ]

@@ -10,7 +10,9 @@ title: "功能菜单（navigation-menu）"
 
 ### 界面效果
 
-**平台式：**功能菜单显示在会话列表上方。
+**工作台：**功能菜单显示在会话列表上方。
+
+助手信息、功能菜单和会话列表是同一个 Column 中的三个同级插件。外层布局统一控制侧栏宽度和收起状态，功能菜单不包含助手信息或会话列表。
 
 ![功能菜单位于会话列表上方](/images/plugins/navigation-menu-expanded.png)
 
@@ -18,7 +20,7 @@ title: "功能菜单（navigation-menu）"
 
 ![收起后通过图标选择功能](/images/plugins/navigation-menu-collapsed.png)
 
-**助理式和嵌入式：**菜单显示为右上角的图标按钮。
+**悬浮助手和嵌入式：**菜单显示为右上角的图标按钮。
 
 ![右上角的新建会话图标和历史会话按钮](/images/plugins/navigation-menu-toolbar.png)
 
@@ -75,7 +77,7 @@ items={props.items ?? (defaults => [
 {
   "type": "slot",
   "plugins": [
-    { "id": "project-workspace-view", "pluginId": "project-workspace" }
+    { "pluginId": "project-workspace" }
   ]
 }
 ```
@@ -142,6 +144,8 @@ export function OpenProjects({ label }: { label: string }) {
 
 `labels.refresh` 使用你配置的菜单文案，`RefreshCwIcon` 从 `lucide-react` 导入，`refresh` 是你的刷新函数。`onSelect` 可以返回 Promise；执行期间会阻止重复点击，失败后可重试。
 
+---
+
 ## 属性与 API
 
 ### 属性参考 {#api}
@@ -153,11 +157,9 @@ export function OpenProjects({ label }: { label: string }) {
 | 操作项 | `{ id, type: 'action', label, icon?, disabled?, onSelect }`，执行操作 |
 | `stackId` | 要控制的 Stack ID，默认 `main` |
 | `presentation` | `sidebar`（默认）显示侧栏菜单，`toolbar` 显示图标按钮 |
-| `defaultOpen` | 侧栏是否初始展开，默认 `true` |
 | `onNewConversation` | 自定义“新建会话”的点击行为 |
-| `header` / `content` | 侧栏顶部和菜单下方的内容；使用插件插槽时配置同名子 Slot |
 | `service` | 显式传入切换服务，通常无需设置 |
-| 原生 `nav` 属性 | 支持 `className`、`style`、`aria-label` 等；下方内容用 `content` 传入 |
+| 原生 `nav` 属性 | 支持 `className`、`style`、`aria-label` 等 |
 
 #### 切换服务的方法
 

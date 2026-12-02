@@ -28,32 +28,36 @@
               "type": "slot",
               "plugins": [
                 {
-                  "id": "navigation-main",
-                  "pluginId": "navigation-menu",
-                  "slots": {
-                    "header": [
-                      {
-                        "pluginId": "agent-identity"
-                      }
-                    ],
-                    "content": [
-                      {
-                        "pluginId": "conversation-thread-list",
-                        "slots": {
-                          "headerActions": []
-                        }
-                      }
-                    ]
-                  }
+                  "pluginId": "agent-identity"
+                }
+              ]
+            },
+            {
+              "type": "slot",
+              "plugins": [
+                {
+                  "pluginId": "navigation-menu"
+                }
+              ]
+            },
+            {
+              "type": "slot",
+              "plugins": [
+                {
+                  "pluginId": "conversation-thread-list"
                 }
               ]
             }
           ],
           "gap": 0,
           "sizes": [
+            "max-content",
+            "max-content",
             "minmax(0, 1fr)"
           ]
-        }
+        },
+        "width": 280,
+        "collapsedWidth": 48
       },
       {
         "type": "panel",
@@ -152,7 +156,6 @@
               "type": "slot",
               "plugins": [
                 {
-                  "id": "project-workspace-view",
                   "pluginId": "project-workspace"
                 }
               ]
@@ -170,12 +173,6 @@
     "sizes": [
       "max-content",
       "minmax(0, 1fr)"
-    ],
-    "responsive": {
-      "type": "drawer",
-      "primaryIndex": 1,
-      "drawerIndex": 0,
-      "minPrimaryWidth": 320
-    }
+    ]
   }
 }

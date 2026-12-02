@@ -113,6 +113,8 @@ export function IndependentHistoryCount() {
 
 该示例独立读取一页，不操作当前 Thread；分页数据源的计数仅代表这一页。常规列表与缓存展示优先使用会话服务；真实失败提示使用项目统一文案。
 
+***
+
 ## 属性与 API
 
 <span id="属性"></span>

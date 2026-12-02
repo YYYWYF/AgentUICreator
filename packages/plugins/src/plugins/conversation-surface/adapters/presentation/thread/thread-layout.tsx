@@ -39,7 +39,11 @@ export const ThreadRoot: FC<{
     <QuoteThreadRootContext.Provider value={quoteRootRef}>
       <ThreadPrimitive.Root
         ref={quoteRootRef}
-        className='aui-root aui-thread-root bg-background @container flex h-full flex-col'
+        data-empty={isEmpty}
+        className={cn(
+          'aui-root aui-thread-root bg-background @container flex h-full min-h-0 flex-col overflow-hidden',
+          isEmpty && 'justify-center',
+        )}
         style={{
           ['--thread-max-width' as string]: '44rem',
           ['--composer-bg' as string]: 'var(--color-card)',
@@ -47,59 +51,64 @@ export const ThreadRoot: FC<{
           ['--composer-padding' as string]: '8px',
         }}
       >
-        <ThreadPrimitive.Viewport
-          turnAnchor='bottom'
-          data-slot='aui_thread-viewport'
-          className='relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth'
-        >
-          <div
-            data-slot='agent-ui-thread-content'
+        <ThreadPrimitive.ViewportProvider>
+          <ThreadPrimitive.Viewport
+            turnAnchor='bottom'
+            data-slot='aui_thread-viewport'
             className={cn(
-              'mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4',
-              isEmpty && 'justify-center',
+              'relative flex min-h-0 flex-col overflow-x-auto overflow-y-auto scroll-smooth',
+              isEmpty ? 'flex-initial' : 'flex-1',
             )}
           >
-            <AuiIf condition={(state) => isEmpty && isNewChatView(state)}>
-              <Welcome />
-            </AuiIf>
-            <AuiIf condition={isHistoryLoadingView}>
-              <ThreadHistorySkeleton />
-            </AuiIf>
-
             <div
-              data-agent-ui-owned=''
-              data-slot='aui_message-group'
-              data-agent-ui-message-spacing='turn'
-              className='mb-14 flex flex-col gap-y-6 empty:hidden'
-            >
-              {TransientMessages && transientAnchors.has(null) && <TransientMessages afterMessageId={null} />}
-              <ThreadPrimitive.Messages>
-                {({ message }) => (
-                  <>
-                    <ThreadMessage />
-                    {TransientMessages && transientAnchors.has(message.id) && (
-                      <TransientMessages afterMessageId={message.id} />
-                    )}
-                  </>
-                )}
-              </ThreadPrimitive.Messages>
-            </div>
-
-            <ThreadPrimitive.ViewportFooter
+              data-slot='agent-ui-thread-content'
               className={cn(
-                'aui-thread-viewport-footer bg-background flex flex-col gap-4 overflow-visible pb-4 md:pb-6',
-                !isEmpty && 'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
+                'mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4',
+                isEmpty && 'justify-center',
               )}
             >
-              <ThreadScrollToBottom />
-              <FollowupSuggestions />
-              {composer}
-              <AuiIf condition={(s) => isEmpty && isNewChatView(s) && s.composer.isEmpty}>
-                <ThreadSuggestions />
+              <AuiIf condition={(state) => isEmpty && isNewChatView(state)}>
+                <Welcome />
               </AuiIf>
-            </ThreadPrimitive.ViewportFooter>
+              <AuiIf condition={isHistoryLoadingView}>
+                <ThreadHistorySkeleton />
+              </AuiIf>
+
+              <div
+                data-agent-ui-owned=''
+                data-slot='aui_message-group'
+                data-agent-ui-message-spacing='turn'
+                className='mb-14 flex flex-col gap-y-6 empty:hidden'
+              >
+                {TransientMessages && transientAnchors.has(null) && <TransientMessages afterMessageId={null} />}
+                <ThreadPrimitive.Messages>
+                  {({ message }) => (
+                    <>
+                      <ThreadMessage />
+                      {TransientMessages && transientAnchors.has(message.id) && (
+                        <TransientMessages afterMessageId={message.id} />
+                      )}
+                    </>
+                  )}
+                </ThreadPrimitive.Messages>
+              </div>
+            </div>
+          </ThreadPrimitive.Viewport>
+          {/* This footer does not overlap the viewport, so it must not register
+              a ViewportFooter inset. The shared provider forwards scroll actions
+              and bottom state between the sibling footer and canonical viewport. */}
+          <div
+            data-slot='agent-ui-thread-footer'
+            className='aui-thread-viewport-footer bg-background relative mx-auto flex w-full max-w-(--thread-max-width) shrink-0 flex-col gap-4 overflow-visible px-4 pb-4 md:pb-6'
+          >
+            <ThreadScrollToBottom />
+            <FollowupSuggestions />
+            {composer}
+            <AuiIf condition={(s) => isEmpty && isNewChatView(s) && s.composer.isEmpty}>
+              <ThreadSuggestions />
+            </AuiIf>
           </div>
-        </ThreadPrimitive.Viewport>
+        </ThreadPrimitive.ViewportProvider>
       </ThreadPrimitive.Root>
     </QuoteThreadRootContext.Provider>
   );

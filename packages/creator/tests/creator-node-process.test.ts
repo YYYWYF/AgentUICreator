@@ -6,6 +6,7 @@ import { CreatorProcessManager } from "../src/CreatorProcessManager.js";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { HttpAgent } from "@ag-ui/client";
 
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
@@ -33,9 +34,10 @@ it("keeps a disconnected model task alive, stops it explicitly, and accepts the 
   const process = await manager();
   // Reuse the fixture root, with a real Node worker and real HTTP model transport.
   await process.dispose();
+  const logs: string[] = [];
   const runtime = new CreatorProcessManager({ projectRoot: roots.at(-1)!, environment: { ...globalThis.process.env,
     CREATOR_AGENT_MODE: "domain-read", CREATOR_HOT_RELOAD: "false", CREATOR_MODEL_API_KEY: "fixture",
-    CREATOR_MODEL_BASE_URL: `http://127.0.0.1:${(model.address() as { port: number }).port}/v1`, CREATOR_MODEL_NAME: "fixture" } });
+    CREATOR_MODEL_BASE_URL: `http://127.0.0.1:${(model.address() as { port: number }).port}/v1`, CREATOR_MODEL_NAME: "fixture" }, log: message => logs.push(message) });
   try {
     const endpoint = await runtime.ensureStarted();
     const base = `http://127.0.0.1:${endpoint.port}`;
@@ -48,7 +50,15 @@ it("keeps a disconnected model task alive, stops it explicitly, and accepts the 
     const reconnected = await fetch(`${base}/creator?threadId=thread&runId=detached`, { headers });
     const stopped = await fetch(`${base}/creator-control`, { method: "POST", headers, body: JSON.stringify({ action: "stop", threadId: "thread", runId: "detached" }) });
     expect(stopped.status).toBe(202);
-    expect(await reconnected.text()).toContain('"code":"CREATOR_RUN_STOPPED"');
+    const stoppedStream = await reconnected.text();
+    expect(stoppedStream).toContain('"completion":"stopped"');
+    expect(stoppedStream).toContain('"type":"RUN_FINISHED"');
+    expect(stoppedStream).not.toContain('"type":"RUN_ERROR"');
+    expect(logs.join("\n")).not.toMatch(/AbortError|CREATOR_RUN_STOPPED|Error:/u);
+    expect(await (await fetch(`${base}/creator?threadId=thread&runId=detached`, { headers })).text()).toBe(stoppedStream);
+    const client = new HttpAgent({ url: `${base}/creator`, headers, threadId: "thread",
+      fetch: async () => fetch(`${base}/creator?threadId=thread&runId=detached`, { headers }) });
+    await expect(client.runAgent({ runId: "detached" })).resolves.toMatchObject({ result: { completion: "stopped" } });
     expect(await runtime.isBusy()).toBe(false);
     const next = await fetch(`${base}/creator`, { method: "POST", headers, body: JSON.stringify({ ...input, runId: "next" }) });
     expect(await next.text()).toContain('"completion":"success"');

@@ -97,6 +97,8 @@ export function ConversationToolGroupPlugin(props: ComponentProps<typeof Impleme
 }
 ```
 
+***
+
 ## 属性与 API
 
 

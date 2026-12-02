@@ -69,6 +69,8 @@ export function SelectLocale({ locale, label }: { locale: AgentUILocaleCode; lab
 }
 ```
 
+***
+
 ## 属性与 API
 
 

@@ -103,6 +103,8 @@ export function ContextRetrievalMessagePlugin(props: ComponentProps<typeof Imple
 
 需要按查询词增加知识库入口时，可从第一个参数读取各组 `query`。替换正文不会改变外层来源标题、数量和展开容器；如果不再返回 `defaultContent`，查询与片段的版式由新内容负责。
 
+***
+
 ## 属性与 API
 
 

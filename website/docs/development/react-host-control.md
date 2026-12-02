@@ -1,75 +1,52 @@
 ---
 title: "用业务页面控制 Agent"
+description: Code-First 指南：在 React 业务页面中用 AgentUIProvider 与 useAgent 打开助手、发送消息、停止生成、切换会话与监听事件。
 ---
 
 # 用业务页面控制 Agent
 
-本页说明如何在已有业务页面中放置控制按钮，打开或隐藏助理、发送消息、停止运行及新建会话。这些操作由业务页面代码发起，复用已挂载的 Agent；修改插件内部外观与行为见[手动修改插件教程](./component-customization)。
+想让业务页面上的按钮直接驱动 AI 助理（例如点“AI 分析当前工单”展开右侧助手并自动提问，或停止生成、新建会话），只需两步：**用 `<AgentUIProvider>` 包住业务组件和 `<Agent />`，再用 [`useAgent()`](/reference/use-agent) 读写状态并调用操作。**
 
-| 你的需求 | 从哪里开始 |
-| --- | --- |
-| 在业务页面中挂载助理和控制按钮 | [第 1 步：挂载 Agent 与 Provider](#接入位置) |
-| 点击业务按钮打开助理并发送消息 | [第 2 步：连接业务按钮](#示例代码业务按钮联动) |
-| 停止、新建会话、回复审批或订阅状态 | [可选操作](#其他方法示例) |
-| 对照运行页面检查效果 | [检查页面联动](#示例编辑页面助理集成) |
-
-## 第 1 步：挂载 Agent 与 Provider {#接入位置}
-
-从 `@za38.03/agent-ui-runtime` 导入 `AgentUIProvider`，包住业务按钮和项目导出的 `<Agent />`；按钮内通过 `useAgent()` 操作会话。服务地址、主题与适配器仍传给 Agent，完整字段见[属性表](/development/react-host-api#agent-属性表)。
-
-面板开关由 React 状态控制；用 `hidden` 或 CSS 隐藏并保持 Agent 挂载，可保留会话。卸载 Agent 或 Provider 会结束会话。Provider 没有 `open()` / `close()` 方法，也不会自行启动会话；操作前需挂载 Agent 并等待就绪。**同一 Provider 内只放一个 `<Agent />`。**
-
+<span id="接入位置"></span>
 <span id="示例代码provider-接入"></span>
+<span id="示例代码业务按钮联动"></span>
 
-示例的接入文件是 `examples/creator-embedded-host/src/AgentMount.tsx`，页面按钮和面板在 `src/App.tsx`。下面提取其中的联动代码，省略编辑器和演示附件适配器。
+## 完整可复制示例
 
-```tsx
-// AgentMount.tsx：项目参数传给 Agent
-import { useLocaleCode } from '@za38.03/agent-ui-plugins';
-import { Agent } from './agent-ui';
-
-export function AgentMount() {
-  const locale = useLocaleCode();
-  return <Agent endpoint="/agent" locale={locale}
-    onError={error => console.error('AGENT_UI_HOST_ERROR', error)} />;
-}
-```
-
-将 `/agent` 改为业务的 AG-UI 地址；其他参数见[Agent 参数与配置](/development/agent-options)。
-
-## 第 2 步：连接业务按钮与显隐状态 {#示例代码业务按钮联动}
+把下面代码放入业务页面（例如招行客户服务工作台或工单详情页），替换 `endpoint` 即可运行：
 
 ```tsx
-// App.tsx
 import { useState, type ReactNode } from 'react';
-import { useLocale } from '@za38.03/agent-ui-plugins';
-import { AgentMount } from './AgentMount';
 import { AgentUIProvider, useAgent } from '@za38.03/agent-ui-runtime';
+import { Agent } from './agent-ui';
 import './host-control.css';
 
-export function Workspace({ children }: { children: ReactNode }) {
+export function TicketWorkspace({ children }: { children: ReactNode }) {
   return (
     <AgentUIProvider>
-      <BusinessPage>{children}</BusinessPage>
+      <TicketPage>{children}</TicketPage>
     </AgentUIProvider>
   );
 }
 
-function BusinessPage({ children }: { children: ReactNode }) {
-  const { examples: copy } = useLocale();
-  const host = useAgent();
+function TicketPage({ children }: { children: ReactNode }) {
+  const agent = useAgent();
   const ready = useAgent(s => s.status === 'ready');
-  const busy = useAgent(s =>
-    s.runtime?.run.status === 'running' ||
-    s.runtime?.run.status === 'awaiting-input');
-  const [assistantOpen, setAssistantOpen] = useState(true);
+  const busy = useAgent(
+    s =>
+      s.runtime?.run.status === 'running' ||
+      s.runtime?.run.status === 'awaiting-input',
+  );
+  const [open, setOpen] = useState(true);
   const [sendFailed, setSendFailed] = useState(false);
 
-  async function analyzePage() {
-    setAssistantOpen(true);
+  async function analyzeCurrentTicket() {
+    setOpen(true);
     setSendFailed(false);
     try {
-      await host.sendMessage(copy.hostAnalyzePrompt);
+      await agent.sendMessage('请分析当前工单的异常原因并给出回复建议', {
+        ctx: { scene: 'ticket-detail' },
+      });
     } catch {
       setSendFailed(true);
     }
@@ -78,22 +55,34 @@ function BusinessPage({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="host-assistant-actions">
-        <button type="button" disabled={!ready || busy}
-          onClick={() => { void analyzePage(); }}>
-          {copy.hostAnalyzeButton}
+        <button
+          type="button"
+          disabled={!ready || busy}
+          onClick={() => void analyzeCurrentTicket()}
+        >
+          {busy ? '分析中…' : 'AI 分析当前工单'}
         </button>
-        <button type="button" aria-expanded={assistantOpen}
+        <button
+          type="button"
+          aria-expanded={open}
           aria-controls="business-assistant"
-          onClick={() => setAssistantOpen(value => !value)}>
-          {assistantOpen ? copy.hostCloseAssistant : copy.hostOpenAssistant}
+          onClick={() => setOpen(v => !v)}
+        >
+          {open ? '收起助手' : '展开助手'}
         </button>
       </div>
-      {sendFailed && <p role="alert">{copy.hostSendFailed}</p>}
-      <div className="split-workspace" data-assistant-open={assistantOpen}>
+
+      {sendFailed && <p role="alert">发送失败，请稍后重试。</p>}
+
+      <div className="split-workspace" data-assistant-open={open}>
         <section>{children}</section>
-        <aside id="business-assistant" className="agent-pane"
-          hidden={!assistantOpen} aria-label={copy.embeddedAssistant}>
-          <AgentMount />
+        {/* 用 hidden 隐藏以保持 Agent 挂载，收起期间后台回复不会中断 */}
+        <aside id="business-assistant" className="agent-pane" hidden={!open}>
+          <Agent
+            endpoint="/api/agent"
+            locale="zh-CN"
+            onError={error => console.error('AGENT_UI_HOST_ERROR', error)}
+          />
         </aside>
       </div>
     </>
@@ -102,7 +91,7 @@ function BusinessPage({ children }: { children: ReactNode }) {
 ```
 
 ```css
-/* host-control.css：示例布局，可替换为业务项目自己的样式 */
+/* host-control.css */
 .host-assistant-actions { display: flex; gap: 12px; }
 .split-workspace {
   display: grid;
@@ -120,88 +109,76 @@ function BusinessPage({ children }: { children: ReactNode }) {
 }
 ```
 
-示例从语言配置的 `examples` 分组读取文案：`hostOpenAssistant` 对应“打开助理”，`hostAnalyzePrompt` 对应发送给助理的消息。复制到自己的项目时，应替换为项目的中英文文案。示例通过 `src/ExampleLocaleHost.tsx` 中的 `AgentUILocaleProvider` 设置当前语言，并将它放在页面外层。
+:::tip 两条必记规则
+1. **显隐用 `hidden` / CSS，不要条件卸载**：写 `{open && <Agent />}` 会在收起时卸载会话并终止后台生成。如希望收起时顺便停止生成，在点击回调里先判断 `agent.getSnapshot().status === 'ready'` 再调用 `agent.abortRun()`。
+2. **单 Provider 只放一个 `<Agent />`**：同页需挂载多个独立助手时，使用 [`<AgentUIAgentProvider>`](/reference/agent-ui-provider) 和 [`useAgents()`](/reference/use-agents)，见[多 Agent 与工作流入口](./multiple-agents)。
+:::
 
-示例隐藏面板时仍会继续生成。如果关闭面板时也需要停止生成，在关闭按钮的处理函数中检查 `host.getSnapshot().status === 'ready'`，再调用 `host.abortRun()`。
+## 常用控制操作 {#其他方法示例}
 
-## 可选：停止、新建会话与处理审批 {#其他方法示例}
-
-以下代码中的 `host` 均来自 Provider 内的 `const host = useAgent()`。
+以下片段均在 `<AgentUIProvider>` 内部通过 `const agent = useAgent()` 调用。完整方法列表见 [`useAgent` 参考](/reference/use-agent)。
 
 ### 停止运行 {#停止运行}
 
 ```tsx
 function stop() {
-  if (host.getSnapshot().status === 'ready') host.abortRun();
+  if (agent.getSnapshot().status === 'ready') {
+    agent.abortRun();
+  }
 }
 ```
-
-`abortRun()` 发出停止请求后立即返回。需要确认生成是否已停止时，继续读取 `runtime.run.status`。
 
 ### 新建会话后提问 {#新建会话后提问}
 
 ```tsx
 async function askInNewConversation(prompt: string) {
-  await host.startNewConversation();
-  await host.sendMessage(prompt);
+  await agent.startNewConversation();
+  await agent.sendMessage(prompt);
 }
-// 在按钮处理函数中调用，并用 try/catch 或 .catch(...) 反馈失败。
 ```
 
 ### 提交审批或补充信息 {#提交审批或补充信息}
 
 ```tsx
-async function answerInterrupt(interruptId: string, payload: unknown) {
-  await host.resumeInterrupts([
-    { interruptId, status: 'resolved', payload },
+async function answerInterrupt(interruptId: string, approved: boolean) {
+  await agent.resumeInterrupts([
+    { interruptId, status: 'resolved', payload: { approved } },
   ]);
 }
 ```
 
-Agent 暂停等待用户处理的请求称为“中断”。上例处理一个请求；同时存在多个请求时，每个请求都必须提供一条响应。
-
-| 字段 | 填写方式 |
-| --- | --- |
-| `interruptId` | 使用当前请求的 ID，不能自行生成或重复填写。 |
-| `payload` | 填写用户的审批结果或补充信息；字段由当前请求的 `responseSchema` 和业务约定决定。 |
-| `status: 'cancelled'` | 用于取消处理。 |
-
-工具卡片中的审批展示见[工具结果的操作确认](/plugins/tool-result#操作确认)。`ask_user_question` 问题卡片通过自身的 `addResult()` 提交答案，接入方式见[询问用户](/plugins/ask-user-question#提交状态与历史展示)。
+- `interruptId` 必须与当前待处理中断的 `id` 一致；取消处理传 `status: 'cancelled'`；一次暂停包含多个中断时需全部一起提交。
+- 后端协议见[审批与中断恢复](/protocol/approval-and-interrupt)，工具卡片内审批见[工具调用卡片](/plugins/tool-result#操作确认)。
 
 ### 观察运行状态和事件 {#观察运行状态和事件}
 
 ```tsx
-import { useAgentEvent, useAgent } from '@za38.03/agent-ui-runtime';
+import { useAgent, useAgentEvent } from '@za38.03/agent-ui-runtime';
 
-function RunObserver({ onRunEnd }: { onRunEnd: (status: string) => void }) {
+export function RunObserver({ onRunEnd }: { onRunEnd: (status: string) => void }) {
   const status = useAgent(s => s.runtime?.run.status ?? 'idle');
   useAgentEvent('run-end', ({ run }) => onRunEnd(run.status));
   return <output>{status}</output>;
 }
 ```
 
-示例直接显示 `running` 等状态值，便于检查；实际页面应显示语言配置中的对应文案。Hook 的选择器与监听规则见[API 参考](/development/react-host-api#hooks)。
+- 判断一次回复是否成功需结合 `run.status`、`run.error` 和 `interrupts`；`sendMessage` Promise resolve 或 `run-end` 不单独代表成功。
+- 订阅后端下发的 `CUSTOM` 业务事件请用 [`useAgentAppEvent`](/reference/use-agent-events)。
 
-运行结果判断和 `AGENT_UI_SESSION_ENDED` 等错误见[状态与错误参考](/development/react-host-api#状态与事件)。
+## 实际效果预览 {#示例编辑页面助理集成}
 
-## 检查页面联动 {#示例编辑页面助理集成}
+下面三张截图来自 `examples/creator-embedded-host`（嵌入式模板 + violet 主题 + 本地 Mock）：
 
-确认开关按钮只改变显隐，分析按钮打开面板并发送到当前会话；运行时发送按钮按状态禁用。
-
-### 示例页面的收起、打开与发送状态
-
-下面是仓库中 `examples/creator-embedded-host` 的实际运行截图，使用官方嵌入式模板、violet 主题和本地 Mock 服务。业务按钮位于页面右上角，助理显示在编辑区右侧。
-
-**1. 收起助理。** 右侧面板隐藏，编辑区扩展；右上角仍保留“打开助理”和“让助理分析”。
+1. **收起助理**：隐藏右侧面板，编辑区自动占满宽度，右上角保留操作按钮。
 
 ![助理收起后，业务页面右上角保留打开助理按钮](/images/integration/host-assistant-closed.png)
 
-**2. 点击“打开助理”。** 右侧显示已有助理，“打开助理”变为“关闭助理”。这一步只改变显示状态，不发送消息。
+2. **点击“打开助理”**：原地展示已挂载的助理，不触发新请求。
 
 ![点击业务页面的打开助理按钮，右侧显示嵌入式助理](/images/integration/host-assistant-open.png)
 
-**3. 点击“让助理分析”。** 即使面板原本收起，也会先打开，再向当前会话发送“请检查当前演示页面并提出改进建议。”。图中消息已经进入会话，Mock 正在生成，分析按钮暂时禁用。
+3. **点击“让助理分析”**：自动展开面板并向当前会话发送提问，生成期间按钮自动禁用。
 
 ![业务分析按钮打开助理并发送消息，生成期间按钮禁用](/images/integration/host-assistant-message.png)
 
-接入实际 Agent 服务后，通过 `<Agent getRunContext={...} />` 将待分析的页面内容或数据放进请求的 `context`，见[传入业务上下文](/development/agent-options#传入业务上下文)。仅在页面中显示助理，不会让 Agent 自动获得这些数据。
+接入真实业务时，通过 [`<Agent getRunContext={...} />`](/development/agent-options#传入业务上下文) 或 [`ctx`](/development/business-context#业务参数-ctx) 把当前页面的工单/表单数据带给后端。

@@ -11,7 +11,7 @@ Agent UI 把对话、任务过程和结果放在同一个界面中。用户既�
 
 先打开对应插件的“常见需求”，按想实现的效果查属性或服务入口，再看“代码示例”中的具体写法。例如，[历史会话自定义时间和业务分组](./conversation-thread-list#example-2)、[输入框高度和发送快捷键](./composer#example-1)、[建议先填入草稿](./conversation-suggestions#example-1)、[操作栏始终显示](./response-footer#example-1)。
 
-需要后端数据的插件，在“显示条件与数据来源”中说明事件格式、必需字段和显示条件，汇总见[AG-UI 数据格式与插件数据接入](./ag-ui-data)。“属性”列出类型、默认值和行为；“开发 API”列出公开入口、Hook、服务和其他插件的调用示例。跨插件通用能力见[公共 Hook 与上下文](/development/plugin-api#公共-hook-与上下文)。
+需要后端数据的插件，在“显示条件与数据来源”中说明事件格式、必需字段和显示条件，汇总见[AG-UI 数据格式与插件数据接入](./ag-ui-data)。“属性”列出类型、默认值和行为；“开发 API”列出公开入口、Hook、服务和其他插件的调用示例。跨插件通用能力见 [API 参考](/reference/)。
 
 插件还可以向其他功能提供数据和操作，例如用图表数据组合表格、从文件卡片打开业务预览、读取另一段历史，或由结果卡片打开详情侧栏，见[插件联动与取数](/development/plugin-interaction)。
 
@@ -91,7 +91,7 @@ Agent UI 把对话、任务过程和结果放在同一个界面中。用户既�
 | [会话服务](./conversation-service) | 会话列表、缓存、选择和管理操作 | [历史会话接入](/development/history-backend)、[业务页面控制](/development/react-host-control) |
 | [会话命令源](./conversation-command-source) | `/` 菜单的命令列表与选择行为 | [提及搜索与快捷命令](/development/composer-sources) |
 
-需要自己编写提供服务的插件时，见[服务共享与状态订阅](/development/plugin-api#服务共享与状态订阅)。
+需要自己编写提供服务的插件时，见 [`usePluginService`](/reference/use-plugin-service)。
 
 ## 技能与跨插件组合
 

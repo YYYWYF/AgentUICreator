@@ -33,9 +33,14 @@
   border-top: 1px solid var(--border);
 }
 
-.conversation-surface-plugin[data-ui-plugin="conversation-surface"]:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .agent-ui-conversation [data-slot="agent-ui-thread-content"] {
+.conversation-surface-plugin[data-ui-plugin="conversation-surface"]:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .agent-ui-conversation :is([data-slot="agent-ui-thread-content"], [data-slot="agent-ui-thread-footer"]) {
   justify-content: flex-start;
   padding-inline: 16px;
+}
+
+/* Empty compact surfaces keep the welcome above the bottom composer. */
+.conversation-surface-plugin:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .aui-thread-root[data-empty="true"] > [data-slot="aui_thread-viewport"] {
+  flex: 1;
 }
 
 /* Assistant and embedded are the same conversation presentation. Keep their
@@ -54,9 +59,6 @@
 }
 
 .conversation-surface-plugin:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .aui-thread-viewport-footer {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
   padding-top: 1rem;
   padding-bottom: 1rem;
 }

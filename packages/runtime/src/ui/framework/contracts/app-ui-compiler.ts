@@ -78,6 +78,7 @@ function compileLayout(
       ...(node.minWidth === undefined ? {} : { minWidth: node.minWidth }),
       ...(node.maxWidth === undefined ? {} : { maxWidth: node.maxWidth }),
       ...(node.resizable === undefined ? {} : { resizable: node.resizable }),
+      ...(node.collapsedWidth === undefined ? {} : { collapsedWidth: node.collapsedWidth }),
       child: compileLayout(node.child, paths),
     };
   }

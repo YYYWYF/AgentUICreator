@@ -187,6 +187,8 @@ export const enUS = {
     "clearSearch": "Clear search",
     "today": "Today",
     "yesterday": "Yesterday",
+    "last7Days": "Last 7 days",
+    "last30Days": "Last 30 days",
     "earlier": "Earlier"
   },
   "attachments": {

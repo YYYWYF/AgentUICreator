@@ -4,7 +4,7 @@
  */
 import { createPluginCapabilityCatalog } from '@za38.03/agent-ui-runtime/ui';
 
-export const capabilityCatalogRevision = '50e261cfe7034bfd853a4aeaa3df37f2342e21e0529110d8036fecf79f6bcb9c';
+export const capabilityCatalogRevision = '19c14b74449a90cca4a003b5d46944d8ade88874be4d84eef6cd8ab3ba3190c8';
 
 export const pluginCapabilityCatalog = createPluginCapabilityCatalog([
   {
@@ -389,19 +389,9 @@ export const pluginCapabilityCatalog = createPluginCapabilityCatalog([
     manifest: {
       id: 'navigation-menu',
       name: 'Navigation Menu',
-      description: 'Extensible action and view menu with shared Sidebar and toolbar presentations.',
+      description: 'Extensible action and view menu with vertical and toolbar presentations.',
       version: '0.0.1',
       capabilities: ['content-navigation', 'conversation-create'],
-      slots: {
-        children: {
-          header: { description: 'Existing sidebar identity content', cardinality: 'one', optional: true },
-          content: {
-            description: 'Existing conversation list below the feature menu',
-            cardinality: 'one',
-            optional: true,
-          },
-        },
-      },
     },
     provides: [],
     inject: ['agent-ui.stack-navigation'],

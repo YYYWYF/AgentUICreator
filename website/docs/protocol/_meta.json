@@ -1,0 +1,22 @@
+[
+  {
+    "type": "custom-link",
+    "label": "协议总览与最简 SSE",
+    "link": "/protocol/"
+  },
+  {
+    "type": "custom-link",
+    "label": "工具调用与流式输出",
+    "link": "/protocol/tools-and-streaming"
+  },
+  {
+    "type": "custom-link",
+    "label": "审批与中断恢复",
+    "link": "/protocol/approval-and-interrupt"
+  },
+  {
+    "type": "custom-link",
+    "label": "多模态与业务卡片事件",
+    "link": "/protocol/multimodal-and-cards"
+  }
+]

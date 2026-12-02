@@ -2,15 +2,45 @@
 
 > Agent UI 用户手册、插件展示与接入文档
 
-## 什么是 Agent UI
-
-- [什么是 Agent UI](/what-is-agent-ui/index.md): 看懂 Agent UI 的插件在哪里、如何协作，以及如何成为你产品中独立运行的 AI 助理。
-
-## 开始使用
+## 开始
 
 - [开始使用](/start/index.md): 为你的产品加入 AI 助理，用自然语言调整界面。从现有 React 工程出发，完成接入、首次对话和第一次定制。
+- [什么是 Agent UI](/what-is-agent-ui/index.md): 看懂 Agent UI 的插件在哪里、如何协作，以及如何成为你产品中独立运行的 AI 助理。
 
-## 插件
+## 开发文档
+
+- [开发文档](/development/index.md): 面向前端研发的开发指南：修改入口、场景索引与常用 API 速查。
+- [工程结构与修改入口](/development/project-structure.md): 初始化后，Agent UI 相关代码会生成在工程源码目录下（默认为 src/agent-ui/），随业务工程一并开发、构建与部署。
+- [React 工程接入](/development/react.md): 先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。
+- [Vue 工程接入](/development/vue.md): Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、传入配置和监听事件；助理的组件实现和定制在提供该 Web Component 的 React 工程中维护。 按是否需要定制选择接入方式：
+- [HTML 与其他框架嵌入](/development/web-component.md): 独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。 接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见各模板的说明。
+- [连接 AG-UI 服务](/development/connect-agent.md): 配置 endpoint、Token/Cookie 鉴权、beforeRequest、自定义 fetch 与多工作流路由。
+- [Agent 参数与配置](/development/agent-options.md): 常用参数直接传给 <Agent />，完整 Props 列表见 <Agent /> API 参考。
+- [布局与插件组合](/development/layout-and-composition.md): 布局结构、区域尺寸及插件启停在 src/agent-ui/app-ui.json 中配置。 组件样式、Props 与文案定制则在 plugins/<id>/index.tsx 中完成（见定制官方插件）。 app-ui.json 包含两个顶层字段： root：页面布局树，定义界面分区与各区域承载的插件。applicationPlugins：应用级插件列表，用于注册不直接占据布局区域的后台服务与消息渲染器（如主题、语言、会话服务、图表渲染器等）。
+- [主题与样式](/development/theme-and-styling.md): 内置三套主题：violet（默认）、light、dark。改主题传 <Agent theme="..." />，改品牌色与局部样式编辑 src/agent-ui/styles.css。
+- [语言与文案](/development/localization.md): 本页说明如何选择界面语言、修改欢迎语和按钮文字，以及新增业务文案。需要 Creator 帮你修改时，见语言与文案定制。 本页导航：选择语言 · 修改已有文案 · 读取文案 · 新增业务文案。查找可覆盖的字段和默认翻译，见文案字段参考。
+- [自定义 Shell](/development/shell-customization.md): 在项目中修改助手外壳、容器与展开收起行为，保持会话和后台运行。
+- [手动修改插件：样式与业务逻辑](/development/component-customization.md): 在项目封装入口中定制官方插件的 Props、样式、图表渲染、扩展业务按钮以及跨插件共享状态。
+- [手动启用与替换官方插件](/development/enable-and-replace-plugins.md): 手动启用官方未默认开启的插件，或用自研业务组件彻底替换任意官方插件。
+- [创建自定义插件](/development/create-plugin.md): 需要新增可独立启停并可配置到任意插槽的业务模块时，按以下步骤创建自定义插件（以下路径均相对于 src/agent-ui/）。 若仅需调整官方插件的样式、Props 或替换其 UI，可直接编辑 plugins/<id>/index.tsx，无需新建插件（见定制官方插件、启用与替换插件）。
+- [源码接管与更新参考](/development/source-takeover.md): 修改文件、组件和本地实现的连贯步骤，统一见手动修改插件：样式与业务逻辑。本页用于核对接管后的维护范围。
+- [业务服务接入总览](/development/service-integration.md): 各项业务服务的接入入口、鉴权方式与能力边界说明。
+- [接入历史会话服务](/development/history-backend.md): 聊天记录由业务后端持久化，前端通过 src/agent-ui/services/conversations/data-source.ts 读取列表、加载详情并执行删除/重命名/归档。
+- [展示消息发言者的名称与头像](/development/message-speaker.md): 在同一会话中展示不同专家的身份，接入实时 AG-UI 事件与历史消息，并通过 useConversation 读取。
+- [附件上传服务](/development/attachment-upload.md): 未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 <Agent attachments={...} /> 配置即可。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
+- [语音转写服务（开发中）](/development/speech-to-text.md): 业务语音转写服务接入开发中，暂不提供接口配置、请求与响应协议或适配器教程。 当前可用的是语音按钮的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。
+- [回复评价服务](/development/feedback-service.md): 默认点赞／点踩只保留当前会话界面的选择。需要保存到业务系统时，通过 feedback 配置。配置不会自动在历史加载时恢复服务端的评价选择。
+- [一号通登录（开发中）](/development/auth-service.md): 一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
+- [提及搜索与快捷命令](/development/composer-sources.md): 输入框输入 @ 搜索业务对象（员工、文档等），输入 / 唤起快捷命令菜单。使用前请先在 app-ui.json 启用 mention-trigger，或 slash-command-trigger + conversation-command-source（见启用插件）。
+- [用业务页面控制 Agent](/development/react-host-control.md): Code-First 指南：在 React 业务页面中用 AgentUIProvider 与 useAgent 打开助手、发送消息、停止生成、切换会话与监听事件。
+- [多 Agent 与工作流入口](/development/multiple-agents.md): 单助手页面直接用 ./agent-ui 导出的 <Agent />；需要在同一页面组合多个独立助手、按 agentId 切换或控制后台任务时，使用 <AgentUIProvider> + <AgentUIApplication>。
+- [给 Agent 传递业务参数](/development/business-context.md): 发送消息时，可以给 Agent 附带当前订单、租户、业务场景等参数。 页面参数用 ctx，页面摘要用 getRunContext。要发送 @、/ 等选中对象，见插件发送参数；需要异步准备参数或申请会话 ID，使用 beforeRequest。
+- [自定义工具卡片与前端工具](/development/frontend-tools.md): 为后端工具注册自定义卡片 UI，或注册由 Agent 触发的前端交互组件与页面方法。
+- [插件联动与取数](/development/plugin-interaction.md): 从插件读取会话、结果卡片和共享数据，跨插件通信以及发送临时通知。
+- [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events.md): 4 步将自定义 AG-UI CUSTOM 事件渲染为会话中的业务消息卡片。
+- [插件按需打包](/development/plugin-bundling.md): 了解 Plugins 的按需打包能力，以及开发插件时的导入和样式使用方式。
+
+## 插件库
 
 - [功能概览](/plugins/index.md): 了解 Agent UI 的界面形态、业务对话、任务协作和结果交付能力。
 - [插件默认启用情况](/plugins/default-plugins.md): 查看三种模板中默认启用和按需启用的官方插件。
@@ -64,19 +94,47 @@
 - [主题服务（theme-provider）](/plugins/theme-provider.md)
 - [会话命令源（conversation-command-source）](/plugins/conversation-command-source.md)
 
+## API 参考
+
+- [API 参考](/reference/index.md): Agent UI 公开组件、业务页面 Hooks 与插件 Hooks 完整参考，以及 npm 导入路径速查。
+- [<Agent />](/reference/agent.md): 项目生成的 React 助理主组件，配置 AG-UI 连接、鉴权、主题、语言、业务参数与工具卡片。
+- [<AgentUIProvider />](/reference/agent-ui-provider.md): React 业务页面与 Agent 共享会话状态、控制操作与多助手集合的顶层容器组件。
+- [<agent-ui>](/reference/web-component.md): 在 Vue、原生 HTML 或微前端页面中嵌入 Agent UI 的 Web Component 标签、config 属性与 DOM 事件参考。
+- [useAgent / useOptionalAgent](/reference/use-agent.md): 在业务页面组件中控制 Agent 会话（发消息、停止、新建、切会话、审批）并按需订阅运行状态的 React Hook。
+- [useAgents / useAgentIdentity](/reference/use-agents.md): 在多助手页面中按 agentId 定位目标 Host、跨助手创建或打开会话，以及读取当前助手身份的 React Hooks。
+- [useAgentEvent / useAgentAppEvent / useHostUser](/reference/use-agent-events.md): 在业务页面中监听 Agent 生命周期事件、后端下发的业务事件以及读取宿主展示用户信息的 React Hooks。
+- [useConversation](/reference/use-conversation.md): 在插件内部读取当前会话消息列表、发言者 speaker、运行状态与会话列表项信息的 React Hook。
+- [useComposer](/reference/use-composer.md): 在插件内部读写输入框草稿、附件、消息引用、结构化 pluginData，并触发发送或停止生成的 React Hook。
+- [useResponse](/reference/use-response.md): 在回复操作栏（response-footer）内读取整次回答合并文本、分支信息以及触发重新生成与切换分支的 React Hook。
+- [useAgentRuntime](/reference/use-agent-runtime.md): 在插件内部读取 AG-UI 共享 state、当前运行状态、执行记录与待处理审批 interrupts 的 React Hook。
+- [usePluginActions / usePluginInstance](/reference/use-plugin-actions.md): 在插件组件内部发消息、停止生成、新建会话、提交审批以及读取当前插件实例身份的 React Hooks。
+- [usePluginService](/reference/use-plugin-service.md): 在插件组件中读取命名共享服务，并基于 getSnapshot/subscribe 精确订阅服务状态变更的 React Hook。
+- [usePluginEvents](/reference/use-plugin-events.md): 在插件组件或 setup 中订阅后端下发并经 Schema 校验的 AG-UI 业务事件的 React Hook。
+- [useLocale / useLocaleCode](/reference/use-locale.md): 在插件与业务组件中读取官方双语文案命名空间和当前语言代码（zh-CN / en-US）的 React Hooks。
+- [UIPluginDefinition 与插槽契约](/reference/plugin-definition.md): 编写自定义插件时的核心契约：UIPluginDefinition 字段、setup 生命周期、renderSlot / renderScopedSlot 子插槽与 dataMessageUIs / toolkit 注册。
+- [官方插槽与能力地图](/reference/slot-map.md): 一张表查清所有官方容器插件开放的子插槽名、接受的 capability、渲染模式及对应官方插件。
+- [文案字段参考](/reference/locale-reference.md): 查找可覆盖的界面文案字段及其中英文默认值。配置步骤和代码示例见语言与文案。 按功能查找下面的字段，再构造 Agent.locales 覆盖对象。当前项目安装版本的 AgentUILocaleOverrides 类型是可用字段的依据，编辑器可以补全字段并检查拼写；网站清单对应当前文档版本。
+
+## AG-UI 协议
+
+- [AG-UI 协议总览](/protocol/index.md): 面向后端与全栈研发的 AG-UI 协议速查：一次对话的 RunAgentInput 请求体、最简 SSE 响应流与核心事件分类。
+- [工具调用与流式输出](/protocol/tools-and-streaming.md): AG-UI 标准 TOOL_CALL_* 工具生命周期事件与 CUSTOM TOOL_CALL_STREAM_RESULT 实时流式工具输出协议。
+- [审批与中断恢复](/protocol/approval-and-interrupt.md): AG-UI 审批确认与中断恢复协议对比：标准 RUN_FINISHED.outcome.type = interrupt + resume[] 与旧版 CUSTOM ON_INTERRUPT。
+- [多模态与业务卡片事件](/protocol/multimodal-and-cards.md): 多模态工具结果（图片/音视频/文档）格式、官方高级卡片（图表/计划/状态/进度/检索）触发事件总表与自定义 CUSTOM 事件协议。
+
 ## Creator
 
 - [使用 Creator](/guide/index.md): 配好开发入口和模型服务，通过对话调整 Agent 前端，并用模拟场景检查效果。
 - [对话定制示例](/guide/examples/index.md): 在招行客户服务工作台中，通过 Creator 调整助理并检查实际页面。
 - [修改名称与欢迎内容](/guide/examples/brand-copy.md): 使用招行工作台实际修改名称、欢迎语和推荐问题，并检查页面。
-- [调整布局与插件](/guide/adjustments/index.md): 把要调整的区域、目标尺寸和需要保留的功能告诉 Creator。本页于 2026 年 11 月 6 日在招行 AI 工作台中重新执行，基线是左侧聊天、右侧会话列表的平台式助理。
-- [品牌色与样式定制](/guide/adjustments/themes.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在招行 AI 工作台的平台式助理中重新执行。
-- [语言与文案定制](/guide/adjustments/localization.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在招行 AI 工作台中重新执行。工作台保持左侧聊天、右侧会话列表。
-- [自定义 @ 候选与 / 命令](/guide/adjustments/mention-and-commands.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在招行 AI 工作台中重新执行。员工搜索与纯文本草稿命令均已实际接入。
-- [业务状态与页面联动](/guide/adjustments/state-and-events.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在准备好的招行工作台中重新执行。本轮实际核对了业务页面与平台助理两个方向的工单选择联动。
-- [工具与结果展示定制](/guide/adjustments/custom-renderers.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在招行 AI 工作台中重新执行。本轮已将工单查询结果接成实际卡片。
-- [Agent 驱动的动态界面](/guide/adjustments/generative-ui.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在招行 AI 工作台中重新执行。本轮已接通由 Agent 事件显示、由用户手动提交查询的工单筛选表单。
-- [增加新的界面功能](/guide/add-function.md): 本页于 2026 年 11 月 6 日使用当前 Creator 和 deepseek-v4.1-flash，在准备好的招行 AI 工作台中重新执行。本轮已实际新增“当前工单”卡片。
+- [调整布局与插件](/guide/adjustments/index.md): 把要调整的区域、目标尺寸和需要保留的功能告诉 Creator。本例以招行 AI 工作台（左侧聊天、右侧会话列表）为例，演示如何调整会话栏宽度并临时隐藏附件按钮。
+- [品牌色与样式定制](/guide/adjustments/themes.md): 本例以招行 AI 工作台为例，演示如何启用主题切换，并统一调整助理品牌色、输入框圆角和消息字号，同时不影响业务页面原有样式。
+- [语言与文案定制](/guide/adjustments/localization.md): 本例以招行 AI 工作台为例，演示如何启用中英文切换并修改输入框的双语提示文案。
+- [自定义 @ 候选与 / 命令](/guide/adjustments/mention-and-commands.md): 本例以招行 AI 工作台为例，演示如何通过 Creator 接入 @ 搜索员工和 / 快捷填入草稿命令。
+- [业务状态与页面联动](/guide/adjustments/state-and-events.md): 本例以招行客户服务工作台为例，演示如何让业务页面与 AI 工作台双向同步当前选中的工单，并在切换会话时保持结果隔离。
+- [工具与结果展示定制](/guide/adjustments/custom-renderers.md): 本例以招行 AI 工作台为例，演示如何将工具 query_tickets 的返回结果定制为业务工单卡片，并与页面操作联动。
+- [Agent 驱动的动态界面](/guide/adjustments/generative-ui.md): 本例以招行 AI 工作台为例，演示如何根据 Agent 返回的自定义事件在对话中动态渲染一个可交互的工单筛选表单。
+- [增加新的界面功能](/guide/add-function.md): 本例以招行 AI 工作台为例，演示如何通过 Creator 新增一个自定义业务插件——在对话区上方展示「当前工单」卡片，并与业务页面实时联动。
 - [了解当前工程](/guide/examples/understand-project.md): 先了解当前助理的组成和可调整范围，再提出具体需求。
 - [检查修改结果](/guide/examples/verify-results.md): 检查实际页面、回复操作、工具失败提示以及审批后的继续回复。
 - [模型与工具配置](/guide/configuration.md): 配置 Creator 模型服务、长任务上下文预算和服务端口。
@@ -88,42 +146,6 @@
 - [启动与连接](/mock/getting-started.md): 在 Creator 中选择内置场景或本地回放，并连接页面助理检查交互。
 - [Mock 服务](/mock/index.md): 无需业务后端或模型密钥，用内置场景和本地数据回放验证 Agent 前端。
 - [本地数据回放](/mock/local-recordings.md): 从浏览器复制一次 Agent 请求的流式响应，保存到当前工程的 .agent-ui/mocks/，即可通过 Mock 服务反复回放。
-
-## 开发文档
-
-- [开发文档](/development/index.md): 按接入应用、数据与服务接入、插件扩展、界面定制、应用控制与联动、API 与字段参考查找开发入口。
-- [工程结构与修改入口](/development/project-structure.md): 初始化后，Agent UI 源码默认放在 src/agent-ui/。以下路径都相对于这个目录；初始化时选择了其他目录，就在实际目录中找同名文件。 修改组件前，先检查项目入口的导入和导出。官方插件默认由项目入口导入 npm 实现；已经接管的插件则引用本地实现。
-- [React 工程接入](/development/react.md): 先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以「查看接入方法」为准。 按下面四步接入；构建工具配置只需选择与你的工程对应的一项。
-- [Vue 工程接入](/development/vue.md): Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、传入配置和监听事件；助理的组件实现和定制在提供该 Web Component 的 React 工程中维护。 按是否需要定制选择接入方式：
-- [HTML 与其他框架嵌入](/development/web-component.md): 独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。 接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见各模板的说明。
-- [连接 AG-UI 服务](/development/connect-agent.md): 生成的 Agent 前端通过一个 AG-UI 接口与业务 Agent 通信。完成页面挂载后，在页面的 Agent 配置中填写服务地址，再验证消息与运行状态。 **修改位置：**业务项目挂载 <Agent /> 的文件，例如 src/AssistantPage.tsx。需要自定义请求时，新建 src/agent-ui/services/agent-transport.ts 并通过 fetch 传入。 具体插件需要的事件名、数据字段和完整 SSE 格式，见AG-UI 数据格式与插件数据接入。仅启用插件或返回普通文本，不能自动显示图表、计划或工具卡片。
-- [Agent 参数与配置](/development/agent-options.md): 通过 Agent 参数设置服务地址、主题、语言，以及打开已有会话。首次挂载见 React 接入，完整类型见 Agent API。
-- [业务服务接入总览](/development/service-integration.md): 找到修改入口，接入 Agent、历史会话、附件上传和评价等业务服务。
-- [接入历史会话服务](/development/history-backend.md): 本页说明如何让会话列表和聊天记录使用你的业务后端。聊天记录由后端保存，前端负责读取和展示。 先按现有项目选择一种接入方式，完成对应一节即可： 前两种方式的文件位于 src/agent-ui/ 下；源码目录不同时替换这个前缀。三种方式都保留 conversation-data-source 和 conversation-service 插件启用。 只想调整打开方式或列表按钮，直接看会话行为配置。需要核对字段时，再查阅末尾的数据格式参考。
-- [展示消息发言者的名称与头像](/development/message-speaker.md): 在同一会话中展示不同专家的身份，接入实时 AG-UI 事件与历史消息，并通过 useConversation 读取。
-- [附件上传服务](/development/attachment-upload.md): 本页说明如何把用户选择的文件上传到自己的文件服务，再将文件 URL 随消息交给 Agent。 <span id="选择接入方式"></span> 上传配置直接传给业务页面中的 <Agent attachments={...} />，如下例所示。 业务系统已经有文件 URL 时，无需再次上传，见发送已有附件 URL。需要改变附件交互流程时，见本页最后的进阶定制。
-- [语音转写服务（开发中）](/development/speech-to-text.md): 业务语音转写服务接入开发中，暂不提供接口配置、请求与响应协议或适配器教程。 当前可用的是语音按钮的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。
-- [回复评价服务](/development/feedback-service.md): 默认点赞／点踩只保留当前会话界面的选择。需要保存到业务系统时，通过 feedback 配置。配置不会自动在历史加载时恢复服务端的评价选择。
-- [一号通登录（开发中）](/development/auth-service.md): 一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
-- [提及搜索与快捷命令](/development/composer-sources.md): 输入 @ 搜索员工、文档等业务对象；输入 / 选择快捷命令。 以下路径以 src/agent-ui/ 为源码目录。使用前先启用 mention-trigger，或 slash-command-trigger 与 conversation-command-source。 先选择你要接入或修改的功能：
-- [创建自定义插件](/development/create-plugin.md): 已有插件的属性和组合无法满足需求时，可以在项目中编写新的 React 插件。先到插件检查可复用能力；只需让 Creator 帮你新增功能时，见增加新的界面功能。 以下路径相对于生成目录，默认为 src/agent-ui/。 先完成第 1～4 步，让新插件显示出来。需要跨插件调用时，再阅读可选示例。 先认清插件接入涉及的文件： 接入顺序是：声明插件 → 编写组件并在 definition 中绑定 → 在 JSON 中放入实例 → 同步注册表。下面用一个工单插件走完这个过程。
-- [插件联动与取数](/development/plugin-interaction.md): 从插件读取会话、结果和共享数据，并调用输入框、技能、命令与侧栏操作。
-- [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events.md): 按步骤定义自定义 CUSTOM 事件的数据类型并渲染消息卡片。
-- [源码接管与更新参考](/development/source-takeover.md): 修改文件、组件和本地实现的连贯步骤，统一见手动修改插件：样式与业务逻辑。本页用于核对接管后的维护范围。
-- [插件按需打包](/development/plugin-bundling.md): 了解 Plugins 的按需打包能力，以及开发插件时的导入和样式使用方式。
-- [布局与插件组合](/development/layout-and-composition.md): 调整会话列表、输入区和按钮的位置、尺寸或启停时，先按需求找到修改入口： 以下以 src/agent-ui/ 为生成目录，已有工程使用其他目录时替换这个前缀。日常调整也可以直接告诉 Creator，见布局调整示例。
-- [自定义 Shell](/development/shell-customization.md): 在项目中修改助手外壳、容器与展开收起行为，保持会话和后台运行。
-- [手动修改插件：样式与业务逻辑](/development/component-customization.md): 按需求定位插件入口，修改样式、文案、业务请求或共享状态，并检查页面效果。
-- [主题与样式](/development/theme-and-styling.md): 选择助理的主题、修改品牌色或调整组件样式时，从这里开始。定制沿用生成工程已有的 UI 库、样式方案和版本。需要 Creator 帮你修改时，见品牌色与样式定制。 本页导航：选择主题 · 修改样式 · 检查效果。修改界面文字和中英文配置见语言与文案。
-- [语言与文案](/development/localization.md): 本页说明如何选择界面语言、修改欢迎语和按钮文字，以及新增业务文案。需要 Creator 帮你修改时，见语言与文案定制。 本页导航：选择语言 · 修改已有文案 · 读取文案 · 新增业务文案。查找可覆盖的字段和默认翻译，见文案字段参考。
-- [用业务页面控制 Agent](/development/react-host-control.md): 本页说明如何在已有业务页面中放置控制按钮，打开或隐藏助理、发送消息、停止运行及新建会话。这些操作由业务页面代码发起，复用已挂载的 Agent；修改插件内部外观与行为见手动修改插件教程。
-- [多 Agent 与工作流入口](/development/multiple-agents.md): 一个业务页面可以组合多个独立助手，也可以让同一个助手的多个工作流按钮调用不同 URL。本页按场景介绍对应的配置方式。 先按你的场景选择一种配置方式： <span id="场景选择"></span> 这些场景都可以使用工作台、悬浮助手或嵌入式 UI。产品形态由各 project 绑定的 Shell 决定，见模板说明。同一工程可以维护多份 UI 配置。
-- [给 Agent 传递业务参数](/development/business-context.md): 发送消息时，可以给 Agent 附带当前订单、租户、业务场景等参数。 页面参数用 ctx，页面摘要用 getRunContext。要发送 @、/ 等选中对象，见插件发送参数；需要异步准备参数或申请会话 ID，使用 beforeRequest。
-- [前端工具与自定义工具 UI](/development/frontend-tools.md): 前端工具支持两种用法，按业务需要选择：
-- [Agent API](/development/react-host-api.md): 单助手页面中，AgentUIProvider 让业务组件与助理共享同一个会话。业务组件通过 useAgent() 发送消息、停止生成或新建会话，通过状态和事件 Hooks 更新页面。接入步骤、截图和完整代码见用业务页面控制 Agent。多助手页面使用助手集合接口定位各自的 Host。 本页导航：属性 · 方法 · Hooks · 状态与事件 · 错误处理。
-- [Web Component API](/development/web-component-api.md): 在业务页面通过元素属性或 config 配置服务地址、语言和主题，并监听就绪、会话切换和错误事件。 本页导航：配置 · 事件。
-- [插件 API](/development/plugin-api.md): 本页按开发任务查找插件接口、参数和示例。创建文件与注册见创建自定义插件，修改已有组件见手动修改插件。 先从速查表选择要用的能力，再阅读对应小节。从其他插件取数或调用操作，见插件联动与取数。
-- [文案字段参考](/development/locale-reference.md): 查找可覆盖的界面文案字段及其中英文默认值。配置步骤和代码示例见语言与文案。 按功能查找下面的字段，再构造 Agent.locales 覆盖对象。当前项目安装版本的 AgentUILocaleOverrides 类型是可用字段的依据，编辑器可以补全字段并检查拼写；网站清单对应当前文档版本。
 
 ## 更新日志
 

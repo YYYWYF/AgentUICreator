@@ -68,7 +68,7 @@ Runtime 接收 `CUSTOM / TOOL_CALL_STREAM_RESULT`，按当前运行、工具调�
 
 具名后端 Tool UI 与 Data Message UI 只展示已有结果，不授予 Frontend Tool 权限。消息插件使用公开的 defineDataMessageUI，将注册保留在 definition.dataMessageUIs，声明 manifest.data.messageUI，并组合到 applicationPlugins；类型泛型不代替 payload 的运行时校验。启用实例的注册名必须有效且唯一，冲突在组合发布前报告 DATA_MESSAGE_UI_INVALID_NAME / DATA_MESSAGE_UI_NAME_CONFLICT；停用或移除清理注册，不用优先级或隐式覆盖解决冲突。完整开发示例见 [CUSTOM 消息渲染](../../../development/custom-ag-ui-events.md)。
 
-同一个 CUSTOM 可以形成具名消息内容，也可经应用事件入口提供瞬时通知，两条消费路径不能混为一体。Plugin 事件订阅使用应用 appEventSchemas 和 manifest.data.events 中的同名声明，保留 root/subagent producer，停用时清理，不重放历史、不把通配符当成注册语法。用法见 [业务事件订阅](../../../development/plugin-api.md#订阅业务事件)。应用 Schema 的转换不改写会话消息的原始 data，消息 renderer 仍校验自己的输入。
+同一个 CUSTOM 可以形成具名消息内容，也可经应用事件入口提供瞬时通知，两条消费路径不能混为一体。Plugin 事件订阅使用应用 appEventSchemas 和 manifest.data.events 中的同名声明，保留 root/subagent producer，停用时清理，不重放历史、不把通配符当成注册语法。用法见 [业务事件订阅](../../website/docs/development/plugin-api.md#订阅业务事件)。应用 Schema 的转换不改写会话消息的原始 data，消息 renderer 仍校验自己的输入。
 
 AgentPlan 使用权威 Activity，不从 elapsed、工具调用次数或推理文本推断进度。ACTIVITY_DELTA 更新同 messageId/activityType 的既有项，不追加另一条计划；快照、delta 和恢复规则见 [AgentPlan Activity](authoritative-agent-plan-activity.md)。多模态结果沿用标准内容数组及共享展示。
 

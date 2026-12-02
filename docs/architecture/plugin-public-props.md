@@ -41,7 +41,7 @@
 | `source-citations-message` | 直接整体样式；保留有区分联合类型保护的 sourceProps 与渲染回调。 |
 | `retrieval-chunks` | 直接 visibleCount 与整体样式；查询、片段和加载状态来自工具，文案使用统一 locale，保留 renderer。 |
 | `web-search` | 直接 visibleResults 与整体样式；查询、结果和加载状态来自工具，文案使用统一 locale，保留 renderer。 |
-| `conversation-thread-list` | 直接 showSearch、showArchived、searchProps、itemProps、components、整体样式；renderList(defaultList) 定制列表，保留 Host 会话服务。 |
+| `conversation-thread-list` | 直接 showSearch、showArchived、searchProps、itemProps、components、整体样式；可选 groupBy、groups、sortCompare 定制分组、组顺序与组内排序，省略保持原行为；renderList(defaultList) 定制列表结构，保留 Host 会话服务。 |
 | `navigation-menu` | `items` 为动作／视图项数组或默认项扩展函数；默认新建操作由 canonical Runtime 提供；`presentation` 支持 Sidebar 与图标工具栏，视图切换使用现有 Stack Service。 |
 | `conversation-quote` | 通过 setData 提交引用数据，由 Composer 最终适配器组装请求；通过 renderPreview、renderToolbar 定制预览与工具栏；文案沿用统一 locale，无独立根样式属性。 |
 | `agent-identity` | 直接 name、logo、description、整体样式；图片保留 logoProps，排除重复 src，文字样式用 classNames/styles。 |

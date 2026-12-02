@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
-const documentPath = 'website/docs/development/locale-reference.md';
+const documentPath = 'website/docs/reference/locale-reference.md';
 const startMarker = '<!-- locale-reference:start -->';
 const endMarker = '<!-- locale-reference:end -->';
 

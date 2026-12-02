@@ -177,9 +177,16 @@ describe("deterministic Agent UI initializer", () => {
       const model = parseAppUIModelJson(await readFile(path.join(root, sourceRoot, "app-ui.json"), "utf8"));
       expect(model.root.type).toBe("row");
       const locations = collectAppUIPluginLocations(model);
-      const menu = locations.find(x => x.plugin.pluginId === "navigation-menu");
-      expect(locations.find(x => x.plugin.pluginId === "conversation-thread-list")?.target)
-        .toMatchObject({ type: "plugin_slot", parentInstanceId: menu?.plugin.id, slot: "content" });
+      expect(model.root).not.toHaveProperty("responsive");
+      for (const pluginId of ["agent-identity", "navigation-menu", "conversation-thread-list"]) {
+        expect(locations.find(x => x.plugin.pluginId === pluginId)?.target.type).toBe("layout_slot");
+      }
+      if (model.root.type !== "row" || model.root.children[0]?.type !== "panel" ||
+          model.root.children[0].child.type !== "column") throw new Error("Expected sidebar Column");
+      expect(model.root.children[0]).toMatchObject({ width: 280, collapsedWidth: 48 });
+      expect(model.root.children[0].child.children.map(child =>
+        child.type === "slot" ? child.plugins[0]?.pluginId : undefined))
+        .toEqual(["agent-identity", "navigation-menu", "conversation-thread-list"]);
       expect(result.installedSourceItems).toContain("demo/project-workspace");
       expect(locations.some(location => location.plugin.pluginId === "project-workspace")).toBe(true);
       expect(registry).toContain("./project-workspace/definition");

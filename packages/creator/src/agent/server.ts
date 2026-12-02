@@ -135,12 +135,41 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const stream = new CreatorRunStream(input.threadId, input, path.join(root, ".agent-ui/creator/run-streams"));
   streams.set(input.runId, stream);
   stream.attach(res);
+  const openMessages = new Set<string>(), openTools = new Set<string>(), openSteps = new Set<string>();
+  const publish = (event: Record<string, unknown>) => {
+    if (typeof event.messageId === "string") {
+      if (event.type === "TEXT_MESSAGE_START") openMessages.add(event.messageId);
+      if (event.type === "TEXT_MESSAGE_END") openMessages.delete(event.messageId);
+    }
+    if (typeof event.toolCallId === "string") {
+      if (event.type === "TOOL_CALL_START") openTools.add(event.toolCallId);
+      if (event.type === "TOOL_CALL_END") openTools.delete(event.toolCallId);
+    }
+    if (typeof event.stepName === "string") {
+      if (event.type === "STEP_STARTED") openSteps.add(event.stepName);
+      if (event.type === "STEP_FINISHED") openSteps.delete(event.stepName);
+    }
+    return stream.publish(event);
+  };
   // Execution belongs to this process, not to any of its HTTP subscribers.
   void (async () => {
-    try { await runtime.run(input, controller.signal, event => stream.publish(event), marker); }
+    try { await runtime.run(input, controller.signal, publish, marker); }
     catch (error) {
-      console.error(error instanceof Error ? error.stack : "CREATOR_RUN_FAILED");
-      await stream.publish({ type: "RUN_ERROR", code: controller.signal.aborted ? "CREATOR_RUN_STOPPED" : (error as any)?.code ?? "CREATOR_RUN_FAILED", message: error instanceof Error ? error.message : String(error), ...((error as any)?.creatorMetadata ? { metadata: (error as any).creatorMetadata } : {}) });
+      const metadata = typeof error === "object" && error !== null && "creatorMetadata" in error
+        && typeof error.creatorMetadata === "object" && error.creatorMetadata !== null ? error.creatorMetadata : undefined;
+      if (controller.signal.aborted && controller.signal.reason instanceof Error && controller.signal.reason.message === "CREATOR_RUN_STOPPED") {
+        // Cancellation can interrupt a delta or tool arguments. Close their
+        // protocol frames before publishing the normal terminal event.
+        for (const messageId of openMessages) await stream.publish({ type: "TEXT_MESSAGE_END", messageId });
+        for (const toolCallId of openTools) await stream.publish({ type: "TOOL_CALL_END", toolCallId });
+        for (const stepName of openSteps) await stream.publish({ type: "STEP_FINISHED", stepName, metadata: { creator: { status: "stopped" } } });
+        await stream.publish({ type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId,
+          result: { ...metadata, runtime: "typescript", completion: "stopped" } });
+      } else {
+        console.error(error instanceof Error ? error.stack : "CREATOR_RUN_FAILED");
+        const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "CREATOR_RUN_FAILED";
+        await stream.publish({ type: "RUN_ERROR", code, message: error instanceof Error ? error.message : String(error), ...(metadata ? { metadata } : {}) });
+      }
     } finally { active.delete(input.threadId); locked = false; stream.finish(); }
   })().catch(error => console.error(error instanceof Error ? error.message : "CREATOR_RUN_FAILED"));
 }

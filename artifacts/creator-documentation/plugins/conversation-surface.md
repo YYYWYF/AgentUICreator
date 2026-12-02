@@ -77,18 +77,32 @@ export function Example(props: ComponentProps<typeof CanonicalConversationSurfac
 
 后端实时事件、LangChain 历史消息、同一会话切换专家和 `useConversation` 取数的完整示例，见开发教程[展示消息发言者的名称与头像](/development/message-speaker.md)。本节说明默认身份头的展示配置。
 
-在项目 `plugins/conversation-surface/index.tsx` 给已有组件传入 `messageIdentity`：
+在项目 `src/agent-ui/plugins/conversation-surface/index.tsx` 给已有组件传入 `messageIdentity`，可配置前端默认助手身份（`fallback`）、自定义渲染（`render`）或关闭展示：
 
-```tsx fold height=180
-// 关闭身份展示
-return <Implementation {...props} messageIdentity={false} />;
+```tsx fold height=220
+// 设置前端默认助手身份（无 speaker 或收到 speaker: null 时生效）
+return (
+  <Implementation
+    {...props}
+    messageIdentity={{
+      fallback: {
+        id: 'default-assistant',
+        name: '默认助手',
+        avatarUrl: 'https://cdn.example.com/assistant.png',
+      },
+    }}
+  />
+);
+
+// 或直接关闭身份展示
+// return <Implementation {...props} messageIdentity={false} />;
 ```
 
-也可以传 `{ fallback, render }`。`fallback` 是没有身份时使用的固定 `{ id, name, avatarUrl? }`；其名称来自项目文案。`render({ speaker, messageId })` 返回自定义身份头的 ReactNode，保留已有正文和消息交互。省略 `messageIdentity` 时，仅对携带合法身份的消息展示默认头部。
+`fallback` 是没有身份或收到 `speaker: null` 时使用的固定 `{ id, name, avatarUrl? }`（`avatarUrl` 可选，名称建议使用项目文案）。`render({ speaker, messageId })` 返回自定义身份头的 ReactNode，保留已有正文和消息交互。省略 `messageIdentity`（或未配置 `fallback`）时，仅对携带合法身份的消息展示默认头部。
 
 `messageIdentity={false}` 不会清空取到的 `speaker`；fallback 不写入消息身份。后端返回 JSON `speaker: null` 时，表示切回配置的 fallback；未配置 fallback 时不显示身份头。`useConversation` 仍返回 `speaker: null`，不会把前端默认名称和头像写入消息数据。配置影响展示，消息数据仍通过[统一取数入口](/development/message-speaker.md#前端取数)读取。
 
-### 读取当前会话 \{#hook}
+### useConversation：读取当前会话 \{#hook}
 
 需要让其他组件读取当前聊天时，从 `@za38.03/agent-ui-plugins` 导入 `useConversation`，沿用已有 Conversation 上下文。无参数时返回即时读取句柄，不自动订阅；传入 selector 时订阅选中的值：
 
@@ -120,9 +134,11 @@ export function InspectConversation({ label, onInspect }: {
 }
 ```
 
-`label` 来自项目文案，`onInspect` 接已有面板或导出逻辑。快照跟随当前 Thread；这次读取不会加载其他历史或发送请求。持续显示消息、运行与业务状态时，也可使用[会话状态 Hook](/development/plugin-api.md#读取会话状态)。
+`label` 来自项目文案，`onInspect` 接已有面板或导出逻辑。快照跟随当前 Thread；这次读取不会加载其他历史或发送请求。持续显示消息、运行与业务状态时，也可使用 [`useConversation`](/reference/use-conversation.md) 与 [`useAgentRuntime`](/reference/use-agent-runtime.md)。
 
 自定义消息组件要复用当前工具 renderer 时，从 `@za38.03/agent-ui-runtime/plugin-api` 导入 `useConversationToolRenderer()`，得到工具组件或 `undefined`；传入原 renderer 的工具调用 props，缺失时由项目决定备用展示。
+
+***
 
 ## 属性与 API
 

@@ -174,7 +174,7 @@
 
 /* Compact phone gutters leave more room for messages and the composer. */
 @media (max-width: 40rem) {
-  :is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="agent-ui-thread-content"] {
+  :is(.agent-ui-root, .agent-ui-conversation)[data-theme] :is([data-slot="agent-ui-thread-content"], [data-slot="agent-ui-thread-footer"]) {
     padding-inline: 12px;
   }
 }

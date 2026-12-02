@@ -4,7 +4,7 @@ export type CreatorStageName =
   | "creator.resolve"
   | "creator.productized-operation";
 
-export type CreatorStageStatus = "running" | "completed" | "failed";
+export type CreatorStageStatus = "running" | "completed" | "failed" | "stopped";
 
 export type CreatorIntentRoute =
   | "answer_only"
@@ -329,6 +329,7 @@ function statusFromMetadata(
   metadata: CreatorStageMetadata | undefined,
   fallback: CreatorStageStatus,
 ): CreatorStageStatus {
+  if (metadata?.status === "stopped") return "stopped";
   if (metadata?.status === "failed" || metadata?.status === "error") {
     return "failed";
   }
@@ -346,6 +347,7 @@ function statusFromMetadata(
 
 /** Describe operation completion separately from its static and Runtime checks. */
 export function creatorStageTitle(activity: CreatorStageActivity, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES): string {
+  if (activity.status === "stopped") return localeMessages.creatorWorkbench.executionStopped;
   if (activity.name === "creator.grounding") {
     if (activity.status === "running") return localeMessages.creatorStages.readingProjectState;
     if (activity.status === "failed") return localeMessages.creatorStages.couldNotReadProjectState;

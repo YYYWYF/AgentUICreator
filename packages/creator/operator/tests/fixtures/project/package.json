@@ -49,6 +49,6 @@
     "vitest": "4.1.8",
     "react-markdown": "10.1.0",
     "@za38.03/agent-ui-creator": "workspace:*",
-    "@assistant-ui/generative-ui": "0.0.7"
+    "@assistant-ui/generative-ui": "0.0.13"
   }
 }

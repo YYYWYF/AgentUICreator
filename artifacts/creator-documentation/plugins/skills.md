@@ -150,6 +150,8 @@ export function Example(props: ComponentProps<typeof ConversationSkillsBar>) {
 
 业务卡片可用 `useSkillSelection(snapshot => snapshot.selected)` 读取选择，再传给 `ConversationSkillSelection`。`selectedSkill` 接收 `{ id, label }`，提供 `onRemove` 才显示移除按钮，`disabled` 控制是否可移除。
 
+***
+
 ## 属性与 API
 
 <span id="属性"></span>

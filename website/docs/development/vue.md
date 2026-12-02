@@ -93,7 +93,7 @@ onBeforeUnmount(() => { disposed = true; element?.remove(); });
 <template><div ref="container" style="height: 100dvh" /></template>
 ```
 
-生产工程将错误接入本地化提示和日志，动态配置见[Web Component API](/development/web-component-api)。Vue 2 使用对应销毁生命周期。示例通过普通容器挂载，无需修改 Custom Element 编译选项。
+生产工程将错误接入本地化提示和日志，动态配置见 [`<agent-ui>` API](/reference/web-component)。Vue 2 使用对应销毁生命周期。示例通过普通容器挂载，无需修改 Custom Element 编译选项。
 
 ## 定制 React 产物接入
 
@@ -132,4 +132,4 @@ await import(/* @vite-ignore */ moduleUrl);
 
 使用 npm 入口时，升级兼容版本后重新构建和部署 Vue 工程。通过 Creator 关联工程时，按上方[定制后的更新步骤](#4-定制产物更新)重新构建并更新宿主。自行维护 React 工程时，修改 AppUIModel 或组件后，**重新构建、复制并发布 Web Component 资源**，保留 Vue 页面的业务布局和配置。
 
-事件与重建规则见[Web Component API](/development/web-component-api)。
+事件与重建规则见 [`<agent-ui>` API](/reference/web-component)。

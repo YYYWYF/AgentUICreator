@@ -136,6 +136,8 @@ export function SaveResponse({ save, label, onError }: {
 
 保留原有 `actions` 插槽和其他操作，只在其中追加这个组件。切换回答版本后，按钮读取该版本的内容；生成结束后再允许保存。
 
+---
+
 ## 属性与 API
 
 <span id="属性"></span>
@@ -170,6 +172,8 @@ export function SaveResponse({ save, label, onError }: {
 两个嵌套对象均继承 `div` 原生属性，排除 `children`。分支切换针对当前整次回答，继续使用现有会话的方法。
 
 <span id="hook"></span>
+
+### useResponse：读取当前整次回答 {#useresponse}
 
 `useResponse(): ConversationResponseRuntime` 从 Plugins 根入口导入。需要 Runtime 对应入口时，`useAssistantResponseRuntime(): AssistantResponseRuntime` 从 `@za38.03/agent-ui-runtime/plugin-api` 导入。两者读取同一个回复上下文。无参数返回 `getSnapshot()`、`subscribe()` 和回复操作方法，不自动订阅数据；传入 selector（如 `snapshot => snapshot.canReload`）订阅所需字段。下表的数据字段由 selector 或 `getSnapshot()` 读取：
 

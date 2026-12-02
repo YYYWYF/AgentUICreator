@@ -19,7 +19,7 @@
 
 - 设置语言、覆盖已有文案及新增业务文案：[语言与文案](/development/localization.md)。
 - 由业务页面管理当前语言并接收切换：[界面语言切换配置](/development/agent-options.md#界面语言切换)。
-- 查找可覆盖的字段及中英文默认值：[文案字段参考](/development/locale-reference.md)。
+- 查找可覆盖的字段及中英文默认值：[文案字段参考](/reference/locale-reference.md)。
 
 ## 常见定制
 
@@ -76,6 +76,8 @@ export function SelectLocale({ locale, label }: { locale: AgentUILocaleCode; lab
     onClick={() => service?.setLocale(locale)}>{label}</button>;
 }
 ```
+
+***
 
 ## 属性与 API
 

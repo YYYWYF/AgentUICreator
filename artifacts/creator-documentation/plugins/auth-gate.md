@@ -102,6 +102,8 @@ export function SignOutAction({ label, onError }: {
 
 `label` 来自项目文案，失败交给 `onError` 显示。退出成功后，同一服务更新账号区和登录门禁；其他插件不必自行清空用户或再次调用 `restore()`。相对路径指向生成项目已有 Hook，移动组件时同步调整。
 
+***
+
 ## 属性与 API
 
 

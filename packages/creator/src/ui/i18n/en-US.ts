@@ -326,6 +326,7 @@ export const enUS = {
     "executing": "Executing",
     "completed": "Completed",
     "executionFailed": "Execution failed",
+    "executionStopped": "Stopped",
     "creatorReturnedAnInvalidRunReceipt": "Creator returned an invalid run receipt.",
     "thisStageWasStillRunningWhenThePage": "This stage was still running when the page refreshed.",
     "thisToolCallWasStillRunningWhenThe": "This tool call was still running when the page refreshed.",

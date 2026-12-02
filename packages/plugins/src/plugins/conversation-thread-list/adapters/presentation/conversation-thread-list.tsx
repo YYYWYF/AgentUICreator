@@ -14,7 +14,7 @@ import {
 import { PolicyThreadList, type PolicyThreadListProps } from './PolicyThreadList.js';
 export interface ConversationThreadListPluginProps
   extends Omit<ComponentProps<'aside'>, 'children'>,
-    Pick<PolicyThreadListProps, 'showSearch' | 'showArchived' | 'searchProps' | 'itemProps' | 'components'> {
+    Pick<PolicyThreadListProps, 'showSearch' | 'showArchived' | 'searchProps' | 'itemProps' | 'components' | 'groupBy' | 'groups' | 'sortCompare'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
   headerActions?: ReactNode;
@@ -41,6 +41,9 @@ export function CanonicalConversationThreadList({
   searchProps,
   itemProps,
   components,
+  groupBy,
+  groups,
+  sortCompare,
   renderList,
   headerActions,
   snapshot = {},
@@ -55,6 +58,9 @@ export function CanonicalConversationThreadList({
   const defaultList = (
     <PolicyThreadList
       loadMoreError={snapshot.loadMoreError}
+      groupBy={groupBy}
+      groups={groups}
+      sortCompare={sortCompare}
       {...(showSearch === undefined ? {} : { showSearch })}
       {...(showArchived === undefined ? {} : { showArchived })}
       {...(searchProps === undefined ? {} : { searchProps })}

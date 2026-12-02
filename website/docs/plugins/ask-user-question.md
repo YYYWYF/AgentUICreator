@@ -254,6 +254,8 @@ export function BusinessQuestionnaire({
 
 若仍在同一个 `ask_user_question` 工具调用内收集答案，沿用原有 `addResult()` 与可回答状态判断，保持该工具只注册一次。直接复用完整插件即可获得其原有提交、混合题型和历史展示行为，无需接管源码。
 
+---
+
 ## 属性与 API
 
 <span id="属性"></span>

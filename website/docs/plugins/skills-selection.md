@@ -26,14 +26,13 @@ title: "当前技能预览（开发中）"
 
 ```json
 {
-  "id": "composer-main",
   "pluginId": "composer",
   "slots": {
     "triggers": [
-      { "id": "skills-main", "pluginId": "skills" }
+      { "pluginId": "skills" }
     ],
     "beforeInput": [
-      { "id": "skills-preview", "pluginId": "skills-selection" }
+      { "pluginId": "skills-selection" }
     ]
   }
 }
@@ -67,6 +66,8 @@ export function SkillsSelectionPlugin(props: ComponentProps<typeof Implementatio
 ```
 
 可通过公开组件 `ConversationSkillsSelection` 组合默认预览；完全替换展示时，使用 `useSkillSelection(snapshot => snapshot.selected)` 读取选择 并用 `useSkillSelection().clear()` 清除选择，保持同一份 Service 状态。组件和样式调整先在项目应用层完成；确需修改内部实现时，仅接管 `skills-selection`。
+
+---
 
 ## 属性与 API
 

@@ -91,6 +91,8 @@ export function ChartMessagePlugin(props: ComponentProps<typeof Implementation>)
 
 替换后不再绘制默认条形，标题、布局和样式由新展示负责；消息读取和数据校验仍由插件处理。
 
+***
+
 ## 属性与 API
 
 

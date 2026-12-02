@@ -51,16 +51,26 @@ pnpm add -D @za38.03/agent-ui-creator
 
 ### 在开发页面中接入 Creator
 
-按工程现有的构建工具选择接入方式，保留已有配置：
+以 **Vite** 工程为例，在 `vite.config.ts` 中加入开发态 Creator 面板（只影响开发模式，不影响生产构建）：
 
-| 工程使用的构建工具                | 配置位置                               | 接入说明                                                                       |
-| ------------------------ | ---------------------------------- | -------------------------------------------------------------------------- |
-| Vite                     | `vite.config.ts`                   | [Vite 接入配置](/guide/creator-dock-vite.md#配置开发面板)                            |
-| Rsbuild                  | `rsbuild.config.ts`                | [Rsbuild 接入配置](/guide/creator-dock-rsbuild-webpack.md#rsbuild)             |
-| Webpack 5                | Webpack 开发配置，如 `webpack.config.js` | [Webpack 接入配置](/guide/creator-dock-rsbuild-webpack.md#webpack-5)           |
-| CRACO / Create React App | `craco.config.js`                  | [CRACO 接入配置](/guide/creator-dock-rsbuild-webpack.md#cracocreate-react-app) |
+```ts
+import { defineConfig, type PluginOption } from 'vite';
+import react from '@vitejs/plugin-react';
 
-按对应说明配置后，回到下一步启动服务。
+export default defineConfig(async ({ command }) => {
+  const plugins: PluginOption[] = [react()];
+  if (command === 'serve') {
+    const creatorModule = '@za38.03/agent-ui-creator/dock/vite';
+    const { createCreatorDockVitePlugin } = await import(creatorModule);
+    plugins.push(createCreatorDockVitePlugin({ creatorUrl: 'http://127.0.0.1:47833' }));
+  }
+  return { plugins };
+});
+```
+
+:::tip 使用其他构建工具？
+Rsbuild、Webpack 5 或 CRACO / CRA 工程按[Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack.md)配置，Vite 更多参数见[Vite 开发面板接入](/guide/creator-dock-vite.md#配置开发面板)。
+:::
 
 ### 启动 Creator 和工程开发服务
 
@@ -166,7 +176,11 @@ pnpm install
 
 ### 生成了哪些文件
 
-以工作台模板、默认源码目录 `src/agent-ui/` 为例，打开工程可以看到以下文件。
+记住 3 个最常用修改入口即可：**改布局看 `app-ui.json`，改组件看 `plugins/<插件名>/index.tsx`，改外壳看 `application/shell/`**。官方插件默认从 npm 引入实现，生成的是你工程自己的定制入口。
+
+#### 完整生成目录结构
+
+以工作台模板 `src/agent-ui/` 为例：
 
 ![生成后的 src/agent-ui 目录：布局文件、Agent 入口、工作台外壳、插件、服务和样式。](/images/start/05a-generated-files.png)
 
@@ -208,20 +222,32 @@ src/agent-ui/                        # 生成的 Agent 前端源码
 └── operator/entry.mjs               # 本地开发工具入口，不参与生产页面运行
 ```
 
-**改布局看 `app-ui.json`，改组件看 `plugins/<插件名>/index.tsx`，改外壳看 `application/shell/`。** 官方插件默认从 npm 引入实现，生成的是项目自己的定制入口。其他形态只生成对应的外壳，插件和服务文件按所选功能生成；后续添加功能时可能增加文件。更详细的修改建议见[工程结构与修改入口](/development/project-structure.md)。
+更详细的修改建议见[工程结构与修改入口](/development/project-structure.md)。
 
 ## 3. 挂载助理组件
 
 ### 配置模板的 Tailwind CSS 样式
 
-模板生成的助理界面使用 Tailwind CSS。按工程现有构建工具完成样式配置，已有兼容配置时合并使用：
+模板生成的助理界面使用 Tailwind CSS 4。以 **Vite** 工程为例，只需两步：
 
-| 构建工具        | 样式构建方式                                    | 配置步骤                                                 |
-| ----------- | ----------------------------------------- | ---------------------------------------------------- |
-| Vite        | `@tailwindcss/vite`                       | [Vite 样式配置](/development/react.md#vite-样式配置)         |
-| Rsbuild     | `@tailwindcss/postcss`                    | [Rsbuild 样式配置](/development/react.md#rsbuild-样式配置)   |
-| Webpack 5   | `@tailwindcss/postcss` 与 `postcss-loader` | [Webpack 样式配置](/development/react.md#webpack-5-样式配置) |
-| CRACO / CRA | 在内置 PostCSS 处理链中加入 `@tailwindcss/postcss` | [CRACO 样式配置](/development/react.md#craco--cra-样式配置)  |
+1. 安装样式依赖：
+
+```sh
+pnpm add -D tailwindcss@4.3.3 @tailwindcss/vite@4.3.3
+```
+
+2. 在 `vite.config.ts` 中导入并在 `plugins` 中加入 `tailwindcss()`（放在开发条件分支之外，使开发和生产构建都生效）：
+
+```ts
+import tailwindcss from '@tailwindcss/vite';
+
+// 将上面的 plugins 初始化改为：
+const plugins: PluginOption[] = [react(), tailwindcss()];
+```
+
+:::tip 使用 Rsbuild / Webpack 5 / CRACO？
+查看对应标签页的样式配置：[React 工程样式配置](/development/react.md#按构建工具配置样式)（含 [Rsbuild](/development/react.md#rsbuild-样式配置)、[Webpack 5](/development/react.md#webpack-5-样式配置)、[CRACO](/development/react.md#craco--cra-样式配置)）。
+:::
 
 完成后重启工程开发服务，继续挂载助理。样式配置用于助理界面的开发和生产构建，需要保留在工程中。
 

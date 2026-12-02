@@ -79,6 +79,8 @@ export function ConversationToolTimelinePlugin(props: ComponentProps<typeof Impl
 
 限制的是已接收步骤的展示数量，摘要仍依据实际调用生成；不会分页请求、截断执行或改变任务状态。需要完整列表时省略 `visibleSteps`。
 
+***
+
 ## 属性与 API
 
 

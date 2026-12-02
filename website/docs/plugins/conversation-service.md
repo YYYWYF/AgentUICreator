@@ -29,7 +29,7 @@ title: "会话服务（conversation-service）"
 
 - 接入历史接口、数据格式和会话管理操作：[接入历史会话](/development/history-backend)。
 - 从业务页面发送消息、停止运行或新建会话：[用业务页面控制 Agent](/development/react-host-control)。
-- 编写需要读取或共享服务的自定义插件：[服务共享与状态订阅](/development/plugin-api#服务共享与状态订阅)。
+- 编写需要读取或共享服务的自定义插件：[`usePluginService`](/reference/use-plugin-service)。
 
 调整列表组件的外观与属性，见[会话列表](./conversation-thread-list)。
 
@@ -109,6 +109,8 @@ export function ConversationCount() {
 ```
 
 `snapshot.conversations` 随刷新、重命名、删除等操作更新，`serviceAvailable` 为 `false` 时隐藏计数。这个组件不主动请求列表；需要刷新使用前面的 `RefreshHistory`。相对路径指向项目已有 Hook，移动组件时同步调整。
+
+---
 
 ## 属性与 API
 

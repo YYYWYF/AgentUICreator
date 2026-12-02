@@ -7,12 +7,12 @@
   {
     "type": "custom-link",
     "label": "接入应用",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
         "type": "custom-link",
-        "label": "工程结构与修改入口",
+        "label": "目录结构",
         "link": "/development/project-structure"
       },
       {
@@ -27,7 +27,7 @@
       },
       {
         "type": "custom-link",
-        "label": "HTML 与其他框架嵌入",
+        "label": "HTML 嵌入",
         "link": "/development/web-component"
       },
       {
@@ -37,112 +37,21 @@
       },
       {
         "type": "custom-link",
-        "label": "Agent 配置示例",
+        "label": "常用配置示例",
         "link": "/development/agent-options"
       }
     ]
   },
   {
     "type": "custom-link",
-    "label": "数据与服务接入",
-    "collapsible": true,
+    "label": "界面与插件",
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
         "type": "custom-link",
-        "label": "服务接入总览",
-        "link": "/development/service-integration"
-      },
-      {
-        "type": "custom-link",
-        "label": "历史会话服务",
-        "link": "/development/history-backend"
-      },
-      {
-        "type": "custom-link",
-        "label": "消息发言者与专家切换",
-        "link": "/development/message-speaker"
-      },
-      {
-        "type": "custom-link",
-        "label": "附件上传服务",
-        "link": "/development/attachment-upload"
-      },
-      {
-        "type": "custom-link",
-        "label": "语音转写服务（开发中）",
-        "link": "/development/speech-to-text"
-      },
-      {
-        "type": "custom-link",
-        "label": "回复评价服务",
-        "link": "/development/feedback-service"
-      },
-      {
-        "type": "custom-link",
-        "label": "一号通登录（开发中）",
-        "link": "/development/auth-service"
-      },
-      {
-        "type": "custom-link",
-        "label": "提及搜索与快捷命令",
-        "link": "/development/composer-sources"
-      }
-    ]
-  },
-  {
-    "type": "custom-link",
-    "label": "插件扩展",
-    "collapsible": true,
-    "collapsed": false,
-    "items": [
-      {
-        "type": "custom-link",
-        "label": "创建自定义插件",
-        "link": "/development/create-plugin"
-      },
-      {
-        "type": "custom-link",
-        "label": "插件联动与取数",
-        "link": "/development/plugin-interaction"
-      },
-      {
-        "type": "custom-link",
-        "label": "自定义 AG-UI 事件与消息渲染",
-        "link": "/development/custom-ag-ui-events"
-      },
-      {
-        "type": "custom-link",
-        "label": "源码接管与更新参考",
-        "link": "/development/source-takeover"
-      },
-      {
-        "type": "custom-link",
-        "label": "插件按需打包",
-        "link": "/development/plugin-bundling"
-      }
-    ]
-  },
-  {
-    "type": "custom-link",
-    "label": "界面定制",
-    "collapsible": true,
-    "collapsed": false,
-    "items": [
-      {
-        "type": "custom-link",
-        "label": "布局与插件组合",
+        "label": "布局与组合",
         "link": "/development/layout-and-composition"
-      },
-      {
-        "type": "custom-link",
-        "label": "自定义 Shell",
-        "link": "/development/shell-customization"
-      },
-      {
-        "type": "custom-link",
-        "label": "手动修改插件：样式与业务逻辑",
-        "link": "/development/component-customization"
       },
       {
         "type": "custom-link",
@@ -153,62 +62,122 @@
         "type": "custom-link",
         "label": "语言与文案",
         "link": "/development/localization"
+      },
+      {
+        "type": "custom-link",
+        "label": "自定义外壳（Shell）",
+        "link": "/development/shell-customization"
+      },
+      {
+        "type": "custom-link",
+        "label": "定制官方插件",
+        "link": "/development/component-customization"
+      },
+      {
+        "type": "custom-link",
+        "label": "启用与替换插件",
+        "link": "/development/enable-and-replace-plugins"
+      },
+      {
+        "type": "custom-link",
+        "label": "新建自定义插件",
+        "link": "/development/create-plugin"
+      },
+      {
+        "type": "custom-link",
+        "label": "源码接管与升级",
+        "link": "/development/source-takeover"
       }
     ]
   },
   {
     "type": "custom-link",
-    "label": "应用控制与联动",
-    "collapsible": true,
+    "label": "业务服务接入",
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
         "type": "custom-link",
-        "label": "用业务页面控制 Agent",
+        "label": "服务接入总览",
+        "link": "/development/service-integration"
+      },
+      {
+        "type": "custom-link",
+        "label": "历史会话",
+        "link": "/development/history-backend"
+      },
+      {
+        "type": "custom-link",
+        "label": "多专家发言者",
+        "link": "/development/message-speaker"
+      },
+      {
+        "type": "custom-link",
+        "label": "附件上传",
+        "link": "/development/attachment-upload"
+      },
+      {
+        "type": "custom-link",
+        "label": "语音转写（开发中）",
+        "link": "/development/speech-to-text"
+      },
+      {
+        "type": "custom-link",
+        "label": "回复评价",
+        "link": "/development/feedback-service"
+      },
+      {
+        "type": "custom-link",
+        "label": "一号通登录（开发中）",
+        "link": "/development/auth-service"
+      },
+      {
+        "type": "custom-link",
+        "label": "@ 提及与 / 命令",
+        "link": "/development/composer-sources"
+      }
+    ]
+  },
+  {
+    "type": "custom-link",
+    "label": "业务联动与扩展",
+    "collapsible": false,
+    "collapsed": false,
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "业务页面联动",
         "link": "/development/react-host-control"
       },
       {
         "type": "custom-link",
-        "label": "多 Agent 与工作流入口",
+        "label": "多助手与工作流",
         "link": "/development/multiple-agents"
       },
       {
         "type": "custom-link",
-        "label": "给 Agent 传递业务参数",
+        "label": "传递业务参数（ctx）",
         "link": "/development/business-context"
       },
       {
         "type": "custom-link",
-        "label": "前端工具与页面操作",
+        "label": "工具卡片与前端工具",
         "link": "/development/frontend-tools"
-      }
-    ]
-  },
-  {
-    "type": "custom-link",
-    "label": "API 与字段参考",
-    "collapsible": true,
-    "collapsed": false,
-    "items": [
-      {
-        "type": "custom-link",
-        "label": "Agent API",
-        "link": "/development/react-host-api"
       },
       {
         "type": "custom-link",
-        "label": "Web Component API",
-        "link": "/development/web-component-api"
+        "label": "跨插件通信与取数",
+        "link": "/development/plugin-interaction"
       },
       {
         "type": "custom-link",
-        "label": "公共插件 API",
-        "link": "/development/plugin-api"
+        "label": "自定义事件与卡片",
+        "link": "/development/custom-ag-ui-events"
       },
       {
         "type": "custom-link",
-        "label": "文案字段参考",
-        "link": "/development/locale-reference"
+        "label": "按需打包",
+        "link": "/development/plugin-bundling"
       }
     ]
   }

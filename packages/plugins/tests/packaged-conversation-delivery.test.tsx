@@ -211,3 +211,19 @@ it.each(modes)("$name quote exposes renderers/props and follows locale with Host
   expect(preview.mock.calls.every(args=>args.length===0)).toBe(true);
 
 });
+
+it.each(modes)('$name list forwards grouping and sorting through the delivered implementation', async ({ List }) => {
+  const el = await mount(<List
+    groupBy={() => 'all'}
+    groups={[{ id: 'all', label: 'Custom heading' }]}
+    sortCompare={(a, b) => (b.title ?? '').localeCompare(a.title ?? '')}
+  />);
+  await until(() => el.host.textContent!.includes('Second history'));
+  expect([...el.host.querySelectorAll('[data-slot="aui_thread-list-group-label"]')].map(node => node.textContent))
+    .toEqual(['Custom heading']);
+  expect([...el.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
+    .toEqual(['Second history', 'First history', 'Blocked history']);
+  const target = el.host.querySelector<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')!;
+  await act(async () => { target.click(); });
+  await until(() => el.load.mock.calls.some(([id]) => id === 'other'));
+});

@@ -95,6 +95,8 @@ export function RetrievalChunksPlugin(props: ComponentProps<typeof Implementatio
 
 完全替换 `renderRetrieval` 时，查询、加载状态、数量和各片段的展示也由新内容负责；错误和无效结果的回退仍在插件中处理。
 
+***
+
 ## 属性与 API
 
 

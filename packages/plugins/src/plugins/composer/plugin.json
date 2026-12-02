@@ -2,7 +2,7 @@
   "id": "composer",
   "name": "Conversation Composer",
   "description": "Renders the canonical Agent UI conversation composer with composable action Slots.",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "capabilities": [
     "conversation-composer"
   ],

@@ -26,7 +26,7 @@ title: "会话命令源（conversation-command-source）"
 <span id="开发文档"></span>
 
 - 配置入口与命令数据格式：[提及搜索与快捷命令](/development/composer-sources)。
-- 在自定义插件中提供或消费命令服务：[服务共享与状态订阅](/development/plugin-api#服务共享与状态订阅)。
+- 在自定义插件中提供或消费命令服务：[`usePluginService`](/reference/use-plugin-service)。
 
 <span id="取数与联动"></span>
 
@@ -102,6 +102,8 @@ export function registerProjectCommand(context: UIPluginSetupContext, label: str
 ```
 
 在调用方已有 `setup` 中执行 `registerProjectCommand(context, label)`，并保存返回的注销函数；在其清理函数中调用它，同时保留原清理逻辑。启用调用方后 `/` 菜单出现该命令，停用后移除；选择时才触发新建会话。
+
+---
 
 ## 属性与 API
 

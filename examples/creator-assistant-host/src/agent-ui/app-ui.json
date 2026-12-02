@@ -34,7 +34,6 @@
             "type": "slot",
             "plugins": [
               {
-                "id": "navigation-header",
                 "pluginId": "navigation-menu"
               }
             ]

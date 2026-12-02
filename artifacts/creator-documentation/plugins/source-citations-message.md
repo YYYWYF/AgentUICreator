@@ -95,6 +95,8 @@ export function SourceCitationsMessagePlugin(props: ComponentProps<typeof Implem
 
 替换 `renderSource` 或 `renderSources` 可以接入项目预览；整体替换时需由业务展示负责保留各类来源的打开方式。
 
+***
+
 ## 属性与 API
 
 

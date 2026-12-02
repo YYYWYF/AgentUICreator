@@ -1,0 +1,124 @@
+[
+  {
+    "type": "custom-link",
+    "label": "API 参考总览",
+    "link": "/reference/"
+  },
+  {
+    "type": "custom-link",
+    "label": "组件",
+    "collapsible": false,
+    "collapsed": false,
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "&lt;Agent /&gt;",
+        "link": "/reference/agent"
+      },
+      {
+        "type": "custom-link",
+        "label": "&lt;AgentUIProvider /&gt;",
+        "link": "/reference/agent-ui-provider"
+      },
+      {
+        "type": "custom-link",
+        "label": "&lt;agent-ui&gt;",
+        "link": "/reference/web-component"
+      }
+    ]
+  },
+  {
+    "type": "custom-link",
+    "label": "业务页面 Hooks",
+    "collapsible": false,
+    "collapsed": false,
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "useAgent / useOptionalAgent",
+        "link": "/reference/use-agent"
+      },
+      {
+        "type": "custom-link",
+        "label": "useAgents / useAgentIdentity",
+        "link": "/reference/use-agents"
+      },
+      {
+        "type": "custom-link",
+        "label": "useAgentEvent / useAgentAppEvent / useHostUser",
+        "link": "/reference/use-agent-events"
+      }
+    ]
+  },
+  {
+    "type": "custom-link",
+    "label": "插件 Hooks",
+    "collapsible": false,
+    "collapsed": false,
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "useConversation",
+        "link": "/reference/use-conversation"
+      },
+      {
+        "type": "custom-link",
+        "label": "useComposer",
+        "link": "/reference/use-composer"
+      },
+      {
+        "type": "custom-link",
+        "label": "useResponse",
+        "link": "/reference/use-response"
+      },
+      {
+        "type": "custom-link",
+        "label": "useAgentRuntime",
+        "link": "/reference/use-agent-runtime"
+      },
+      {
+        "type": "custom-link",
+        "label": "usePluginActions / usePluginInstance",
+        "link": "/reference/use-plugin-actions"
+      },
+      {
+        "type": "custom-link",
+        "label": "usePluginService",
+        "link": "/reference/use-plugin-service"
+      },
+      {
+        "type": "custom-link",
+        "label": "usePluginEvents",
+        "link": "/reference/use-plugin-events"
+      },
+      {
+        "type": "custom-link",
+        "label": "useLocale / useLocaleCode",
+        "link": "/reference/use-locale"
+      }
+    ]
+  },
+  {
+    "type": "custom-link",
+    "label": "插件契约与速查字典",
+    "collapsible": false,
+    "collapsed": false,
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "UIPluginDefinition 与插槽",
+        "link": "/reference/plugin-definition"
+      },
+      {
+        "type": "custom-link",
+        "label": "官方插槽与能力地图",
+        "link": "/reference/slot-map"
+      },
+      {
+        "type": "custom-link",
+        "label": "文案字段参考",
+        "link": "/reference/locale-reference"
+      }
+    ]
+  }
+]

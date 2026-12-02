@@ -187,6 +187,8 @@ export const zhCN = {
     "clearSearch": "清除搜索",
     "today": "今天",
     "yesterday": "昨天",
+    "last7Days": "过去 7 天",
+    "last30Days": "过去 30 天",
     "earlier": "更早"
   },
   "attachments": {

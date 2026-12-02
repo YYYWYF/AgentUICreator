@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "project": "assistant-ui/assistant-ui",
   "revision": "3542d602272a62eddeb8989befc910841c267022",
-  "packageRevision": "d8124e7b427021d977abf9aabc9a057705a81644",
+  "packageRevision": "8903f15e160cabaaf8c50348cb36edee7da25bee",
   "license": "MIT",
   "packages": {
-    "@assistant-ui/generative-ui": "0.0.7"
+    "@assistant-ui/generative-ui": "0.0.13"
   },
   "files": [
     {

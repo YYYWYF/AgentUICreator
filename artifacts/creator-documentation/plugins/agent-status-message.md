@@ -80,6 +80,8 @@ export function AgentStatusMessagePlugin(props: ComponentProps<typeof Implementa
 
 需要完全替换内容时也在这里组合；原始参数校验和错误回退仍由插件处理。
 
+***
+
 ## 属性与 API
 
 

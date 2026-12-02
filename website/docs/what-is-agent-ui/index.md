@@ -82,7 +82,7 @@ src/agent-ui/
 
 你会得到一个**可定制、可独立部署的 Agent 前端**。在 React 工程里，它以 `Agent` 组件接入业务页面；Vue 或 HTML 页面可通过 Web Component 嵌入。它可以是完整工作台、悬浮助手，也可以是页面中的一个助理区域。
 
-![悬浮球式助理：从业务页面右下角展开对话面板。](/images/agent-ui/layout-assistant-hd.png)
+![悬浮助手：从业务页面右下角展开对话面板。](/images/agent-ui/layout-assistant-hd.png)
 
 工程使用自己的开发、检查和构建命令。部署后，用户打开产品页面即可使用助理，运行所需的 Runtime、插件和样式已随前端交付，**无需启动 Creator**。业务 Agent 服务负责处理请求和返回结果，Agent UI 负责前端呈现与交互。
 

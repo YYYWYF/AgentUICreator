@@ -29,15 +29,13 @@ kept-mounted chat never replaces its canonical Runtime, draft or running stream.
 
 ## Default template layout
 
-Platform presets now use ordinary Row/Panel/Slot composition for navigation and
-conversation regions. AppUIModel owns their order, tracks and responsive drawer
-policy. Moving history left or right changes the model through the existing
-composition operations; templates must not reverse regions with CSS. The Row
-`drawer` policy identifies the primary and navigation children on either side;
-its indices follow child identity during structural moves. The legacy
-`trailing-drawer` policy and existing Sidebar models remain compatible.
+Platform presets use ordinary Row/Panel/Slot composition for navigation and
+conversation regions. AppUIModel owns their order, tracks and Panel dimensions.
+Moving history left or right changes the model through the existing composition
+operations; templates must not reverse regions with CSS. The default preset has
+no responsive drawer policy and does not automatically hide or relocate navigation.
 
-Platform's left Panel hosts the navigation-menu Plugin, which composes the shared shadcn Sidebar primitives. Its header/content child Slots retain the existing identity and conversation-list Plugins. The Row uses a max-content track so Sidebar can shrink from 280px to its 48px icon rail without changing the right-hand Stack. Inactive header/history content stays mounted. Assistant and Embedded use their selected project Shell and header composition. The Layout Sidebar remains available for custom layouts. Template synchronization must preserve Plugin identities, enablement, child Slots and application customizations; starting tools or upgrading npm does not overwrite the project model.
+Platform's left Panel contains a Column with three sibling Slots: agent-identity, navigation-menu, and conversation-thread-list. The Column assigns max-content to identity and the menu, and the remaining height to history; hidden identity content therefore leaves no empty fixed-height track. The Panel sets `width: 280` and `collapsedWidth: 48`; its button alone changes the live width, while the Row uses a max-content track. Resizing the available surface does not toggle the Panel or open a drawer. The Panel exposes `data-layout-panel-state="compact"`; menu presentation CSS consumes it to keep menu icons, while agent-identity and conversation-thread-list hide their presentation until expanded, retaining their mounted components and the history search state. Other Plugins keep their normal rendering at the narrower width, without capability declarations or automatic hiding. All children stay mounted. Assistant and Embedded retain their selected project Shell and header composition. The existing Layout Sidebar and opt-in Row drawer policy remain separate custom layout features. Starting tools or upgrading npm does not overwrite project models.
 
 ## Contract and ownership
 

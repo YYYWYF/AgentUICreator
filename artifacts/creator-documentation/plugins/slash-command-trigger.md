@@ -104,6 +104,8 @@ export function PlainCommand(props: ComponentProps<typeof CanonicalConversationS
 
 业务定制示例：选择查询工单命令后，输入框填入“查询我的待处理工单”，没有指令标签，仍等待用户发送。
 
+***
+
 ## 属性与 API
 
 

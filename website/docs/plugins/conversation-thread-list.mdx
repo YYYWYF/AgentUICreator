@@ -6,358 +6,337 @@ title: "会话列表（conversation-thread-list）"
 
 ## 功能与效果
 
-提供标题搜索、归档、会话操作和自定义时间或业务分组。默认按今天、昨天、更早的顺序分组，组内历史记录保留接口返回顺序；加载更多的记录归入对应日期组。
-
-### 会话列表
-
 <figure className="plugin-preview">
 
 ![会话列表界面](/images/plugins/conversation-thread-list.png)
 
+<figcaption>在侧栏搜索、切换和管理历史会话，默认按时间分组，底部可展开已归档会话。</figcaption>
 </figure>
+
+展示历史会话列表，内置标题搜索、时间分组、分页加载、已归档会话区以及重命名／归档／删除等操作。所在侧栏 Panel 手动收起时，列表隐藏但保持挂载，重新展开后恢复列表位置与搜索条件。
 
 ## 数据来源与显示条件
 
 <span id="启用与使用"></span>
+<span id="使用前提"></span>
 
-按[历史服务接入](/development/history-backend)配置列表和详情，按业务需要支持重命名、归档与删除。
-
-数据源返回分页结果时，默认列表仅在点击“加载更多”后请求下一页；滚动和压缩侧栏不会自动请求。会话行保持正常高度，超出列表区域时向下滚动。`nextCursor: null` 后不再显示加载更多。加载更多失败保留现有列表和游标，点击重试继续同一页。搜索只过滤已加载会话；自定义 `renderList` 替换整张列表时需自行保留分页触发入口。
-
-重命名、归档与取消归档通过项目的业务接口执行；接口缺失或请求失败会报错。已归档记录显示在「已归档会话」区域，可在那里取消归档；列表接口需返回对应的归档状态。请求约定和接入位置见[会话管理接口](/development/history-backend#重命名归档与取消归档)。
+- **历史与操作接口**：按[历史服务接入](/development/history-backend)配置列表和详情接口；重命名、归档与取消归档通过业务接口执行（缺失或失败时会提示错误），请求约定见[会话管理接口](/development/history-backend#重命名归档与取消归档)。已归档记录显示在「已归档会话」区，可在该区域取消归档。
+- **分页与加载更多**：数据源返回分页游标时，仅在用户点击「加载更多」后请求下一页，滚动或收起侧栏不会自动触发。`nextCursor` 为 `null` 时隐藏按钮；加载失败会保留现有列表和游标，点击重试继续请求同一页。
+- **搜索与默认分组**：搜索实时过滤已加载会话（含归档区）。未传自定义规则时，按浏览器本地日期分为「今天 / 昨天 / 更早」，组内保留接口返回顺序，未带有效日期的本地新会话排在「今天」组最前，加载更多的记录自动归入对应日期组。
+- **新建会话入口**：新建会话按钮由[功能菜单（navigation-menu）](./navigation-menu)提供，会话列表只负责展示和管理已有会话。
 
 ## 常见定制
 
 <span id="常见需求"></span>
-
 <span id="需求示例"></span>
-
 <span id="代码示例"></span>
-
 <span id="定制选项"></span>
 
-### 搜索、归档和菜单操作 {#搜索归档和菜单操作}
+以下定制均在生成项目 `sourceRoot` 下的 `plugins/conversation-thread-list/index.tsx` 中完成，**无需接管源码**。
+
+工作台项目在该文件中渲染 `<Implementation>`，悬浮助手／嵌入式项目在弹窗中渲染 `<CanonicalConversationThreadList>`。修改时请**保留文件中原有的 `snapshot`、`serviceAvailable`、`onRefresh`、`theme`、`runStatus` 和 `itemProps.onNavigate` 等属性**，并将新增属性放在 `{...props}` 之后，避免被展开属性覆盖。
+
+| 想调整什么 | 配置方式 |
+| --- | --- |
+| 隐藏搜索框、隐藏归档区、精简操作菜单 | `showSearch`、`showArchived`、`itemProps.actions` |
+| 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare` |
+| 按接口返回的 `group` 字段做业务分组 | `groupBy` 读取 `item.custom?.group` + `groups` |
+| 自定义单个会话行的样式或附加内容 | `components={{ ThreadListItem }}` |
+| 完全自定义整张列表的分组布局 | `renderList` + `useConversationThreadListGroups` |
+
+### 控制搜索、归档和菜单操作 {#搜索归档和菜单操作}
 
 <span id="example-1"></span>
 
+在 `plugins/conversation-thread-list/index.tsx` 的列表组件上设置开关。下面示例保留搜索、隐藏归档区，并只在菜单中显示「重命名」和「删除」：
 
-此例保留搜索、隐藏归档区，仅显示重命名和删除。actions 是完整开关对象，未写成 true 的操作不会显示。界面开关不代替后端权限校验。
-
-```tsx fold height=180
-import type { ComponentProps } from 'react';
-import { CanonicalConversationThreadList } from '@za38.03/agent-ui-plugins';
-
-export function Example(props: ComponentProps<typeof CanonicalConversationThreadList>) {
-  return <CanonicalConversationThreadList {...props}
-    showSearch={true}
-    showArchived={false}
-    itemProps={{ ...props.itemProps, actions: { rename: true, delete: true } }} />;
-}
+```tsx
+<Implementation
+  {...props}
+  showSearch={true}
+  showArchived={false}
+  itemProps={{
+    ...props.itemProps,
+    // 原文件若已配置 onNavigate，请保留在同一个 itemProps 对象中
+    actions: { rename: true, delete: true },
+  }}
+/>
 ```
+
+- `itemProps.actions` 是**完整开关对象**：省略时显示全部默认操作；一旦传入对象，只显示值为 `true` 的项（可选键：`rename`、`archive`、`unarchive`、`delete`），传入 `{}` 则隐藏全部菜单项。
+- 界面开关仅控制菜单可见性，不能替代后端接口的权限校验。
+
+### 自定义时间分组与排序 {#自定义时间分组与业务分组}
 
 <span id="example-2"></span>
 
-### 自定义时间分组与业务分组 {#自定义时间分组与业务分组}
+只调整分组或排序规则时，直接给现有列表组件传入 `groupBy`、`groups` 和可选的 `sortCompare`，原有搜索、分页重试、归档、会话操作和侧栏导航都会自动保留。
 
-下面是同一个应用层文件中的两个可选入口：`RecentHistory` 使用日期规则，`CategoryHistory` 使用业务分类。项目原有入口继续取得 snapshot、onRefresh、theme 等属性，改为渲染其中一个组件即可。
+下面示例将默认分组改为「今天 / 过去 7 天 / 过去 30 天 / 更早」，并让每组按最近更新时间倒序排列（在 `plugins/conversation-thread-list/index.tsx` 中添加规则函数并传给现有列表组件）：
 
-- **日期规则**：近 7 天包含今天及之前 6 个当地自然日；近 30 天组收纳第 8～30 天，剩下的归入更早。按最近活动时间降序。示例把缺少或无效时间的记录放在更早组末尾。
-- **业务规则**：`work`、`study` 分别对应工作、学习，缺少或其他值归入其他。分组 ID 不翻译，标题从统一界面语言选择双语文案。
-- **数据入口**：`list()` 返回的 `updatedAt` 会转换为 `lastMessageAt`，`group` 会保存在 `custom.group`。默认列表不读取 group，需要这里的应用层分组。
-
-业务分类的数据源返回值例如：
-
-```json fold height=180
-[
-  { "id": "thread-1", "title": "项目周报", "group": "work", "updatedAt": "2026-11-18T08:00:00Z" },
-  { "id": "thread-2", "title": "学习计划", "group": "study", "updatedAt": "2026-11-10T08:00:00Z" },
-  { "id": "thread-3", "title": "周末安排", "group": "other" }
-]
-```
-
-完整组件同时保留标题搜索、归档区、条目操作、禁用状态和侧栏导航；外层继续处理历史加载错误。普通条目传入的是原 `threadIds` 索引，归档条目传入的是原 `archivedThreadIds` 索引，不使用重新分组后的循环序号。已有列表定制通过 renderList 合并。
-
-```tsx fold height=180
-import { createContext, useContext, useState, type ComponentProps } from 'react';
+```tsx fold height=220
+import type { ComponentProps } from 'react';
 import {
-  CanonicalConversationThreadList, ConversationThreadListRoot,
-  ConversationThreadListSearch, ConversationThreadListItem,
-  ConversationThreadListItemByIndex, useConversation,
-  useConversationThreadListGroups, useSidebarNavigation,
-  useLocale, useLocaleCode,
-  type ConversationThreadListItemProps,
-} from '@za38.03/agent-ui-plugins';
+  ConversationThreadListPlugin as Implementation,
+} from '@za38.03/agent-ui-plugins/conversation-thread-list';
+import { useLocale, type ConversationThreadListOptions } from '@za38.03/agent-ui-plugins';
 
-// 项目共享文案；也可移入 application/history-messages.ts。
-const historyMessages = {
-  'zh-CN': { recent7: '近 7 天', recent30: '近 30 天', earlier: '更早',
-    work: '工作', study: '学习', other: '其他' },
-  'en-US': { recent7: 'Last 7 days', recent30: 'Last 30 days', earlier: 'Earlier',
-    work: 'Work', study: 'Study', other: 'Other' },
+const groupRecentHistory: NonNullable<ConversationThreadListOptions['groupBy']> = (
+  item,
+  { now },
+) => {
+  const time = item.lastMessageAt?.getTime();
+  // 本地新会话、缺少或无效日期的记录归入「今天」
+  if (time === undefined || !Number.isFinite(time)) return 'today';
+  const dayStart = (daysAgo: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).getTime();
+  if (time >= dayStart(0)) return 'today';
+  if (time >= dayStart(6)) return '7days';
+  if (time >= dayStart(29)) return '30days';
+  return 'earlier';
 };
-type GroupKey = keyof (typeof historyMessages)['zh-CN'];
-type Props = ComponentProps<typeof CanonicalConversationThreadList>;
-const ItemOptions = createContext<ConversationThreadListItemProps>({});
 
-function ProjectThreadItem() {
-  const options = useContext(ItemOptions);
-  const navigate = useSidebarNavigation();
-  const disabled = useConversation(s => s.threadListItem.custom?.agentUiDisabled === true);
-  return <div aria-disabled={disabled || undefined} inert={disabled || undefined}>
-    <ConversationThreadListItem {...options} onNavigate={options.onNavigate ?? navigate} />
-  </div>;
-}
+// 可选：每组内最近更新的排在前面；缺少日期的记录排在最前
+const newestFirst: NonNullable<ConversationThreadListOptions['sortCompare']> = (a, b) => {
+  const timeOf = (item: typeof a) => {
+    const time = item.lastMessageAt?.getTime();
+    return time !== undefined && Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
+  };
+  return timeOf(b) - timeOf(a);
+};
 
-export function categoryOf(custom: unknown): GroupKey {
-  if (typeof custom !== 'object' || custom === null || !('group' in custom)) return 'other';
-  if (custom.group === 'work') return 'work';
-  if (custom.group === 'study') return 'study';
-  return 'other';
-}
-
-export function recentGroup(timestamp: number, now = new Date()): GroupKey {
-  if (!Number.isFinite(timestamp)) return 'earlier';
-  const start7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
-  const start30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime();
-  return timestamp >= start7 ? 'recent7' : timestamp >= start30 ? 'recent30' : 'earlier';
-}
-
-export function ProjectGroupedHistory({
-  grouping, showSearch = true, showArchived = true, searchProps,
-  itemProps, components, ...props
-}: Props & { grouping: 'recent' | 'category' }) {
-  const [search, setSearch] = useState('');
-  const query = showSearch ? (searchProps?.value ?? search) : '';
-  // 复用标题过滤和跨零点刷新；不使用该 Hook 返回的默认日期 groups。
-  const { threadIds, filteredIndices } = useConversationThreadListGroups(query);
-  const items = useConversation(s => s.threads.threadItems);
-  const archivedIds = useConversation(s => s.threads.archivedThreadIds);
-  const loading = useConversation(s => s.threads.isLoading);
+export function RecentHistoryList(props: ComponentProps<typeof Implementation>) {
   const labels = useLocale('threadList');
-  const locale = useLocaleCode();
-  const headings = historyMessages[locale];
-  const byId = new Map(items.map(item => [item.id, item]));
-  const now = new Date();
 
-  function row(id: string, index: number) {
-    const item = byId.get(id);
-    const date = item?.lastMessageAt;
-    const timestamp = date instanceof Date ? date.getTime() : NaN;
-    const time = Number.isFinite(timestamp) ? timestamp : Number.MIN_SAFE_INTEGER;
-    const dateGroup = recentGroup(timestamp, now);
-    return { id, index, time, group: grouping === 'recent' ? dateGroup : categoryOf(item?.custom) };
-  }
-  const rows = filteredIndices.flatMap(index => {
-    const id = threadIds[index];
-    return id === undefined ? [] : [row(id, index)];
-  }).sort((a, b) => b.time - a.time);
-  const normalizedQuery = query.trim().toLowerCase();
-  const archived = archivedIds.map(row).filter(item => {
-    const title = byId.get(item.id)?.title;
-    return !normalizedQuery || (typeof title === 'string' ? title : labels.newChat)
-      .toLowerCase().includes(normalizedQuery);
-  });
-  const order: readonly GroupKey[] = grouping === 'recent'
-    ? ['recent7', 'recent30', 'earlier'] : ['work', 'study', 'other'];
-  const renderItem = (item: ReturnType<typeof row>, isArchived = false) => (
-    <ConversationThreadListItemByIndex key={item.id} index={item.index} archived={isArchived}
-      components={{ ThreadListItem: components?.ThreadListItem ?? ProjectThreadItem }} />
+  return (
+    <Implementation
+      {...props}
+      groupBy={groupRecentHistory}
+      groups={[
+        { id: 'today', label: labels.today },
+        { id: '7days', label: labels.last7Days },
+        { id: '30days', label: labels.last30Days },
+        { id: 'earlier', label: labels.earlier },
+      ]}
+      sortCompare={newestFirst}
+    />
   );
-
-  return <CanonicalConversationThreadList {...props} renderList={() => (
-    <ItemOptions.Provider value={itemProps ?? {}}>
-      <ConversationThreadListRoot>
-        {showSearch && (threadIds.length > 0 || (showArchived && archivedIds.length > 0)) && (
-          <ConversationThreadListSearch {...searchProps} value={query}
-            onValueChange={value => { setSearch(value); searchProps?.onValueChange?.(value); }} />
-        )}
-        {loading ? <p role="status">{labels.loading}</p> : <>
-          {!rows.length && <p>{labels.empty}</p>}
-          {order.map(key => {
-            const members = rows.filter(item => item.group === key);
-            return members.length ? <section key={key}>
-              <h3>{headings[key]}</h3>{members.map(item => renderItem(item))}
-            </section> : null;
-          })}
-          {showArchived && archived.length > 0 && <details>
-            <summary>{labels.archived}</summary>
-            {archived.map(item => renderItem(item, true))}
-          </details>}
-        </>}
-      </ConversationThreadListRoot>
-    </ItemOptions.Provider>
-   )} />;
-}
-
-// 示例一：项目入口把原 Implementation 替换为 RecentHistory，继续传入已有 props。
-export function RecentHistory(props: Props) {
-  return <ProjectGroupedHistory {...props} grouping="recent" />;
-}
-
-// 示例二：同样的入口按 data-source 的 group 字段分组。
-export function CategoryHistory(props: Props) {
-  return <ProjectGroupedHistory {...props} grouping="category" />;
 }
 ```
 
-### 自定义排列与列表项 {#自定义排列与列表项}
+- **日期边界**：按浏览器当地自然日计算，跨零点自动重新分组。今天单独一组；过去 7 天包含今天之前的 6 个自然日；过去 30 天包含第 8～30 天；其余归入更早。
+- **标题与顺序**：`groups` 决定组的排列顺序和显示标题，空组不显示；未列出的组会追加在末尾并以组 ID 作为标题，因此用户可见的组应提供本地化标题（可通过 `locales.threadList` 覆盖中英文文案）。
+- **只换分组不改排序**：省略 `sortCompare` 即可继续保留接口返回顺序。
+- **分页与归档**：分组与排序只处理已加载会话，加载更多的新记录自动归入对应组，不改变会话 ID 或任何接口调用。`groupBy` 只作用于普通会话，`sortCompare` 同时作用于普通分组和归档区。
 
-只改列表行时，在 `plugins/conversation-thread-list/index.tsx` 的现有列表组件上传入 `components={{ ThreadListItem: ProjectThreadItem }}`，继续使用原来的搜索、日期分组和归档区。
+### 按接口字段做业务分组 {#按接口字段做业务分组}
 
-需要自己排列分组时，可将以下组件通过原列表的 `renderList` 返回。`query` 传入项目搜索框的当前值，不搜索时传空字符串；外层原有属性和错误重试继续保留。
+数据源 `list()` 返回的 `updatedAt` 会转换为 `item.lastMessageAt`，`group` 字段保存在 `item.custom.group`。接口返回 `group` 时**不会**自动触发业务分组，在现有列表组件上传入 `groupBy` 和 `groups` 即可启用：
 
-```tsx fold height=180
+```tsx
+<Implementation
+  {...props}
+  groupBy={(item) => (typeof item.custom?.group === 'string' ? item.custom.group : 'other')}
+  groups={[
+    { id: 'work', label: messages.work },
+    { id: 'study', label: messages.study },
+    { id: 'other', label: messages.other },
+  ]}
+/>
+```
+
+分组 ID 属于稳定标识，不需要翻译；`label` 建议从项目统一语言层读取（见[语言与文案](/development/localization)）。
+
+### 自定义列表项外观 {#自定义列表项外观}
+
+只想调整单行样式、增加业务标签或处理禁用态时，传入 `components={{ ThreadListItem }}`，继续复用内置的搜索、分组、分页和归档区：
+
+```tsx fold height=200
+import type { ComponentProps } from 'react';
 import {
-  ConversationThreadListRoot, ConversationThreadListItem,
-  ConversationThreadListItemByIndex, useConversationThreadListGroups,
-  useConversation, useSidebarNavigation, useLocale,
+  ConversationThreadListPlugin as Implementation,
+} from '@za38.03/agent-ui-plugins/conversation-thread-list';
+import {
+  ConversationThreadListItem,
+  useConversation,
+  useSidebarNavigation,
 } from '@za38.03/agent-ui-plugins';
 
 function ProjectThreadItem() {
   const onNavigate = useSidebarNavigation();
-  const disabled = useConversation(s =>
-    s.threadListItem.custom?.agentUiDisabled === true);
-  return <div className="project-thread-row"
-    aria-disabled={disabled || undefined} inert={disabled || undefined}>
-    <ConversationThreadListItem onNavigate={onNavigate} />
-  </div>;
+  const disabled = useConversation((s) => s.threadListItem.custom?.agentUiDisabled === true);
+
+  return (
+    <div
+      className="project-thread-row"
+      aria-disabled={disabled || undefined}
+      inert={disabled || undefined}
+    >
+      <ConversationThreadListItem onNavigate={onNavigate} />
+    </div>
+  );
+}
+
+export function CustomItemThreadList(props: ComponentProps<typeof Implementation>) {
+  return (
+    <Implementation
+      {...props}
+      components={{ ...props.components, ThreadListItem: ProjectThreadItem }}
+    />
+  );
+}
+```
+
+内部嵌套 `<ConversationThreadListItem>` 可以完整保留切换会话、运行态标记、重命名、归档和删除能力；传给它的 `onNavigate` 能让窄屏侧栏在选中会话后自动收起。如果项目限制过菜单项，也一并将 `actions` 传给 `<ConversationThreadListItem>`。
+
+### 自定义整张列表布局 {#自定义排列与列表项}
+
+只有当 `groupBy` 与 `components` 无法满足结构需求（例如需要自定义分组容器 DOM）时，再通过 `renderList` 接管列表主体。外层的列表／详情错误提示与重试按钮仍会自动保留。
+
+```tsx fold height=220
+import {
+  ConversationThreadListRoot,
+  ConversationThreadListItem,
+  ConversationThreadListItemByIndex,
+  useConversationThreadListGroups,
+  useConversation,
+  useSidebarNavigation,
+  useLocale,
+} from '@za38.03/agent-ui-plugins';
+
+function ProjectThreadItem() {
+  const onNavigate = useSidebarNavigation();
+  return (
+    <div className="project-thread-row">
+      <ConversationThreadListItem onNavigate={onNavigate} />
+    </div>
+  );
 }
 
 export function ProjectThreadGroups({ query }: { query: string }) {
   const { threadIds, filteredIndices, groups } = useConversationThreadListGroups(query);
-  const loading = useConversation(s => s.threads.isLoading);
+  const archivedIds = useConversation((s) => s.threads.archivedThreadIds);
+  const loading = useConversation((s) => s.threads.isLoading);
   const labels = useLocale('threadList');
+
   const renderItem = (index: number) => (
-    <ConversationThreadListItemByIndex key={threadIds[index]} index={index}
-      components={{ ThreadListItem: ProjectThreadItem }} />
+    <ConversationThreadListItemByIndex
+      key={threadIds[index]}
+      index={index}
+      components={{ ThreadListItem: ProjectThreadItem }}
+    />
   );
+
   if (loading) return <p role="status">{labels.loading}</p>;
-  if (!filteredIndices.length) return <p>{labels.empty}</p>;
-  return <ConversationThreadListRoot>
-    {groups ? groups.map(group => (
-      <section key={group.id}>
-        <h3>{group.label}</h3>
-        {group.indices.map(renderItem)}
-      </section>
-    )) : filteredIndices.map(renderItem)}
-  </ConversationThreadListRoot>;
+  if (!filteredIndices.length && !archivedIds.length) return <p>{labels.empty}</p>;
+
+  return (
+    <ConversationThreadListRoot>
+      {groups
+        ? groups.map((group) => (
+            <section key={group.id}>
+              <h3>{group.label}</h3>
+              {group.indices.map(renderItem)}
+            </section>
+          ))
+        : filteredIndices.map(renderItem)}
+
+      {archivedIds.length > 0 && (
+        <details>
+          <summary>{labels.archived}</summary>
+          {archivedIds.map((id, index) => (
+            <ConversationThreadListItemByIndex
+              key={id}
+              index={index}
+              archived
+              components={{ ThreadListItem: ProjectThreadItem }}
+            />
+          ))}
+        </details>
+      )}
+    </ConversationThreadListRoot>
+  );
 }
 ```
 
-`ProjectThreadItem` 通过原生行组件保留切换、运行标记、重命名、归档和删除等操作；可以在它外面调整样式或增加业务内容。原项目限制过菜单操作时，把原有 `actions` 配置也传给行组件。`onNavigate` 让窄屏侧栏在选中会话后正常收起。
+在列表组件上通过 `renderList={() => <ProjectThreadGroups query={query} />}` 接入（不搜索时 `query` 传 `''`）。使用时注意三点：
 
-归档区单独使用 `archivedThreadIds`，在列表组件内取得数据并渲染：
+- **不要混用索引**：`group.indices` 和 `filteredIndices` 对应 `threadIds` 的原始索引；归档项的 `index` 对应 `archivedThreadIds` 且必须传 `archived`。如果归档区也需要搜索，先按标题过滤 `{ id, index }` 并保留原始 `index`。
+- **自行保留分页入口**：用 `renderList` 替换整张列表后，默认「加载更多」按钮不再自动渲染，有分页需求时需自行提供触发入口。
+- **结合已有规则**：`renderList(defaultList)` 收到的 `defaultList` 已应用当前传入的 `groupBy`、`groups` 和 `sortCompare`。
 
-```tsx fold height=180
-const archivedIds = useConversation(s => s.threads.archivedThreadIds);
-const archivedRows = archivedIds.map((id, index) => (
-  <ConversationThreadListItemByIndex key={id} index={index} archived
-    components={{ ThreadListItem: ProjectThreadItem }} />
-));
-```
-
-- 普通分组的 `indices` 和未分组的 `filteredIndices` 都对应 `threadIds`，直接传给 `index`，不要换成筛选后的循环序号。
-- 归档项的 `index` 对应 `archivedThreadIds`，同时传 `archived`；不要混用普通列表的索引。
-- 归档区需要搜索时，按标题筛选 `{ id, index }`，保留原始 `index` 再渲染。只需更换行外观时，使用前面的 `components` 配置即可，原列表会完成这些处理。
+---
 
 ## 属性与 API
 
 <span id="属性"></span>
-
 <span id="开发-api"></span>
 
-### API
+### 组件属性 {#api}
 
+以下属性设置在 `<Implementation>`（`plugins/conversation-thread-list/index.tsx` 默认导入）或 `<CanonicalConversationThreadList>` 上。组件根元素继承 `<aside>` 原生属性。
 
+#### 常用定制属性
 
-在 `CanonicalConversationThreadList` 上设置以下属性。
-
-继承 `aside` 原生属性。
-
-| 属性 | 类型 | 省略时 / 用途 |
+| 属性 | 类型 | 默认值与用途 |
 | --- | --- | --- |
-| `showSearch?` | `boolean` | 默认 `true`；设为 `false` 同时取消搜索条件对列表的过滤 |
-| `showArchived?` | `boolean` | 默认 `true`，展示归档会话区 |
-| `searchProps?` | `Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 搜索组件属性 |
-| `itemProps?` | `ConversationThreadListItemProps` | 列表项属性，见下表 |
-| `components?` | `{ ThreadListItem?: ComponentType }` | 替换列表项组件 |
-| `renderList?` | `(defaultList: ReactNode) => ReactNode` | 定制列表主体；外层错误提示与重试保留 |
-| `headerActions?` | `ReactNode` | 顶部操作区 |
-| `snapshot?` | `{ activeConversationId?: string; listStatus?: string; detailStatus?: string; listError?: string; loadMoreError?: string; detailError?: string; detailErrorConversationId?: string }` | 宿主页面传入的会话状态；单独使用组件时默认为 `{}`，字段见下文 |
-| `serviceAvailable?` | `boolean` | 宿主页面提供的会话服务是否可用，单独使用组件时默认 `false` |
-| `onRefresh?` | `() => void \| Promise<void>` | 列表加载失败后的重试方法 |
-| `theme?` | [`AgentUITheme`](./theme-switch#agentuitheme) | 宿主页面传入的主题；单独使用组件时默认 `light`，生成项目会传入自己的主题 |
-| `runStatus?` | `string` | 宿主页面传入的运行状态，用于标记当前会话是否正在运行 |
+| `showSearch?` | `boolean` | 默认 `true`；设为 `false` 时隐藏搜索框并取消搜索过滤 |
+| `showArchived?` | `boolean` | 默认 `true`；是否展示「已归档会话」区 |
+| `searchProps?` | `Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 透传给搜索框组件的属性 |
+| `itemProps?` | `ConversationThreadListItemProps` | 列表项配置（`onNavigate`、`actions`），见下表 |
+| `components?` | `{ ThreadListItem?: ComponentType }` | 替换单个列表项组件 |
+| `groupBy?` | `(item: ConversationThreadListEntry, context: { now: Date }) => string` | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新 |
+| `groups?` | `readonly { id: string; label: string }[]` | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题 |
+| `sortCompare?` | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序 |
+| `renderList?` | `(defaultList: ReactNode) => ReactNode` | 替换列表主体；外层错误提示与重试按钮保留 |
+| `headerActions?` | `ReactNode` | 列表顶部操作区 |
 
-| `itemProps` 字段 | 类型 | 用途 |
+#### 宿主桥接属性（生成项目已自动接入）
+
+以下属性由生成项目的 `plugins/conversation-thread-list/index.tsx` 从会话服务和运行时读取并传入，日常定制保留即可，无需手动修改：
+
+| 属性 | 类型 | 说明 |
 | --- | --- | --- |
-| `onNavigate?` | `() => void` | 导航回调 |
-| `actions?` | [`ConversationThreadListItemActions`](#conversationthreadlistitemactions) | 操作可见性配置 |
+| `snapshot?` | 见下方字段说明 | 会话列表与详情状态快照；单独使用组件时默认为 `{}` |
+| `serviceAvailable?` | `boolean` | 会话服务是否可用；单独使用组件时默认为 `false` |
+| `onRefresh?` | `() => void \| Promise<void>` | 列表加载失败后的重试回调 |
+| `theme?` | [`AgentUITheme`](./theme-switch#agentuitheme) | 当前主题；单独使用组件时默认为 `'light'` |
+| `runStatus?` | `string` | 当前运行状态，用于标记正在运行的会话 |
 
-`snapshot` 的字段均可选，类型均为 `string`：
+`snapshot` 包含以下可选字段（类型均为 `string`）：`activeConversationId`（当前会话 ID）、`listStatus`、`detailStatus`（加载状态）、`listError`、`loadMoreError`、`detailError`、`detailErrorConversationId`（错误信息与对应会话）。
 
-- 当前会话：`activeConversationId`。
-- 加载状态：`listStatus`、`detailStatus`。
-- 错误信息：`listError`、`detailError`、`detailErrorConversationId`。
+#### itemProps 与操作开关 {#conversationthreadlistitemactions}
 
-这些值继续从项目已有的会话服务和主题设置中读取。
+| 字段 | 类型 | 用途 |
+| --- | --- | --- |
+| `onNavigate?` | `() => void` | 点击切换会话后的导航回调（如收起窄屏侧栏或切回聊天视图） |
+| `actions?` | `ConversationThreadListItemActions` | 菜单项可见性配置，可选键为 `rename`、`archive`、`unarchive`、`delete`（均为 `boolean`） |
 
-侧栏新建按钮组件 `CanonicalConversationThreadListRailAction` 支持：
+`actions` 省略时保留全部默认操作；传入对象后仅显示值为 `true` 的项。列表项的按钮文案和无障碍提示统一在 `locales.threadList` 中覆盖，修改时需保持 `en-US` 与 `zh-CN` 对应。
 
-| 属性 | 类型与默认值 |
-| --- | --- |
-| `enabled?` | `boolean`，默认 `true` |
-| `icon?` | `ReactNode`，自定义按钮图标 |
-| `buttonProps?` | `Omit<ComponentProps<typeof ConversationThreadListNew>, 'children'>` |
-| `tooltipProps?` | `Omit<ComponentProps<typeof AgentUITooltip>, 'children'>` |
-| `tooltipContentProps?` | `Omit<ComponentProps<typeof AgentUITooltipContent>, 'children'>` |
+### Hook {#hook}
 
-新建会话使用 [`navigation-menu`](./navigation-menu) 的默认操作项；会话列表只负责已有会话。
+| Hook | 签名与返回 | 用途 |
+| --- | --- | --- |
+| `useConversationThreadListGroups` | `(searchQuery = '', options = {}) => { threadIds, filteredIndices, groups }` | 获取搜索过滤和分组后的索引结果。`options` 支持同名 `groupBy`、`groups`、`sortCompare`；每项数据 `ConversationThreadListEntry` 包含只读 `id`、`title?`、`lastMessageAt?`、`custom?`（仅列表摘要，不含历史消息）；每组结构为 `{ id, label, indices }` |
+| `useSidebarNavigation` | `() => () => void` | 返回侧栏导航通知函数，供自定义列表项在选中会话后收起窄屏侧栏 |
 
-#### 只开放需要的列表操作 {#conversationthreadlistitemactions}
-
-`itemProps.actions` 控制菜单入口，不是操作回调。省略整个对象时保留默认操作；一旦传入对象，只显示值为 `true` 的项。
-
-例如 `{ rename: true, delete: true }` 显示重命名和删除，隐藏归档和恢复归档；`{}` 隐藏所有这些菜单项。四个可选键为 `rename`、`archive`、`unarchive`、`delete`，值均为 `boolean`。
-
-重命名、删除等实际操作仍由原会话服务执行；菜单显示不代替接口权限。完整组件示例：
-
-```tsx
-import type { ComponentProps } from 'react';
-import { CanonicalConversationThreadList } from '@za38.03/agent-ui-plugins';
-
-export function RenameAndDeleteOnly(props: ComponentProps<typeof CanonicalConversationThreadList>) {
-  return <CanonicalConversationThreadList {...props}
-    itemProps={{ ...props.itemProps, actions: { rename: true, delete: true } }} />;
-}
-```
-
-列表项默认按钮与无障碍文案统一在 `locales.threadList` 修改，`itemProps` 只配置操作和导航。 所有语言覆盖均需保持 `en-US` / `zh-CN` 对应。
-
-<span id="hook"></span>
-
-- **分组与搜索**：`useConversationThreadListGroups(searchQuery = "")` 返回 `ConversationThreadListGroups`，包含 `threadIds`、`filteredIndices` 和 `groups`。
-- **每组内容**：包含 `id`、本地化 `label` 和 `indices`。
-- **导航完成通知**：`useSidebarNavigation()` 返回 `() => void`，供现有侧栏在导航后处理收起。
-
-项目的 `useConversations()` / `useConversations()` 见[会话服务](./conversation-service#hook)。
-
-<span id="使用前提"></span>
+项目级的会话状态与操作 Hook `useConversations()` 见[会话服务](./conversation-service#hook)。
 
 ## 常见问题
 
 ### 默认历史列表按什么分组？ {#默认历史列表按什么分组}
 
-默认根据后端返回的会话时间，按浏览器本地日期归入今天、昨天、更早三个组，并按此顺序展示，每组只显示一次标题。组内有日期的历史记录保留接口返回顺序，分页记录加入对应组；本地新会话等没有有效日期的记录放在今天组前面。所有可见记录都没有日期时不分组。前面的项目示例可以选择不同的分组或排序规则。
+默认根据后端返回的会话时间，按浏览器本地日期归入「今天 / 昨天 / 更早」三组，组内保留接口返回顺序；没有有效日期的记录（如本地新会话）排在「今天」组最前。若所有可见会话都没有日期，则不显示分组标题。
 
-### 接口返回 group 后，默认列表会自动分组吗？ {#接口返回-group-后默认列表会自动分组吗}
+### 接口返回 `group` 后，默认列表会自动分组吗？ {#接口返回-group-后默认列表会自动分组吗}
 
-不会。group 被保留为 custom.group，默认日期分组不读取它。使用示例中的 CategoryHistory，或自行实现同样的数据归类。
+不会。`group` 只会被保存到 `item.custom.group`，默认日期分组不读取它。需要显式传入 `groupBy` 和 `groups` 才会启用业务分组，见[按接口字段做业务分组](#按接口字段做业务分组)。
 
-### 可以直接传 groupBy 或修改 AppUIModel 吗？ {#可以直接传-groupby-或修改-appuimodel-吗}
+### 可以在 `AppUIModel` 里直接配置 `groupBy` 或 `itemProps` 吗？ {#可以直接传-groupby-或修改-appuimodel-吗}
 
-当前没有 groupBy 属性。分组规则在项目 React 组件中实现，通过 renderList 组合；AppUIModel 继续负责布局和插件组合。
+不可以。`AppUIModel`（`app-ui.json`）只负责布局与插件实例组合，不存放回调函数或组件属性；分组规则和菜单开关直接写在 `plugins/conversation-thread-list/index.tsx` 中即可。
 
 ### 最终用户能创建分组、把会话移入分组吗？ {#最终用户能创建分组把会话移入分组吗}
 
-上述业务分组是读取和展示能力。可编辑分组还需要项目提供创建、移动等界面，以及保存分组和会话归属的业务接口。
+内置的 `groupBy`／`groups` 仅提供读取和展示分组的能力。如果需要用户交互式创建、重命名或移动分组，还需由项目自行实现对应的交互界面和业务持久化接口。

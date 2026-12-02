@@ -7,12 +7,13 @@ import {
   useLocale,
   useConversation,
   type ConversationThreadListItemProps,
+  type ConversationThreadListOptions,
 } from '../../../../../public.js';
 import { ThreadListOptionsContext } from './policy-context.js';
 import { PolicyThreadListItems } from './policy-groups.js';
 import { ArchivedThreadList } from './archived-threads.js';
 
-export interface PolicyThreadListProps extends Omit<ComponentProps<typeof ConversationThreadListRoot>, 'children'> {
+export interface PolicyThreadListProps extends Omit<ComponentProps<typeof ConversationThreadListRoot>, 'children'>, ConversationThreadListOptions {
   /** Disabling search also removes its query from list filtering. */
   showSearch?: boolean;
   /** Include the archive section, with the same search and item customizations. */
@@ -30,6 +31,9 @@ export function PolicyThreadList({
   itemProps,
   components,
   loadMoreError,
+  groupBy,
+  groups,
+  sortCompare,
   ...elementProps
 }: PolicyThreadListProps) {
   const messages = useLocale('threadList');
@@ -53,9 +57,10 @@ export function PolicyThreadList({
             }}
           />
         )}
-        <PolicyThreadListItems searchQuery={showSearch && hasThreads ? (searchProps?.value ?? search) : ''} loadMoreError={loadMoreError} />
+        <PolicyThreadListItems searchQuery={showSearch && hasThreads ? (searchProps?.value ?? search) : ''} loadMoreError={loadMoreError}
+          groupBy={groupBy} groups={groups} sortCompare={sortCompare} />
         {showArchived && (
-          <ArchivedThreadList searchQuery={showSearch && hasThreads ? (searchProps?.value ?? search) : ''} />
+          <ArchivedThreadList searchQuery={showSearch && hasThreads ? (searchProps?.value ?? search) : ''} sortCompare={sortCompare} />
         )}
       </ConversationThreadListRoot>
     </ThreadListOptionsContext.Provider>

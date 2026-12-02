@@ -17,7 +17,7 @@
   {
     "type": "custom-link",
     "label": "对话与会话管理",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -50,7 +50,7 @@
   {
     "type": "custom-link",
     "label": "消息输入与编辑",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -102,7 +102,7 @@
   {
     "type": "custom-link",
     "label": "回复操作",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -130,7 +130,7 @@
   {
     "type": "custom-link",
     "label": "思考、工具与任务",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -178,7 +178,7 @@
   {
     "type": "custom-link",
     "label": "结果、来源与检索",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -210,7 +210,7 @@
   {
     "type": "custom-link",
     "label": "外观、语言与账号",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {
@@ -238,7 +238,7 @@
   {
     "type": "custom-link",
     "label": "配置与服务",
-    "collapsible": true,
+    "collapsible": false,
     "collapsed": false,
     "items": [
       {

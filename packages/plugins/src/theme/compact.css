@@ -92,7 +92,7 @@
   font-family: var(--agent-ui-presentation-font-family);
 }
 
-.agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-surface-plugin .agent-ui-conversation [data-slot="agent-ui-thread-content"] {
+.agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-surface-plugin .agent-ui-conversation :is([data-slot="agent-ui-thread-content"], [data-slot="agent-ui-thread-footer"]) {
   padding-inline: 22px;
 }
 
@@ -245,7 +245,7 @@
 }
 
 @media (max-width: 420px) {
-  .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-surface-plugin .agent-ui-conversation [data-slot="agent-ui-thread-content"] {
+  .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-surface-plugin .agent-ui-conversation :is([data-slot="agent-ui-thread-content"], [data-slot="agent-ui-thread-footer"]) {
     padding-inline: 16px;
   }
 

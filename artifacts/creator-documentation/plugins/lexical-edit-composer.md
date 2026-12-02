@@ -71,6 +71,8 @@ export function Example(props: ComponentProps<typeof CanonicalConversationLexica
 }
 ```
 
+***
+
 ## 属性与 API
 
 

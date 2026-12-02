@@ -1,36 +1,29 @@
 ---
 title: "业务服务接入总览"
-description: 找到修改入口，接入 Agent、历史会话、附件上传和评价等业务服务。
+description: 各项业务服务的接入入口、鉴权方式与能力边界说明。
 ---
 
 # 业务服务接入总览
 
-这一组文档说明各项服务改哪里、需要什么数据，以及怎样验证。
+完成 `<Agent />` 页面挂载后，可按业务需要逐项接入下列服务，无需一次性实现全部接口。
 
-先完成 [React](./react)、[Vue](./vue) 或 [HTML](./web-component) 挂载，再按业务需要接入下表中的服务。各项独立配置，不要求一次实现全部接口。
+## 服务接入入口
 
-## 服务与修改位置
-
-本组文档假设 Agent UI 源码目录是 `src/agent-ui/`。表中相对路径均在该目录下；初始化选择了其他目录时，替换此前缀。`src/AssistantPage.tsx` 是下面约定的**业务页面文件名**，可以换成项目实际挂载 `<Agent />` 的文件。
-
-| 要接入的能力 | 修改入口 | 接入方式与协议 |
+| 服务能力 | 接入入口 | 说明 |
 | --- | --- | --- |
-| [Agent 对话与工作流](./connect-agent) | 页面 `Agent endpoint/request/beforeRequest/fetch`；工作流按钮在项目插件入口 | POST AG-UI 请求，返回事件流；`beforeRequest` 准备参数，`fetch` 适配传输 |
-| [历史会话](./history-backend) | `services/conversations/data-source.ts` | 直接编辑 `list/get/delete/...` 方法中的请求和响应转换；也可传入完整数据源 |
-| [附件上传](./attachment-upload) | 页面 `Agent attachments`；可新建 `services/attachments.ts` | multipart 上传，返回文件 URL；或 `dataSource.upload()` |
-| [语音转写服务（开发中）](./speech-to-text) | 开发中 | 暂不提供业务转写服务接入教程 |
-| [回复评价](./feedback-service) | 页面 `Agent feedback`；可新建 `services/feedback.ts` | JSON 提交评价；或 `dataSource.submit()` |
-| [一号通登录（开发中）](./auth-service) | 业务页面 `Agent request.headers/user` | 当前由外部系统自行登录，再传入凭据和展示资料 |
-| [搜索候选与命令](./composer-sources) | `plugins/mention-trigger/index.tsx`、`plugins/conversation-command-source/definition.ts`，以及项目自己的来源实现 | `@` 使用异步搜索来源；`/` 使用命令来源／注册器 |
-| [前端工具与页面操作](./frontend-tools) | 业务页面的 `Agent toolkit` | 注册 `human + render` 收集用户输入，或 `frontend + execute` 调用业务方法 |
-| [给 Agent 传递业务参数](./business-context) | 页面 `Agent ctx/getRunContext` 与 `sendMessage` 参数 | 发送消息时附带业务参数 |
-| [自定义 AG-UI 事件与消息渲染](./custom-ag-ui-events) | 项目消息插件的 `data.ts`、`index.tsx` 与 `definition.ts` | 定义业务事件数据类型，注册并渲染新的消息卡片 |
+| [Agent 对话与工作流](./connect-agent) | `<Agent endpoint request beforeRequest fetch />` | POST AG-UI 请求并接收 SSE 事件流 |
+| [历史会话](./history-backend) | `src/agent-ui/services/conversations/data-source.ts` | 实现 `list / get / delete / rename / archive / unarchive`（支持 `nextCursor` 游标分页） |
+| [附件上传](./attachment-upload) | `<Agent attachments={...} />` | 默认 Base64；支持 HTTP 上传或自定义 `dataSource.upload()` |
+| [回复评价](./feedback-service) | `<Agent feedback={...} />` | JSON 提交赞/踩评价，或自定义 `dataSource.submit()` |
+| [@ 提及与 / 命令](./composer-sources) | `plugins/mention-trigger/index.tsx`、`plugins/conversation-command-source/definition.ts` | `@` 异步搜索候选；`/` 远程命令或本地动作 |
+| [前端工具与页面操作](./frontend-tools) | `<Agent toolkit={...} />` / `frontendTools` | 渲染交互表单收集用户输入，或执行页面方法 |
+| [传递业务参数](./business-context) | `<Agent ctx={...} getRunContext={...} />` | 随请求附带业务 JSON 或页面上下文 |
+| [自定义 AG-UI 事件](./custom-ag-ui-events) | 项目插件的 `index.tsx` 与 `definition.ts` | 将自定义事件渲染为业务消息卡片 |
+| 语音转写 / 一号通登录（开发中） | [语音转写](./speech-to-text) · [一号通登录](./auth-service) | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入 |
 
-历史数据源文件由初始化生成；附件、评价等教程中的文件按需新建。已有请求模块可以直接复用，再按示例接到 `Agent` 或对应插件中。
+## 组合多项服务
 
-## 同时接入多项服务
-
-各篇教程导出的配置可以在同一个业务挂载文件中组合。例如，完成附件和评价教程后，在 `src/AssistantPage.tsx` 中传入两项配置：
+多项服务配置可直接传入同一个 `<Agent />` 实例：
 
 ```tsx
 import { Agent } from './agent-ui';
@@ -38,58 +31,30 @@ import { attachments } from './agent-ui/services/attachments';
 import { feedback } from './agent-ui/services/feedback';
 
 export function AssistantPage() {
-  return <Agent endpoint="/api/agent"
-    attachments={attachments} feedback={feedback}
-    onError={error => console.error('AGENT_UI_SERVICE_ERROR', error)} />;
+  return (
+    <Agent
+      endpoint="/api/agent"
+      attachments={attachments}
+      feedback={feedback}
+      onError={error => console.error('AGENT_UI_SERVICE_ERROR', error)}
+    />
+  );
 }
 ```
 
-保留已有页面的其他 props 和 Provider。业务错误处理可在回调内接入现有日志与本地化提示。
+## 服务鉴权配置 {#服务鉴权配置}
 
-## 适配方式选择
+`<Agent request={{ headers, credentials }} />` **仅作用于 AG-UI 对话请求**；其余服务需独立配置鉴权：
 
-| 业务接口与默认协议的差异 | 应该改哪里 |
-| --- | --- |
-| 仅 URL、用户凭据不同 | 修改对应服务的 URL、headers、credentials |
-| 历史接口的地址、方法或请求体不同 | 修改 `data-source.ts` 对应方法中的请求 |
-| 上传的返回数据多包了一层 | 使用 `urlField: 'data.url'` 等字段路径 |
-| 历史响应字段或业务返回码不同 | 在 `list()`、`get()` 等方法中检查并转换返回值 |
-| 已有 Axios、签名或特殊传输 | 复用项目请求模块或编写 `dataSource`；AG-UI 使用专用 `fetch` |
-| 文件选择交互本身需要更换 | 提供 `attachmentAdapter`，类型与入口见附件教程 |
+- **历史会话**：在 `services/conversations/data-source.ts` 的 `conversationConnection.headers()` 中返回请求头（每次请求动态获取）。
+- **附件上传与回复评价**：在各自的 `attachments` / `feedback` 配置或自定义 `dataSource` 中设置 `headers` 与 `credentials`。
+- 浏览器侧仅携带用户登录凭据，模型 API Key 等服务端密钥应保存在业务网关。
 
-接口接入直接修改项目代码，通常无需接管插件源码。布局放在 `app-ui.json`，请求与鉴权放在代码中。
+## Vue / HTML 的服务适配位置 {#vue--html-服务适配位置}
 
-## 当前能力与边界
+`endpoint`、语言与主题可直接由宿主页面配置；涉及函数回调（自定义 `fetch`、附件/评价/历史数据源）的逻辑需编写在**生成该 Web Component 的 React 工程**中，重新构建后再交由宿主加载。
 
-接入时按业务需要选择：
-
-| 能力 | 当前支持 | 需要另行处理的需求 |
-| --- | --- | --- |
-| AG-UI 对话与工作流 | 自定义 `fetch`、用户凭据、流式响应、工具续传和审批恢复 | 自有协议需转换为 AG-UI；请求封装需保留流和取消信号 |
-| 历史会话 | 在项目数据源中实现列表、详情、删除、重命名和归档 | `list()` 一次返回完整数组；分页、服务端搜索和消息保存由业务实现 |
-| 附件 | 默认 Base64、HTTP 上传或自定义数据源；支持取消和类型／大小限制 | 分片、断点续传、上传进度及文件读取权限需业务适配；通用上传接口只返回最终 URL |
-| 评价 | 提交赞／踩和可选说明，自定义鉴权与业务返回码 | 没有评价回读、撤回或取消请求接口；保存失败不自动恢复按钮选择 |
-| 搜索候选与命令 | 异步提及搜索；远程命令加载后注册，本地 action 可调用业务接口 | 账号／权限变化需更新来源或缓存标识；服务端 JSON 中的命令需由项目代码绑定允许的动作 |
-| 业务参数 | `ctx` 传 JSON 参数，`getRunContext` 同步读取页面文本上下文 | 异步数据需先加载；上下文读取失败仍继续请求，不能用作必须成功的权限校验 |
-| 程序化媒体发送 | `sendMessage()` 支持文本和 image/audio/video/document 附件 URL，原生草稿用 `sendComposer()` 提交 | 只接受 HTTP(S) URL 来源；音频／视频需 MIME 类型，远程文件类型／大小与读取权限由业务服务校验，见[发送示例](./react-host-api#发送已有附件-url) |
-| 语音与登录 | 浏览器听写、外部登录凭据和用户资料接入 | 业务转写与一号通接入仍标为开发中 |
-
-Token 刷新、超时和重试沿用项目已有的请求模块。涉及业务写入时，注意避免重复提交。
-
-## 服务鉴权配置
-
-`Agent request` 只配置 AG-UI 请求。历史、上传和评价需要各自配置鉴权。
-
-- AG-UI、上传和评价的 `headers` 为普通对象，凭据变化后更新配置。默认历史数据源在 `conversationConnection.headers()` 中读取凭据。
-- 自定义请求或数据源在自己的方法中处理鉴权；需要刷新 Token、获取上传签名时，先完成这些步骤再发送。
-- 跨域 Cookie 使用 `credentials: 'include'`，并由服务端允许对应来源。上传表单的 `Content-Type` 由浏览器设置。
-- 浏览器只使用用户凭据，模型密钥等服务端密钥放在业务网关。
-
-## Vue / HTML 服务适配位置
-
-`endpoint`、语言和主题可以由 Web Component 的宿主配置。复杂服务适配器是函数，写在**生成该 Web Component 的 React 工程**中，再重新构建和发布资源。
-
-使用生成的 `web-component-bridge` 时，编辑 React 工程的 `application/AgentUICompatibilityRoot.tsx`，通过包装组件的 `agentProps` 传入配置。例如接入附件数据源：
+使用 `web-component-bridge` 时，在 `src/agent-ui/application/AgentUICompatibilityRoot.tsx` 中通过 `agentProps` 透传服务配置：
 
 ```tsx
 import { AgentUICompatibilityRoot as CompatibilityRoot } from '@za38.03/agent-ui-runtime/ui';
@@ -98,16 +63,26 @@ import { ProjectProvider } from './project-config';
 import { attachments } from '../services/attachments';
 
 export function AgentUICompatibilityRoot(props: ComponentProps<typeof CompatibilityRoot>) {
-  return <ProjectProvider>
-    <CompatibilityRoot {...props} agentProps={{ ...props.agentProps, attachments }} />
-  </ProjectProvider>;
+  return (
+    <ProjectProvider>
+      <CompatibilityRoot {...props} agentProps={{ ...props.agentProps, attachments }} />
+    </ProjectProvider>
+  );
 }
 ```
 
-历史配置文件也在这个 React 工程中。直接使用官方默认 Web Component 的页面，不能通过添加任意 HTML attribute 注入这些函数；需要定制时使用自己的 [React 工程产物](./vue#定制-react-产物接入)。
+若直接使用官方默认 Web Component 而非自建产物，无法通过 HTML attribute 注入函数，需切换为[定制 React 产物接入](./vue#定制-react-产物接入)。
 
-## 接入验证
+---
 
-运行业务项目已有的 `typecheck`、`test`、`build`，并在普通业务页面查看浏览器 Network：核对实际 URL、请求体、返回字段和用户凭据。Creator 的临时连接可能替换 AG-UI 和历史地址，验证生产配置前关闭临时连接。
+## 各服务能力边界
 
-每项至少检查成功、空结果、接口失败、凭据过期，以及适用的取消操作。各篇末尾列出具体预期；类型检查不代表真实业务接口已经接通。
+| 能力 | 已支持 | 需业务自行实现 |
+| --- | --- | --- |
+| AG-UI 对话 | 自定义 `fetch`、鉴权、流式响应、工具续传、审批恢复 | 非标准协议需在 `fetch` 内转换为 AG-UI SSE |
+| 历史会话 | 列表（含 `nextCursor` 分页）、详情、删除、重命名、归档 | 服务端搜索与消息持久化 |
+| 附件 | Base64、HTTP 上传、自定义 `dataSource`、类型/大小校验与取消 | 分片上传、断点续传、进度展示与文件访问权限 |
+| 评价 | 提交赞/踩和可选说明、自定义业务返回码 | 评价回读与撤回 |
+| `@` / `/` | 异步搜索、远程命令加载、本地动作回调 | 账号切换后的缓存刷新与命令权限校验 |
+| 业务参数 | `ctx` 传 JSON、`getRunContext` 同步传上下文 | 异步数据预加载与服务端权限校验 |
+| 程序化媒体发送 | `sendMessage()` 支持文本及图片/音视频/文档 URL（见[示例](/reference/use-agent#发送已有附件-url)） | 仅接受 HTTP(S) URL，远程文件校验由后端负责 |

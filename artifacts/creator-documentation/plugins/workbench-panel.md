@@ -52,7 +52,7 @@
 4. **放入内容插件**：在 `app-ui.json` 的侧栏实例 `slots` 中增加下面这一项，保留原有 `main` 等配置：
 
    ```json
-   "contentA": [{ "pluginId": "my-content", "id": "my-content-main" }]
+   "contentA": [{ "pluginId": "my-content" }]
    ```
 
 同步[项目插件注册表](/development/create-plugin.md#4-插件注册与验证)后完成接入。`contentA` 是插槽名，`content-a` 是对外打开使用的内容 ID，`my-content` 是插件 ID；按上面对应即可。
@@ -98,7 +98,7 @@ export function OpenContent({ label }: { label: string }) {
 
 <span id="服务方法与状态"></span>
 
-内容 ID 必须与服务及 `items` 一致。状态只保留在当前页面生命周期内，刷新后重置；按会话保存或持久化数据由内容插件处理。通用依赖与订阅规则见[自定义服务](/development/plugin-api.md#自定义服务)。
+内容 ID 必须与服务及 `items` 一致。状态只保留在当前页面生命周期内，刷新后重置；按会话保存或持久化数据由内容插件处理。通用依赖与订阅规则见 [`usePluginService`](/reference/use-plugin-service.md)。
 
 #### 显示一组打开按钮 \{#为两个内容显示打开按钮}
 
@@ -174,6 +174,8 @@ export function ReportTab({ label }: { label: string }) {
 ```
 
 先在原侧栏 `items` 和服务中登记 `report`，`label` 从项目文案传入。点击打开报告；其他入口切换标签或收起侧栏时，按钮的选中状态也随之更新。缺少服务时禁用按钮，fallback 不会创建新侧栏。
+
+***
 
 ## 属性与 API
 

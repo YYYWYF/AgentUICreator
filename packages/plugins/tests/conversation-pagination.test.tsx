@@ -2,7 +2,7 @@ import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useAui, type AssistantRuntime } from '@assistant-ui/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { AgentUIRoot, AgentUILocaleProvider } from '@za38.03/agent-ui-plugins';
+import { AgentUIRoot, AgentUILocaleProvider, type ConversationThreadListOptions } from '@za38.03/agent-ui-plugins';
 import { ConversationRuntimeProvider } from '@za38.03/agent-ui-runtime';
 import { createConversationService } from '../src/plugins/conversation-service/adapters/presentation/service';
 import { createConversationServiceThreadBinding } from '../src/plugins/conversation-service/adapters/presentation/thread-binding';
@@ -28,7 +28,7 @@ async function until(predicate: () => boolean) {
   expect(predicate()).toBe(true);
 }
 
-async function fixture(locale: 'en-US' | 'zh-CN' = 'en-US', terminal = false) {
+async function fixture(locale: 'en-US' | 'zh-CN' = 'en-US', terminal = false, options: ConversationThreadListOptions = {}) {
   const intersectionObserver = vi.fn();
   vi.stubGlobal('IntersectionObserver', class {
     constructor() { intersectionObserver(); }
@@ -68,7 +68,7 @@ async function fixture(locale: 'en-US' | 'zh-CN' = 'en-US', terminal = false) {
   function List() {
     runtime = useAui().threads.__internal_getAssistantRuntime!();
     const snapshot = useSyncExternalStore(service.subscribe, service.getSnapshot);
-    return <CanonicalConversationThreadList snapshot={snapshot} onRefresh={service.refresh} serviceAvailable />;
+    return <CanonicalConversationThreadList snapshot={snapshot} onRefresh={service.refresh} serviceAvailable {...options} />;
   }
   const host = document.createElement('div');
   document.body.append(host);
@@ -228,4 +228,36 @@ it('aborts a pending page on refresh and rejects late results without changing t
   await rejected;
   expect(service.getSnapshot().conversations.map((item) => item.id)).toEqual(['a']);
   expect(service.getSnapshot().nextCursor).toBe('next');
+});
+
+it('retains explicit pagination and retry while merging pages into custom sorted groups', async () => {
+  const f = await fixture('en-US', false, {
+    groupBy: item => item.id === 'a' ? 'first' : 'rest',
+    groups: [{ id: 'rest', label: 'Rest' }, { id: 'first', label: 'First' }],
+    sortCompare: (a, b) => (b.title ?? '').localeCompare(a.title ?? ''),
+  });
+  const labels = () => [...f.host.querySelectorAll('[data-slot="aui_thread-list-group-label"]')].map(node => node.textContent);
+  const titles = () => [...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent);
+  expect(labels()).toEqual(['First']);
+  expect(f.listRequests()).toHaveLength(1);
+  f.setFail(true);
+  await f.clickLoadMore();
+  await until(() => !!f.service.getSnapshot().loadMoreError);
+  expect(titles()).toEqual(['A']);
+  expect(f.host.querySelector('[data-slot="agent-ui-thread-list-pagination"] [role="alert"]')).not.toBeNull();
+  f.setFail(false);
+  await f.clickLoadMore();
+  await until(() => f.service.getSnapshot().conversations.length === 2 && !f.runtime.threads.getState().isLoadingMore);
+  expect(labels()).toEqual(['Rest', 'First']);
+  expect(titles()).toEqual(['B', 'A']);
+  expect(f.listRequests()).toHaveLength(3);
+  await f.clickLoadMore();
+  await until(() => !f.runtime.threads.getState().hasMore);
+  expect(titles()).toEqual(['C', 'B', 'A']);
+  expect(f.runtime.threads.getState().threadIds).toEqual(['a', 'b', 'c']);
+  expect(f.host.querySelector('[data-slot="agent-ui-thread-list-load-more"]')).toBeNull();
+  const target = [...f.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')]
+    .find(node => node.textContent === 'B')!;
+  await act(async () => { target.click(); });
+  await until(() => f.runtime.threads.mainItem.getState().remoteId === 'b');
 });

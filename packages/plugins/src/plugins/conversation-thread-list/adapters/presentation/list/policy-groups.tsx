@@ -7,6 +7,7 @@ import {
   Skeleton,
   useLocale,
   useConversationThreadListGroups,
+  type ConversationThreadListOptions,
 } from '../../../../../public.js';
 import { ThreadListOptionsContext, PolicyThreadListItem } from './policy-context.js';
 import { ThreadListPagination } from './thread-list-pagination.js';
@@ -30,10 +31,10 @@ export const PolicyThreadListSkeleton: FC = () => {
   );
 };
 
-export const PolicyThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
+export const PolicyThreadListItemGroups: FC<{ searchQuery?: string } & ConversationThreadListOptions> = ({ searchQuery = '', ...options }) => {
   const messages = useLocale('threadList');
   const { components } = useContext(ThreadListOptionsContext);
-  const { threadIds, filteredIndices, groups } = useConversationThreadListGroups(searchQuery);
+  const { threadIds, filteredIndices, groups } = useConversationThreadListGroups(searchQuery, options);
 
   if (filteredIndices.length === 0) {
     return (
@@ -72,14 +73,14 @@ export const PolicyThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searc
   ));
 };
 
-export const PolicyThreadListItems: FC<{ searchQuery?: string; loadMoreError?: string | undefined }> = ({ searchQuery = '', loadMoreError }) => {
+export const PolicyThreadListItems: FC<{ searchQuery?: string; loadMoreError?: string | undefined } & ConversationThreadListOptions> = ({ searchQuery = '', loadMoreError, ...options }) => {
   return (
     <div data-slot='aui_thread-list-items' className='flex flex-col gap-0.5'>
       <ConversationIf condition={(s) => s.threads.isLoading}>
         <PolicyThreadListSkeleton />
       </ConversationIf>
       <ConversationIf condition={(s) => !s.threads.isLoading}>
-        <PolicyThreadListItemGroups searchQuery={searchQuery} />
+        <PolicyThreadListItemGroups searchQuery={searchQuery} {...options} />
       </ConversationIf>
       <ThreadListPagination error={loadMoreError} />
     </div>

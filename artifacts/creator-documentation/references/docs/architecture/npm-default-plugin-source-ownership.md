@@ -174,7 +174,7 @@ npm 安装和源码同步保持独立。npm 升级、重新初始化或发现同
 
 三种初始化模板使用同一组 22 个启用插件；全部官方插件共 46 个，其余 24 个按需启用。embedded 复用 assistant 组合。默认表见 [插件启用情况](../../../plugins/default-plugins.md)。
 
-`conversation-thread-list` 提供列表、搜索、归档及管理操作，历史列表实现保持独立。`navigation-menu` 提供默认、可扩展的新建会话动作项；Platform 将其放在侧栏菜单首项，Assistant/Embedded 在右上角使用图标菜单。初始化选择对应应用层组合，新建操作委托 canonical Conversation Runtime；视图项继续通过 Stack Service 切换。菜单不为新建动作创建独立视图或 Runtime。是否组合、顺序和区域尺寸归 AppUIModel；`showSearch`、`showArchived`、`itemProps.actions` 等留在应用 JSX。
+`conversation-thread-list` 提供列表、搜索、归档及管理操作，历史列表实现保持独立。`navigation-menu` 提供默认、可扩展的新建会话动作项；Platform 将其放在侧栏菜单首项，Assistant/Embedded 在右上角使用图标菜单。Platform 的身份、菜单、会话列表是 Column 内的同级 Slot；外层 Panel 管理宽度和手动折叠，Row 只排列区域，默认不启用响应式抽屉；菜单不提供身份或列表子插槽。初始化选择对应应用层组合，新建操作委托 canonical Conversation Runtime；视图项继续通过 Stack Service 切换。菜单不为新建动作创建独立视图或 Runtime。是否组合、顺序和区域尺寸归 AppUIModel；`showSearch`、`showArchived`、`itemProps.actions` 等留在应用 JSX。
 
 `response-footer` 是唯一回复底部插件，使用 `assistantResponseFooter`，每轮完整回复仅在最后一条 assistant 消息下渲染一次；复制、导出、重新生成和分支保留整轮 scope。官方目录不提供重复 `assistant-ui-*` 或 `message-footer` 身份；已有项目源码与来源记录不因此被清理。
 

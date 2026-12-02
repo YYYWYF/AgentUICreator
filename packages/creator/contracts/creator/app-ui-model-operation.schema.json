@@ -126,7 +126,8 @@
         "height": { "$ref": "#/$defs/layoutSize" },
         "minWidth": { "type": "number", "minimum": 0 },
         "maxWidth": { "type": "number", "minimum": 0 },
-        "resizable": { "type": "boolean" }
+        "resizable": { "type": "boolean" },
+        "collapsedWidth": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
     "plugin": {
@@ -237,7 +238,8 @@
             "height": { "$ref": "#/$defs/layoutSize" },
             "minWidth": { "type": "number", "minimum": 0 },
             "maxWidth": { "type": "number", "minimum": 0 },
-            "resizable": { "type": "boolean" }
+            "resizable": { "type": "boolean" },
+            "collapsedWidth": { "type": "number", "exclusiveMinimum": 0 }
           }
         },
         {

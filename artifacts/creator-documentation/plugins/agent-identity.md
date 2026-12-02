@@ -9,6 +9,8 @@
 
 在界面中展示助手名称、Logo 和可选说明，并跟随统一的界面语言选择名称。
 
+所在侧栏 Panel 手动收起时，整个身份区域隐藏并保留挂载；展开后恢复名称、Logo 和说明。
+
 ### 展示助手名称与 Logo
 
 配置名称和 Logo 后，插件以统一的身份区域展示；没有 Logo 时使用默认机器人图标，没有名称或当前语言缺少对应名称时使用统一文案中的默认名称。
@@ -63,6 +65,8 @@ export function AgentIdentityPlugin(props: ComponentProps<typeof Implementation>
     styles={{ ...props.styles, name: { ...props.styles?.name, fontWeight: 600 } }} />;
 }
 ```
+
+***
 
 ## 属性与 API
 

@@ -1,18 +1,39 @@
 [
   {
-    "text": "什么是 Agent UI",
-    "link": "/what-is-agent-ui/",
-    "activeMatch": "^/what-is-agent-ui/"
+    "text": "开始",
+    "activeMatch": "^/(what-is-agent-ui|start)/",
+    "items": [
+      {
+        "text": "什么是 Agent UI",
+        "link": "/what-is-agent-ui/",
+        "activeMatch": "^/what-is-agent-ui/"
+      },
+      {
+        "text": "快速上手",
+        "link": "/start/",
+        "activeMatch": "^/start/"
+      }
+    ]
   },
   {
-    "text": "开始使用",
-    "link": "/start/",
-    "activeMatch": "^/start/"
+    "text": "开发文档",
+    "link": "/development/",
+    "activeMatch": "^/development/"
   },
   {
-    "text": "插件",
+    "text": "插件库",
     "link": "/plugins/",
     "activeMatch": "^/plugins/"
+  },
+  {
+    "text": "API 参考",
+    "link": "/reference/",
+    "activeMatch": "^/reference/"
+  },
+  {
+    "text": "AG-UI 协议",
+    "link": "/protocol/",
+    "activeMatch": "^/protocol/"
   },
   {
     "text": "Creator",
@@ -29,11 +50,6 @@
         "activeMatch": "^/mock/"
       }
     ]
-  },
-  {
-    "text": "开发文档",
-    "link": "/development/",
-    "activeMatch": "^/development/"
   },
   {
     "text": "更新日志",

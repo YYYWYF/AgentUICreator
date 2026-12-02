@@ -11,6 +11,7 @@ import { AssistantMessageIdentity, type MessageIdentityOptions } from '../src/pl
 import { CanonicalConversationSurfacePlugin } from '../src/plugins/conversation-surface/adapters/presentation/conversation-surface.js';
 import { AssistantMessage } from '../src/plugins/conversation-surface/adapters/presentation/thread/assistant-message.js';
 import { AgentUILocaleProvider } from '../src/locale.js';
+import { findAgUiMessage, getAgUiMessageId } from './support/ag-ui-message.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const expert = { id: 'developer', name: '高级开发工程师', avatarUrl: '/experts/developer.png' };
@@ -37,13 +38,14 @@ async function fixture(options: { history?: readonly unknown[]; identity?: false
     getThreadListSnapshot: () => ({ threads: [{ id: 'A', status: 'regular' }, { id: 'B', status: 'regular' }], archivedThreads: [] }),
   };
   function Message() {
-    const id = useAui().message.getState().id;
+    const message = useAui().message.getState();
+    const id = getAgUiMessageId(message);
     const metadata = useConversation(state => state.message.metadata.custom);
     const speaker = useConversation(state => state.message.speaker);
     metadataReads.set(id, metadata);
     speakerReads.set(id, speaker);
     if (options.defaultMessage) return <AgentUILocaleProvider locale='zh-CN'><AssistantMessage /></AgentUILocaleProvider>;
-    return <MessagePrimitive.Root data-message-id={id}><AssistantMessageIdentity /><MessagePrimitive.Parts /></MessagePrimitive.Root>;
+    return <MessagePrimitive.Root data-message-id={message.id}><AssistantMessageIdentity /><MessagePrimitive.Parts /></MessagePrimitive.Root>;
   }
   function View({ children }: { children?: ReactNode }) {
     runtime = useAui().threads.__internal_getAssistantRuntime!();
@@ -80,6 +82,10 @@ async function fixture(options: { history?: readonly unknown[]; identity?: false
   </ConversationRuntimeProvider>));
   await until(() => !runtime.thread.getState().isLoading);
   return { host, runs, metadataReads, speakerReads, get snapshot() { return snapshot; }, get runtime() { return runtime; },
+    messageElement(id: string, selector = '') {
+      const message = runtime.thread.getState().messages.find(item => getAgUiMessageId(item) === id);
+      return message ? host.querySelector(`[data-message-id=${JSON.stringify(message.id)}]${selector ? ` ${selector}` : ''}`) : null;
+    },
     async send() {
       const count = runs.length;
       await act(async () => runtime.thread.append('Question'));
@@ -155,8 +161,8 @@ it.each(['run', 'reasoning', 'custom'] as const)('shows identity from %s before 
     expect(f.speakerReads.get('answer')).toEqual(expert);
     await act(async () => run.finish());
     await until(() => !f.runtime.thread.getState().isRunning);
-    expect(f.snapshot.messages.find(message => message.id === 'answer')?.speaker).toEqual(expert);
-    expect(f.snapshot.messages.find(message => message.id === 'second-answer')?.speaker).toEqual(assistant);
+    expect(findAgUiMessage(f.snapshot.messages, 'answer')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'second-answer')?.speaker).toEqual(assistant);
   } finally { await f.dispose(); }
 });
 
@@ -165,11 +171,11 @@ it('labels an otherwise unlabelled response when identity arrives only on RUN_FI
   try {
     const run = await f.send();
     await text(run, 'late-identity');
-    await until(() => f.host.querySelector('[data-message-id="late-identity"]') !== null);
+    await until(() => f.messageElement('late-identity') !== null);
     expect(f.host.querySelector('[data-speaker-id="developer"]')).toBeNull();
     await act(async () => run.finish({ speaker: expert }));
     await until(() => !f.runtime.thread.getState().isRunning && f.host.querySelector('[data-speaker-id="developer"]') !== null);
-    expect(f.snapshot.messages.find(message => message.id === 'late-identity')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'late-identity')?.speaker).toEqual(expert);
   } finally { await f.dispose(); }
 });
 
@@ -195,10 +201,10 @@ it('keeps each expert answer with its preceding reasoning when both reasoning se
     }
     await act(async () => run.finish());
     await until(() => !f.runtime.thread.getState().isRunning);
-    const first = f.host.querySelector('[data-message-id="expert-one"]');
-    const second = f.host.querySelector('[data-message-id="expert-two"]');
+    const first = f.messageElement('expert-one');
+    const second = f.messageElement('expert-two');
     // Completed reasoning is collapsed in the default UI; inspect its canonical owner.
-    const reasoningFor = (id: string) => f.runtime.thread.getState().messages.find(message => message.id === id)
+    const reasoningFor = (id: string) => findAgUiMessage(f.runtime.thread.getState().messages, id)
       ?.content.flatMap(part => part.type === 'reasoning' ? [part.text] : []).join('');
     expect(reasoningFor('expert-one')).toBe('First expert reasoning');
     expect(reasoningFor('expert-two')).toBe('Second expert reasoning');
@@ -216,10 +222,10 @@ it('reads START/CONTENT/END metadata live without changing native metadata or ru
     await until(() => f.host.textContent?.includes(expert.name) === true);
     expect(f.host.querySelector('img')?.getAttribute('src')).toBe(expert.avatarUrl);
     expect(f.runtime).toBe(native);
-    expect(f.runtime.thread.getState().messages.find(message => message.id === 'answer-1')?.metadata.custom.speaker).toBeUndefined();
-    expect(f.runtime.thread.getState().messages.find(message => message.id === 'answer-1')).not.toHaveProperty('speaker');
+    expect(findAgUiMessage(f.runtime.thread.getState().messages, 'answer-1')?.metadata.custom.speaker).toBeUndefined();
+    expect(findAgUiMessage(f.runtime.thread.getState().messages, 'answer-1')).not.toHaveProperty('speaker');
     expect(f.speakerReads.get('answer-1')).toEqual(expert);
-    expect(f.snapshot.messages.find(message => message.id === 'answer-1')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'answer-1')?.speaker).toEqual(expert);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: ' again', metadata: { trace: 'second', nested: { second: true } } }));
     await until(() => f.metadataReads.get('answer-1')?.trace === 'second');
     expect(f.metadataReads.get('answer-1')).toMatchObject({ speaker: expert, nested: { second: true } });
@@ -247,14 +253,14 @@ it('keeps each reply identity, ignores subagent metadata and leaves unlabelled m
     await text(next, 'default-answer', { speaker: assistant });
     await until(() => f.host.textContent?.includes(assistant.name) === true);
     await act(async () => next.emit({ type: 'TEXT_MESSAGE_START', messageId: 'nested-answer', role: 'assistant', subagentRunId: 'child', metadata: { speaker: { id: 'child', name: 'Child' } } }));
-    expect(f.host.querySelector('[data-message-id="expert-answer"]')?.textContent).toContain(expert.name);
-    expect(f.host.querySelector('[data-message-id="default-answer"]')?.textContent).toContain(assistant.name);
+    expect(f.messageElement('expert-answer')?.textContent).toContain(expert.name);
+    expect(f.messageElement('default-answer')?.textContent).toContain(assistant.name);
     await act(async () => next.finish());
     await until(() => !f.runtime.thread.getState().isRunning);
     const third = await f.send();
     await text(third, 'unlabelled');
-    await until(() => f.host.querySelector('[data-message-id="unlabelled"]') !== null);
-    expect(f.host.querySelector('[data-message-id="unlabelled"] [data-slot="assistant-message-identity"]')).toBeNull();
+    await until(() => f.messageElement('unlabelled') !== null);
+    expect(f.messageElement('unlabelled', '[data-slot="assistant-message-identity"]')).toBeNull();
   } finally { await f.dispose(); }
 });
 
@@ -268,7 +274,7 @@ it('restores identities from the current LangChain history contract without send
     expect(f.runs).toHaveLength(0);
     expect(f.metadataReads.get('old-answer')?.speaker).toEqual(expert);
     expect(f.speakerReads.get('old-answer')).toEqual(expert);
-    expect(f.snapshot.messages.find(message => message.id === 'old-answer')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'old-answer')?.speaker).toEqual(expert);
   } finally { await f.dispose(); }
 });
 
@@ -285,20 +291,20 @@ it('groups consecutive speaker headers, including explicit resets to the same fa
   const f = await fixture({ identity: { fallback: assistant } });
   try {
     const run = await f.send(); await text(run, 'segment-1', { speaker: expert });
-    await until(() => f.host.querySelector('[data-message-id="segment-1"]') !== null);
+    await until(() => f.messageElement('segment-1') !== null);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'segment-1' }));
     await text(run, 'segment-2', { speaker: expert });
-    await until(() => f.host.querySelector('[data-message-id="segment-2"]') !== null);
+    await until(() => f.messageElement('segment-2') !== null);
     expect(f.host.querySelectorAll('[data-slot="assistant-message-identity"]')).toHaveLength(1);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'segment-2' }));
     await text(run, 'segment-3', { speaker: assistant });
-    await until(() => f.host.querySelector('[data-message-id="segment-3"] [data-speaker-id="assistant"]') !== null);
+    await until(() => f.messageElement('segment-3', '[data-speaker-id="assistant"]') !== null);
     expect(f.host.querySelectorAll('[data-slot="assistant-message-identity"]')).toHaveLength(2);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'segment-3' }));
     await text(run, 'reset-default', { speaker: null });
-    await until(() => f.host.querySelector('[data-message-id="reset-default"]') !== null);
+    await until(() => f.messageElement('reset-default') !== null);
     expect(f.speakerReads.get('reset-default')).toBeNull();
-    expect(f.host.querySelector('[data-message-id="reset-default"] [data-slot="assistant-message-identity"]')).toBeNull();
+    expect(f.messageElement('reset-default', '[data-slot="assistant-message-identity"]')).toBeNull();
     expect(f.host.querySelectorAll('[data-slot="assistant-message-identity"]')).toHaveLength(2);
   } finally { await f.dispose(); }
 });
@@ -313,19 +319,19 @@ it.each(['CUSTOM', 'TEXT_MESSAGE_START'] as const)('switches from expert to the 
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'expert-reply' }));
     if (eventType === 'CUSTOM') await act(async () => run.emit({ type: 'CUSTOM', name: 'speaker-selected', value: {}, metadata: { speaker: null } }));
     await text(run, 'default-reply', eventType === 'TEXT_MESSAGE_START' ? { speaker: null } : undefined);
-    await until(() => f.host.querySelector('[data-message-id="default-reply"] [data-speaker-id="assistant"]') !== null);
-    expect(f.host.querySelector('[data-message-id="default-reply"] img')?.getAttribute('src')).toBe(fallback.avatarUrl);
+    await until(() => f.messageElement('default-reply', '[data-speaker-id="assistant"]') !== null);
+    expect(f.messageElement('default-reply', 'img')?.getAttribute('src')).toBe(fallback.avatarUrl);
     expect(f.speakerReads.get('default-reply')).toBeNull();
     expect(f.speakerReads.get('expert-reply')).toEqual(expert);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'default-reply' }));
     await text(run, 'still-default');
-    await until(() => f.host.querySelector('[data-message-id="still-default"]') !== null);
+    await until(() => f.messageElement('still-default') !== null);
     expect(f.speakerReads.get('still-default')).toBeNull();
-    expect(f.host.querySelector('[data-message-id="still-default"] [data-slot="assistant-message-identity"]')).toBeNull();
+    expect(f.messageElement('still-default', '[data-slot="assistant-message-identity"]')).toBeNull();
     expect(f.host.querySelectorAll('[data-slot="assistant-message-identity"]')).toHaveLength(2);
     await act(async () => run.finish());
     await until(() => !f.runtime.thread.getState().isRunning);
-    expect(f.snapshot.messages.find(message => message.id === 'default-reply')?.speaker).toBeNull();
+    expect(findAgUiMessage(f.snapshot.messages, 'default-reply')?.speaker).toBeNull();
   } finally { await f.dispose(); }
 });
 
@@ -335,7 +341,7 @@ it.each([true, false])('restores a saved null speaker using the configured fallb
     history: [{ type: 'ai', id: 'saved-default', content: 'Saved reply', additional_kwargs: { metadata: { speaker: null } } }],
   });
   try {
-    await until(() => f.host.querySelector('[data-message-id="saved-default"]') !== null);
+    await until(() => f.messageElement('saved-default') !== null);
     expect(f.speakerReads.get('saved-default')).toBeNull();
     expect(f.host.querySelector('[data-speaker-id="assistant"]') !== null).toBe(configured);
   } finally { await f.dispose(); }
@@ -354,7 +360,7 @@ it('adopts snapshot metadata and keeps it when later live metadata updates a dif
     await until(() => f.host.textContent?.includes(assistant.name) === true);
     expect(f.host.textContent).not.toContain(expert.name);
     expect(f.speakerReads.get('snapshot-answer')).toEqual(assistant);
-    expect(f.snapshot.messages.find(message => message.id === 'snapshot-answer')?.speaker).toEqual(assistant);
+    expect(findAgUiMessage(f.snapshot.messages, 'snapshot-answer')?.speaker).toEqual(assistant);
     await act(async () => run.emit({ type: 'TEXT_MESSAGE_END', messageId: 'snapshot-answer', metadata: { trace: 'after-snapshot' } }));
     await until(() => f.metadataReads.get('snapshot-answer')?.trace === 'after-snapshot');
     expect(f.metadataReads.get('snapshot-answer')?.speaker).toEqual(assistant);
@@ -370,9 +376,9 @@ it('preserves cancelled reply identity and does not inherit it into the next rep
     await act(async () => f.runtime.thread.cancelRun());
     await until(() => !f.runtime.thread.getState().isRunning);
     const next = await f.send(); await text(next, 'after-cancel');
-    await until(() => f.host.querySelector('[data-message-id="after-cancel"]') !== null);
-    expect(f.host.querySelector('[data-message-id="cancelled-answer"]')?.textContent).toContain(expert.name);
-    expect(f.host.querySelector('[data-message-id="after-cancel"] [data-slot="assistant-message-identity"]')).toBeNull();
+    await until(() => f.messageElement('after-cancel') !== null);
+    expect(f.messageElement('cancelled-answer')?.textContent).toContain(expert.name);
+    expect(f.messageElement('after-cancel', '[data-slot="assistant-message-identity"]')).toBeNull();
     expect(f.runtime).toBe(native);
     expect(f.runs).toHaveLength(2);
   } finally { await f.dispose(); }
@@ -384,16 +390,16 @@ it('preserves original and regenerated identities when switching native branches
     const run = await f.send(); await text(run, 'original', { speaker: expert });
     await until(() => f.host.textContent?.includes(expert.name) === true);
     await act(async () => run.finish()); await until(() => !f.runtime.thread.getState().isRunning);
-    await act(async () => f.runtime.thread.getMessageById('original').reload());
+    await act(async () => f.runtime.thread.getMessageById(findAgUiMessage(f.runtime.thread.getState().messages, 'original').id).reload());
     await until(() => f.runs.length === 2);
     await text(f.runs[1]!, 'regenerated', { speaker: assistant });
     await until(() => f.host.textContent?.includes(assistant.name) === true);
     await act(async () => f.runs[1]!.finish()); await until(() => !f.runtime.thread.getState().isRunning);
-    await act(async () => f.runtime.thread.getMessageById('regenerated').switchToBranch({ position: 'previous' }));
+    await act(async () => f.runtime.thread.getMessageById(findAgUiMessage(f.runtime.thread.getState().messages, 'regenerated').id).switchToBranch({ position: 'previous' }));
     await until(() => f.host.textContent?.includes(expert.name) === true);
     expect(f.host.textContent).not.toContain(assistant.name);
     expect(f.speakerReads.get('original')).toEqual(expert);
-    expect(f.snapshot.messages.find(message => message.id === 'original')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'original')?.speaker).toEqual(expert);
   } finally { await f.dispose(); }
 });
 
@@ -409,13 +415,13 @@ it('keeps Thread metadata isolated when the backend reuses a message id in a dif
     await until(() => f.host.textContent?.includes(assistant.name) === true);
     expect(f.host.textContent).not.toContain(expert.name);
     expect(f.speakerReads.get('same-id')).toEqual(assistant);
-    expect(f.snapshot.messages.find(message => message.id === 'same-id')?.speaker).toEqual(assistant);
+    expect(findAgUiMessage(f.snapshot.messages, 'same-id')?.speaker).toEqual(assistant);
     await act(async () => second.finish()); await until(() => !f.runtime.thread.getState().isRunning);
     await act(async () => { await f.runtime.threads.switchToThread('A'); });
     await until(() => f.host.textContent?.includes(expert.name) === true);
     expect(f.host.textContent).not.toContain(assistant.name);
     expect(f.speakerReads.get('same-id')).toEqual(expert);
-    expect(f.snapshot.messages.find(message => message.id === 'same-id')?.speaker).toEqual(expert);
+    expect(findAgUiMessage(f.snapshot.messages, 'same-id')?.speaker).toEqual(expert);
   } finally { await f.dispose(); }
 });
 
@@ -440,14 +446,14 @@ it.each(configurations)('forwards identity presentation configuration through th
   const f = await fixture({ identity });
   try {
     const run = await f.send(); await text(run, 'configured', identity === false ? { speaker: expert } : identity && 'fallback' in identity ? undefined : { speaker: expert });
-    await until(() => f.host.querySelector('[data-message-id="configured"]') !== null);
+    await until(() => f.messageElement('configured') !== null);
     if (identity === false) {
       expect(f.host.querySelector('[data-slot="assistant-message-identity"]')).toBeNull();
       expect(f.speakerReads.get('configured')).toEqual(expert);
     } else if ('fallback' in identity) {
       expect(f.host.textContent).toContain(assistant.name);
       expect(f.speakerReads.get('configured')).toBeUndefined();
-      expect(f.snapshot.messages.find(message => message.id === 'configured')?.speaker).toBeUndefined();
+      expect(findAgUiMessage(f.snapshot.messages, 'configured')?.speaker).toBeUndefined();
     }
     else expect(f.host.querySelector('[data-custom-speaker]')?.textContent).toBe(expert.name);
   } finally { await f.dispose(); }

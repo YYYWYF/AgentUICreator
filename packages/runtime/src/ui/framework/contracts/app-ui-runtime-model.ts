@@ -85,6 +85,7 @@ export const runtimeLayoutNodeSchema: z.ZodType<LayoutNode> = z.lazy(() =>
       minWidth: nonNegativeNumberSchema.optional(),
       maxWidth: nonNegativeNumberSchema.optional(),
       resizable: z.boolean().optional(),
+      collapsedWidth: z.number().positive().finite().optional(),
     }),
     z.strictObject({
       type: z.literal("slot"), id: nonBlankStringSchema,

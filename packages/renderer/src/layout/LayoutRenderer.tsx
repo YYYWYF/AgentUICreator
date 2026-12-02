@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import type { LayoutNode, LayoutTrackSize, PanelDimension, RowNode, SidebarNode, SlotNode } from "./types.js";
+import type { LayoutNode, LayoutTrackSize, PanelDimension, PanelNode, RowNode, SidebarNode, SlotNode } from "./types.js";
 import { isGridTrackOnlyDimension } from "./panelDimension.js";
 
 import "./layout.css";
@@ -161,6 +161,32 @@ function ResponsiveRow({ node, renderSlot, drawerLabels, renderSidebar, stackAct
   );
 }
 
+function CollapsiblePanel({ node, renderSlot, drawerLabels, renderSidebar, stackActiveViews }: LayoutNodeViewProps & { node: PanelNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const contentId = useId();
+  if (drawerLabels === undefined) throw new Error("Collapsible Panel requires project locale layout labels.");
+  const label = collapsed ? drawerLabels.restore : drawerLabels.collapse;
+  const resizable = !collapsed && node.resizable === true;
+  return (
+    <div className="app-ui-layout-node app-ui-layout-panel app-ui-layout-collapsible-panel"
+      data-layout-node-id={node.id} data-layout-type="panel"
+      data-layout-panel-state={collapsed ? "compact" : "expanded"} data-resizable={resizable}
+      style={{ width: collapsed ? node.collapsedWidth : toPanelDimension(node.width),
+        height: toPanelDimension(node.height), minWidth: collapsed ? node.collapsedWidth : node.minWidth,
+        maxWidth: collapsed ? node.collapsedWidth : node.maxWidth,
+        overflow: resizable ? "auto" : undefined, resize: resizable ? "horizontal" : undefined }}>
+      <button data-agent-ui-owned="" className="app-ui-layout-panel-toggle" type="button"
+        aria-label={label} title={label} aria-expanded={!collapsed} aria-controls={contentId}
+        onClick={() => setCollapsed(value => !value)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></svg>
+      </button>
+      <div id={contentId} className="app-ui-layout-panel-content">
+        <LayoutNodeView node={node.child} renderSlot={renderSlot} drawerLabels={drawerLabels} renderSidebar={renderSidebar} stackActiveViews={stackActiveViews} />
+      </div>
+    </div>
+  );
+}
+
 function LayoutNodeView({ node, renderSlot, drawerLabels, renderSidebar, stackActiveViews }: LayoutNodeViewProps) {
   if (node.type === "sidebar") {
     if (!renderSidebar) throw new Error("Sidebar requires a Host renderSidebar adapter.");
@@ -242,6 +268,9 @@ function LayoutNodeView({ node, renderSlot, drawerLabels, renderSidebar, stackAc
   }
 
   if (node.type === "panel") {
+    if (node.collapsedWidth !== undefined) {
+      return <CollapsiblePanel node={node} renderSlot={renderSlot} drawerLabels={drawerLabels} renderSidebar={renderSidebar} stackActiveViews={stackActiveViews} />;
+    }
     const style: CSSProperties = {
       width: toPanelDimension(node.width),
       height: toPanelDimension(node.height),

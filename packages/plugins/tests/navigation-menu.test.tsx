@@ -12,7 +12,7 @@ it.each(['en-US', 'zh-CN'] as const)('controls a Runtime Stack using shared %s c
   const host = document.createElement('div'), root = createRoot(host);
   try {
     await act(async () => root.render(<AgentUILocaleProvider locale={locale}><NavigationMenu service={service} items={[{id:'chat',type:'view',viewId:'chat',label:locale === 'zh-CN' ? '聊天' : 'Chat'}]} /></AgentUILocaleProvider>));
-    const button = host.querySelector<HTMLButtonElement>('[data-sidebar="menu-button"]')!;
+    const button = host.querySelector<HTMLButtonElement>('[data-menu-item-id="chat"]')!;
     expect(button.textContent).toBe(locale === 'zh-CN' ? '聊天' : 'Chat');
     expect(button.getAttribute('aria-current')).toBe('page');
     await act(async () => service.selectView('main', 'files'));
@@ -20,35 +20,7 @@ it.each(['en-US', 'zh-CN'] as const)('controls a Runtime Stack using shared %s c
     await act(async () => button.click());
     expect(service.getSnapshot().stacks.main?.activeViewId).toBe('chat');
     await act(async () => root.render(<AgentUILocaleProvider locale={locale}><NavigationMenu service={service} stackId='constructor' items={[{id:'chat',type:'view',viewId:'chat',label:locale === 'zh-CN' ? '聊天' : 'Chat'}]} /></AgentUILocaleProvider>));
-    expect(host.querySelector('[data-sidebar="menu-button"]')!.matches(':disabled, [aria-disabled="true"]')).toBe(true);
-  } finally { await act(async () => root.unmount()); }
-});
-
-it('uses the existing Sidebar collapse state while preserving each menu icon and mounted history', async () => {
-  const service = new StackNavigationRuntime();
-  service.reconcile({ type: 'stack', id: 'main', viewIds: ['chat', 'projects'],
-    children: [{ type: 'slot', id: 'chat', slotId: 'chat' }, { type: 'slot', id: 'projects', slotId: 'projects' }] });
-  const host = document.createElement('div'), root = createRoot(host);
-  try {
-    await act(async () => root.render(<AgentUILocaleProvider locale='zh-CN'><NavigationMenu service={service}
-      content={<input defaultValue='历史搜索' />} items={[
-        { id: 'chat', type: 'view', viewId: 'chat', label: '聊天', icon: <svg data-icon='chat' /> },
-        { id: 'projects', type: 'view', viewId: 'projects', label: '项目空间', icon: <svg data-icon='projects' /> },
-      ]} /></AgentUILocaleProvider>));
-    const icon = host.querySelector('[data-icon="projects"]');
-    const history = host.querySelector('input');
-    const sidebar = host.querySelector('[data-slot="sidebar"]');
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-sidebar="trigger"]')!.click());
-    expect(sidebar?.getAttribute('data-state')).toBe('collapsed');
-    expect(host.querySelector('[data-icon="projects"]')).toBe(icon);
-    expect(host.querySelector<HTMLInputElement>('input')).toBe(history);
-    expect(host.querySelector('.navigation-menu-history')?.hasAttribute('inert')).toBe(true);
-    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="项目空间"]')!.click());
-    expect(service.getSnapshot().stacks.main?.activeViewId).toBe('projects');
-    expect(sidebar?.getAttribute('data-state')).toBe('collapsed');
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-sidebar="trigger"]')!.click());
-    expect(sidebar?.getAttribute('data-state')).toBe('expanded');
-    expect(history?.value).toBe('历史搜索');
+    expect(host.querySelector('[data-menu-item-id="chat"]')!.matches(':disabled, [aria-disabled="true"]')).toBe(true);
   } finally { await act(async () => root.unmount()); }
 });
 

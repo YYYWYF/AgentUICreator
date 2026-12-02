@@ -10,7 +10,7 @@
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、477 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 39 个命名空间、479 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -62,6 +62,8 @@
 | `threadList.clearSearch`                | <code>"清除搜索"</code>                     | <code>"Clear search"</code>                                                                            |
 | `threadList.today`                      | <code>"今天"</code>                       | <code>"Today"</code>                                                                                   |
 | `threadList.yesterday`                  | <code>"昨天"</code>                       | <code>"Yesterday"</code>                                                                               |
+| `threadList.last7Days`                  | <code>"过去 7 天"</code>                   | <code>"Last 7 days"</code>                                                                             |
+| `threadList.last30Days`                 | <code>"过去 30 天"</code>                  | <code>"Last 30 days"</code>                                                                            |
 | `threadList.earlier`                    | <code>"更早"</code>                       | <code>"Earlier"</code>                                                                                 |
 | `conversationQuote.requestFailed`       | <code>"无法使用此引用，请重试。"</code>             | <code>"Unable to use this quote. Please try again."</code>                                             |
 | `conversationQuote.quote`               | <code>"引用"</code>                       | <code>"Quote"</code>                                                                                   |

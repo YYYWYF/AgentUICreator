@@ -51,66 +51,6 @@ title: "工具调用卡片（tool-result）"
 <figcaption>成功完成后：卡片自动收起，保留标题；用户仍可点击标题查看完整结果。这一行为由示例组件自己的状态逻辑实现。</figcaption>
 </figure>
 
-## 数据来源与显示条件
-
-<span id="启用与使用"></span>
-
-### 操作确认与中断 {#操作确认}
-
-<span id="显示条件与数据来源"></span>
-<span id="保留审批和中断操作"></span>
-
-![工具卡片展示待确认的操作，并提供允许和拒绝按钮](/images/plugins/tool-fallback-approval.jpg)
-
-后端需要先发送工具调用，再返回审批或中断数据。用户允许操作只表示提交了决定，实际执行结果仍由后端返回。
-
-`CUSTOM ON_INTERRUPT` 的关键事件如下；每条按[共用 SSE 格式](./ag-ui-data#共用的-sse-格式)发送，示例省略消息、状态快照和运行外层事件：
-
-```jsonl
-{"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"remove_cache"}
-{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"{\"path\":\".cache\"}"}
-{"type":"TOOL_CALL_END","toolCallId":"call-1"}
-{"type":"CUSTOM","name":"ON_INTERRUPT","value":{"action_requests":[{"name":"remove_cache","args":{"path":".cache"},"description":"请确认是否清理缓存"}],"review_configs":[{"action_name":"remove_cache","allowed_decisions":["approve","reject"]}]}}
-```
-
-命令审批通过工具名与参数匹配到当前调用。用户决定通过已有 command 通道续跑；不伪造工具结果。
-
-原生 interrupt 同样按 AG-UI 事件顺序发送，每条按上述 SSE 格式传输；通过 `RUN_FINISHED.outcome` 中的 `toolCallId` 关联前面的工具调用。以下省略消息、状态快照和运行开始事件：
-
-```jsonl
-{"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"remove_cache"}
-{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"{\"path\":\".cache\"}"}
-{"type":"TOOL_CALL_END","toolCallId":"call-1"}
-{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"interrupt","interrupts":[{"id":"confirm-1","reason":"tool_call","toolCallId":"call-1","responseSchema":{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}}]}}
-```
-
-用户回答通过同一 Thread 的 `resume[]` 提交；未处理中断不能用普通消息替代。现有原生 `approval` / `respondToApproval` 和 `interrupt` / `resume` 交互字段继续由 Runtime 提供。组件不解析另一条 SSE 流，也不创建独立 Runtime。
-
-### 图片、音视频和文档结果 {#接入多模态工具结果}
-
-<span id="解析媒体与文件引用"></span>
-
-结果通过 `TOOL_CALL_RESULT` 返回。`content` 是约定片段数组的 JSON 字符串：
-
-```jsonl
-{"type":"TOOL_CALL_START","toolCallId":"media-1","toolCallName":"render_report"}
-{"type":"TOOL_CALL_ARGS","toolCallId":"media-1","delta":"{}"}
-{"type":"TOOL_CALL_END","toolCallId":"media-1"}
-{"type":"TOOL_CALL_RESULT","messageId":"result-1","toolCallId":"media-1","content":"[{\"type\":\"text\",\"text\":\"报告已生成\"},{\"type\":\"image\",\"source\":{\"type\":\"url\",\"value\":\"https://example.test/report.png\",\"mimeType\":\"image/png\"}}]"}
-```
-
-文本片段为 `{ type: 'text', text: string }`；媒体类型为 `image`、`audio`、`video`、`document`，通过 `source` 指定来源：
-
-| 来源 | 数据 |
-| --- | --- |
-| `url` | `value` 为 HTTP(S) 或 Blob URL，`mimeType` 可选 |
-| `data` | `value` 为 Base64，必须提供 `mimeType` |
-| `file` | `value` 为业务文件引用，可带 `provider`，通过项目 `resolveFile` 解析 |
-
-文件引用不会被猜测成 URL。`resolveFile(source, { signal })` 返回地址或 Promise；更换来源、卸载时取消旧解析。媒体不自动播放，无效地址或 MIME 使用统一语言提示。普通 JSON 和不符合片段约定的结果继续使用通用结果展示。
-
-每项可带 `id` 和 `metadata`；`metadata.filename` 提供文件名。`components` 按片段类型替换组件，例如 `Image: MyImage`；未指定的片段保持默认。结果组件还能从 `result.parts` 读取按原顺序排列的数据和展示节点。
-
 ## 常见定制
 
 <span id="常见需求"></span>
@@ -410,6 +350,87 @@ export function ConversationToolResultPlugin(props: PluginProps) {
 ```
 
 `header` 包含默认名称、状态和入参；`defaultView` 是不含 header 的错误、审批及结果区域。示例同时引用两者，因此保留默认内容，只调整排列和间距。
+
+## 数据来源与显示条件
+
+<span id="启用与使用"></span>
+
+### 操作确认与中断 {#操作确认}
+
+<span id="显示条件与数据来源"></span>
+<span id="保留审批和中断操作"></span>
+
+![工具卡片展示待确认的操作，并提供允许和拒绝按钮](/images/plugins/tool-fallback-approval.jpg)
+
+后端需要先发送工具调用，再返回审批或中断数据。用户允许操作只表示提交了决定，实际执行结果仍由后端返回。
+
+`CUSTOM ON_INTERRUPT` 的关键事件如下；每条按[共用 SSE 格式](./ag-ui-data#共用的-sse-格式)发送，示例省略消息、状态快照和运行外层事件：
+
+```jsonl
+{"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"remove_cache"}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"{\"path\":\".cache\"}"}
+{"type":"TOOL_CALL_END","toolCallId":"call-1"}
+{"type":"CUSTOM","name":"ON_INTERRUPT","value":{"action_requests":[{"name":"remove_cache","args":{"path":".cache"},"description":"请确认是否清理缓存"}],"review_configs":[{"action_name":"remove_cache","allowed_decisions":["approve","reject"]}]}}
+```
+
+命令审批通过工具名与参数匹配到当前调用。用户决定通过已有 command 通道续跑；不伪造工具结果。
+
+原生 interrupt 同样按 AG-UI 事件顺序发送，每条按上述 SSE 格式传输；通过 `RUN_FINISHED.outcome` 中的 `toolCallId` 关联前面的工具调用。以下省略消息、状态快照和运行开始事件：
+
+```jsonl
+{"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"remove_cache"}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"{\"path\":\".cache\"}"}
+{"type":"TOOL_CALL_END","toolCallId":"call-1"}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"interrupt","interrupts":[{"id":"confirm-1","reason":"tool_call","toolCallId":"call-1","responseSchema":{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}}]}}
+```
+
+用户回答通过同一 Thread 的 `resume[]` 提交；未处理中断不能用普通消息替代。现有原生 `approval` / `respondToApproval` 和 `interrupt` / `resume` 交互字段继续由 Runtime 提供。组件不解析另一条 SSE 流，也不创建独立 Runtime。
+
+### 工具结果流式输出
+
+
+工具执行期间需要逐段显示输出时，在同一条 AG-UI 流中发送 Runtime 约定的扩展事件 `CUSTOM TOOL_CALL_STREAM_RESULT`。它更新已有工具卡片，不需要新增消息插件。每条事件按[共用 SSE 格式](./ag-ui-data#共用的-sse-格式)发送；先正常发送该工具的 `TOOL_CALL_START`、参数和 `TOOL_CALL_END`，再发送输出片段：
+
+```jsonl
+{"type":"CUSTOM","name":"TOOL_CALL_STREAM_RESULT","value":{"toolCallId":"call_1","messageId":"result_1","content":"第一行输出\n"}}
+{"type":"CUSTOM","name":"TOOL_CALL_STREAM_RESULT","value":{"toolCallId":"call_1","messageId":"result_1","content":"第二行输出\n"}}
+{"type":"TOOL_CALL_RESULT","toolCallId":"call_1","messageId":"result_1","content":"第一行输出\n第二行输出\n","role":"tool"}
+```
+
+- `value.toolCallId` 必须对应当前运行已开始的工具调用；`value.content` 是本次新增的字符串，不是累计全文。`value.messageId` 可省略，不作为归并依据。
+- 前端按工具调用分别累加并更新已有工具卡片；多个工具交错输出也不会混在一起。子 Agent 事件在顶层携带与工具调用一致的 `subagentRunId`。
+- 中间结果通过工具 renderer 的 `result` 展示，`isPreliminary` 为 `true`；不会创建已完成的工具消息，也不会提交客户端工具结果。默认工具卡片保留原有折叠设置，展开后可查看实时输出。
+- 标准 `TOOL_CALL_RESULT` 表示结束，其完整内容替换临时累计内容，不再追加。最终结果仍支持原有 JSON 和多模态内容格式；结束后的迟到片段会被忽略。
+- 取消或失败时保留已经显示的片段，状态遵循原会话生命周期。临时片段不会自动持久化，刷新后的结果以业务后端提供的历史为准。
+
+此能力由 Runtime 自动接入，不需要新增插件、Data Message UI 或 `appEventSchemas`。统一 `useConversation` 的消息 `content` 也包含中间 `result`；直接读取 assistant-ui 原生工具调用的 `result` 不包含这份展示补充，向模型发送的历史仍采用标准工具结果。若业务另外订阅该 `CUSTOM` 事件，见 [`usePluginEvents`](/reference/use-plugin-events)。
+
+### 图片、音视频和文档结果 {#接入多模态工具结果}
+
+<span id="解析媒体与文件引用"></span>
+
+结果通过 `TOOL_CALL_RESULT` 返回。`content` 是约定片段数组的 JSON 字符串：
+
+```jsonl
+{"type":"TOOL_CALL_START","toolCallId":"media-1","toolCallName":"render_report"}
+{"type":"TOOL_CALL_ARGS","toolCallId":"media-1","delta":"{}"}
+{"type":"TOOL_CALL_END","toolCallId":"media-1"}
+{"type":"TOOL_CALL_RESULT","messageId":"result-1","toolCallId":"media-1","content":"[{\"type\":\"text\",\"text\":\"报告已生成\"},{\"type\":\"image\",\"source\":{\"type\":\"url\",\"value\":\"https://example.test/report.png\",\"mimeType\":\"image/png\"}}]"}
+```
+
+文本片段为 `{ type: 'text', text: string }`；媒体类型为 `image`、`audio`、`video`、`document`，通过 `source` 指定来源：
+
+| 来源 | 数据 |
+| --- | --- |
+| `url` | `value` 为 HTTP(S) 或 Blob URL，`mimeType` 可选 |
+| `data` | `value` 为 Base64，必须提供 `mimeType` |
+| `file` | `value` 为业务文件引用，可带 `provider`，通过项目 `resolveFile` 解析 |
+
+文件引用不会被猜测成 URL。`resolveFile(source, { signal })` 返回地址或 Promise；更换来源、卸载时取消旧解析。媒体不自动播放，无效地址或 MIME 使用统一语言提示。普通 JSON 和不符合片段约定的结果继续使用通用结果展示。
+
+每项可带 `id` 和 `metadata`；`metadata.filename` 提供文件名。`components` 按片段类型替换组件，例如 `Image: MyImage`；未指定的片段保持默认。结果组件还能从 `result.parts` 读取按原顺序排列的数据和展示节点。
+
+---
 
 ## 属性与 API
 

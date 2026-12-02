@@ -326,6 +326,7 @@ export const zhCN = {
     "executing": "正在执行",
     "completed": "已完成",
     "executionFailed": "执行失败",
+    "executionStopped": "已停止",
     "creatorReturnedAnInvalidRunReceipt": "Creator 返回了无效的运行回执。",
     "thisStageWasStillRunningWhenThePage": "页面刷新时该阶段尚未结束。",
     "thisToolCallWasStillRunningWhenThe": "页面刷新时该工具调用尚未结束。",

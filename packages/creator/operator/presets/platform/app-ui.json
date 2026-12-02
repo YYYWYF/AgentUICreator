@@ -23,44 +23,35 @@
       "max-content",
       "minmax(0, 1fr)"
     ],
-    "responsive": {
-      "type": "drawer",
-      "primaryIndex": 1,
-      "drawerIndex": 0,
-      "minPrimaryWidth": 320
-    },
     "children": [
       {
         "type": "panel",
+        "width": 280,
+        "collapsedWidth": 48,
         "child": {
           "type": "column",
           "gap": 0,
           "sizes": [
+            "max-content",
+            "max-content",
             "minmax(0, 1fr)"
           ],
           "children": [
             {
               "type": "slot",
+              "plugins": [{ "pluginId": "agent-identity" }]
+            },
+            {
+              "type": "slot",
               "plugins": [
                 {
-                  "pluginId": "navigation-menu",
-                  "slots": {
-                    "header": [
-                      {
-                        "pluginId": "agent-identity"
-                      }
-                    ],
-                    "content": [
-                      {
-                        "pluginId": "conversation-thread-list",
-                        "slots": {
-                          "headerActions": []
-                        }
-                      }
-                    ]
-                  }
+                  "pluginId": "navigation-menu"
                 }
               ]
+            },
+            {
+              "type": "slot",
+              "plugins": [{ "pluginId": "conversation-thread-list" }]
             }
           ]
         }

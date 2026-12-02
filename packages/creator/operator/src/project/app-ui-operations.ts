@@ -65,7 +65,7 @@ type AppUILayoutMutationNode =
   | ({ type: "row"; children: AppUILayoutMutationNode[]; gap?: number | undefined; sizes?: string[] | undefined; responsive?: AppUIRowNode["responsive"] } & { localRef?: string | undefined })
   | ({ type: "column"; children: AppUILayoutMutationNode[]; gap?: number | undefined; sizes?: string[] | undefined } & { localRef?: string | undefined })
   | ({ type: "stack"; id?: string | undefined; children: AppUILayoutMutationNode[]; activeIndex?: number | undefined; viewIds?: AppUIStackNode["viewIds"]; keepMounted?: boolean | undefined } & { localRef?: string | undefined })
-  | ({ type: "panel"; child: AppUILayoutMutationNode; width?: AppUIPanelDimension | undefined; height?: AppUIPanelDimension | undefined; minWidth?: number | undefined; maxWidth?: number | undefined; resizable?: boolean | undefined } & { localRef?: string | undefined })
+  | ({ type: "panel"; child: AppUILayoutMutationNode; width?: AppUIPanelDimension | undefined; height?: AppUIPanelDimension | undefined; minWidth?: number | undefined; maxWidth?: number | undefined; resizable?: boolean | undefined; collapsedWidth?: number | undefined } & { localRef?: string | undefined })
   | ({ type: "slot"; plugins: AppUIPluginNode[] } & { localRef?: string | undefined });
 
 type LayoutNodeProps = {
@@ -82,6 +82,7 @@ type LayoutNodeProps = {
   minWidth?: number | undefined;
   maxWidth?: number | undefined;
   resizable?: boolean | undefined;
+  collapsedWidth?: number | undefined;
 };
 
 const layoutNodePropsSchema: z.ZodType<LayoutNodeProps> = z.strictObject({
@@ -98,6 +99,7 @@ const layoutNodePropsSchema: z.ZodType<LayoutNodeProps> = z.strictObject({
   minWidth: z.number().nonnegative().optional(),
   maxWidth: z.number().nonnegative().optional(),
   resizable: z.boolean().optional(),
+  collapsedWidth: z.number().positive().finite().optional(),
 });
 
 const mutationLayoutNodeSchema: z.ZodType<AppUILayoutMutationNode> = z.lazy(() =>
@@ -143,6 +145,7 @@ const mutationLayoutNodeSchema: z.ZodType<AppUILayoutMutationNode> = z.lazy(() =
       minWidth: z.number().nonnegative().optional(),
       maxWidth: z.number().nonnegative().optional(),
       resizable: z.boolean().optional(),
+      collapsedWidth: z.number().positive().finite().optional(),
     }),
     z.strictObject({
       type: z.literal("slot"),
@@ -443,6 +446,7 @@ function materializeMutationNode(
       ...(input.minWidth === undefined ? {} : { minWidth: input.minWidth }),
       ...(input.maxWidth === undefined ? {} : { maxWidth: input.maxWidth }),
       ...(input.resizable === undefined ? {} : { resizable: input.resizable }),
+      ...(input.collapsedWidth === undefined ? {} : { collapsedWidth: input.collapsedWidth }),
     };
   } else if (input.type === "sidebar") {
     const footer = input.footer === undefined ? undefined : materializeMutationNode(input.footer, context);
@@ -1554,7 +1558,7 @@ const layoutPropKeys: Record<AppUILayoutNode["type"], ReadonlySet<string>> = {
   row: new Set(["gap", "sizes", "responsive"]),
   column: new Set(["gap", "sizes"]),
   stack: new Set(["id", "activeIndex", "viewIds", "keepMounted"]),
-  panel: new Set(["width", "height", "minWidth", "maxWidth", "resizable"]),
+  panel: new Set(["width", "height", "minWidth", "maxWidth", "resizable", "collapsedWidth"]),
   slot: new Set(),
 };
 

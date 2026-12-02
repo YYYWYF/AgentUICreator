@@ -92,7 +92,10 @@ describe("multiple Agents over native assistant-ui threads", () => {
         await until(() => f.requests.length === count + 1);
         await act(async () => f.requests[count]!.finish()); await sent;
       }
-      await act(async () => { f.natives.get("a")!.thread.getMessageById(f.requests[0]!.body.runId).reload(); });
+      const thread = f.natives.get("a")!.thread;
+      const originalReply = thread.getState().messages.find(message => message.role === "assistant");
+      expect(originalReply).toBeDefined();
+      await act(async () => { thread.getMessageById(originalReply!.id).reload(); });
       await until(() => f.requests.length === 3);
       expect(f.requests[2]!.url).toBe("https://a.test/orders");
       expect(f.requests[2]!.body.threadId).toBe("same-id");

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["tests/conversation-scroll-boundary-host.spec.ts", "playwright.conversation-scroll.config.ts"],
+  "exclude": []
+}

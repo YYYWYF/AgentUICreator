@@ -176,7 +176,7 @@ interface CreatorToolActivity {
   arguments: string;
   result?: string | undefined;
   error?: string | undefined;
-  status: "preparing" | "running" | "completed" | "failed";
+  status: "preparing" | "running" | "completed" | "failed" | "stopped";
 }
 
 type CreatorConversationItem =
@@ -296,6 +296,7 @@ function getToolStatusLabels(localeMessages: CreatorLocaleMessages = DEFAULT_CRE
   running: localeMessages.creatorWorkbench.executing,
   completed: localeMessages.creatorWorkbench.completed,
   failed: localeMessages.creatorWorkbench.executionFailed,
+  stopped: localeMessages.creatorWorkbench.executionStopped,
 }; }
 
 const creatorStageNames: CreatorStageName[] = [
@@ -445,6 +446,7 @@ function storedItem(value: unknown, localeMessages: CreatorLocaleMessages = DEFA
     isCreatorStageName(value.name) &&
     (value.status === "running" ||
       value.status === "completed" ||
+      value.status === "stopped" ||
       value.status === "failed")
   ) {
     const metadata = parseCreatorStepMetadata({ creator: value.metadata });
@@ -473,6 +475,7 @@ function storedItem(value: unknown, localeMessages: CreatorLocaleMessages = DEFA
     (value.status === "preparing" ||
       value.status === "running" ||
       value.status === "completed" ||
+      value.status === "stopped" ||
       value.status === "failed")
   ) {
     const interrupted =
@@ -836,12 +839,13 @@ function CreatorToolGroupCard({ activities }: { activities: CreatorToolActivity[
   const localeMessages = useCreatorLocale();
   const pending = activities.filter(activity => activity.status === "preparing" || activity.status === "running");
   const failed = activities.filter(activity => activity.status === "failed").length;
+  const stopped = activities.some(activity => activity.status === "stopped");
   return <details className="creator-tool-group" aria-label={localeMessages.creatorWorkbench.toolExecutionDetails}>
     <summary>
       <ChevronDown aria-hidden="true" className="creator-tool-group-chevron" />
       <strong>{localeMessages.creatorWorkbench.toolCall} {activities.length} {localeMessages.creatorWorkbench.times}</strong>
       <span className={`creator-tool-group-status${failed ? " creator-tool-group-status--failed" : ""}`}>
-        {pending.length ? <><RefreshCw aria-hidden="true" className="creator-tool-group-spinner" />{localeMessages.creatorWorkbench.running}</> : failed ? formatLocaleMessage(localeMessages.creatorWorkbench.failures, failed) : localeMessages.creatorWorkbench.completed}
+        {pending.length ? <><RefreshCw aria-hidden="true" className="creator-tool-group-spinner" />{localeMessages.creatorWorkbench.running}</> : failed ? formatLocaleMessage(localeMessages.creatorWorkbench.failures, failed) : stopped ? localeMessages.creatorWorkbench.executionStopped : localeMessages.creatorWorkbench.completed}
         {pending.length && failed ? formatLocaleMessage(localeMessages.creatorWorkbench.failures2, failed) : null}
       </span>
     </summary>
@@ -896,6 +900,7 @@ function CreatorToolActivityCard({
 function stageSymbol(status: CreatorStageActivity["status"]): string {
   if (status === "running") return "○";
   if (status === "failed") return "✗";
+  if (status === "stopped") return "□";
   return "✓";
 }
 
@@ -1713,6 +1718,24 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         : response === undefined ? await agent.run(subscriber, runId)
         : await agent.resumeInterrupt(response.question.interruptId, response.answers, subscriber, runId);
       completed = true;
+      if (isRecord(result.result) && result.result.completion === "stopped") {
+        const receipt = receiptFromRunResult(result.result, localeMessages);
+        updateRunItems(current => {
+          const next = current.map((item): CreatorConversationItem =>
+            item.kind === "message" && item.streaming === true ? { ...item, streaming: false }
+              : item.kind === "tool" && (item.status === "preparing" || item.status === "running") ? { ...item, status: "stopped" }
+              : item.kind === "stage" && item.status === "running" ? { ...item, status: "stopped" }
+              : item.kind === "question" && item.status === "submitting" ? { ...item, status: "resolved" }
+              : item);
+          if (receipt === undefined || receipt.files.length === 0) return next;
+          if (latestAssistantMessageId !== undefined) {
+            return next.map(item => item.kind === "message" && item.id === latestAssistantMessageId
+              ? { ...item, receipt } : item);
+          }
+          return [...next, { kind: "message", id: randomUUID(), role: "assistant", content: "", receipt }];
+        });
+        return;
+      }
       if (isRecord(result.result) && result.result.completion === "blocked") {
         updateRunItems(current => current.map(item =>
           item.kind === "message" && item.id === latestAssistantMessageId

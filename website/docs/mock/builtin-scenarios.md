@@ -53,7 +53,7 @@ title: "内置演示场景"
 | `web-search` | Web Search | 标准 AG-UI 工具调用，通过独立 UI Plugin 展示网页搜索结果。 |
 | `retrieval-chunks` | Retrieval Chunks | 标准 AG-UI 工具调用，通过独立 UI Plugin 展示检索片段。 |
 | `source-citations` | Tool Result：Source Citations | search_sources 返回应用自定义来源结构，由按工具名注册的界面展示官方 Sources。 |
-| `multimodal-input` | Multimodal Input | 发送文本、小图片或 PDF 附件，使用标准 AG-UI 多模态输入。固定回复不代表附件已经验收，请检查实际请求。 |
+| `multimodal-input` | Multimodal Input | 发送文本、小图片或 PDF 附件，使用标准 AG-UI 多模态输入。Mock 返回固定回复，联调时请结合 Network 检查实际请求体。 |
 | `concurrent-conversations` | Concurrent Conversations | 在两个会话分别发送 AAA / BBB，观察交错的慢速 stream 和独立 Stop。 |
 | `simple-chat` | Simple Chat | 模拟一次纯文本流式回复。 |
 | `markdown-showcase` | Markdown Showcase | 展示 Markdown / GFM 常见文本类型及代码块的流式渲染。 |

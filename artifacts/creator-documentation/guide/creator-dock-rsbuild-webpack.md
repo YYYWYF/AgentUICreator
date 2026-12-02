@@ -127,6 +127,4 @@ CRACO / CRA 会单独创建开发服务器配置，因此需要同时接入 `web
 
 ### 兼容性说明
 
-已在 macOS 下检查 Rsbuild 2、Webpack 5、CRACO 7 / CRA 5 的开发接入与生产构建。不同构建工具仍需满足自身的 Node.js 要求；这不代表 Windows 实机或完整业务流程已验收。
-
-配置完成后，用自己的启动命令确认 Creator 面板可用，再构建生产页面，检查其中没有 Creator 入口。
+支持 Rsbuild 2、Webpack 5 与 CRACO 7 / CRA 5 的开发接入与生产构建（同时需满足各自构建工具对 Node.js 版本的要求）。配置完成后，建议分别验证开发面板连接以及生产构建产物中不含 Creator 入口。

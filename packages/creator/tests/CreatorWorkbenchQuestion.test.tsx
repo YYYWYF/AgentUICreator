@@ -110,6 +110,70 @@ async function sendFreshRequest(container: HTMLDivElement): Promise<void> {
   });
 }
 
+it.each([false, true])("stops an active run without errors, preserves its content and accepts the next request (tool started: %s)", async toolStarted => {
+  sessionStorage.clear();
+  let finish!: () => void;
+  let runs = 0;
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === "/__creator/control") {
+      expect(JSON.parse(String(init.body))).toMatchObject({ action: "stop" });
+      finish();
+      return Response.json({ status: "stopping" });
+    }
+    const input = JSON.parse(String(init.body)) as { threadId: string; runId: string };
+    runs++;
+    if (runs > 1) return stream([
+      { type: "RUN_STARTED", ...input }, { type: "RUN_FINISHED", ...input, result: { completion: "success" } },
+    ]);
+    return new Response(new ReadableStream<Uint8Array>({ start(controller) {
+      const emit = (event: Record<string, unknown>) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+      emit({ type: "RUN_STARTED", threadId: input.threadId, runId: input.runId });
+      emit({ type: "STEP_STARTED", stepName: "creator.grounding" });
+      emit({ type: "TEXT_MESSAGE_START", messageId: "partial", role: "assistant" });
+      emit({ type: "TEXT_MESSAGE_CONTENT", messageId: "partial", delta: "已输出的内容" });
+      emit({ type: "TOOL_CALL_START", toolCallId: "tool", toolCallName: "inspect_ui_project" });
+      if (toolStarted) emit({ type: "TOOL_CALL_END", toolCallId: "tool" });
+      finish = () => {
+        emit({ type: "TEXT_MESSAGE_END", messageId: "partial" });
+        if (!toolStarted) emit({ type: "TOOL_CALL_END", toolCallId: "tool" });
+        emit({ type: "STEP_FINISHED", stepName: "creator.grounding", metadata: { creator: { status: "stopped" } } });
+        emit({ type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId, result: { completion: "stopped",
+          receipt: { files: toolStarted ? [{ path: "src/example.ts", status: "modified", diff: "saved change", truncated: false }] : [], validations: [],
+            transaction: { runId: input.runId, undoable: true, reapplyable: true, changedPaths: ["src/example.ts"], conflicts: [] } },
+        } });
+        controller.close();
+      };
+    } }), { headers: { "Content-Type": "text/event-stream" } });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const first = await mount();
+  await sendFreshRequest(first.container);
+  const stop = [...first.container.querySelectorAll("button")].find(button => button.textContent === "停止执行");
+  expect(stop).toBeDefined();
+  await act(async () => stop?.click());
+  expect(first.container.textContent).not.toContain("本次任务已停止。");
+  expect(first.container.textContent).toContain("已输出的内容");
+  expect(first.container.querySelectorAll(".creator-panel-message--assistant")).toHaveLength(1);
+  if (toolStarted) expect(first.container.textContent).toContain("撤销本次修改");
+  else expect(first.container.textContent).not.toContain("修改回执");
+  expect(first.container.querySelectorAll(".creator-tool-activity--stopped")).toHaveLength(1);
+  expect(first.container.textContent).not.toContain("执行失败");
+  const stored = JSON.parse(sessionStorage.getItem("agent-ui-creator-conversation:workspace-1") ?? "null") as {
+    items: { kind: string; role?: string; status?: string; streaming?: boolean }[];
+  };
+  expect(stored.items.some(item => item.role === "error" || item.status === "failed" || item.streaming)).toBe(false);
+  expect(stored.items.find(item => item.kind === "stage")?.status).toBe("stopped");
+  expect(sessionStorage.getItem("agent-ui-creator-conversation:active-run:workspace-1")).toBeNull();
+  act(() => first.root.unmount());
+  roots.splice(roots.indexOf(first.root), 1);
+  const reloaded = await mount();
+  expect(reloaded.container.querySelectorAll(".creator-tool-activity--stopped")).toHaveLength(1);
+  await sendFreshRequest(reloaded.container);
+  expect(runs).toBe(2);
+  const afterReload = JSON.parse(sessionStorage.getItem("agent-ui-creator-conversation:workspace-1") ?? "null") as typeof stored;
+  expect(afterReload.items.find(item => item.kind === "stage")?.status).toBe("stopped");
+});
+
 it.each([
   { body: { code: "CREATOR_REQUEST_FAILED", error: "CREATOR_INTERRUPT_NOT_FOUND" }, clear: false },
   { body: { code: "CREATOR_REQUEST_FAILED", error: "CREATOR_INTERRUPT_NOT_FOUND" }, clear: true },
@@ -221,7 +285,7 @@ it("keeps the undo receipt visible when a resumed run stops after saving files",
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
     return stream([{ type: "RUN_STARTED", threadId: "thread-1", runId: body.runId }, {
-      type: "RUN_ERROR", code: "CREATOR_RUN_STOPPED", message: "Stopped", metadata: {
+      type: "RUN_FINISHED", threadId: "thread-1", runId: body.runId, result: { completion: "stopped",
         receipt: { files: [{ path: "src/example.ts", status: "modified", diff: "saved change", truncated: false }], validations: [], transaction: { runId: body.runId, undoable: true, reapplyable: true, changedPaths: ["src/example.ts"], conflicts: [] } },
       },
     }]);
@@ -231,6 +295,9 @@ it("keeps the undo receipt visible when a resumed run stops after saving files",
   await act(async () => { (container.querySelector('.creator-question-card button') as HTMLButtonElement).click(); });
   expect(container.textContent).toContain("撤销本次修改");
   expect(container.textContent).toContain("src/example.ts");
+  expect(container.textContent).not.toContain("本次任务已停止。");
+  expect(container.textContent).not.toContain("执行状态已经失效");
+  expect(container.querySelector('.creator-question-card')?.getAttribute("data-status")).toBe("resolved");
   expect((container.querySelector('#creator-request') as HTMLTextAreaElement).disabled).toBe(false);
 });
 

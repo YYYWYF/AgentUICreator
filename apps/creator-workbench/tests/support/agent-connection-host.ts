@@ -19,7 +19,7 @@ import { createCreatorHostPreviewPlugin } from "../../../../packages/creator/src
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 
 /** Disposable generated Host: no mock package or Mock Vite plugin is installed. */
-export async function createConnectionHostFixture(options: { extraOptimizeDeps?: string[]; mode?: "platform" | "assistant" | "embedded"; creatorPort?: number; hostPort?: number; themeCommands?: boolean; webSearchCommands?: boolean; liveModel?: boolean; verificationMode?: "static_only" | "static_and_runtime"; projectChecks?: boolean; sourceDependencies?: boolean; pluginsPackageRoot?: string; packageRoots?: Record<string, string>; existingHostRoot?: string; prepareHost?: (hostRoot: string) => Promise<void> } = {}) {
+export async function createConnectionHostFixture(options: { hostPreview?: boolean; extraOptimizeDeps?: string[]; mode?: "platform" | "assistant" | "embedded"; creatorPort?: number; hostPort?: number; themeCommands?: boolean; webSearchCommands?: boolean; liveModel?: boolean; verificationMode?: "static_only" | "static_and_runtime"; projectChecks?: boolean; sourceDependencies?: boolean; pluginsPackageRoot?: string; packageRoots?: Record<string, string>; existingHostRoot?: string; prepareHost?: (hostRoot: string) => Promise<void> } = {}) {
   const verificationMode = options.verificationMode ?? "static_only";
   // Explicit opt-in for isolated upstream repair experiments. Production builds
   // and the default fixture continue resolving the installed dependency.
@@ -191,7 +191,7 @@ import tailwind from "@tailwindcss/vite"; await build({configFile:false,plugins:
           "@base-ui/react/avatar", "@base-ui/react/button", "@base-ui/react/collapsible", "@base-ui/react/dialog", "@base-ui/react/input", "@base-ui/react/merge-props", "@base-ui/react/popover", "@base-ui/react/separator", "@base-ui/react/tooltip", "@base-ui/react/use-render",
           "lexical", "@lexical/react/LexicalComposerContext", "@lexical/react/LexicalContentEditable", "@lexical/react/LexicalExtensionComposer", "@lexical/history", "@lexical/plain-text", "@lexical/utils", "lucide-react", "zod", "zustand"],
       },
-      plugins: [react(), tailwindcss(), createCreatorHostPreviewPlugin({ creatorOrigin, workspaceId })], server: { host: "127.0.0.1", port: options.hostPort ?? 0, strictPort: options.hostPort !== undefined, fs: { allow: [root, hostRoot, repository, ...(coreCandidate ? [realpathSync(coreCandidate)] : []), ...(options.pluginsPackageRoot ? [options.pluginsPackageRoot] : [])] } }, resolve: { dedupe: ["react", "react-dom"], alias: coreAliases } });
+      plugins: [react(), tailwindcss(), ...(options.hostPreview === false ? [] : [createCreatorHostPreviewPlugin({ creatorOrigin, workspaceId })])], server: { host: "127.0.0.1", port: options.hostPort ?? 0, strictPort: options.hostPort !== undefined, fs: { allow: [root, hostRoot, repository, ...(coreCandidate ? [realpathSync(coreCandidate)] : []), ...(options.pluginsPackageRoot ? [options.pluginsPackageRoot] : [])] } }, resolve: { dedupe: ["react", "react-dom"], alias: coreAliases } });
     servers.push(host); await host.listen();
     const hostOrigin = host.resolvedUrls!.local[0]!;
     // Real Creator UI and its real iframe/source bridge. Only unrelated Creator

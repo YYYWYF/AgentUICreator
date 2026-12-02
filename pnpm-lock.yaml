@@ -9,14 +9,14 @@ onlyBuiltDependencies:
 
 overrides:
   '@assistant-ui/react': 0.15.31
-  '@assistant-ui/core': 0.3.35
-  '@assistant-ui/store': 0.3.23
-  '@assistant-ui/tap': 0.9.25
-  assistant-stream: 0.3.57
-  assistant-cloud: 0.2.11
+  '@assistant-ui/core': 0.3.38
+  '@assistant-ui/store': 0.3.25
+  '@assistant-ui/tap': 0.9.27
+  assistant-stream: 0.3.59
+  assistant-cloud: 0.2.13
   '@assistant-ui/react-markdown': 0.14.24
   '@assistant-ui/react-lexical': 0.2.15
-  '@assistant-ui/react-ag-ui': 0.1.0
+  '@assistant-ui/react-ag-ui': 0.1.13
   '@assistant-ui/react-langgraph': 0.14.29
   lexical: 0.51.0
   '@lexical/react': 0.51.0
@@ -99,7 +99,7 @@ importers:
     dependencies:
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
-        version: 0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
+        version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
       '@base-ui/react':
         specifier: 1.8.0
         version: 1.8.0(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -184,7 +184,7 @@ importers:
     dependencies:
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
-        version: 0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
+        version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
       '@base-ui/react':
         specifier: 1.8.0
         version: 1.8.0(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -269,7 +269,7 @@ importers:
     dependencies:
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
-        version: 0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
+        version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
       '@base-ui/react':
         specifier: 1.8.0
         version: 1.8.0(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -478,8 +478,8 @@ importers:
         version: 4.5.4
     devDependencies:
       '@assistant-ui/generative-ui':
-        specifier: 0.0.7
-        version: 0.0.7(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
+        specifier: 0.0.13
+        version: 0.0.13(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
       '@assistant-ui/react':
         specifier: 0.15.31
         version: 0.15.31(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -544,11 +544,11 @@ importers:
   packages/plugins:
     dependencies:
       '@assistant-ui/core':
-        specifier: 0.3.35
-        version: 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+        specifier: 0.3.38
+        version: 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@assistant-ui/generative-ui':
-        specifier: 0.0.7
-        version: 0.0.7(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
+        specifier: 0.0.13
+        version: 0.0.13(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
       '@assistant-ui/react':
         specifier: 0.15.31
         version: 0.15.31(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -556,8 +556,8 @@ importers:
         specifier: 0.14.24
         version: 0.14.24(@assistant-ui/react@0.15.31)(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
       '@assistant-ui/store':
-        specifier: 0.3.23
-        version: 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+        specifier: 0.3.25
+        version: 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@base-ui/react':
         specifier: 1.8.0
         version: 1.8.0(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
@@ -568,8 +568,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       assistant-stream:
-        specifier: 0.3.57
-        version: 0.3.57
+        specifier: 0.3.59
+        version: 0.3.59
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -606,7 +606,7 @@ importers:
         version: 1.0.3(zod@4.5.4)
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
-        version: 0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
+        version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
       '@lexical/history':
         specifier: 0.51.0
         version: 0.51.0(typescript@7.0.2)
@@ -704,8 +704,8 @@ importers:
         specifier: 1.0.3
         version: 1.0.3(zod@4.5.4)
       '@assistant-ui/generative-ui':
-        specifier: 0.0.7
-        version: 0.0.7(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
+        specifier: 0.0.13
+        version: 0.0.13(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@6.4.5)
@@ -773,17 +773,17 @@ importers:
         specifier: 1.0.3
         version: 1.0.3(zod@4.5.4)
       '@assistant-ui/core':
-        specifier: 0.3.35
-        version: 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+        specifier: 0.3.38
+        version: 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@assistant-ui/react':
         specifier: 0.15.31
         version: 0.15.31(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
       '@assistant-ui/react-ag-ui':
-        specifier: 0.1.0
-        version: 0.1.0(@assistant-ui/react@0.15.31)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
+        specifier: 0.1.13
+        version: 0.1.13(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
       '@assistant-ui/react-langgraph':
         specifier: 0.14.29
-        version: 0.14.29(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+        version: 0.14.29(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@za38.03/agent-ui-renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -832,7 +832,7 @@ importers:
     dependencies:
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
-        version: 0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
+        version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)
       '@lexical/history':
         specifier: 0.51.0
         version: 0.51.0(typescript@7.0.2)
@@ -975,11 +975,11 @@ packages:
       lru-cache: 10.4.3
     dev: true
 
-  /@assistant-ui/core@0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1):
-    resolution: {integrity: sha512-Qnit0K6zGvPdTdoc3bPvAr6fbbqe9GnTsx8J7p/R//YiV6MRTr9TCbqrH0ymSwpXdWa6uXM6e7dSz5gL83Z1JQ==}
+  /@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1):
+    resolution: {integrity: sha512-dSeiVJVWna8A6hHSRBJdlF9Zl4f9N1OQDmDQ/CHjpjH8Q2GFsaGU7GlQGzTKBH0FvxyCJqf+G9+j1+BVq9qZhA==}
     peerDependencies:
-      '@assistant-ui/store': 0.3.23
-      '@assistant-ui/tap': 0.9.25
+      '@assistant-ui/store': 0.3.25
+      '@assistant-ui/tap': 0.9.27
       '@types/react': 19.3.0
       react: 19.1.1
     peerDependenciesMeta:
@@ -988,11 +988,11 @@ packages:
       react:
         optional: true
     dependencies:
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/tap': 0.9.25(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/tap': 0.9.27(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
-      assistant-cloud: 0.2.11
-      assistant-stream: 0.3.57
+      assistant-cloud: 0.2.13
+      assistant-stream: 0.3.59
       nanoid: 6.0.2
       react: 19.1.1
     transitivePeerDependencies:
@@ -1003,12 +1003,12 @@ packages:
       - ioredis
       - redis
 
-  /@assistant-ui/generative-ui@0.0.7(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4):
-    resolution: {integrity: sha512-3+t5CjRN4NqfN8Oet1mQEJWKibBECvy+OylqCDJO7VqqMwvr12ThDNv7iD/J6Cvw8hUx8d/vWSQdTkLrzoTArw==}
+  /@assistant-ui/generative-ui@0.0.13(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4):
+    resolution: {integrity: sha512-cViqk+nKf1wG07m/YmoGV972RJgFAZrED8sGkK4PcfrW4kOk4Auqde/DNJ+r5I9B3poTrVTy7/8GoyYRg6VFWA==}
     peerDependencies:
       '@assistant-ui/react': 0.15.31
       '@types/react': 19.3.0
-      generative-frame: ^0.0.8
+      generative-frame: ^0.0.12
       react: 19.1.1
       react-native: '*'
       vue: 3.5.42
@@ -1032,7 +1032,7 @@ packages:
       '@assistant-ui/react': 0.15.31(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
       '@types/json-schema': 7.0.15
       '@types/react': 19.3.0
-      assistant-stream: 0.3.57
+      assistant-stream: 0.3.59
       react: 19.1.1
       zod: 4.5.4
     transitivePeerDependencies:
@@ -1040,26 +1040,30 @@ packages:
       - ioredis
       - redis
 
-  /@assistant-ui/react-ag-ui@0.1.0(@assistant-ui/react@0.15.31)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4):
-    resolution: {integrity: sha512-mV+rFFMKyjhNgN87q6E4XC6YbtbDqZDng3VqdyPAi02wxIWYMcP1ILANWLsEC6PP/Ac7UTfeHfF58W38BFBRrw==}
+  /@assistant-ui/react-ag-ui@0.1.13(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4):
+    resolution: {integrity: sha512-CG2b0QIIOfaKzwaHTk3inasLoKe2b/JRzqI4OTbIiNMO7T6IK1t629sLiYMsHBqb7ySojYdnbOs2sfaufc5k6Q==}
     peerDependencies:
+      '@assistant-ui/store': 0.3.25
+      '@assistant-ui/tap': 0.9.27
       '@types/react': 19.3.0
       react: 19.1.1
+      zod: ^4.0.0
     peerDependenciesMeta:
       '@types/react':
         optional: true
     dependencies:
       '@ag-ui/client': 1.0.3
-      '@assistant-ui/core': 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/generative-ui': 0.0.7(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/generative-ui': 0.0.13(@assistant-ui/react@0.15.31)(@types/react@19.3.0)(react@19.1.1)(zod@4.5.4)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/tap': 0.9.27(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
-      assistant-stream: 0.3.57
+      assistant-stream: 0.3.59
       fast-json-patch: 3.1.1
       react: 19.1.1
+      zod: 4.5.4
     transitivePeerDependencies:
       - '@assistant-ui/react'
-      - '@assistant-ui/tap'
       - '@opentelemetry/api'
       - '@opentelemetry/exporter-trace-otlp-http'
       - '@opentelemetry/sdk-trace-base'
@@ -1069,10 +1073,9 @@ packages:
       - react-native
       - redis
       - vue
-      - zod
     dev: false
 
-  /@assistant-ui/react-langchain@0.0.32(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1):
+  /@assistant-ui/react-langchain@0.0.32(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1):
     resolution: {integrity: sha512-/NjnslPF5bC/QGFTdalZHf9WPgvJcmXNh2WtxABc5EgZ9T84IDotnkE6FaJXxBZxuxKN4cLMG+FnfxOikieerw==}
     peerDependencies:
       '@langchain/langgraph-sdk': ^1.9.20
@@ -1087,11 +1090,11 @@ packages:
       '@types/react':
         optional: true
     dependencies:
-      '@assistant-ui/core': 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
-      assistant-cloud: 0.2.11
-      assistant-stream: 0.3.57
+      assistant-cloud: 0.2.13
+      assistant-stream: 0.3.59
       react: 19.1.1
     transitivePeerDependencies:
       - '@assistant-ui/tap'
@@ -1103,7 +1106,7 @@ packages:
       - redis
     dev: false
 
-  /@assistant-ui/react-langgraph@0.14.29(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1):
+  /@assistant-ui/react-langgraph@0.14.29(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1):
     resolution: {integrity: sha512-1nymYeI76uZ3+hGzqlV8vT5EXkhRG4xIk+bibZeUBS4EOsnn0NjyzrJ/9vcnuwE4UIPO196efFO0+hqjmN3BJA==}
     peerDependencies:
       '@langchain/langgraph-sdk': ^1.9.20
@@ -1115,12 +1118,12 @@ packages:
       '@types/react':
         optional: true
     dependencies:
-      '@assistant-ui/core': 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/react-langchain': 0.0.32(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/react-langchain': 0.0.32(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
-      assistant-cloud: 0.2.11
-      assistant-stream: 0.3.57
+      assistant-cloud: 0.2.13
+      assistant-stream: 0.3.59
       react: 19.1.1
     transitivePeerDependencies:
       - '@assistant-ui/tap'
@@ -1133,12 +1136,12 @@ packages:
       - redis
     dev: false
 
-  /@assistant-ui/react-lexical@0.2.15(@assistant-ui/core@0.3.35)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.23)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1):
+  /@assistant-ui/react-lexical@0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1):
     resolution: {integrity: sha512-JEe+oyndG2b3dHvN4gaCGGgrI1/rrzBwQkwg0f1ooNeupk/6T6yE7pLZDskK5W7D37NsAnOQl3y03ernUM2KXQ==}
     peerDependencies:
-      '@assistant-ui/core': 0.3.35
+      '@assistant-ui/core': 0.3.38
       '@assistant-ui/react': 0.15.31
-      '@assistant-ui/store': 0.3.23
+      '@assistant-ui/store': 0.3.25
       '@lexical/history': 0.51.0
       '@lexical/plain-text': 0.51.0
       '@lexical/react': 0.51.0
@@ -1151,9 +1154,9 @@ packages:
       '@types/react':
         optional: true
     dependencies:
-      '@assistant-ui/core': 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@assistant-ui/react': 0.15.31(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
       '@lexical/history': 0.51.0(typescript@7.0.2)
       '@lexical/plain-text': 0.51.0(typescript@7.0.2)
       '@lexical/react': 0.51.0(react-dom@19.1.1)(react@19.1.1)(typescript@7.0.2)(yjs@13.6.33)
@@ -1200,13 +1203,13 @@ packages:
       '@types/react-dom':
         optional: true
     dependencies:
-      '@assistant-ui/core': 0.3.35(@assistant-ui/store@0.3.23)(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/store': 0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1)
-      '@assistant-ui/tap': 0.9.25(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/tap': 0.9.27(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
       '@types/react-dom': 19.3.0(@types/react@19.3.0)
-      assistant-cloud: 0.2.11
-      assistant-stream: 0.3.57
+      assistant-cloud: 0.2.13
+      assistant-stream: 0.3.59
       radix-ui: 1.8.1(@types/react-dom@19.3.0)(@types/react@19.3.0)(react-dom@19.1.1)(react@19.1.1)
       react: 19.1.1
       react-dom: 19.1.1(react@19.1.1)
@@ -1224,10 +1227,10 @@ packages:
       - redis
       - use-sync-external-store
 
-  /@assistant-ui/store@0.3.23(@assistant-ui/tap@0.9.25)(@types/react@19.3.0)(react@19.1.1):
-    resolution: {integrity: sha512-s0//CJ0miZO+LydznY8rcYD6cA9KnnMXeupaBXnGBPUNgFIwDFMtieTxnBvT8Io8PUGqDDcVEzQrLSLy8v4fRw==}
+  /@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1):
+    resolution: {integrity: sha512-7iG8fRILIN1Z8tsu61iY1PyTriiH1eKly+SlhBJg58RLs+lqmsTvH99ukuvZaNxNSJp8+QHeVL30PWi2xYJZ1Q==}
     peerDependencies:
-      '@assistant-ui/tap': 0.9.25
+      '@assistant-ui/tap': 0.9.27
       '@types/react': 19.3.0
       react: 19.1.1
     peerDependenciesMeta:
@@ -1236,12 +1239,12 @@ packages:
       react:
         optional: true
     dependencies:
-      '@assistant-ui/tap': 0.9.25(@types/react@19.3.0)(react@19.1.1)
+      '@assistant-ui/tap': 0.9.27(@types/react@19.3.0)(react@19.1.1)
       '@types/react': 19.3.0
       react: 19.1.1
 
-  /@assistant-ui/tap@0.9.25(@types/react@19.3.0)(react@19.1.1):
-    resolution: {integrity: sha512-caGjum5UrE6oiis+ZO2pDVaXqzXlbJRWn3niQzLVAtcgxorhbaXGpgxQbWW4XCCQZ1CKKydi84yMr2TJf3JKDQ==}
+  /@assistant-ui/tap@0.9.27(@types/react@19.3.0)(react@19.1.1):
+    resolution: {integrity: sha512-DG0LAGq7UqO11h5BlYavqndHx3/2YYtV16dEXkzIhMUwGpu5I4ost/vt781K/Zqt1YDa9BC0u0Kl0FhZoTOacQ==}
     peerDependencies:
       '@types/react': 19.3.0
       react: 19.1.1
@@ -4713,8 +4716,8 @@ packages:
     engines: {node: '>=12'}
     dev: true
 
-  /assistant-cloud@0.2.11:
-    resolution: {integrity: sha512-X3zD3rfZIkxyRK3473VYlbWXyDUxu/YJDFCJmOmd6VjMpnIicSIFy079Ooubhlp0xl5IaA2KnNoM837+xMfydQ==}
+  /assistant-cloud@0.2.13:
+    resolution: {integrity: sha512-ptR42dXgQ8lx+9mR21/UDRWoaEZr4RjwBoxlDTQUTX+Jvsz/DOOrSDRHZIyOCgns9WTicMXvNWnGYvFyRQd7Uw==}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
       '@opentelemetry/exporter-trace-otlp-http': '>=0.200.0'
@@ -4730,13 +4733,13 @@ packages:
       ai:
         optional: true
     dependencies:
-      assistant-stream: 0.3.57
+      assistant-stream: 0.3.59
     transitivePeerDependencies:
       - ioredis
       - redis
 
-  /assistant-stream@0.3.57:
-    resolution: {integrity: sha512-R+dAUoKcAGGjoTzbgSUhaVer2H8rNu/cY1GwdeRZ+gbsrV+DDc7QXuYDpKOp6HGO9o2Q5+7l3Dvp4qYNx8UpSg==}
+  /assistant-stream@0.3.59:
+    resolution: {integrity: sha512-VSfGhMRFH8+NPOqtzAHLXL53USRMpJe/VGOdzW9khOY1TK/CyBwb1/iQRLvPzsBTptt4NV2MGCD1Soc7K5O/kg==}
     peerDependencies:
       ai: ^6.0.0 || ^7.0.0
       ioredis: ^5.10.1 || ^6.0.0

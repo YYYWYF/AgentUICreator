@@ -90,6 +90,8 @@ export function WebSearchPlugin(props: ComponentProps<typeof Implementation>) {
 
 完全替换这个回调时，状态、空结果、链接和摘要的展示都由新内容负责。工具异常和无效结果的回退仍由插件处理。
 
+***
+
 ## 属性与 API
 
 
