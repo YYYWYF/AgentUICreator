@@ -1,3 +1,4 @@
+// 把提及或命令选项存入当前输入框的数据区；最终请求由 Composer 统一组装。
 import { useContext } from 'react';
 import { snapshotAgentUIContext } from '@za38.03/agent-ui-core';
 import { PluginInstanceContext } from '@za38.03/agent-ui-runtime/plugin-api';

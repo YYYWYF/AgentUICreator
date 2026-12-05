@@ -1,3 +1,4 @@
+/*! 历史会话列表的局部样式；调整外观可从这里入手。 */
 .conversation-thread-list-plugin {
   display: flex;
   width: 100%;
@@ -20,6 +21,7 @@
   min-height: 0;
   flex: 1;
   gap: 8px;
+  overflow: hidden;
 }
 
 .conversation-thread-list-error {
@@ -41,15 +43,50 @@
   border-radius: 8px;
   font-size: 14px;
   line-height: 20px;
-  background: color-mix(in srgb, var(--muted) 60%, var(--sidebar));
+  background: var(--accent);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .conversation-thread-list-plugin [data-slot="aui_thread-list-search"] input {
+    background: color-mix(in srgb, var(--muted) 60%, var(--sidebar));
+  }
 }
 .conversation-thread-list-plugin [data-slot="aui_thread-list-search-icon"] { inset-inline-start: 10px; width: 14px; height: 14px; }
 .conversation-thread-list-plugin [data-slot="aui_thread-list-item"] { height: 34px; flex-shrink: 0; border-radius: 7px; }
 .conversation-thread-list-plugin [data-slot="aui_thread-list-item-trigger"] { border-radius: 7px; font-size: 14px; line-height: 20px; }
-.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"] { padding: 12px 10px 4px; font-size: 12px; line-height: 16px; font-weight: 400; }
-.conversation-thread-list-plugin [data-slot="aui_thread-list-items"] { min-height: 0; flex: 1; gap: 4px; overflow-y: auto; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"] { display: flex; width: 100%; min-height: 32px; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-foreground); text-align: start; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"]:hover { background: var(--muted); color: var(--sidebar-foreground); }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 7px; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"] svg { width: 12px; height: 12px; flex-shrink: 0; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-label"][aria-expanded="false"] svg { transform: rotate(-90deg); }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-group-content"]:not([hidden]) { display: flex; flex-direction: column; gap: 4px; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-items"] { min-width: 0; min-height: 0; flex: 1; gap: 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
 .conversation-thread-list-plugin [data-slot="aui_thread-list-items"] > * { flex-shrink: 0; }
-.conversation-thread-list-pagination { display: flex; flex-direction: column; gap: 8px; }
+.conversation-thread-list-plugin [data-slot="aui_thread-list-empty"][data-empty-list] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 64px 12px 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.conversation-thread-list-plugin [data-slot="aui_thread-list-empty-title"] {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.conversation-thread-list-pagination { display: flex; min-height: 1px; flex-direction: column; gap: 8px; }
+.conversation-thread-list-loading-placeholders { padding-inline: 10px; opacity: 0.7; }
+.conversation-thread-list-loading-row { display: flex; height: 36px; align-items: center; }
+.conversation-thread-list-loading-bar { width: 72%; height: 8px; border-radius: 4px; background: var(--border); }
+.conversation-thread-list-loading-row:last-child .conversation-thread-list-loading-bar { width: 53%; animation-delay: 0.2s; }
+@media (prefers-reduced-motion: reduce) {
+  .conversation-thread-list-loading .conversation-thread-list-loading-bar { animation: none; }
+}
 .conversation-thread-list-error { flex-shrink: 0; padding: 0.5rem; max-height: 35%; overflow-y: auto; }
 .agent-ui-root .conversation-thread-list-rail-new {
   width: 32px;

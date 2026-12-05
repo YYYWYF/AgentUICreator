@@ -60,7 +60,7 @@ function Fixture() {
   return <ConversationRuntimeProvider endpoint="/unused-agent" threadBinding={binding}>
     <AgentUIRoot theme={theme}>
       <AgentUILocaleProvider locale="en-US">
-        <List theme={theme} showArchived />
+        <List theme={theme} options={{ archive: true }} />
         {controlsMounted && <div className="ref-controls">
           <Button ref={refs.button} data-ref="button">Object button</Button>
           <Button ref={callbackButton} data-ref="callback-button">Callback button</Button>

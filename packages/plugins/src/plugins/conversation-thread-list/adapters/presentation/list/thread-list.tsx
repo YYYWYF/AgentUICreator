@@ -1,3 +1,4 @@
+// 渲染普通会话列表，条目展示可通过组件配置替换。
 'use client';
 
 import { cn } from '../../../../../internal/vendor-generated/assistant-ui/lib/utils.js';

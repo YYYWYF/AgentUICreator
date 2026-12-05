@@ -22,9 +22,8 @@ describe("npm project defaults", () => {
     expect(defaults.compositionStore).not.toBe(custom.compositionStore);
   });
   it("binds explicitly installed resources and rejects ambiguous generated outputs", () => {
-    const Integrations = ({ children }: { children: import("react").ReactNode }) => children;
-    const modules = { tools: { generatedFrontendTools: [] }, ui: { generatedToolkit: {} }, integrations: { GeneratedConversationIntegrations: Integrations } };
-    expect(createAgentUIProject({ ...required, ...resolveAgentUIProjectResources(modules) }).Integrations).toBe(Integrations);
+    const modules = { tools: { generatedFrontendTools: [] }, ui: { generatedToolkit: {} } };
+    expect(createAgentUIProject({ ...required, ...resolveAgentUIProjectResources(modules) })).not.toHaveProperty("Integrations");
     expect(resolveAgentUIProjectResources(modules).baseConversationToolkit).toEqual({});
     expect(resolveAgentUIProjectResources({})).toEqual({});
     expect(() => resolveAgentUIProjectResources({ first: modules.tools, second: modules.tools })).toThrow("Duplicate Agent UI resource export");

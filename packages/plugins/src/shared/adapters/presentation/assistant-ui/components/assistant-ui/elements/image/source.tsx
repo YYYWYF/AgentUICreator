@@ -1,3 +1,4 @@
+// 展示图片来源链接、来源图标和文件名；图标加载失败时显示占位文字。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

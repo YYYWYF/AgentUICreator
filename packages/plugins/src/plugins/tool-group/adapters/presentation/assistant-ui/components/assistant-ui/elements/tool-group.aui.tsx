@@ -1,3 +1,4 @@
+// 组合一组工具调用的折叠标题、数量提示和调用内容。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

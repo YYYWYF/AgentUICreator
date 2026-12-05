@@ -109,7 +109,7 @@ async function assistantListApplication(mode: "assistant" | "platform" = "assist
 }
 it.each(["en-US", "zh-CN"] as const)("%s application list retains its popover, search and close-on-selection", async locale => {
   const ApplicationList = await assistantListApplication();
-  const el = await mount(<ApplicationList searchProps={{value:"Second"}}/>, locale);
+  const el = await mount(<ApplicationList options={{ search: { value: "Second" } }} />, locale);
   const trigger = () => el.host.querySelector<HTMLButtonElement>(".conversation-thread-list-popover-trigger")!;
   expect(trigger().getAttribute("aria-label")).toBe(locale === "zh-CN" ? "历史会话" : "Conversation history");
   const runtime = el.runtime;
@@ -127,7 +127,7 @@ it.each(["en-US", "zh-CN"] as const)("%s application list retains its popover, s
   expect(el.host.textContent).toContain("Second history");
   expect(el.host.textContent).not.toContain("First history");
   expect(el.host.querySelector(".conversation-thread-list-popover input")).not.toBeNull();
-  await el.render(<ApplicationList showSearch={false} searchProps={{value:"Second"}}/>);
+  await el.render(<ApplicationList options={{ search: false }} />);
   expect(el.host.querySelector(".conversation-thread-list-popover input")).toBeNull();
   expect(el.host.textContent).toContain("First history");
   const other = [...el.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')].find(button => button.textContent?.includes("Second history"))!;
@@ -138,7 +138,7 @@ it.each(["en-US", "zh-CN"] as const)("%s application list retains its popover, s
 });
 it("focuses the history popup without scrolling when search is hidden", async () => {
   const ApplicationList = await assistantListApplication();
-  const el = await mount(<ApplicationList showSearch={false} />);
+  const el = await mount(<ApplicationList options={{ search: false }} />);
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
   await act(async () => el.host.querySelector<HTMLButtonElement>(".conversation-thread-list-popover-trigger")!.click());
   const popup = el.host.querySelector<HTMLElement>(".conversation-thread-list-popover")!;
@@ -146,25 +146,29 @@ it("focuses the history popup without scrolling when search is hidden", async ()
   expect(focus.mock.calls.some((args, index) => focus.mock.contexts[index] === popup && args[0]?.preventScroll === true)).toBe(true);
 });
 it.each(modes)("$name list forwards props, retains selection/search policies, and uses canonical navigation",async({List})=>{
-  const el=await mount(<List aria-label={"custom list"} style={{padding:19}} className={"kept"} searchProps={{"aria-label":"custom search"}} itemProps={{actions:{rename:true,archive:true,delete:false}}}/>);
+  const el=await mount(<List aria-label={"custom list"} style={{padding:19}} className={"kept"} options={{search:{"aria-label":"custom search"},delete:false}}/>);
   await until(()=>el.host.textContent!.includes("Second history"));expect(el.host.querySelector<HTMLElement>('[aria-label="custom list"]')?.style.padding).toBe("19px");expect(el.host.querySelector('[aria-label="custom list"]')?.classList.contains("conversation-thread-list-plugin")).toBe(true);
   const other=[...el.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')].find(button=>button.textContent?.includes("Second history"))!;
   await act(async()=>other.click());await until(()=>el.runtime.threads.getState().mainThreadId==="other");expect(el.load).toHaveBeenCalledWith("other");
   const blocked=[...el.host.querySelectorAll<HTMLElement>('[data-slot="aui_thread-list-item-trigger"]')].find(button=>button.textContent?.includes("Blocked history"))!;expect(blocked.closest('[aria-disabled="true"]')?.hasAttribute("inert")).toBe(true);
   expect(el.host.querySelector('[aria-label="custom search"]')).not.toBeNull();expect(el.host.querySelector('[data-slot="aui_thread-list-new"]')).toBeNull();
-  await el.render(<List searchProps={{value:"Second",onValueChange:vi.fn()}}/>);expect(el.host.textContent).toContain("Second history");expect(el.host.textContent).not.toContain("First history");
+  await el.render(<List options={{search:{value:"Second",onValueChange:vi.fn()}}}/>);expect(el.host.textContent).toContain("Second history");expect(el.host.textContent).not.toContain("First history");
   await el.render(<List components={{ThreadListItem:()=> <span>Custom row</span>}}/>);expect(el.host.textContent).toContain("Custom row");
 });
-it.each(modes)("$name list can disable search without filtering or adding a new-thread button",async({List})=>{
-  const el=await mount(<List searchProps={{value:"Second"}}/>);
+it.each(modes)("$name list can disable search or all options without filtering or adding a new-thread button",async({List})=>{
+  const el=await mount(<List options={{search:{value:"Second"}}}/>);
   await until(()=>el.host.textContent!.includes("Second history"));
   expect(el.host.textContent).not.toContain("First history");
-  await el.render(<List showSearch={false} searchProps={{value:"Second"}}/>);
+  await el.render(<List options={{search:false}}/>);
   expect(el.host.querySelector('input')).toBeNull();
   expect(el.host.textContent).toContain("First history");
   expect(el.host.textContent).toContain("Second history");
   expect(el.host.querySelector('[data-slot="aui_thread-list-new"]')).toBeNull();
-  await el.render(<List showSearch={true} searchProps={{value:"Second"}}/>);
+  expect(el.host.querySelector('[data-slot="agent-ui-thread-action-more"]')).not.toBeNull();
+  await el.render(<List options={false}/>);
+  expect(el.host.querySelector('input')).toBeNull();
+  expect(el.host.querySelector('[data-slot="agent-ui-thread-action-more"]')).toBeNull();
+  await el.render(<List options={{search:{value:"Second"}}}/>);
   expect(el.host.querySelector('input')).not.toBeNull();
   expect(el.host.textContent).not.toContain("First history");
 });

@@ -1,3 +1,4 @@
+// 会话主体的外层容器，负责样式与组件组合。
 import type { ReactNode } from 'react';
 
 import {

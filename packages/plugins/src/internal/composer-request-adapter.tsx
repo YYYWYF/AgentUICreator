@@ -1,3 +1,4 @@
+// 按插件实例注册输入框的请求适配器，配置变化或组件卸载时自动移除旧注册。
 import { useContext, useLayoutEffect } from 'react';
 import { PluginInstanceContext } from '@za38.03/agent-ui-runtime/plugin-api';
 import { ConversationComposerDataContext, type ComposerRequestAdapter } from '../composer-support.js';

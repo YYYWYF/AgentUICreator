@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { formatProjectCode } from "../../creator/operator/src/project/generated-code-format.mjs";
 const localizationRecipes = JSON.parse(await readFile(new URL("./product-localization-recipes.json", import.meta.url), "utf8"));
+const adapterComments = JSON.parse(await readFile(new URL("./product-adapter-comments.json", import.meta.url), "utf8"));
 
 export function applyProductLocalization(source, localPath) {
   source = source.replace(/\r\n/g, "\n");
@@ -135,6 +136,11 @@ function applyReactRefForwarding(source, localPath) {
 export function applyProductAdaptations(source, localPath) {
   source = source.replace(/\r\n/g, "\n");
   let installed = applyReactRefForwarding(applyThreadListGroupIdentity(applyAgentUIPortalContainerBridge(source, localPath), localPath), localPath);
+  if (localPath === "components/ui/button.tsx") {
+    installed = replaceExactlyOnce(installed,
+      'hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
+      'hover:bg-muted hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]', localPath);
+  }
   if (localPath === "components/assistant-ui/elements/follow-up-suggestions.aui.tsx") {
     installed = replaceExactlyOnce(installed,
       'import { AuiIf, useAuiState, ThreadPrimitive } from "@assistant-ui/react";',
@@ -460,7 +466,9 @@ export async function prepareProductAdapters(vendorDirectory = defaultVendorRoot
     installed = applyPluginPresentationBridge(installed, filename);
     installed = await formatProjectCode(cleanProductAdapter(installed, filename));
     for (const module of splitMediaAdapter(filename, installed)) {
-      const source = await formatProjectCode(module.source);
+      // 将中文阅读说明纳入生成结果，避免同步上游时丢失。
+      const comment = adapterComments[module.localPath];
+      const source = await formatProjectCode(comment ? `// ${comment}\n${module.source}` : module.source);
       files.push({ localPath: module.localPath, upstreamInstalledSha256: hash(clean), installedSha256: hash(source), source });
     }
   }

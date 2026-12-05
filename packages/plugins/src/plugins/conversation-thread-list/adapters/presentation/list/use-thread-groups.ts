@@ -1,3 +1,4 @@
+// 计算会话分组与排序结果，并保留配置要求的列表顺序。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';
@@ -59,6 +60,7 @@ export const useThreadListGroups = (searchQuery = '', { groupBy, groups: configu
   return useMemo(() => {
     const itemsById = new Map(threadItems.map((item) => [item.id, item]));
     const dates = threadIds.map((id) => itemsById.get(id)?.lastMessageAt);
+    // 保存原始索引，筛选和排序后仍能定位到 Runtime 中正确的会话。
     const filteredIndices = threadIds
       .map((id, index) => ({ id, index }))
       .filter(({ id }) => !query || (itemsById.get(id)?.title || messages.newChat).toLowerCase().includes(query))
@@ -81,6 +83,7 @@ export const useThreadListGroups = (searchQuery = '', { groupBy, groups: configu
       { id: 'Yesterday', label: messages.yesterday, indices: [] },
       { id: 'Earlier', label: messages.earlier, indices: [] },
     ];
+    // 分组 ID 用于稳定识别，显示标题使用 label，二者分开避免翻译影响分组。
     const result: ThreadListGroup[] = (configuredGroups ?? (groupBy ? [] : defaults))
       .map(({ id, label }) => ({ id, label, indices: [] }));
     const groupsById = new Map(result.map((group) => [group.id, group]));

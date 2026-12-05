@@ -1,3 +1,4 @@
+// 消息输入框的实现：组合输入区、附件与操作区；通过 props 替换各区域。
 'use client';
 
 import {
@@ -89,6 +90,7 @@ export const CanonicalComposer: FC<CanonicalComposerProps> = ({
   submitAction,
   ...rootProps
 }) => {
+  // 请求映射接入当前输入框，发送时再读取各插件提交的数据。
   useComposerRequestAdapter(requestAdapter);
   const resolvedInputProps = {
     ...inputProps,
@@ -96,6 +98,7 @@ export const CanonicalComposer: FC<CanonicalComposerProps> = ({
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(submitMode === undefined ? {} : { submitMode }),
   };
+  // 未显式指定自动聚焦时，沿用宿主配置，避免嵌入页面意外抢焦点。
   const inheritedHostConfig = useContext(ComposerHostConfigContext);
   const resolvedAutoFocus = autoFocus ?? inheritedHostConfig.autoFocus;
   const composer = useComposer();
@@ -118,7 +121,7 @@ export const CanonicalComposer: FC<CanonicalComposerProps> = ({
           <div
             data-agent-ui-owned=''
             data-slot='aui_composer-shell'
-            className='border-border/60 data-[dragging=true]:border-ring focus-within:border-border dark:border-muted-foreground/15 dark:focus-within:border-muted-foreground/30 flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]'
+            className='border-border/60 data-[dragging=true]:border-ring focus-within:border-border dark:border-muted-foreground/15 dark:focus-within:border-muted-foreground/30 flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-accent data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]'
           >
             <ComposerAttachments />
             <ComposerAttachmentError />

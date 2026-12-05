@@ -1,3 +1,4 @@
+// 历史会话列表入口：组合搜索、分组、归档与列表操作。
 import type { ComponentProps, ReactNode } from 'react';
 import { PlusIcon as Plus } from '../../../../plugin-support.js';
 import {
@@ -14,7 +15,7 @@ import {
 import { PolicyThreadList, type PolicyThreadListProps } from './PolicyThreadList.js';
 export interface ConversationThreadListPluginProps
   extends Omit<ComponentProps<'aside'>, 'children'>,
-    Pick<PolicyThreadListProps, 'showSearch' | 'showArchived' | 'searchProps' | 'itemProps' | 'components' | 'groupBy' | 'groups' | 'sortCompare'> {
+    Pick<PolicyThreadListProps, 'options' | 'loadMoreMode' | 'itemProps' | 'components' | 'groupBy' | 'groups' | 'sortCompare'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
   headerActions?: ReactNode;
@@ -36,9 +37,8 @@ export interface ConversationThreadListPluginProps
 export function CanonicalConversationThreadList({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,
-  showSearch,
-  showArchived,
-  searchProps,
+  options,
+  loadMoreMode,
   itemProps,
   components,
   groupBy,
@@ -58,12 +58,12 @@ export function CanonicalConversationThreadList({
   const defaultList = (
     <PolicyThreadList
       loadMoreError={snapshot.loadMoreError}
+      isLoading={snapshot.listStatus === 'loading'}
+      loadMoreMode={loadMoreMode}
       groupBy={groupBy}
       groups={groups}
       sortCompare={sortCompare}
-      {...(showSearch === undefined ? {} : { showSearch })}
-      {...(showArchived === undefined ? {} : { showArchived })}
-      {...(searchProps === undefined ? {} : { searchProps })}
+      {...(options === undefined ? {} : { options })}
       {...(itemProps === undefined ? {} : { itemProps })}
       {...(components === undefined ? {} : { components })}
     />

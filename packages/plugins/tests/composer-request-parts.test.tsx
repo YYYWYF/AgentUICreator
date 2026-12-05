@@ -1,8 +1,8 @@
 import { HttpAgent, type RunAgentInput } from '@ag-ui/client';
-import { useAui, type AssistantRuntime, type AttachmentAdapter, type CompleteAttachment } from '@assistant-ui/react';
+import { useAui, type AssistantRuntime, type AttachmentAdapter, type CompleteAttachment, type DictationAdapter } from '@assistant-ui/react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ConversationRuntimeProvider, useConversationRuntimeBridge, type ConversationRuntimeBridge, type ConversationLoadedThread } from '@za38.03/agent-ui-runtime';
+import { AgentRuntimeProvider, AgentUIConversationBinding, AgentUIProvider, ConversationRuntimeProvider, useAgent, useAgentRuntime, useConversationRuntimeBridge, type AgentUIHost, type AgentRuntimeController, type ConversationRuntimeBridge, type ConversationLoadedThread } from '@za38.03/agent-ui-runtime';
 import { useComposer, type ComposerRequestAdapter, type ComposerData, type ComposerDataOptions } from '../src/composer-data/request.js';
 import { useComposerRequestAdapter } from '../src/internal/composer-request-adapter.js';
 import { createComposerInputController } from '../src/composer-data/input-controller.js';
@@ -23,10 +23,12 @@ async function until(predicate: () => boolean) {
   throw new Error('Plugin request fixture did not settle');
 }
 type Callback = ComposerRequestAdapter;
-async function fixture(callback: Callback | undefined, options: { pluginId?: string; hold?: boolean; interrupt?: boolean; history?: ConversationLoadedThread; tools?: AgentFrontendToolSource; attachmentAdapter?: AttachmentAdapter } = {}) {
+type SharedState = { count?: number; server?: string };
+async function fixture(callback: Callback | undefined, options: { pluginId?: string; hold?: boolean; interrupt?: boolean; history?: ConversationLoadedThread; tools?: AgentFrontendToolSource; attachmentAdapter?: AttachmentAdapter; dictationAdapter?: DictationAdapter } = {}) {
   const errors = vi.fn();
   const runs: { input: RunAgentInput; emit(event: Record<string, unknown>): void; finish(): void }[] = [];
   let native!: AssistantRuntime, bridge!: ConversationRuntimeBridge;
+  let host!: AgentUIHost<SharedState>, runtime!: AgentRuntimeController<SharedState>;
   let composer!: import("@za38.03/agent-ui-plugins").ComposerController;
   let second!: import("@za38.03/agent-ui-plugins").ComposerController;
   let rendered!: {
@@ -45,6 +47,7 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
   };
   function Capture() {
     native = useAui().threads.__internal_getAssistantRuntime!(); bridge = useConversationRuntimeBridge();
+    host = useAgent<SharedState>(); runtime = useAgentRuntime<SharedState>();
     composer = useComposer('test');
     second = useComposer('other');
     useComposer(snapshot => snapshot, 'test');
@@ -53,6 +56,10 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
       canSend: composer.canSend, canCancel: composer.canCancel };
     useComposerRequestAdapter(callback ? input => callback!(input) : undefined);
     return null;
+  }
+  function Environment() {
+    const { agentRuntime } = useConversationRuntimeBridge();
+    return <AgentRuntimeProvider runtime={agentRuntime}><AgentUIConversationBinding /><Capture /></AgentRuntimeProvider>;
   }
   const factory = ({ threadId }: { threadId: string }) => new HttpAgent({ url: 'http://example.test/agent', threadId,
     fetch: async (_url, init) => {
@@ -77,15 +84,15 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
       return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
     },
   });
-  await act(async () => { tree = create(<ConversationRuntimeProvider inputControllerFactory={controllerFactory} endpoint='http://example.test/agent' threadBinding={binding}
-    attachmentAdapter={options.attachmentAdapter} frontendTools={options.tools} ctx={{ tenant: 'host' }} onError={errors} unstable_agentFactory={factory}>
+  await act(async () => { tree = create(<AgentUIProvider><ConversationRuntimeProvider inputControllerFactory={controllerFactory} endpoint='http://example.test/agent' threadBinding={binding}
+    attachmentAdapter={options.attachmentAdapter} dictationAdapter={options.dictationAdapter} frontendTools={options.tools} ctx={{ tenant: 'host' }} onError={errors} unstable_agentFactory={factory}>
     <PluginInstanceProvider instance={{id:'standalone',pluginId:options.pluginId ?? 'test-plugin',enabled:true}}
       actions={{sendMessage:async()=>{},resumeInterrupts:async()=>{},startNewConversation:async()=>{},abortRun(){}}}
-      events={{subscribe:()=>()=>{}}}><Capture /></PluginInstanceProvider>
-  </ConversationRuntimeProvider>); });
+      events={{subscribe:()=>()=>{}}}><Environment /></PluginInstanceProvider>
+  </ConversationRuntimeProvider></AgentUIProvider>); });
   await until(() => !native.thread.getState().isLoading);
   return {
-    runs, errors, get native() { return native; }, get bridge() { return bridge; },
+    runs, errors, get native() { return native; }, get bridge() { return bridge; }, get host() { return host; }, get runtime() { return runtime; },
     get rendered() { return rendered; },
     update(next: Callback) { callback = next; },
     async select(data: ComposerData, fallbackText = ':user[Person]{name=business}') {
@@ -112,6 +119,125 @@ const forwardData: Callback = ({ request, pluginData }) => ({ ...request, forwar
   ...(typeof request.forwardedProps === 'object' && request.forwardedProps !== null
     ? request.forwardedProps as Record<string, unknown> : {}), ...pluginData,
 } });
+
+it('updates canonical shared state from Host and Plugin APIs and sends the latest replacement', async () => {
+  const f = await fixture(undefined, { hold: true });
+  const listener = vi.fn();
+  const unsubscribe = f.host.subscribe(listener);
+  await act(async () => {
+    f.host.setState({ count: 1 });
+    f.runtime.setState(previous => ({ ...previous, count: (previous?.count ?? 0) + 1 }));
+  });
+  expect(f.runs).toHaveLength(0);
+  expect(f.host.getSnapshot().runtime?.state).toEqual({ count: 2 });
+  expect(f.native.thread.getState().state).toEqual({ count: 2 });
+  expect(listener).toHaveBeenCalled();
+  await f.send('Use updated state'); await until(() => f.runs.length === 1);
+  expect(f.runs[0]!.input.state).toEqual({ count: 2 });
+  await act(async () => f.runs[0]!.emit({ type: 'STATE_SNAPSHOT', snapshot: { server: 'latest', count: 5 } }));
+  await until(() => f.runtime.getSnapshot().state?.server === 'latest');
+  await act(async () => f.runtime.setState(previous => ({ count: (previous?.count ?? 0) + 1 })));
+  expect(f.host.getSnapshot().runtime?.state).toEqual({ count: 6 });
+  await act(async () => f.runs[0]!.finish()); await f.settle(1);
+  await act(async () => f.host.setState({}));
+  await f.send('Use empty state'); await until(() => f.runs.length === 2);
+  expect(f.runs[1]!.input.state).toEqual({});
+  await act(async () => f.runs[1]!.finish()); await f.settle(2);
+  unsubscribe();
+});
+
+it('shares the Host and Plugin draft, preserves plugin data on config changes and resets the whole draft', async () => {
+  const f = await fixture(forwardData);
+  const draft = f.host.composer;
+  const listener = vi.fn();
+  const unsubscribe = draft.subscribe(listener);
+  expect(draft.getSnapshot()).toBe(draft.getSnapshot());
+  await act(async () => {
+    f.host.setState({ count: 9 });
+    f.setData({ ticket: 'T1' });
+    draft.setText('From Host', { origin: 'external' });
+    draft.setQuote({ text: 'Passage', messageId: 'source' });
+    draft.setRunConfig({ custom: { businessFlag: true } });
+    await draft.addAttachment({ id: 'uploaded', name: 'report.pdf', type: 'file', contentType: 'application/pdf',
+      content: [{ type: 'file', data: 'https://example.test/report.pdf', mimeType: 'application/pdf' }] });
+  });
+  expect(f.composer.getSnapshot()).toMatchObject({ text: 'From Host', quote: { text: 'Passage' }, data: { 'standalone:test': { ticket: 'T1' } } });
+  expect(f.composer.attachments.map(attachment => attachment.id)).toEqual(['uploaded']);
+  expect(f.runs).toHaveLength(0);
+  await act(async () => f.composer.setText('From Plugin'));
+  expect(draft.getSnapshot().text).toBe('From Plugin');
+  expect(listener).toHaveBeenCalled();
+  await act(async () => f.host.sendComposer()); await f.settle(1);
+  expect(f.runs[0]!.input.forwardedProps).toMatchObject({ ctx: { tenant: 'host', businessFlag: true }, 'standalone:test': { ticket: 'T1' } });
+  await act(async () => {
+    f.composer.setText('Reset me'); f.setData({ ticket: 'T2' });
+    f.composer.setQuote({ text: 'Next quote', messageId: 'source' });
+    await f.composer.addAttachment({ id: 'next', name: 'next', content: [{ type: 'text', text: 'attachment' }] });
+    await draft.reset();
+  });
+  expect(f.composer.getSnapshot()).toMatchObject({ text: '', attachments: [], data: {}, runConfig: {} });
+  expect(f.composer.quote).toBeUndefined();
+  expect(f.host.getSnapshot().runtime?.state).toEqual({ count: 9 });
+  expect(f.native.thread.getState().messages.length).toBeGreaterThan(0);
+  unsubscribe();
+});
+
+it('keeps fixed Thread state and draft handles isolated while the Host follows the selected Thread', async () => {
+  const f = await fixture(undefined);
+  const a = f.host.thread('A');
+  const draft = f.host.composer;
+  const listener = vi.fn();
+  const unsubscribe = draft.subscribe(listener);
+  await act(async () => { a.setState({ count: 1 }); a.composer.setText('Draft A'); });
+  let opening!: Promise<void>;
+  await act(async () => { opening = f.host.openThread('B'); });
+  await until(() => f.host.getSnapshot().runtime?.conversation.id === 'B');
+  await opening;
+  expect(f.host.composer).toBe(draft);
+  expect(draft.getSnapshot().text).toBe('');
+  await act(async () => { f.host.setState({ count: 2 }); draft.setText('Draft B'); a.setState(previous => ({ count: (previous?.count ?? 0) + 2 })); });
+  expect(a.getSnapshot().state).toEqual({ count: 3 });
+  expect(a.composer.getSnapshot().text).toBe('Draft A');
+  expect(f.host.getSnapshot().runtime?.state).toEqual({ count: 2 });
+  expect(draft.getSnapshot().text).toBe('Draft B');
+  expect(listener).toHaveBeenCalled();
+  await act(async () => f.composer.clearAttachments());
+  await act(async () => f.composer.reset());
+  expect(draft.getSnapshot().text).toBe('');
+  expect(a.composer.getSnapshot().text).toBe('Draft A');
+  await f.close();
+  expect(() => a.setState({})).toThrow('AGENT_UI_SESSION_ENDED');
+  expect(() => a.composer.setText('Late')).toThrow('AGENT_UI_SESSION_ENDED');
+  expect(() => draft.setText('Late')).toThrow('AGENT_UI_NOT_READY');
+  unsubscribe();
+});
+
+it('uses the same configured dictation session from Host and Plugin controls', async () => {
+  const endListeners = new Set<(result: DictationAdapter.Result) => void>();
+  const speechListeners = new Set<(result: DictationAdapter.Result) => void>();
+  const stop = vi.fn(async () => {
+    for (const listener of endListeners) listener({ transcript: 'Recognized speech', isFinal: true });
+  });
+  const adapter: DictationAdapter = {
+    disableInputDuringDictation: true,
+    listen: () => ({
+      status: { type: 'running' }, stop, cancel() {},
+      onSpeechStart: () => () => {},
+      onSpeechEnd: listener => { endListeners.add(listener); return () => { endListeners.delete(listener); }; },
+      onSpeech: listener => { speechListeners.add(listener); return () => { speechListeners.delete(listener); }; },
+    }),
+  };
+  const f = await fixture(undefined, { dictationAdapter: adapter });
+  await act(async () => f.host.composer.startDictation());
+  expect(f.composer.disabled).toBe(true);
+  await act(async () => {
+    for (const listener of speechListeners) listener({ transcript: 'Recognized speech' });
+    f.composer.stopDictation();
+  });
+  expect(stop).toHaveBeenCalledOnce();
+  expect(f.host.composer.getSnapshot()).toMatchObject({ text: 'Recognized speech', disabled: false });
+  expect(f.runs).toHaveLength(0);
+});
 
 it.each([
   { name: 'empty array', data: [] },

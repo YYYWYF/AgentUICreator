@@ -3,8 +3,13 @@ import type {
   AgentInterruptResponse,
   AgentRuntime,
   AgentRuntimeSnapshot,
+  AgentStateSetter,
+  AgentStateUpdate,
   AgentUserInput,
 } from "@za38.03/agent-ui-core";
+import { resolveAgentStateUpdate } from "@za38.03/agent-ui-core";
+import type { AgentComposerController, AgentComposerRunConfig } from "../composer.js";
+import { createConversationComposer } from "./conversation-composer.js";
 import type { ConversationCommandDecisionRequest } from "../plugin-api/index.js";
 import type { AgUiAssistantRuntime } from "@assistant-ui/react-ag-ui";
 
@@ -80,6 +85,7 @@ export interface ConversationAgentRuntimeBridgeOptions<TState> {
   applicationEvents: ConversationApplicationEventSource;
   commandForwarder?: ConversationCommandForwarder | undefined;
   switchToNewThread?: (() => Promise<void>) | undefined;
+  setComposerRunConfig?: ((config: AgentComposerRunConfig) => void) | undefined;
 }
 
 /** Passive compatibility projection over the upstream-owned Runtime. */
@@ -87,6 +93,7 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
   implements AgentRuntime<TState> {
   readonly mode = "conversation";
   readonly observation: ConversationObservationSource;
+  readonly composer: AgentComposerController;
 
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribers: Array<() => void> = [];
@@ -103,6 +110,10 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
   private disposed = false;
 
   constructor(private readonly options: ConversationAgentRuntimeBridgeOptions<TState>) {
+    this.composer = createConversationComposer(options.runtime.thread, {
+      assertAvailable: () => { if (this.disposed) throw new Error("The conversation runtime was disposed"); },
+      ...(options.setComposerRunConfig === undefined ? {} : { setRunConfig: options.setComposerRunConfig }),
+    });
     this.observationSource = new ConversationObservationSourceImpl(
       options.runtime.thread,
       () => options.threadBinding.getThreadId(),
@@ -130,6 +141,18 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
   }
 
   getSnapshot = (): AgentRuntimeSnapshot<TState> => this.snapshot;
+
+  setState: AgentStateSetter<TState> = (next: AgentStateUpdate<TState>) => {
+    if (this.disposed) throw new Error("The conversation runtime was disposed");
+    // The native AG-UI setter evaluates updaters against its synchronous state.
+    // The rendered Thread snapshot can still contain the previous React commit.
+    const extras = this.options.runtime.thread.getState().extras;
+    if (typeof extras !== "object" || extras === null || !("setState" in extras) || typeof extras.setState !== "function") {
+      throw new Error("AGENT_UI_STATE_UPDATE_UNSUPPORTED");
+    }
+    const setState = extras.setState as AgentStateSetter<TState>;
+    setState(previous => structuredClone(resolveAgentStateUpdate(next, structuredClone(previous))));
+  };
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);

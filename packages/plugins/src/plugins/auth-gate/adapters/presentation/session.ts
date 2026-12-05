@@ -1,3 +1,4 @@
+// 维护登录检查、登录和退出状态，并通知应用入口是否可进入。
 import type {
   AuthAdapter,
   AuthSessionService,

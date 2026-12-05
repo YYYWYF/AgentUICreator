@@ -38,8 +38,8 @@ Connect or change business services in project-owned implementation code:
   Project methods are application code, not implementation source takeover or synchronization.
   Optional rename/archive/unarchive methods correspond to list actions. Missing or
   failed operations reject. List status is optional regular/archived; return archived
-  records if users need to restore them. itemProps.actions hides individual actions;
-  showArchived controls the archive section. Keep assistant-ui as lifecycle owner.
+  records if users need to restore them. `options` controls search, archive
+  (section and archive/unarchive actions), rename and delete. Keep assistant-ui as lifecycle owner.
 - React and Web Component consume the same project implementations.
 
 ## Current Creator editing boundary

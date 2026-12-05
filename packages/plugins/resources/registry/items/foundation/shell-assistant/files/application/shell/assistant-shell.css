@@ -151,7 +151,13 @@
 }
 
 .agent-ui-assistant-trigger:focus-visible {
-  outline: 3px solid color-mix(in oklch, var(--ring) 55%, transparent);
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-assistant-trigger:focus-visible {
+    outline: 3px solid color-mix(in oklch, var(--ring) 55%, transparent);
+  }
 }
 }

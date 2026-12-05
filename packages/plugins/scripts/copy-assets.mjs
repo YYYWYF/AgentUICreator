@@ -4,6 +4,8 @@ import { isPublicPluginDeclaration, publicPresentationFiles, sourceRuntimeDeclar
 import { cp, mkdir, readdir, rm, copyFile, readFile, writeFile, appendFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = path.join(packageRoot, "src");
@@ -30,10 +32,11 @@ async function removeInternalDeclarations(root, relativeRoot = "") {
 
 await mkdir(distRoot, { recursive: true });
 // Explicit source-file scans must follow the emitted JS in the publishable tree.
-const styles = await readFile(path.join(sourceRoot, "styles.css"), "utf8");
-await writeFile(path.join(distRoot, "styles.css"), styles.replace(
+const styles = (await readFile(path.join(sourceRoot, "styles.css"), "utf8"))
+  .replace('"tailwindcss/theme.css"', '"./theme/tailwind-theme.css"');
+await writeFile(path.join(distRoot, "styles.css"), compileBrowserCss(styles.replace(
   /(@source "\.\/[^"\n]+)\.tsx?(";)/gu, "$1.js$2",
-));
+)));
 // The lean entry retains shared foundations but leaves Plugin utility classes to
 // the Plugin entries. The original stylesheet remains the full facade contract.
 const sharedSources = new Set(sharedStyleSources);
@@ -41,13 +44,12 @@ const leanStyles = styles
   .replace('source("./internal/vendor-generated/assistant-ui")', 'source(none)')
   .replace(/^@source "([^"\n]+)";\n/gmu, (line, source) => sharedSources.has(source) ? line : "")
   .replace('@import "./theme/composer-lexical.css";\n', "");
-await writeFile(path.join(distRoot, "styles-base.css"), leanStyles.replace(
+await writeFile(path.join(distRoot, "styles-base.css"), compileBrowserCss(leanStyles.replace(
   /(@source "\.\/[^"\n]+)\.tsx?(";)/gu, "$1.js$2",
+)));
+await writeFile(path.join(distRoot, "preflight.scoped.css"), compileBrowserCss(
+  await readFile(path.join(sourceRoot, "preflight.scoped.css"), "utf8"),
 ));
-await copyFile(
-  path.join(sourceRoot, "preflight.scoped.css"),
-  path.join(distRoot, "preflight.scoped.css"),
-);
 await mkdir(
   path.join(distRoot, "internal", "vendor-generated", "assistant-ui"),
   { recursive: true },
@@ -75,6 +77,22 @@ await copyFile(
   path.join(distRoot, "THIRD_PARTY_NOTICES.md"),
 );
 await cp(path.join(sourceRoot, "theme"), path.join(distRoot, "theme"), { recursive: true, filter: (source) => !source.endsWith(".ts") });
+for (const file of await readdir(path.join(sourceRoot, "theme"))) {
+  if (file.endsWith(".css")) await writeFile(path.join(distRoot, "theme", file), compileBrowserCss(
+    await readFile(path.join(sourceRoot, "theme", file), "utf8"), file,
+  ));
+}
+// Keep the consumer's Tailwind directives, but ship its fixed palette in a
+// browser-compatible form rather than relying on the Host to convert OKLCH.
+const require = createRequire(import.meta.url);
+await writeFile(path.join(distRoot, "theme/tailwind-theme.css"), compileBrowserCss(
+  await readFile(require.resolve("tailwindcss/theme.css"), "utf8"), "tailwind-theme.css",
+));
+await copyFile(path.join(sourceRoot, "generative-ui.css"), path.join(distRoot, "generative-ui.css"));
+await mkdir(path.join(distRoot, "shared/adapters/presentation/assistant-ui"), { recursive: true });
+await writeFile(path.join(distRoot, "shared/adapters/presentation/assistant-ui/generative-ui-compat.css"), compileBrowserCss(
+  await readFile(path.join(sourceRoot, "shared/adapters/presentation/assistant-ui/generative-ui-compat.css"), "utf8"),
+));
 // The opt-in Composer support API retains its inferred native method signatures.
 // Implementation-only declarations stay private and are removed below.
 const composerDataDeclaration = await readFile(path.join(distRoot, "composer-data/request.d.ts"), "utf8");

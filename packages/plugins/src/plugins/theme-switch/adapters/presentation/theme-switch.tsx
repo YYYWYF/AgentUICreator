@@ -1,3 +1,4 @@
+// 读取主题服务，并提供主题切换控件。
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { useThemeSnapshot } from '../../../../plugin-support.js';
 import {

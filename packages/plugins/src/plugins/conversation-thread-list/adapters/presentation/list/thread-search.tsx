@@ -1,3 +1,4 @@
+// 管理历史会话的搜索输入与清空操作。
 'use client';
 
 import { Button } from '../../../../../internal/adapters-generated/assistant-ui/components/ui/button';

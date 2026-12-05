@@ -1,3 +1,4 @@
+// 提供统一样式的徽标；可用 variant 和 className 调整外观。
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';

@@ -19,6 +19,7 @@ export function useAgentRuntime<TValue, TState = unknown>(
     getSnapshot: () => runtime.getSnapshot(),
     subscribe: listener => runtime.subscribe(listener),
     subscribeApplicationEvents: listener => runtime.subscribeApplicationEvents(listener),
+    setState: runtime.setState.bind(runtime),
     sendMessage: (input, options) => options === undefined ? runtime.sendMessage(input) : runtime.sendMessage(input, options),
     resumeInterrupts: responses => runtime.resumeInterrupts(responses),
     startNewConversation: () => runtime.startNewConversation(),

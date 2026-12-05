@@ -1,3 +1,4 @@
+// 绘制网页搜索结果、搜索状态和来源链接；数据与语言文案由外层传入。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

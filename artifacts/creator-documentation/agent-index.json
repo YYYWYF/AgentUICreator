@@ -1291,14 +1291,14 @@
       "path": "development/history-backend.md",
       "title": "接入历史会话服务",
       "summary": "聊天记录由业务后端持久化，前端通过 src/agent-ui/services/conversations/data-source.ts 读取列表、加载详情并执行删除/重命名/归档。",
-      "sha256": "4aef12d317083e4ec3ddeb92deea0c9c60b336f0287442882e890c3da3f1c06f",
+      "sha256": "3af232a24df49e72113eaa28a8f5356ff19f7a735f227ce59b90a163f1655a4b",
       "sections": [
         {
           "id": "s1",
           "title": "接入历史会话服务",
           "level": 1,
           "start": 0,
-          "end": 5914
+          "end": 5867
         },
         {
           "id": "s12",
@@ -1340,42 +1340,42 @@
           "title": "常见行为调整",
           "level": 2,
           "start": 2462,
-          "end": 3408
+          "end": 3361
         },
         {
-          "id": "s121",
+          "id": "s120",
           "title": "方法返回格式 \\{#数据格式参考}",
           "level": 2,
-          "start": 3408,
-          "end": 4612
+          "start": 3361,
+          "end": 4565
         },
         {
-          "id": "s135",
+          "id": "s134",
           "title": "默认 HTTP 接口报文格式",
           "level": 2,
-          "start": 4612,
-          "end": 5914
+          "start": 4565,
+          "end": 5867
         },
         {
-          "id": "s137",
+          "id": "s136",
           "title": "列表：`GET /api/conversations`（分页带 `?cursor=...`）",
           "level": 3,
-          "start": 4631,
-          "end": 4974
+          "start": 4584,
+          "end": 4927
         },
         {
-          "id": "s157",
+          "id": "s156",
           "title": "详情：`GET /api/conversations/{id}`",
           "level": 3,
-          "start": 4974,
-          "end": 5362
+          "start": 4927,
+          "end": 5315
         },
         {
-          "id": "s177",
+          "id": "s176",
           "title": "默认管理接口",
           "level": 3,
-          "start": 5362,
-          "end": 5914
+          "start": 5315,
+          "end": 5867
         }
       ]
     },
@@ -2185,7 +2185,7 @@
       "path": "plugins/conversation-surface.md",
       "title": "会话界面（conversation-surface）",
       "summary": "",
-      "sha256": "8691368657d9765857c10266a5e601c3a43fe90364f944eb7ef94f9ce3b944b2",
+      "sha256": "f6e01d40ed4d9747f264ad02d941e179007da25bb3e08022f212bc41bbfdb434",
       "sections": [
         {
           "id": "s1",
@@ -2203,7 +2203,7 @@
         },
         {
           "id": "s12",
-          "title": "数据来源与显示条件",
+          "title": "会话作用域与消息流",
           "level": 2,
           "start": 175,
           "end": 1329
@@ -2217,7 +2217,7 @@
         },
         {
           "id": "s23",
-          "title": "显示条件与数据来源 \\{#显示条件与数据来源}",
+          "title": "接入普通回复消息流 \\{#显示条件与数据来源}",
           "level": 3,
           "start": 639,
           "end": 1329
@@ -2294,14 +2294,14 @@
       "path": "plugins/conversation-thread-list.md",
       "title": "会话列表（conversation-thread-list）",
       "summary": "",
-      "sha256": "b33fbd528f8bdf0e3a77f67c1172edd4c8ceebcee3a37623260a0d62798120ff",
+      "sha256": "2b4803aeb547769c4865657220d5f84876a0758ad5d127b231e4a330a48fd9ca",
       "sections": [
         {
           "id": "s1",
           "title": "会话列表（conversation-thread-list）",
           "level": 1,
           "start": 0,
-          "end": 14750
+          "end": 15272
         },
         {
           "id": "s3",
@@ -2322,119 +2322,119 @@
           "title": "常见定制",
           "level": 2,
           "start": 758,
-          "end": 8657
+          "end": 8901
         },
         {
           "id": "s39",
           "title": "控制搜索、归档和菜单操作 \\{#搜索归档和菜单操作}",
           "level": 3,
-          "start": 1686,
-          "end": 2200
+          "start": 1780,
+          "end": 2376
         },
         {
-          "id": "s60",
+          "id": "s69",
           "title": "自定义时间分组与排序 \\{#自定义时间分组与业务分组}",
           "level": 3,
-          "start": 2200,
-          "end": 4439
+          "start": 2376,
+          "end": 4615
         },
         {
-          "id": "s122",
+          "id": "s131",
           "title": "按接口字段做业务分组 \\{#按接口字段做业务分组}",
           "level": 3,
-          "start": 4439,
-          "end": 4993
+          "start": 4615,
+          "end": 5169
         },
         {
-          "id": "s140",
+          "id": "s149",
           "title": "自定义列表项外观 \\{#自定义列表项外观}",
           "level": 3,
-          "start": 4993,
-          "end": 6195
+          "start": 5169,
+          "end": 6333
         },
         {
-          "id": "s182",
+          "id": "s191",
           "title": "自定义整张列表布局 \\{#自定义排列与列表项}",
           "level": 3,
-          "start": 6195,
-          "end": 8657
+          "start": 6333,
+          "end": 8901
         },
         {
-          "id": "s260",
+          "id": "s269",
           "title": "属性与 API",
           "level": 2,
-          "start": 8657,
-          "end": 14087
+          "start": 8901,
+          "end": 14611
         },
         {
-          "id": "s264",
+          "id": "s273",
           "title": "组件属性 \\{#api}",
           "level": 3,
-          "start": 8671,
-          "end": 12744
+          "start": 8915,
+          "end": 13268
         },
         {
-          "id": "s268",
+          "id": "s277",
           "title": "常用定制属性",
           "level": 4,
-          "start": 8831,
-          "end": 10981
+          "start": 9075,
+          "end": 10709
         },
         {
-          "id": "s283",
+          "id": "s290",
+          "title": "`options` 配置项 \\{#conversationthreadlistitemactions}",
+          "level": 4,
+          "start": 10709,
+          "end": 12186
+        },
+        {
+          "id": "s303",
           "title": "宿主桥接属性（生成项目已自动接入）",
           "level": 4,
-          "start": 10981,
-          "end": 12063
-        },
-        {
-          "id": "s297",
-          "title": "itemProps 与操作开关 \\{#conversationthreadlistitemactions}",
-          "level": 4,
-          "start": 12063,
-          "end": 12744
-        },
-        {
-          "id": "s306",
-          "title": "Hook \\{#hook}",
-          "level": 3,
-          "start": 12744,
-          "end": 14087
-        },
-        {
-          "id": "s315",
-          "title": "常见问题",
-          "level": 2,
-          "start": 14087,
-          "end": 14750
+          "start": 12186,
+          "end": 13268
         },
         {
           "id": "s317",
+          "title": "Hook \\{#hook}",
+          "level": 3,
+          "start": 13268,
+          "end": 14611
+        },
+        {
+          "id": "s326",
+          "title": "常见问题",
+          "level": 2,
+          "start": 14611,
+          "end": 15272
+        },
+        {
+          "id": "s328",
           "title": "默认历史列表按什么分组？ \\{#默认历史列表按什么分组}",
           "level": 3,
-          "start": 14096,
-          "end": 14233
+          "start": 14620,
+          "end": 14757
         },
         {
-          "id": "s321",
+          "id": "s332",
           "title": "接口返回 `group` 后，默认列表会自动分组吗？ \\{#接口返回-group-后默认列表会自动分组吗}",
           "level": 3,
-          "start": 14233,
-          "end": 14407
+          "start": 14757,
+          "end": 14931
         },
         {
-          "id": "s325",
-          "title": "可以在 `AppUIModel` 里直接配置 `groupBy` 或 `itemProps` 吗？ \\{#可以直接传-groupby-或修改-appuimodel-吗}",
+          "id": "s336",
+          "title": "可以在 `AppUIModel` 里直接配置 `groupBy` 或 `options` 吗？ \\{#可以直接传-groupby-或修改-appuimodel-吗}",
           "level": 3,
-          "start": 14407,
-          "end": 14619
+          "start": 14931,
+          "end": 15141
         },
         {
-          "id": "s329",
+          "id": "s340",
           "title": "最终用户能创建分组、把会话移入分组吗？ \\{#最终用户能创建分组把会话移入分组吗}",
           "level": 3,
-          "start": 14619,
-          "end": 14750
+          "start": 15141,
+          "end": 15272
         }
       ]
     },
@@ -2445,14 +2445,14 @@
       "path": "plugins/conversation-suggestions.md",
       "title": "开场建议（conversation-suggestions）",
       "summary": "",
-      "sha256": "c5658ae5d9026b388d82d14ab18a4fbf8f9fbc6bb1cb4d5c952bd67cdacc948e",
+      "sha256": "dea155e583603aac77594903e7a685894bb6bf1a00b90ea09c23d995b8cb84a6",
       "sections": [
         {
           "id": "s1",
           "title": "开场建议（conversation-suggestions）",
           "level": 1,
           "start": 0,
-          "end": 9025
+          "end": 9010
         },
         {
           "id": "s3",
@@ -2477,101 +2477,94 @@
         },
         {
           "id": "s40",
-          "title": "数据来源与显示条件",
+          "title": "交给 Composer 的数据",
           "level": 2,
           "start": 1166,
-          "end": 1944
+          "end": 1929
         },
         {
-          "id": "s43",
-          "title": "交给 Composer 的数据",
-          "level": 3,
-          "start": 1181,
-          "end": 1944
-        },
-        {
-          "id": "s87",
+          "id": "s85",
           "title": "常见定制",
           "level": 2,
-          "start": 1944,
-          "end": 5651
+          "start": 1929,
+          "end": 5636
         },
         {
-          "id": "s92",
+          "id": "s90",
           "title": "点击建议后只填写草稿 \\{#点击建议后只填写草稿}",
           "level": 3,
-          "start": 1956,
-          "end": 2390
+          "start": 1941,
+          "end": 2375
         },
         {
-          "id": "s108",
+          "id": "s106",
           "title": "为建议附加业务参数 \\{#自定义建议问题的数据}",
           "level": 3,
-          "start": 2390,
-          "end": 3660
+          "start": 2375,
+          "end": 3645
         },
         {
-          "id": "s146",
+          "id": "s144",
           "title": "固定的双语开场建议 \\{#固定的双语开场建议}",
           "level": 3,
-          "start": 3660,
-          "end": 4508
+          "start": 3645,
+          "end": 4493
         },
         {
-          "id": "s165",
+          "id": "s163",
           "title": "自定义运行时建议 \\{#自定义运行时建议并保留原点击行为}",
           "level": 3,
-          "start": 4508,
-          "end": 5261
+          "start": 4493,
+          "end": 5246
         },
         {
-          "id": "s186",
+          "id": "s184",
           "title": "隐藏建议问题 \\{#隐藏当前建议}",
           "level": 3,
-          "start": 5261,
-          "end": 5651
+          "start": 5246,
+          "end": 5636
         },
         {
-          "id": "s202",
+          "id": "s200",
           "title": "属性与 API",
           "level": 2,
-          "start": 5651,
-          "end": 8891
+          "start": 5636,
+          "end": 8876
         },
         {
-          "id": "s207",
+          "id": "s205",
           "title": "API",
           "level": 3,
-          "start": 5666,
-          "end": 8891
+          "start": 5651,
+          "end": 8876
         },
         {
-          "id": "s225",
+          "id": "s223",
           "title": "设置建议内容",
           "level": 4,
-          "start": 7448,
-          "end": 8554
+          "start": 7433,
+          "end": 8539
         },
         {
-          "id": "s252",
+          "id": "s250",
           "title": "一条建议如何展示和发送 \\{#conversationsuggestionitem}",
           "level": 4,
-          "start": 8554,
-          "end": 8891
+          "start": 8539,
+          "end": 8876
+        },
+        {
+          "id": "s261",
+          "title": "常见问题",
+          "level": 2,
+          "start": 8876,
+          "end": 9010
         },
         {
           "id": "s263",
-          "title": "常见问题",
-          "level": 2,
-          "start": 8891,
-          "end": 9025
-        },
-        {
-          "id": "s265",
           "title": "为什么 renderSuggestion 没有改变固定 items 的样式？ \\{#为什么-rendersuggestion-没有改变固定-items-的样式}",
           "level": 3,
-          "start": 8900,
-          "end": 9025
+          "start": 8885,
+          "end": 9010
         }
       ]
     },
@@ -2888,14 +2881,14 @@
       "path": "plugins/composer.md",
       "title": "消息输入（composer）",
       "summary": "",
-      "sha256": "c1b807a0df4b08b4353102aa7a4439c644ed321333c3ef30c514d7290a9b132a",
+      "sha256": "9a72975f1cfda779361c2eb077b0a47fb8e896ca101aa59ee3965a4655100c5a",
       "sections": [
         {
           "id": "s1",
           "title": "消息输入（composer）",
           "level": 1,
           "start": 0,
-          "end": 26144
+          "end": 26147
         },
         {
           "id": "s3",
@@ -2969,73 +2962,73 @@
         },
         {
           "id": "s311",
-          "title": "数据来源与显示条件",
+          "title": "与其他插件的联动和数据流",
           "level": 2,
           "start": 9391,
-          "end": 13555
+          "end": 13558
         },
         {
           "id": "s313",
           "title": "与哪些插件共享输入和发送",
           "level": 3,
-          "start": 9405,
-          "end": 12404
+          "start": 9408,
+          "end": 12407
         },
         {
           "id": "s363",
           "title": "Composer 接受的数据与最终请求",
           "level": 3,
-          "start": 12404,
-          "end": 13312
+          "start": 12407,
+          "end": 13315
         },
         {
           "id": "s390",
           "title": "提交后的快照、重发与会话切换",
           "level": 3,
-          "start": 13312,
-          "end": 13555
+          "start": 13315,
+          "end": 13558
         },
         {
           "id": "s400",
           "title": "属性与 API",
           "level": 2,
-          "start": 13555,
-          "end": 26144
+          "start": 13558,
+          "end": 26147
         },
         {
           "id": "s404",
           "title": "API",
           "level": 3,
-          "start": 13569,
-          "end": 26144
+          "start": 13572,
+          "end": 26147
         },
         {
           "id": "s454",
           "title": "响应式草稿控制器",
           "level": 4,
-          "start": 19000,
-          "end": 23616
+          "start": 19003,
+          "end": 23619
         },
         {
           "id": "s502",
           "title": "等待审批与补充输入",
           "level": 4,
-          "start": 23616,
-          "end": 24075
+          "start": 23619,
+          "end": 24078
         },
         {
           "id": "s510",
           "title": "最终请求适配器",
           "level": 4,
-          "start": 24075,
-          "end": 25047
+          "start": 24078,
+          "end": 25050
         },
         {
           "id": "s525",
           "title": "最终请求的主要字段",
           "level": 4,
-          "start": 25047,
-          "end": 26144
+          "start": 25050,
+          "end": 26147
         }
       ]
     },
@@ -3046,14 +3039,14 @@
       "path": "plugins/submit-action.md",
       "title": "发送与停止（submit-action）",
       "summary": "",
-      "sha256": "de551eba3be2b53b5e673bb5db0069898f4d5844bce59d261dfe922b87141f6d",
+      "sha256": "c6bce6ba9e2148a46fa9b9968a81eed67b463f45a9942dd48f99c1a6a34159e8",
       "sections": [
         {
           "id": "s1",
           "title": "发送与停止（submit-action）",
           "level": 1,
           "start": 0,
-          "end": 4513
+          "end": 4498
         },
         {
           "id": "s3",
@@ -3071,59 +3064,52 @@
         },
         {
           "id": "s20",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 355,
-          "end": 863
+          "end": 848
         },
         {
-          "id": "s22",
-          "title": "与 Composer 联动",
-          "level": 3,
-          "start": 369,
-          "end": 863
-        },
-        {
-          "id": "s32",
+          "id": "s30",
           "title": "常见定制",
           "level": 2,
-          "start": 863,
-          "end": 2167
+          "start": 848,
+          "end": 2152
         },
         {
-          "id": "s37",
+          "id": "s35",
           "title": "本次发送使用工作流地址 \\{#本次发送使用工作流地址}",
           "level": 3,
-          "start": 875,
-          "end": 1621
+          "start": 860,
+          "end": 1606
         },
         {
-          "id": "s55",
+          "id": "s53",
           "title": "发送与停止使用不同样式 \\{#发送与停止使用不同样式}",
           "level": 3,
-          "start": 1621,
-          "end": 2167
+          "start": 1606,
+          "end": 2152
         },
         {
-          "id": "s73",
+          "id": "s71",
           "title": "属性与 API",
           "level": 2,
-          "start": 2167,
-          "end": 4513
+          "start": 2152,
+          "end": 4498
         },
         {
-          "id": "s78",
+          "id": "s76",
           "title": "API",
           "level": 3,
-          "start": 2182,
-          "end": 4513
+          "start": 2167,
+          "end": 4498
         },
         {
-          "id": "s92",
+          "id": "s90",
           "title": "子按钮属性",
           "level": 4,
-          "start": 2982,
-          "end": 4513
+          "start": 2967,
+          "end": 4498
         }
       ]
     },
@@ -3134,14 +3120,14 @@
       "path": "plugins/add-attachment-action.md",
       "title": "附件添加（add-attachment-action）",
       "summary": "",
-      "sha256": "8cea334bc1b7ff0118b0b42138152c169542148f6930d015e1caa1d4ed96d0c0",
+      "sha256": "939fb73ebec9b44b92e7c46b18c25fe59002c9c18366bb9dc1685c76309fa3e7",
       "sections": [
         {
           "id": "s1",
           "title": "附件添加（add-attachment-action）",
           "level": 1,
           "start": 0,
-          "end": 4295
+          "end": 4280
         },
         {
           "id": "s3",
@@ -3159,80 +3145,73 @@
         },
         {
           "id": "s18",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 443,
-          "end": 1514
+          "end": 1499
         },
         {
-          "id": "s20",
-          "title": "与 Composer 联动",
-          "level": 3,
-          "start": 457,
-          "end": 1514
-        },
-        {
-          "id": "s55",
+          "id": "s53",
           "title": "常见定制",
           "level": 2,
-          "start": 1514,
-          "end": 2701
+          "start": 1499,
+          "end": 2686
         },
         {
-          "id": "s60",
+          "id": "s58",
           "title": "其他插件添加或移除附件",
           "level": 3,
-          "start": 1526,
-          "end": 1869
+          "start": 1511,
+          "end": 1854
         },
         {
-          "id": "s66",
+          "id": "s64",
           "title": "文件单选 \\{#单文件选择}",
           "level": 3,
-          "start": 1869,
-          "end": 2269
+          "start": 1854,
+          "end": 2254
         },
         {
-          "id": "s82",
+          "id": "s80",
           "title": "按钮外观 \\{#小号描边按钮}",
           "level": 3,
-          "start": 2269,
-          "end": 2701
+          "start": 2254,
+          "end": 2686
         },
         {
-          "id": "s100",
+          "id": "s98",
           "title": "属性与 API",
           "level": 2,
-          "start": 2701,
-          "end": 4204
+          "start": 2686,
+          "end": 4189
         },
         {
-          "id": "s104",
+          "id": "s102",
           "title": "API",
           "level": 3,
-          "start": 2715,
-          "end": 4204
+          "start": 2700,
+          "end": 4189
         },
         {
-          "id": "s117",
+          "id": "s115",
           "title": "按钮属性",
           "level": 4,
-          "start": 3123,
-          "end": 4204
+          "start": 3108,
+          "end": 4189
+        },
+        {
+          "id": "s138",
+          "title": "常见问题",
+          "level": 2,
+          "start": 4189,
+          "end": 4280
         },
         {
           "id": "s140",
-          "title": "常见问题",
-          "level": 2,
-          "start": 4204,
-          "end": 4295
-        },
-        {
-          "id": "s142",
           "title": "`multiple={false}` 能限制整个会话只能上传一个文件吗？",
           "level": 3,
-          "start": 4213,
-          "end": 4295
+          "start": 4198,
+          "end": 4280
         }
       ]
     },
@@ -3243,14 +3222,14 @@
       "path": "plugins/conversation-quote.md",
       "title": "消息引用（conversation-quote）",
       "summary": "",
-      "sha256": "d4aae20b873a6602ef866231c37f17fafd65a5205f5579c0299917d3e10a775b",
+      "sha256": "44575090eb45b37ce47b1ce828e3c090ce8187a2cc0a819e5d79a30bcda4513f",
       "sections": [
         {
           "id": "s1",
           "title": "消息引用（conversation-quote）",
           "level": 1,
           "start": 0,
-          "end": 4117
+          "end": 4121
         },
         {
           "id": "s3",
@@ -3268,59 +3247,59 @@
         },
         {
           "id": "s32",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 596,
-          "end": 2339
+          "end": 2343
         },
         {
           "id": "s34",
           "title": "交给 Composer 的数据",
           "level": 3,
-          "start": 610,
-          "end": 2097
+          "start": 614,
+          "end": 2101
         },
         {
           "id": "s84",
           "title": "取消、发送与恢复引用",
           "level": 3,
-          "start": 2097,
-          "end": 2339
+          "start": 2101,
+          "end": 2343
         },
         {
           "id": "s90",
           "title": "常见定制",
           "level": 2,
-          "start": 2339,
-          "end": 3572
+          "start": 2343,
+          "end": 3576
         },
         {
           "id": "s95",
           "title": "业务卡片引用 \\{#hook}",
           "level": 3,
-          "start": 2351,
-          "end": 3147
+          "start": 2355,
+          "end": 3151
         },
         {
           "id": "s117",
           "title": "隐藏选择工具栏，保留引用预览 \\{#隐藏选择工具栏保留引用预览}",
           "level": 3,
-          "start": 3147,
-          "end": 3572
+          "start": 3151,
+          "end": 3576
         },
         {
           "id": "s134",
           "title": "属性与 API",
           "level": 2,
-          "start": 3572,
-          "end": 4117
+          "start": 3576,
+          "end": 4121
         },
         {
           "id": "s138",
           "title": "API",
           "level": 3,
-          "start": 3586,
-          "end": 4117
+          "start": 3590,
+          "end": 4121
         }
       ]
     },
@@ -3331,14 +3310,14 @@
       "path": "plugins/lexical-edit-composer.md",
       "title": "消息与标签编辑（lexical-edit-composer）",
       "summary": "",
-      "sha256": "48ff02758e4db7e10d87614db4b7310a6445a99ae7a06999f6d104fff3e0a2ca",
+      "sha256": "8d64d384a1c5b3b92ea950f71f9e9076bcb04de7245fdcec6db4ceee47b8ce8a",
       "sections": [
         {
           "id": "s1",
           "title": "消息与标签编辑（lexical-edit-composer）",
           "level": 1,
           "start": 0,
-          "end": 6890
+          "end": 6875
         },
         {
           "id": "s3",
@@ -3356,73 +3335,66 @@
         },
         {
           "id": "s23",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 505,
-          "end": 902
+          "end": 887
         },
         {
-          "id": "s25",
-          "title": "与 Composer 联动",
-          "level": 3,
-          "start": 519,
-          "end": 902
-        },
-        {
-          "id": "s33",
+          "id": "s31",
           "title": "常见定制",
           "level": 2,
-          "start": 902,
-          "end": 2241
+          "start": 887,
+          "end": 2226
         },
         {
-          "id": "s38",
+          "id": "s36",
           "title": "定制标签与输入外观",
           "level": 3,
-          "start": 914,
-          "end": 1274
+          "start": 899,
+          "end": 1259
         },
         {
-          "id": "s44",
+          "id": "s42",
           "title": "快捷键与自动聚焦 \\{#快捷键与自动聚焦}",
           "level": 3,
-          "start": 1274,
-          "end": 1770
+          "start": 1259,
+          "end": 1755
         },
         {
-          "id": "s60",
+          "id": "s58",
           "title": "Escape 不取消编辑 \\{#escape-不取消编辑}",
           "level": 3,
-          "start": 1770,
-          "end": 2241
+          "start": 1755,
+          "end": 2226
         },
         {
-          "id": "s76",
+          "id": "s74",
           "title": "属性与 API",
           "level": 2,
-          "start": 2241,
-          "end": 6890
+          "start": 2226,
+          "end": 6875
         },
         {
-          "id": "s80",
+          "id": "s78",
           "title": "API",
           "level": 3,
-          "start": 2255,
-          "end": 6890
+          "start": 2240,
+          "end": 6875
         },
         {
-          "id": "s91",
+          "id": "s89",
           "title": "inputProps",
           "level": 4,
-          "start": 2755,
-          "end": 6447
+          "start": 2740,
+          "end": 6432
         },
         {
-          "id": "s110",
+          "id": "s108",
           "title": "编辑已有消息中的引用",
           "level": 4,
-          "start": 6447,
-          "end": 6890
+          "start": 6432,
+          "end": 6875
         }
       ]
     },
@@ -3433,14 +3405,14 @@
       "path": "plugins/mention-trigger.md",
       "title": "@ 提及搜索（mention-trigger）",
       "summary": "",
-      "sha256": "60664c8475f4dc89f168cec00c31155e869069f60100ad0dbb0a526186ef3363",
+      "sha256": "4356073c1c4162eb59fbd4dc08041abc20c7ba092a3f4caab212495a5292cbe4",
       "sections": [
         {
           "id": "s1",
           "title": "@ 提及搜索（mention-trigger）",
           "level": 1,
           "start": 0,
-          "end": 4189
+          "end": 4174
         },
         {
           "id": "s3",
@@ -3458,59 +3430,52 @@
         },
         {
           "id": "s25",
-          "title": "数据来源与显示条件",
+          "title": "交给 Composer 的数据",
           "level": 2,
           "start": 707,
-          "end": 1747
+          "end": 1732
         },
         {
-          "id": "s27",
-          "title": "交给 Composer 的数据",
-          "level": 3,
-          "start": 721,
-          "end": 1747
-        },
-        {
-          "id": "s76",
+          "id": "s74",
           "title": "常见定制",
           "level": 2,
-          "start": 1747,
-          "end": 2463
+          "start": 1732,
+          "end": 2448
         },
         {
-          "id": "s81",
+          "id": "s79",
           "title": "改变插入文字与移除规则",
           "level": 3,
-          "start": 1759,
-          "end": 2057
+          "start": 1744,
+          "end": 2042
         },
         {
-          "id": "s87",
+          "id": "s85",
           "title": "设置搜索防抖 \\{#设置搜索防抖}",
           "level": 3,
-          "start": 2057,
-          "end": 2463
+          "start": 2042,
+          "end": 2448
         },
         {
-          "id": "s104",
+          "id": "s102",
           "title": "属性与 API",
           "level": 2,
-          "start": 2463,
-          "end": 4189
+          "start": 2448,
+          "end": 4174
         },
         {
-          "id": "s108",
+          "id": "s106",
           "title": "API",
           "level": 3,
-          "start": 2477,
-          "end": 4189
+          "start": 2462,
+          "end": 4174
         },
         {
-          "id": "s122",
+          "id": "s120",
           "title": "搜索输入和返回候选 \\{#conversationmentionsource}",
           "level": 4,
-          "start": 3371,
-          "end": 4189
+          "start": 3356,
+          "end": 4174
         }
       ]
     },
@@ -3521,14 +3486,14 @@
       "path": "plugins/slash-command-trigger.md",
       "title": "/ 快捷命令（slash-command-trigger）",
       "summary": "",
-      "sha256": "009d69b9827fc6425e904d3371b264368b1f3375b890685607d62ec2b2f31e0b",
+      "sha256": "9901b1e77d2306947cc562b1f482f4b147fac186914886d606cc511c0b7305cb",
       "sections": [
         {
           "id": "s1",
           "title": "/ 快捷命令（slash-command-trigger）",
           "level": 1,
           "start": 0,
-          "end": 4920
+          "end": 4924
         },
         {
           "id": "s3",
@@ -3546,59 +3511,59 @@
         },
         {
           "id": "s25",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 659,
-          "end": 1897
+          "end": 1901
         },
         {
           "id": "s27",
           "title": "交给 Composer 的数据",
           "level": 3,
-          "start": 673,
-          "end": 1718
+          "start": 677,
+          "end": 1722
         },
         {
           "id": "s76",
           "title": "发送、编辑与再次选择",
           "level": 3,
-          "start": 1718,
-          "end": 1897
+          "start": 1722,
+          "end": 1901
         },
         {
           "id": "s80",
           "title": "常见定制",
           "level": 2,
-          "start": 1897,
-          "end": 2626
+          "start": 1901,
+          "end": 2630
         },
         {
           "id": "s86",
           "title": "选中后只插入纯文本 \\{#选中命令后替换为纯文本}",
           "level": 3,
-          "start": 1910,
-          "end": 2626
+          "start": 1914,
+          "end": 2630
         },
         {
           "id": "s109",
           "title": "属性与 API",
           "level": 2,
-          "start": 2626,
-          "end": 4920
+          "start": 2630,
+          "end": 4924
         },
         {
           "id": "s113",
           "title": "API",
           "level": 3,
-          "start": 2640,
-          "end": 4920
+          "start": 2644,
+          "end": 4924
         },
         {
           "id": "s128",
           "title": "命令来源与选中后的行为 \\{#conversationslashcommandsource}",
           "level": 4,
-          "start": 3437,
-          "end": 4920
+          "start": 3441,
+          "end": 4924
         }
       ]
     },
@@ -3609,14 +3574,14 @@
       "path": "plugins/lexical-composer-input.md",
       "title": "输入标签展示（lexical-composer-input）",
       "summary": "",
-      "sha256": "a54563ba25927dec7f236d9599eebce3887f34019c27e27d2526f10a5ce63a33",
+      "sha256": "1b1c5e440110cf670b497a099f55bb93199dfa39c46edc6b2c5e4f829d25b4c7",
       "sections": [
         {
           "id": "s1",
           "title": "输入标签展示（lexical-composer-input）",
           "level": 1,
           "start": 0,
-          "end": 6756
+          "end": 6741
         },
         {
           "id": "s3",
@@ -3634,73 +3599,66 @@
         },
         {
           "id": "s18",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 482,
-          "end": 1047
+          "end": 1032
         },
         {
-          "id": "s20",
-          "title": "与 Composer 联动",
-          "level": 3,
-          "start": 496,
-          "end": 1047
-        },
-        {
-          "id": "s28",
+          "id": "s26",
           "title": "常见定制",
           "level": 2,
-          "start": 1047,
-          "end": 3129
+          "start": 1032,
+          "end": 3114
         },
         {
-          "id": "s33",
+          "id": "s31",
           "title": "自定义引用标签 \\{#改引用标签外观保留编辑器行为}",
           "level": 3,
-          "start": 1059,
-          "end": 1932
+          "start": 1044,
+          "end": 1917
         },
         {
-          "id": "s61",
+          "id": "s59",
           "title": "观察标签选择与扩展文本格式",
           "level": 3,
-          "start": 1932,
-          "end": 2228
+          "start": 1917,
+          "end": 2213
         },
         {
-          "id": "s67",
+          "id": "s65",
           "title": "快捷键与自动聚焦 \\{#快捷键与自动聚焦}",
           "level": 3,
-          "start": 2228,
-          "end": 2692
+          "start": 2213,
+          "end": 2677
         },
         {
-          "id": "s84",
+          "id": "s82",
           "title": "Escape 不取消编辑 \\{#escape-不取消编辑}",
           "level": 3,
-          "start": 2692,
-          "end": 3129
+          "start": 2677,
+          "end": 3114
         },
         {
-          "id": "s100",
+          "id": "s98",
           "title": "属性与 API",
           "level": 2,
-          "start": 3129,
-          "end": 6756
+          "start": 3114,
+          "end": 6741
         },
         {
-          "id": "s104",
+          "id": "s102",
           "title": "API",
           "level": 3,
-          "start": 3143,
-          "end": 6756
+          "start": 3128,
+          "end": 6741
         },
         {
-          "id": "s121",
+          "id": "s119",
           "title": "定制引用标签及其数据 \\{#conversationcomposerdirectivechipprops}",
           "level": 4,
-          "start": 6027,
-          "end": 6756
+          "start": 6012,
+          "end": 6741
         }
       ]
     },
@@ -3711,14 +3669,14 @@
       "path": "plugins/dictation-action.md",
       "title": "语音输入（开发中）",
       "summary": "",
-      "sha256": "8bfdb47e75e28f40a8b8738fe0615da28f3d8f5d2352bea18f41e5870f2de2a7",
+      "sha256": "3a05f2ec476013465130eddf3c037fcafa792138db8842a263b65e993f2f5a02",
       "sections": [
         {
           "id": "s1",
           "title": "语音输入（开发中）",
           "level": 1,
           "start": 0,
-          "end": 3814
+          "end": 3799
         },
         {
           "id": "s3",
@@ -3736,59 +3694,52 @@
         },
         {
           "id": "s18",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动",
           "level": 2,
           "start": 379,
-          "end": 930
+          "end": 915
         },
         {
-          "id": "s20",
-          "title": "与 Composer 联动",
-          "level": 3,
-          "start": 393,
-          "end": 930
-        },
-        {
-          "id": "s42",
+          "id": "s40",
           "title": "常见定制",
           "level": 2,
-          "start": 930,
-          "end": 1860
+          "start": 915,
+          "end": 1845
         },
         {
-          "id": "s48",
+          "id": "s46",
           "title": "开始和停止使用不同样式 \\{#开始和停止使用不同样式}",
           "level": 3,
-          "start": 943,
-          "end": 1501
+          "start": 928,
+          "end": 1486
         },
         {
-          "id": "s65",
+          "id": "s63",
           "title": "禁用语音输入 \\{#禁用语音入口}",
           "level": 3,
-          "start": 1501,
-          "end": 1860
+          "start": 1486,
+          "end": 1845
         },
         {
-          "id": "s81",
+          "id": "s79",
           "title": "属性与 API",
           "level": 2,
-          "start": 1860,
-          "end": 3814
+          "start": 1845,
+          "end": 3799
         },
         {
-          "id": "s85",
+          "id": "s83",
           "title": "API",
           "level": 3,
-          "start": 1874,
-          "end": 3814
+          "start": 1859,
+          "end": 3799
         },
         {
-          "id": "s99",
+          "id": "s97",
           "title": "子按钮属性",
           "level": 4,
-          "start": 2688,
-          "end": 3814
+          "start": 2673,
+          "end": 3799
         }
       ]
     },
@@ -3799,14 +3750,14 @@
       "path": "plugins/skills.md",
       "title": "技能选择（开发中）",
       "summary": "",
-      "sha256": "3b7309e7f5ac85d70d91923f8fff2f2e7b5103c08866a7c64181f8baa94e8ec2",
+      "sha256": "fab1862e26d2cefd179fdc8f84e3a03df718cedd034d1f07250b8c99d7fe9214",
       "sections": [
         {
           "id": "s1",
           "title": "技能选择（开发中）",
           "level": 1,
           "start": 0,
-          "end": 7936
+          "end": 7945
         },
         {
           "id": "s3",
@@ -3831,80 +3782,80 @@
         },
         {
           "id": "s39",
-          "title": "数据来源与显示条件",
+          "title": "与 Composer 联动及历史恢复",
           "level": 2,
           "start": 1104,
-          "end": 2222
+          "end": 2231
         },
         {
           "id": "s41",
           "title": "交给 Composer 的数据",
           "level": 3,
-          "start": 1118,
-          "end": 1661
+          "start": 1127,
+          "end": 1670
         },
         {
           "id": "s60",
           "title": "发送后的消息与历史",
           "level": 3,
-          "start": 1661,
-          "end": 2222
+          "start": 1670,
+          "end": 2231
         },
         {
           "id": "s81",
           "title": "常见定制",
           "level": 2,
-          "start": 2222,
-          "end": 4971
+          "start": 2231,
+          "end": 4980
         },
         {
           "id": "s87",
           "title": "从业务卡片选择技能 \\{#从业务卡片选择技能}",
           "level": 3,
-          "start": 2281,
-          "end": 3017
+          "start": 2290,
+          "end": 3026
         },
         {
           "id": "s103",
           "title": "改为后端约定的技能字段 \\{#选择技能后发送业务标识}",
           "level": 3,
-          "start": 3017,
-          "end": 4363
+          "start": 3026,
+          "end": 4372
         },
         {
           "id": "s132",
           "title": "调整快捷入口和标签",
           "level": 3,
-          "start": 4363,
-          "end": 4971
+          "start": 4372,
+          "end": 4980
         },
         {
           "id": "s136",
           "title": "调整快捷技能数量 \\{#调整快捷技能数量}",
           "level": 4,
-          "start": 4408,
-          "end": 4724
+          "start": 4417,
+          "end": 4733
         },
         {
           "id": "s147",
           "title": "自定义标签",
           "level": 4,
-          "start": 4724,
-          "end": 4971
+          "start": 4733,
+          "end": 4980
         },
         {
           "id": "s155",
           "title": "属性与 API",
           "level": 2,
-          "start": 4971,
-          "end": 7936
+          "start": 4980,
+          "end": 7945
         },
         {
           "id": "s164",
           "title": "API",
           "level": 3,
-          "start": 5093,
-          "end": 7936
+          "start": 5102,
+          "end": 7945
         }
       ]
     },
@@ -3915,14 +3866,14 @@
       "path": "plugins/skills-selection.md",
       "title": "当前技能预览（开发中）",
       "summary": "",
-      "sha256": "c305edca489e0f588856e3eac76771a2c593d55cdf4e82bf093d701713098f29",
+      "sha256": "a44885edf5cca3abf8ea049e9b86ab49c5ab85a43eb85321f1da50169e953365",
       "sections": [
         {
           "id": "s1",
           "title": "当前技能预览（开发中）",
           "level": 1,
           "start": 0,
-          "end": 2240
+          "end": 2225
         },
         {
           "id": "s3",
@@ -3947,45 +3898,38 @@
         },
         {
           "id": "s40",
-          "title": "数据来源与显示条件",
+          "title": "显示当前选择",
           "level": 2,
           "start": 890,
-          "end": 1150
+          "end": 1135
         },
         {
-          "id": "s42",
-          "title": "显示当前选择",
-          "level": 3,
-          "start": 904,
-          "end": 1150
+          "id": "s46",
+          "title": "常见定制",
+          "level": 2,
+          "start": 1135,
+          "end": 1780
         },
         {
           "id": "s48",
-          "title": "常见定制",
-          "level": 2,
-          "start": 1150,
-          "end": 1795
-        },
-        {
-          "id": "s50",
           "title": "定制预览 \\{#代码示例}",
           "level": 3,
-          "start": 1159,
-          "end": 1795
+          "start": 1144,
+          "end": 1780
         },
         {
-          "id": "s67",
+          "id": "s65",
           "title": "属性与 API",
           "level": 2,
-          "start": 1795,
-          "end": 2240
+          "start": 1780,
+          "end": 2225
         },
         {
-          "id": "s71",
+          "id": "s69",
           "title": "API",
           "level": 3,
-          "start": 1830,
-          "end": 2240
+          "start": 1815,
+          "end": 2225
         }
       ]
     },
@@ -4429,14 +4373,14 @@
       "path": "plugins/reasoning.md",
       "title": "思考内容展示（reasoning）",
       "summary": "",
-      "sha256": "a23812651dba790099ac4ed388bf5fc20d3bb39eb3d0713ce58a740c5483209d",
+      "sha256": "430d328d2b4c73bdb1bb5285b009600bc6a7318dfe68a2139e9be8607c8ab621",
       "sections": [
         {
           "id": "s1",
           "title": "思考内容展示（reasoning）",
           "level": 1,
           "start": 0,
-          "end": 5291
+          "end": 5276
         },
         {
           "id": "s3",
@@ -4475,66 +4419,59 @@
         },
         {
           "id": "s44",
-          "title": "数据来源与显示条件",
+          "title": "接入思考数据 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 835,
-          "end": 1613
+          "end": 1598
         },
         {
-          "id": "s46",
-          "title": "接入思考数据 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 849,
-          "end": 1613
-        },
-        {
-          "id": "s64",
+          "id": "s62",
           "title": "常见定制",
           "level": 2,
-          "start": 1613,
-          "end": 3066
+          "start": 1598,
+          "end": 3051
         },
         {
-          "id": "s70",
+          "id": "s68",
           "title": "思考结束后保持展开 \\{#初始展开}",
           "level": 3,
-          "start": 1626,
-          "end": 2349
+          "start": 1611,
+          "end": 2334
         },
         {
-          "id": "s90",
+          "id": "s88",
           "title": "调整思考区域外观",
           "level": 3,
-          "start": 2349,
-          "end": 3066
+          "start": 2334,
+          "end": 3051
         },
         {
-          "id": "s111",
+          "id": "s109",
           "title": "属性与 API",
           "level": 2,
-          "start": 3066,
-          "end": 5109
+          "start": 3051,
+          "end": 5094
         },
         {
-          "id": "s115",
+          "id": "s113",
           "title": "API",
           "level": 3,
-          "start": 3080,
-          "end": 5109
+          "start": 3065,
+          "end": 5094
+        },
+        {
+          "id": "s136",
+          "title": "常见问题",
+          "level": 2,
+          "start": 5094,
+          "end": 5276
         },
         {
           "id": "s138",
-          "title": "常见问题",
-          "level": 2,
-          "start": 5109,
-          "end": 5291
-        },
-        {
-          "id": "s140",
           "title": "defaultExpanded 与 expanded 有什么区别？ \\{#defaultexpanded-与-expanded-有什么区别}",
           "level": 3,
-          "start": 5118,
-          "end": 5291
+          "start": 5103,
+          "end": 5276
         }
       ]
     },
@@ -4545,14 +4482,14 @@
       "path": "plugins/tool-group.md",
       "title": "工具调用分组（tool-group）",
       "summary": "",
-      "sha256": "7dd222b04ac9924566872f1d223fc48ba119daa1c7c406b0aec5dfeb3be33ffb",
+      "sha256": "4265381f7aab77f284d2776156a76673977b053647d02d7d737e549c2e43caa0",
       "sections": [
         {
           "id": "s1",
           "title": "工具调用分组（tool-group）",
           "level": 1,
           "start": 0,
-          "end": 5414
+          "end": 5399
         },
         {
           "id": "s3",
@@ -4584,66 +4521,59 @@
         },
         {
           "id": "s33",
-          "title": "数据来源与显示条件",
+          "title": "从会话取得工具分组 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 665,
-          "end": 1889
+          "end": 1874
         },
         {
-          "id": "s35",
-          "title": "从会话取得工具分组 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 679,
-          "end": 1889
-        },
-        {
-          "id": "s56",
+          "id": "s54",
           "title": "常见定制",
           "level": 2,
-          "start": 1889,
-          "end": 3215
+          "start": 1874,
+          "end": 3200
         },
         {
-          "id": "s62",
+          "id": "s60",
           "title": "普通工具组也初始展开 \\{#初始展开}",
           "level": 3,
-          "start": 1902,
-          "end": 2594
+          "start": 1887,
+          "end": 2579
         },
         {
-          "id": "s82",
+          "id": "s80",
           "title": "调整工具组外观",
           "level": 3,
-          "start": 2594,
-          "end": 3215
+          "start": 2579,
+          "end": 3200
         },
         {
-          "id": "s102",
+          "id": "s100",
           "title": "属性与 API",
           "level": 2,
-          "start": 3215,
-          "end": 5271
+          "start": 3200,
+          "end": 5256
         },
         {
-          "id": "s106",
+          "id": "s104",
           "title": "API",
           "level": 3,
-          "start": 3229,
-          "end": 5271
+          "start": 3214,
+          "end": 5256
+        },
+        {
+          "id": "s126",
+          "title": "常见问题",
+          "level": 2,
+          "start": 5256,
+          "end": 5399
         },
         {
           "id": "s128",
-          "title": "常见问题",
-          "level": 2,
-          "start": 5271,
-          "end": 5414
-        },
-        {
-          "id": "s130",
           "title": "defaultExpanded 与 expanded 有什么区别？ \\{#defaultexpanded-与-expanded-有什么区别}",
           "level": 3,
-          "start": 5280,
-          "end": 5414
+          "start": 5265,
+          "end": 5399
         }
       ]
     },
@@ -4654,14 +4584,14 @@
       "path": "plugins/tool-result.md",
       "title": "工具调用卡片（tool-result）",
       "summary": "",
-      "sha256": "213e6a6e3e2fb91c1aeb14ed7308c975bc4925972c4a74627826537a0a4a7ef1",
+      "sha256": "35c10ef44a7bfe05bd4e29db31ff5f8d16e355e815e233548db28a6644a83f08",
       "sections": [
         {
           "id": "s1",
           "title": "工具调用卡片（tool-result）",
           "level": 1,
           "start": 0,
-          "end": 31901
+          "end": 31907
         },
         {
           "id": "s3",
@@ -4749,129 +4679,129 @@
         },
         {
           "id": "s338",
-          "title": "数据来源与显示条件",
+          "title": "审批中断、流式输出与多模态结果",
           "level": 2,
           "start": 10095,
-          "end": 14203
+          "end": 14209
         },
         {
           "id": "s341",
           "title": "操作确认与中断 \\{#操作确认}",
           "level": 3,
-          "start": 10110,
-          "end": 11643
+          "start": 10116,
+          "end": 11649
         },
         {
           "id": "s371",
           "title": "工具结果流式输出",
           "level": 3,
-          "start": 11643,
-          "end": 12946
+          "start": 11649,
+          "end": 12952
         },
         {
           "id": "s389",
           "title": "图片、音视频和文档结果 \\{#接入多模态工具结果}",
           "level": 3,
-          "start": 12946,
-          "end": 14203
+          "start": 12952,
+          "end": 14209
         },
         {
           "id": "s415",
           "title": "属性与 API",
           "level": 2,
-          "start": 14203,
-          "end": 31901
+          "start": 14209,
+          "end": 31907
         },
         {
           "id": "s448",
           "title": "tool：入口调用参数 \\{#tool-input}",
           "level": 3,
-          "start": 17995,
-          "end": 22700
+          "start": 18001,
+          "end": 22706
         },
         {
           "id": "s473",
           "title": "components \\{#components}",
           "level": 3,
-          "start": 22700,
-          "end": 30594
+          "start": 22706,
+          "end": 30600
         },
         {
           "id": "s495",
           "title": "区域组件参数 \\{#component-props}",
           "level": 4,
-          "start": 24663,
-          "end": 28596
+          "start": 24669,
+          "end": 28602
         },
         {
           "id": "s510",
           "title": "approval：审批数据与操作 \\{#hook}",
           "level": 5,
-          "start": 25814,
-          "end": 27404
+          "start": 25820,
+          "end": 27410
         },
         {
           "id": "s529",
           "title": "methods：工具操作 \\{#tool-methods}",
           "level": 5,
-          "start": 27404,
-          "end": 28085
+          "start": 27410,
+          "end": 28091
         },
         {
           "id": "s541",
           "title": "result：结果数据 \\{#result-props}",
           "level": 5,
-          "start": 28085,
-          "end": 28596
+          "start": 28091,
+          "end": 28602
         },
         {
           "id": "s552",
           "title": "Header、Args 参数 \\{#header-args-props}",
           "level": 4,
-          "start": 28596,
-          "end": 29147
+          "start": 28602,
+          "end": 29153
         },
         {
           "id": "s563",
           "title": "ApprovalCard 参数 \\{#approval-card-props}",
           "level": 4,
-          "start": 29147,
-          "end": 29800
+          "start": 29153,
+          "end": 29806
         },
         {
           "id": "s575",
           "title": "Text 参数 \\{#text-props}",
           "level": 4,
-          "start": 29800,
-          "end": 30060
+          "start": 29806,
+          "end": 30066
         },
         {
           "id": "s583",
           "title": "Image、Audio、Video、File 参数 \\{#media-props}",
           "level": 4,
-          "start": 30060,
-          "end": 30594
+          "start": 30066,
+          "end": 30600
         },
         {
           "id": "s598",
           "title": "renderToolCall \\{#render-tool-call}",
           "level": 3,
-          "start": 30594,
-          "end": 30996
+          "start": 30600,
+          "end": 31002
         },
         {
           "id": "s609",
           "title": "approvalClassNames / approvalStyles \\{#approval-appearance}",
           "level": 3,
-          "start": 30996,
-          "end": 31370
+          "start": 31002,
+          "end": 31376
         },
         {
           "id": "s622",
           "title": "resolveFile \\{#resolve-file}",
           "level": 3,
-          "start": 31370,
-          "end": 31901
+          "start": 31376,
+          "end": 31907
         }
       ]
     },
@@ -4882,14 +4812,14 @@
       "path": "plugins/ask-user-question.md",
       "title": "询问用户",
       "summary": "",
-      "sha256": "48f2379f3a30e7882ecb6dc60e4a1bec55f11b3ba8a8385a7417a474e9133b03",
+      "sha256": "d9904ac551ffc69ddf618a113620ad843f1088d0b60849a317b2b1e8239cad9a",
       "sections": [
         {
           "id": "s1",
           "title": "询问用户",
           "level": 1,
           "start": 0,
-          "end": 11390
+          "end": 11392
         },
         {
           "id": "s3",
@@ -4928,122 +4858,122 @@
         },
         {
           "id": "s45",
-          "title": "数据来源与显示条件",
+          "title": "问答提交流程与协议接入",
           "level": 2,
           "start": 1163,
-          "end": 4203
+          "end": 4205
         },
         {
           "id": "s49",
           "title": "提交状态与历史展示 \\{#提交状态与历史展示}",
           "level": 3,
-          "start": 1305,
-          "end": 2357
+          "start": 1307,
+          "end": 2359
         },
         {
           "id": "s77",
-          "title": "显示条件与数据来源 \\{#显示条件与数据来源}",
+          "title": "触发事件与显示条件 \\{#显示条件与数据来源}",
           "level": 3,
-          "start": 2357,
-          "end": 3272
+          "start": 2359,
+          "end": 3274
         },
         {
           "id": "s92",
           "title": "Agent 服务接入 \\{#agent-服务接入}",
           "level": 3,
-          "start": 3272,
-          "end": 4203
+          "start": 3274,
+          "end": 4205
         },
         {
           "id": "s126",
           "title": "常见定制",
           "level": 2,
-          "start": 4203,
-          "end": 8229
+          "start": 4205,
+          "end": 8231
         },
         {
           "id": "s132",
           "title": "完整问答卡片的外观 \\{#完整问答卡片的外观}",
           "level": 3,
-          "start": 4262,
-          "end": 4731
+          "start": 4264,
+          "end": 4733
         },
         {
           "id": "s150",
           "title": "只读回显业务问卷 \\{#只读回显业务问卷}",
           "level": 3,
-          "start": 4731,
-          "end": 5133
+          "start": 4733,
+          "end": 5135
         },
         {
           "id": "s164",
           "title": "问卷校验与回执 \\{#hook}",
           "level": 3,
-          "start": 5133,
-          "end": 6014
+          "start": 5135,
+          "end": 6016
         },
         {
           "id": "s186",
           "title": "单题选择 \\{#单题选项conversationoptionlist}",
           "level": 3,
-          "start": 6014,
-          "end": 6716
+          "start": 6016,
+          "end": 6718
         },
         {
           "id": "s203",
           "title": "多步问卷 \\{#多步选项conversationquestionflow}",
           "level": 3,
-          "start": 6716,
-          "end": 8229
+          "start": 6718,
+          "end": 8231
         },
         {
           "id": "s252",
           "title": "属性与 API",
           "level": 2,
-          "start": 8229,
-          "end": 11246
+          "start": 8231,
+          "end": 11248
         },
         {
           "id": "s258",
           "title": "API",
           "level": 3,
-          "start": 8291,
-          "end": 11246
+          "start": 8293,
+          "end": 11248
         },
         {
           "id": "s278",
           "title": "当前工具调用的数据与操作",
           "level": 4,
-          "start": 8958,
-          "end": 9300
+          "start": 8960,
+          "end": 9302
         },
         {
           "id": "s286",
           "title": "ConversationOptionList",
           "level": 4,
-          "start": 9300,
-          "end": 10289
+          "start": 9302,
+          "end": 10291
         },
         {
           "id": "s296",
           "title": "ConversationQuestionFlow",
           "level": 4,
-          "start": 10289,
-          "end": 11246
+          "start": 10291,
+          "end": 11248
         },
         {
           "id": "s304",
           "title": "常见问题",
           "level": 2,
-          "start": 11246,
-          "end": 11390
+          "start": 11248,
+          "end": 11392
         },
         {
           "id": "s306",
           "title": "为什么单独传 submitText 或 labels 没有效果？ \\{#为什么单独传-submittext-或-labels-没有效果}",
           "level": 3,
-          "start": 11255,
-          "end": 11390
+          "start": 11257,
+          "end": 11392
         }
       ]
     },
@@ -5054,14 +4984,14 @@
       "path": "plugins/thinking-indicator.md",
       "title": "思考状态提示（thinking-indicator）",
       "summary": "",
-      "sha256": "6e230a486c12eecb0d4216eb355605f9a5a2403b7c7afce3c988f82a0c4162c7",
+      "sha256": "c3a349936ac366fc17c1587812118f695f99ba095ee0f2307b8f4c80a4b8175d",
       "sections": [
         {
           "id": "s1",
           "title": "思考状态提示（thinking-indicator）",
           "level": 1,
           "start": 0,
-          "end": 2861
+          "end": 2846
         },
         {
           "id": "s3",
@@ -5100,45 +5030,38 @@
         },
         {
           "id": "s32",
-          "title": "数据来源与显示条件",
+          "title": "接入运行与消息数据 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 663,
-          "end": 1516
+          "end": 1501
         },
         {
-          "id": "s34",
-          "title": "接入运行与消息数据 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 677,
-          "end": 1516
-        },
-        {
-          "id": "s50",
+          "id": "s48",
           "title": "常见定制",
           "level": 2,
-          "start": 1516,
-          "end": 2260
+          "start": 1501,
+          "end": 2245
         },
         {
-          "id": "s56",
+          "id": "s54",
           "title": "使用更紧凑的提示 \\{#紧凑的思考提示}",
           "level": 3,
-          "start": 1529,
-          "end": 2260
+          "start": 1514,
+          "end": 2245
         },
         {
-          "id": "s78",
+          "id": "s76",
           "title": "属性与 API",
           "level": 2,
-          "start": 2260,
-          "end": 2861
+          "start": 2245,
+          "end": 2846
         },
         {
-          "id": "s82",
+          "id": "s80",
           "title": "API",
           "level": 3,
-          "start": 2274,
-          "end": 2861
+          "start": 2259,
+          "end": 2846
         }
       ]
     },
@@ -5149,14 +5072,14 @@
       "path": "plugins/tool-timeline.md",
       "title": "工具执行时间线（tool-timeline）",
       "summary": "",
-      "sha256": "c06c1f0701dbc965c77cfe1a68a3bc0b8f51a4c10cc10979b46e081fdbc927c0",
+      "sha256": "22396bdf868b647ac9e30757f396e655131541df6a12186c27daad95a4535666",
       "sections": [
         {
           "id": "s1",
           "title": "工具执行时间线（tool-timeline）",
           "level": 1,
           "start": 0,
-          "end": 3363
+          "end": 3348
         },
         {
           "id": "s3",
@@ -5188,45 +5111,38 @@
         },
         {
           "id": "s30",
-          "title": "数据来源与显示条件",
+          "title": "从工具调用取得时间线 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 631,
-          "end": 1940
+          "end": 1925
         },
         {
-          "id": "s32",
-          "title": "从工具调用取得时间线 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 645,
-          "end": 1940
-        },
-        {
-          "id": "s55",
+          "id": "s53",
           "title": "常见定制",
           "level": 2,
-          "start": 1940,
-          "end": 2704
+          "start": 1925,
+          "end": 2689
         },
         {
-          "id": "s61",
+          "id": "s59",
           "title": "初始展开并限制列表长度 \\{#默认展开并限制步骤数}",
           "level": 3,
-          "start": 1953,
-          "end": 2704
+          "start": 1938,
+          "end": 2689
         },
         {
-          "id": "s84",
+          "id": "s82",
           "title": "属性与 API",
           "level": 2,
-          "start": 2704,
-          "end": 3363
+          "start": 2689,
+          "end": 3348
         },
         {
-          "id": "s88",
+          "id": "s86",
           "title": "API",
           "level": 3,
-          "start": 2718,
-          "end": 3363
+          "start": 2703,
+          "end": 3348
         }
       ]
     },
@@ -5237,14 +5153,14 @@
       "path": "plugins/task-group.md",
       "title": "SubAgent 任务与结果（task-group）",
       "summary": "",
-      "sha256": "d0b5e949c0efa9a151bf68675c46137cfc3c128cd1affadb99aada1569d452a1",
+      "sha256": "035d5f5eccdeabab4b6e44961b46f455308523af3ce2fd3cb2d5365b74d120bf",
       "sections": [
         {
           "id": "s1",
           "title": "SubAgent 任务与结果（task-group）",
           "level": 1,
           "start": 0,
-          "end": 5787
+          "end": 5772
         },
         {
           "id": "s3",
@@ -5283,66 +5199,59 @@
         },
         {
           "id": "s34",
-          "title": "数据来源与显示条件",
+          "title": "接入嵌套任务消息 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 682,
-          "end": 2041
+          "end": 2026
         },
         {
-          "id": "s36",
-          "title": "接入嵌套任务消息 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 696,
-          "end": 2041
-        },
-        {
-          "id": "s56",
+          "id": "s54",
           "title": "常见定制",
           "level": 2,
-          "start": 2041,
-          "end": 3528
+          "start": 2026,
+          "end": 3513
         },
         {
-          "id": "s62",
+          "id": "s60",
           "title": "调整任务组所在区域 \\{#调整任务组样式}",
           "level": 3,
-          "start": 2054,
-          "end": 2697
+          "start": 2039,
+          "end": 2682
         },
         {
-          "id": "s82",
+          "id": "s80",
           "title": "为默认任务组增加容器 \\{#包装已有任务组组件}",
           "level": 3,
-          "start": 2697,
-          "end": 3528
+          "start": 2682,
+          "end": 3513
         },
         {
-          "id": "s105",
+          "id": "s103",
           "title": "属性与 API",
           "level": 2,
-          "start": 3528,
-          "end": 5787
+          "start": 3513,
+          "end": 5772
         },
         {
-          "id": "s109",
+          "id": "s107",
           "title": "API",
           "level": 3,
-          "start": 3542,
-          "end": 5787
+          "start": 3527,
+          "end": 5772
         },
         {
-          "id": "s121",
+          "id": "s119",
           "title": "useTaskDisclosure 返回值",
           "level": 4,
-          "start": 4175,
-          "end": 4791
+          "start": 4160,
+          "end": 4776
         },
         {
-          "id": "s131",
+          "id": "s129",
           "title": "自定义任务的展开状态 \\{#hook}",
           "level": 4,
-          "start": 4791,
-          "end": 5787
+          "start": 4776,
+          "end": 5772
         }
       ]
     },
@@ -5353,14 +5262,14 @@
       "path": "plugins/agent-status-message.md",
       "title": "Agent 工作状态（agent-status-message）",
       "summary": "",
-      "sha256": "9e7a4f5aba0ff78e702bbe1a3e8d479b2768ef9f77bfefc5460fa4fdd19c345f",
+      "sha256": "01b90f63091a547f45cade28557f43afc4faa6fd05ed054c3642b130402d8d36",
       "sections": [
         {
           "id": "s1",
           "title": "Agent 工作状态（agent-status-message）",
           "level": 1,
           "start": 0,
-          "end": 3306
+          "end": 3291
         },
         {
           "id": "s3",
@@ -5392,59 +5301,52 @@
         },
         {
           "id": "s26",
-          "title": "数据来源与显示条件",
+          "title": "接入状态工具 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 507,
-          "end": 1357
+          "end": 1342
         },
         {
-          "id": "s28",
-          "title": "接入状态工具 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 521,
-          "end": 1357
-        },
-        {
-          "id": "s44",
+          "id": "s42",
           "title": "常见定制",
           "level": 2,
-          "start": 1357,
-          "end": 2389
+          "start": 1342,
+          "end": 2374
         },
         {
-          "id": "s50",
+          "id": "s48",
           "title": "调整状态卡片间距",
           "level": 3,
-          "start": 1370,
-          "end": 1773
+          "start": 1355,
+          "end": 1758
         },
         {
-          "id": "s65",
+          "id": "s63",
           "title": "使用业务状态版式 \\{#自定义状态内容}",
           "level": 3,
-          "start": 1773,
-          "end": 2389
+          "start": 1758,
+          "end": 2374
         },
         {
-          "id": "s85",
+          "id": "s83",
           "title": "属性与 API",
           "level": 2,
-          "start": 2389,
-          "end": 3306
+          "start": 2374,
+          "end": 3291
         },
         {
-          "id": "s89",
+          "id": "s87",
           "title": "API",
           "level": 3,
-          "start": 2403,
-          "end": 3306
+          "start": 2388,
+          "end": 3291
         },
         {
-          "id": "s98",
+          "id": "s96",
           "title": "当前工具调用的数据与操作",
           "level": 4,
-          "start": 3077,
-          "end": 3306
+          "start": 3062,
+          "end": 3291
         }
       ]
     },
@@ -5455,14 +5357,14 @@
       "path": "plugins/agent-plan-message.md",
       "title": "任务计划与完成状态（agent-plan-message）",
       "summary": "",
-      "sha256": "3d9db81a3b5018e4bd0c022eff90b8a24f6d81ccd386fc830ebdde7e41753b18",
+      "sha256": "61992af117eb21b12fb3405b243a7dbb3da2c293a6dbca104a1cec6e36b6587e",
       "sections": [
         {
           "id": "s1",
           "title": "任务计划与完成状态（agent-plan-message）",
           "level": 1,
           "start": 0,
-          "end": 3992
+          "end": 3977
         },
         {
           "id": "s3",
@@ -5494,59 +5396,52 @@
         },
         {
           "id": "s35",
-          "title": "数据来源与显示条件",
+          "title": "接入计划消息 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 725,
-          "end": 1788
+          "end": 1773
         },
         {
-          "id": "s37",
-          "title": "接入计划消息 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 739,
-          "end": 1788
-        },
-        {
-          "id": "s58",
+          "id": "s56",
           "title": "常见定制",
           "level": 2,
-          "start": 1788,
-          "end": 3014
+          "start": 1773,
+          "end": 2999
         },
         {
-          "id": "s64",
+          "id": "s62",
           "title": "调整计划卡片间距",
           "level": 3,
-          "start": 1801,
-          "end": 2198
+          "start": 1786,
+          "end": 2183
         },
         {
-          "id": "s79",
+          "id": "s77",
           "title": "使用项目自己的步骤列表 \\{#用有序列表显示步骤}",
           "level": 3,
-          "start": 2198,
-          "end": 3014
+          "start": 2183,
+          "end": 2999
         },
         {
-          "id": "s106",
+          "id": "s104",
           "title": "属性与 API",
           "level": 2,
-          "start": 3014,
-          "end": 3992
+          "start": 2999,
+          "end": 3977
         },
         {
-          "id": "s110",
+          "id": "s108",
           "title": "API",
           "level": 3,
-          "start": 3028,
-          "end": 3992
+          "start": 3013,
+          "end": 3977
         },
         {
-          "id": "s123",
+          "id": "s121",
           "title": "步骤内容与当前步骤 \\{#conversationagentplanstep}",
           "level": 4,
-          "start": 3600,
-          "end": 3992
+          "start": 3585,
+          "end": 3977
         }
       ]
     },
@@ -5557,14 +5452,14 @@
       "path": "plugins/job-progress-message.md",
       "title": "后台任务进度（job-progress-message）",
       "summary": "",
-      "sha256": "a55b5210496510057b36b789c4ecb734e361c5ec840a715f1666f071d1f2204a",
+      "sha256": "e9b4621df90daba04e9fa7e6ab6d1cfd0d24ebcc632a004122c7492fb21fccf2",
       "sections": [
         {
           "id": "s1",
           "title": "后台任务进度（job-progress-message）",
           "level": 1,
           "start": 0,
-          "end": 5165
+          "end": 5150
         },
         {
           "id": "s3",
@@ -5603,66 +5498,59 @@
         },
         {
           "id": "s37",
-          "title": "数据来源与显示条件",
+          "title": "接入阶段、实时进度和结束结果 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 772,
-          "end": 2528
+          "end": 2513
         },
         {
-          "id": "s39",
-          "title": "接入阶段、实时进度和结束结果 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 786,
-          "end": 2528
-        },
-        {
-          "id": "s72",
+          "id": "s70",
           "title": "常见定制",
           "level": 2,
-          "start": 2528,
-          "end": 3539
+          "start": 2513,
+          "end": 3524
         },
         {
-          "id": "s78",
+          "id": "s76",
           "title": "调整进度卡片布局",
           "level": 3,
-          "start": 2541,
-          "end": 2981
+          "start": 2526,
+          "end": 2966
         },
         {
-          "id": "s93",
+          "id": "s91",
           "title": "为默认进度卡片增加业务容器 \\{#自定义紧凑进度内容}",
           "level": 3,
-          "start": 2981,
-          "end": 3539
+          "start": 2966,
+          "end": 3524
         },
         {
-          "id": "s111",
+          "id": "s109",
           "title": "属性与 API",
           "level": 2,
-          "start": 3539,
-          "end": 5165
+          "start": 3524,
+          "end": 5150
         },
         {
-          "id": "s115",
+          "id": "s113",
           "title": "API",
           "level": 3,
-          "start": 3553,
-          "end": 5165
+          "start": 3538,
+          "end": 5150
         },
         {
-          "id": "s126",
+          "id": "s124",
           "title": "当前工具调用的数据与操作",
           "level": 4,
-          "start": 4327,
-          "end": 4565
+          "start": 4312,
+          "end": 4550
         },
         {
-          "id": "s132",
+          "id": "s130",
           "title": "阶段权重和完成结果 \\{#jobprogressstage}",
           "level": 4,
-          "start": 4565,
-          "end": 5165
+          "start": 4550,
+          "end": 5150
         }
       ]
     },
@@ -5673,7 +5561,7 @@
       "path": "plugins/context-retrieval-message.md",
       "title": "上下文检索结果（context-retrieval-message）",
       "summary": "",
-      "sha256": "f6de601ffece0f12da266964de1c6b397f68d28534082befedf2b9bf214f19bf",
+      "sha256": "600904371cea9022c9e2e3e4fc16525071593a5cfe4ffc3c8fdc2818a34d02b9",
       "sections": [
         {
           "id": "s1",
@@ -5705,7 +5593,7 @@
         },
         {
           "id": "s31",
-          "title": "数据来源与显示条件",
+          "title": "接入上下文检索消息",
           "level": 2,
           "start": 584,
           "end": 2462
@@ -5782,7 +5670,7 @@
       "path": "plugins/generated-file-message.md",
       "title": "生成文件（generated-file-message）",
       "summary": "",
-      "sha256": "09fd7b9b5fb33af08949347cee473d615033a5233204ba7f3af991f0f7a8915f",
+      "sha256": "008c92da8161ba8ad47087a8e8516a505943a926de8529a0cf362b0e89784741",
       "sections": [
         {
           "id": "s1",
@@ -5814,7 +5702,7 @@
         },
         {
           "id": "s22",
-          "title": "数据来源与显示条件",
+          "title": "文件地址与事件接入",
           "level": 2,
           "start": 413,
           "end": 1552
@@ -5884,14 +5772,14 @@
       "path": "plugins/chart-message.md",
       "title": "图表展示（chart-message）",
       "summary": "",
-      "sha256": "d08ce127c6182a6d8261fd0a8867cbe903c10bc3e53f4e2d7720093494c79eb1",
+      "sha256": "6a81f8038f0f6351ebae2c5ded13434e3281fa08256fd4e89d2b79187612e110",
       "sections": [
         {
           "id": "s1",
           "title": "图表展示（chart-message）",
           "level": 1,
           "start": 0,
-          "end": 4882
+          "end": 4867
         },
         {
           "id": "s3",
@@ -5923,59 +5811,52 @@
         },
         {
           "id": "s28",
-          "title": "数据来源与显示条件",
+          "title": "接入图表消息 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 494,
-          "end": 1185
+          "end": 1170
         },
         {
-          "id": "s30",
-          "title": "接入图表消息 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 508,
-          "end": 1185
-        },
-        {
-          "id": "s47",
+          "id": "s45",
           "title": "常见定制",
           "level": 2,
-          "start": 1185,
-          "end": 2437
+          "start": 1170,
+          "end": 2422
         },
         {
-          "id": "s53",
+          "id": "s51",
           "title": "使用本地化数值格式 \\{#本地化数值格式}",
           "level": 3,
-          "start": 1198,
-          "end": 1750
+          "start": 1183,
+          "end": 1735
         },
         {
-          "id": "s70",
+          "id": "s68",
           "title": "将同一份数据改为表格 \\{#用表格展示同一份图表数据}",
           "level": 3,
-          "start": 1750,
-          "end": 2437
+          "start": 1735,
+          "end": 2422
         },
         {
-          "id": "s96",
+          "id": "s94",
           "title": "属性与 API",
           "level": 2,
-          "start": 2437,
-          "end": 4882
+          "start": 2422,
+          "end": 4867
         },
         {
-          "id": "s100",
+          "id": "s98",
           "title": "API",
           "level": 3,
-          "start": 2451,
-          "end": 4882
+          "start": 2436,
+          "end": 4867
         },
         {
-          "id": "s115",
+          "id": "s113",
           "title": "图表数据与样式位置 \\{#chartmessagedata}",
           "level": 4,
-          "start": 4156,
-          "end": 4882
+          "start": 4141,
+          "end": 4867
         }
       ]
     },
@@ -5986,7 +5867,7 @@
       "path": "plugins/source-citations-message.md",
       "title": "引用来源（source-citations-message）",
       "summary": "",
-      "sha256": "b97ce99003add1a905ab3b935f6c2495fafafa89b096b20aa78dfc53fbeb6b2f",
+      "sha256": "9fac19fa3b54694641c8a54400c8aeeaa8568594fe43597cf198dbf822938c60",
       "sections": [
         {
           "id": "s1",
@@ -6018,7 +5899,7 @@
         },
         {
           "id": "s24",
-          "title": "数据来源与显示条件",
+          "title": "来源校验与事件接入",
           "level": 2,
           "start": 463,
           "end": 1946
@@ -6095,14 +5976,14 @@
       "path": "plugins/retrieval-chunks.md",
       "title": "文档检索片段（retrieval-chunks）",
       "summary": "",
-      "sha256": "b5f12e31716f40bc9c00b1989c2edbca2bcca6c3785810ca25836e20de6ee0f7",
+      "sha256": "83a25a61ebc7e10e6bff6b273a199a9be1908a125e37703c47c3be9290253ed5",
       "sections": [
         {
           "id": "s1",
           "title": "文档检索片段（retrieval-chunks）",
           "level": 1,
           "start": 0,
-          "end": 4491
+          "end": 4476
         },
         {
           "id": "s3",
@@ -6134,66 +6015,59 @@
         },
         {
           "id": "s33",
-          "title": "数据来源与显示条件",
+          "title": "接入文档检索结果 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 650,
-          "end": 1642
+          "end": 1627
         },
         {
-          "id": "s35",
-          "title": "接入文档检索结果 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 664,
-          "end": 1642
-        },
-        {
-          "id": "s56",
+          "id": "s54",
           "title": "常见定制",
           "level": 2,
-          "start": 1642,
-          "end": 2783
+          "start": 1627,
+          "end": 2768
         },
         {
-          "id": "s62",
+          "id": "s60",
           "title": "限制片段展示数量 \\{#展示前-4-个检索片段}",
           "level": 3,
-          "start": 1655,
-          "end": 2149
+          "start": 1640,
+          "end": 2134
         },
         {
-          "id": "s80",
+          "id": "s78",
           "title": "为结果增加业务容器 \\{#使用自定义列表容器}",
           "level": 3,
-          "start": 2149,
-          "end": 2783
+          "start": 2134,
+          "end": 2768
         },
         {
-          "id": "s100",
+          "id": "s98",
           "title": "属性与 API",
           "level": 2,
-          "start": 2783,
-          "end": 4491
+          "start": 2768,
+          "end": 4476
         },
         {
-          "id": "s104",
+          "id": "s102",
           "title": "API",
           "level": 3,
-          "start": 2797,
-          "end": 4491
+          "start": 2782,
+          "end": 4476
         },
         {
-          "id": "s116",
+          "id": "s114",
           "title": "当前工具调用的数据与操作",
           "level": 4,
-          "start": 3550,
-          "end": 3756
+          "start": 3535,
+          "end": 3741
         },
         {
-          "id": "s122",
+          "id": "s120",
           "title": "将片段关联到业务文档 \\{#retrievalchunk}",
           "level": 4,
-          "start": 3756,
-          "end": 4491
+          "start": 3741,
+          "end": 4476
         }
       ]
     },
@@ -6204,14 +6078,14 @@
       "path": "plugins/web-search.md",
       "title": "网页搜索结果（web-search）",
       "summary": "",
-      "sha256": "001bfd71b4f405b9f4bfab44dde62a4621da82b966f202d81d0a7d25b54ff9be",
+      "sha256": "138d71799c235096f2abfe1b58074b397cd06db68589cef452c5f6f79764aa8c",
       "sections": [
         {
           "id": "s1",
           "title": "网页搜索结果（web-search）",
           "level": 1,
           "start": 0,
-          "end": 4209
+          "end": 4194
         },
         {
           "id": "s3",
@@ -6243,66 +6117,59 @@
         },
         {
           "id": "s33",
-          "title": "数据来源与显示条件",
+          "title": "接入网页搜索结果 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 632,
-          "end": 1582
+          "end": 1567
         },
         {
-          "id": "s35",
-          "title": "接入网页搜索结果 \\{#显示条件与数据来源}",
-          "level": 3,
-          "start": 646,
-          "end": 1582
-        },
-        {
-          "id": "s51",
+          "id": "s49",
           "title": "常见定制",
           "level": 2,
-          "start": 1582,
-          "end": 2677
+          "start": 1567,
+          "end": 2662
         },
         {
-          "id": "s57",
+          "id": "s55",
           "title": "限制可见网页数量 \\{#只显示前-3-条搜索结果}",
           "level": 3,
-          "start": 1595,
-          "end": 2079
+          "start": 1580,
+          "end": 2064
         },
         {
-          "id": "s75",
+          "id": "s73",
           "title": "在业务区域复用搜索结果 \\{#自定义搜索结果列表}",
           "level": 3,
-          "start": 2079,
-          "end": 2677
+          "start": 2064,
+          "end": 2662
         },
         {
-          "id": "s95",
+          "id": "s93",
           "title": "属性与 API",
           "level": 2,
-          "start": 2677,
-          "end": 4209
+          "start": 2662,
+          "end": 4194
         },
         {
-          "id": "s99",
+          "id": "s97",
           "title": "API",
           "level": 3,
-          "start": 2691,
-          "end": 4209
+          "start": 2676,
+          "end": 4194
         },
         {
-          "id": "s111",
+          "id": "s109",
           "title": "当前工具调用的数据与操作",
           "level": 4,
-          "start": 3409,
-          "end": 3613
+          "start": 3394,
+          "end": 3598
         },
         {
-          "id": "s117",
+          "id": "s115",
           "title": "使用搜索结果做打开或收藏操作 \\{#websearchresult}",
           "level": 4,
-          "start": 3613,
-          "end": 4209
+          "start": 3598,
+          "end": 4194
         }
       ]
     },
@@ -6313,14 +6180,14 @@
       "path": "plugins/agent-identity.md",
       "title": "Agent 名称与头像（agent-identity）",
       "summary": "",
-      "sha256": "c6a9b7204c16b539048a9f5eddd3a32289806d4515eb4d7eac5546de091d26e3",
+      "sha256": "8612069a483d435bc73a549113335e0237cfad1347410c5345cac31beb45cdd4",
       "sections": [
         {
           "id": "s1",
           "title": "Agent 名称与头像（agent-identity）",
           "level": 1,
           "start": 0,
-          "end": 3390
+          "end": 3375
         },
         {
           "id": "s3",
@@ -6345,59 +6212,52 @@
         },
         {
           "id": "s26",
-          "title": "数据来源与显示条件",
+          "title": "标识与真实助手身份",
           "level": 2,
           "start": 496,
-          "end": 610
+          "end": 595
         },
         {
-          "id": "s28",
-          "title": "标识与真实助手身份",
-          "level": 3,
-          "start": 510,
-          "end": 610
-        },
-        {
-          "id": "s32",
+          "id": "s30",
           "title": "常见定制",
           "level": 2,
-          "start": 610,
-          "end": 1572
+          "start": 595,
+          "end": 1557
         },
         {
-          "id": "s38",
+          "id": "s36",
           "title": "为名称提供双语版本 \\{#按界面语言显示名称}",
           "level": 3,
-          "start": 623,
-          "end": 1044
+          "start": 608,
+          "end": 1029
         },
         {
-          "id": "s53",
+          "id": "s51",
           "title": "调整 Logo 和名称样式 \\{#logo-尺寸与名称样式}",
           "level": 3,
-          "start": 1044,
-          "end": 1572
+          "start": 1029,
+          "end": 1557
         },
         {
-          "id": "s71",
+          "id": "s69",
           "title": "属性与 API",
           "level": 2,
-          "start": 1572,
-          "end": 3390
+          "start": 1557,
+          "end": 3375
         },
         {
-          "id": "s75",
+          "id": "s73",
           "title": "API",
           "level": 3,
-          "start": 1586,
-          "end": 3390
+          "start": 1571,
+          "end": 3375
         },
         {
-          "id": "s92",
+          "id": "s90",
           "title": "读取当前助手标识 \\{#hook}",
           "level": 4,
-          "start": 2655,
-          "end": 3390
+          "start": 2640,
+          "end": 3375
         }
       ]
     },
@@ -6686,14 +6546,14 @@
       "path": "plugins/auth-gate.md",
       "title": "登录认证（开发中）",
       "summary": "",
-      "sha256": "0c1e87283c1cd4cb3070f9a5f5500762a0825117559bac23dd723128f0ebb807",
+      "sha256": "d5698ccc4a153cfc66a1d5ec7753832b98fd6452c68e98c39ffaf903d343bb6c",
       "sections": [
         {
           "id": "s1",
           "title": "登录认证（开发中）",
           "level": 1,
           "start": 0,
-          "end": 7077
+          "end": 7062
         },
         {
           "id": "s3",
@@ -6711,66 +6571,59 @@
         },
         {
           "id": "s15",
-          "title": "数据来源与显示条件",
+          "title": "登录状态怎样影响界面 \\{#authsessionsnapshot}",
           "level": 2,
           "start": 164,
-          "end": 1509
+          "end": 1494
         },
         {
-          "id": "s17",
-          "title": "登录状态怎样影响界面 \\{#authsessionsnapshot}",
-          "level": 3,
-          "start": 178,
-          "end": 1509
-        },
-        {
-          "id": "s43",
+          "id": "s41",
           "title": "常见定制",
           "level": 2,
-          "start": 1509,
-          "end": 3345
+          "start": 1494,
+          "end": 3330
         },
         {
-          "id": "s49",
+          "id": "s47",
           "title": "浏览器自动填写账号密码 \\{#浏览器自动填写账号密码}",
           "level": 3,
-          "start": 1522,
-          "end": 2044
+          "start": 1507,
+          "end": 2029
         },
         {
-          "id": "s66",
+          "id": "s64",
           "title": "登录按钮与表单宽度 \\{#登录按钮与表单宽度}",
           "level": 3,
-          "start": 2044,
-          "end": 2547
+          "start": 2029,
+          "end": 2532
         },
         {
-          "id": "s81",
+          "id": "s79",
           "title": "退出登录 \\{#在业务菜单中退出登录}",
           "level": 3,
-          "start": 2547,
-          "end": 3345
+          "start": 2532,
+          "end": 3330
         },
         {
-          "id": "s107",
+          "id": "s105",
           "title": "属性与 API",
           "level": 2,
-          "start": 3345,
-          "end": 7077
+          "start": 3330,
+          "end": 7062
         },
         {
-          "id": "s111",
+          "id": "s109",
           "title": "API",
           "level": 3,
-          "start": 3359,
-          "end": 7077
+          "start": 3344,
+          "end": 7062
         },
         {
-          "id": "s131",
+          "id": "s129",
           "title": "服务方法 \\{#服务}",
           "level": 4,
-          "start": 5033,
-          "end": 7077
+          "start": 5018,
+          "end": 7062
         }
       ]
     },
@@ -6781,7 +6634,7 @@
       "path": "plugins/conversation-data-source.md",
       "title": "会话数据源（conversation-data-source）",
       "summary": "",
-      "sha256": "6cb91293f16ce462d92bf8c8efcc4d97bba0a2a4f90d56f444a590bec0ef85d7",
+      "sha256": "a1fbf15ea7190e3c0d15792a8c9848cce8d9a521e65ff5fb84ed46d481e4cb5b",
       "sections": [
         {
           "id": "s1",
@@ -6820,7 +6673,7 @@
         },
         {
           "id": "s40",
-          "title": "数据来源与显示条件",
+          "title": "接口方法与返回约定",
           "level": 2,
           "start": 1053,
           "end": 1301
@@ -6883,7 +6736,7 @@
       "path": "plugins/conversation-service.md",
       "title": "会话服务（conversation-service）",
       "summary": "",
-      "sha256": "9bfa7681f69cd01feb96eecc5b8d02543335b0eb36cd620c43768260d9e38fe3",
+      "sha256": "61207816b9037fa792fa0aaf860b0731a0f3e55b28fec4cd5666f0a4496bdf62",
       "sections": [
         {
           "id": "s1",
@@ -6915,7 +6768,7 @@
         },
         {
           "id": "s32",
-          "title": "数据来源与显示条件",
+          "title": "读取与订阅会话数据",
           "level": 2,
           "start": 716,
           "end": 934
@@ -7154,14 +7007,14 @@
       "path": "plugins/conversation-command-source.md",
       "title": "会话命令源（conversation-command-source）",
       "summary": "",
-      "sha256": "96f28a64034d7077c6b0a1505b205df7fdaf297ae88cc72c6ff3a990a7620cc3",
+      "sha256": "9011bbafeef3bb6199233a49214ff955900f630738f96d95ee046c811e0f39aa",
       "sections": [
         {
           "id": "s1",
           "title": "会话命令源（conversation-command-source）",
           "level": 1,
           "start": 0,
-          "end": 4223
+          "end": 4221
         },
         {
           "id": "s3",
@@ -7186,66 +7039,66 @@
         },
         {
           "id": "s31",
-          "title": "数据来源与显示条件",
+          "title": "命令注册与订阅",
           "level": 2,
           "start": 876,
-          "end": 1849
+          "end": 1847
         },
         {
           "id": "s33",
           "title": "与 Composer 联动",
           "level": 3,
-          "start": 890,
-          "end": 1649
+          "start": 888,
+          "end": 1647
         },
         {
           "id": "s53",
           "title": "订阅命令集合",
           "level": 3,
-          "start": 1649,
-          "end": 1849
+          "start": 1647,
+          "end": 1847
         },
         {
           "id": "s57",
           "title": "常见定制",
           "level": 2,
-          "start": 1849,
-          "end": 3245
+          "start": 1847,
+          "end": 3243
         },
         {
           "id": "s63",
           "title": "注册项目动作命令 \\{#注册项目动作命令}",
           "level": 3,
-          "start": 1908,
-          "end": 2379
+          "start": 1906,
+          "end": 2377
         },
         {
           "id": "s79",
           "title": "命令注册与注销 \\{#随业务插件启停注册命令}",
           "level": 3,
-          "start": 2379,
-          "end": 3245
+          "start": 2377,
+          "end": 3243
         },
         {
           "id": "s104",
           "title": "属性与 API",
           "level": 2,
-          "start": 3245,
-          "end": 4223
+          "start": 3243,
+          "end": 4221
         },
         {
           "id": "s110",
           "title": "API",
           "level": 3,
-          "start": 3307,
-          "end": 4223
+          "start": 3305,
+          "end": 4221
         },
         {
           "id": "s112",
           "title": "服务方法 \\{#服务}",
           "level": 4,
-          "start": 3316,
-          "end": 4223
+          "start": 3314,
+          "end": 4221
         }
       ]
     },

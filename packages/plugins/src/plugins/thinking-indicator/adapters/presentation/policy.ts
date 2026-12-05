@@ -1,3 +1,4 @@
+// 结合回复、思考与时间线状态，判断是否需要显示等待提示。
 import { hasPendingToolAction, projectToolTimeline, type TimelinePart } from '../../../../plugin-support.js';
 export interface ThinkingPresentationPolicy {
   readonly reasoningVisible: boolean;

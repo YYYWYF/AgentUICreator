@@ -1,3 +1,4 @@
+// 导航菜单的项目入口：优先在这里调整 props 或子组件，业务配置保留在项目中。
 import { NavigationMenuPlugin as Implementation } from '@za38.03/agent-ui-plugins/navigation-menu';
 import { useLocale, useConversationNavigation, usePluginService, STACK_NAVIGATION_SERVICE, type StackNavigationService } from '@za38.03/agent-ui-plugins';
 import { FolderKanbanIcon, BookOpenIcon, WorkflowIcon } from 'lucide-react';

@@ -1,21 +1,22 @@
-import { chmod, copyFile, mkdir, rm, stat } from "node:fs/promises";
+import { chmod, copyFile, mkdir, rm, stat, readFile, writeFile } from "node:fs/promises";
+import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
 
 await mkdir(new URL("../dist/ui/", import.meta.url), { recursive: true });
-await copyFile(
-  new URL("../src/ui/creator-workbench.css", import.meta.url),
+await writeFile(
   new URL("../dist/ui/creator-workbench.css", import.meta.url),
+  compileBrowserCss(await readFile(new URL("../src/ui/creator-workbench.css", import.meta.url), "utf8")),
 );
 await mkdir(new URL("../dist/ui/components/", import.meta.url), { recursive: true });
 for (const name of ["creator-ui.css", "LICENSE.md"]) {
-  await copyFile(
-    new URL(`../src/ui/components/${name}`, import.meta.url),
-    new URL(`../dist/ui/components/${name}`, import.meta.url),
-  );
+  const source = new URL(`../src/ui/components/${name}`, import.meta.url);
+  const target = new URL(`../dist/ui/components/${name}`, import.meta.url);
+  if (name.endsWith(".css")) await writeFile(target, compileBrowserCss(await readFile(source, "utf8")));
+  else await copyFile(source, target);
 }
 await mkdir(new URL("../dist/ui/setup/", import.meta.url), { recursive: true });
-await copyFile(
-  new URL("../src/ui/setup/creator-project-setup.css", import.meta.url),
+await writeFile(
   new URL("../dist/ui/setup/creator-project-setup.css", import.meta.url),
+  compileBrowserCss(await readFile(new URL("../src/ui/setup/creator-project-setup.css", import.meta.url), "utf8")),
 );
 await chmod(new URL("../dist/cli.js", import.meta.url), 0o755);
 

@@ -1,3 +1,4 @@
+// 发送与停止的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 'use client';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {

@@ -1,3 +1,4 @@
+// 展示子任务条目及状态；此处仅负责显示传入的数据。
 'use client';
 
 import type { ComponentProps } from 'react';

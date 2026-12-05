@@ -1,3 +1,4 @@
+// 仅供显式启用的登录演示；保存展示资料，使用独立 storageKey 隔离宿主实例。
 import type { AuthAdapter, AuthUser } from './session';
 /** Explicit demo only. Stores display data, never a token/password. Pass a
  * distinct storage key per Host instance, or omit storage for isolated memory.

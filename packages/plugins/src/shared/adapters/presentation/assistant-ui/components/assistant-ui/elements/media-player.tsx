@@ -1,3 +1,4 @@
+// 绘制音视频播放器，处理播放、进度、音量和加载状态。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

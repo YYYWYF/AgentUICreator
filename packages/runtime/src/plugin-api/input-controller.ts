@@ -1,6 +1,7 @@
 import type { RunAgentInput } from '@ag-ui/client';
 import type { ComponentType, ReactNode } from 'react';
 import { createContext, useContext, type RefObject } from 'react';
+import type { ConversationComposerRunConfig } from './composer.js';
 
 /** Shared identity only. The application owns and validates the opaque port. */
 export const ConversationInputContext = createContext<{
@@ -16,6 +17,8 @@ export const useConversationSurfaceElement = () => useContext(ConversationSurfac
 export interface ConversationInputController {
   /** Let the selected implementation bind its metadata before native history enrichment. */
   onHistoryLoaded?(threadId: string, messages: readonly unknown[]): void;
+  /** Preserve application-owned draft data when Host code replaces run configuration. */
+  setRunConfig?(threadId: string, config: ConversationComposerRunConfig): void;
   readonly Provider?: ComponentType<{ threadId: string; children: ReactNode }>;
   /** Native session supplied opaquely; the input implementation validates it. */
   attach(threadId: string, runtime: unknown): () => void;

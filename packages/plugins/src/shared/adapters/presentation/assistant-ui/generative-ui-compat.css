@@ -1,0 +1,175 @@
+/*! 生成式内容的兼容样式，仅作用于 Agent UI 所属内容，避免影响宿主页面。 */
+/* Product fallbacks for the unmodified assistant-ui Generative UI stylesheet. */
+@supports not (color: color-mix(in srgb, black, white)) {
+  .agent-ui-conversation [data-aui="caption"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="text"][data-aui-color="secondary"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="text"][data-aui-color="alpha-70"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="text"][data-aui-color="white-70"] {
+    color: rgb(255 255 255 / 70%);
+  }
+  .agent-ui-conversation [data-aui="text"][data-aui-color="white-50"] {
+    color: rgb(255 255 255 / 50%);
+  }
+  .agent-ui-conversation [data-aui="fact-label"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="fact-delta"][data-aui-tone="good"] {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="fact-delta"][data-aui-tone="bad"] {
+    background-color: var(--agent-error-surface, var(--muted));
+  }
+  .agent-ui-conversation [data-aui="button"][data-aui-style="primary"]:hover,
+  .agent-ui-conversation [data-aui="card-confirm"]:hover {
+    background-color: var(--primary);
+  }
+  .agent-ui-conversation [data-aui="button"][data-aui-style="secondary"]:hover {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="button"][data-aui-style="outline"] {
+    border-color: var(--border);
+  }
+  .agent-ui-conversation [data-aui="button"][data-aui-style="danger"]:hover {
+    background-color: var(--destructive);
+  }
+  .agent-ui-conversation [data-aui="button"][data-aui-state="pending"] {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="input"]::placeholder {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="slider-value"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="option-description"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation
+    [data-aui="checkbox"][data-aui-variant="switch"]
+    input {
+    background-color: var(--border);
+  }
+  .agent-ui-conversation [data-aui="card"][data-aui-surface],
+  .agent-ui-conversation [data-aui="carousel"] [data-aui="card"] {
+    border: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="card-footer"] {
+    border-top: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="alert"][data-aui-tone="info"] {
+    border-color: var(--border);
+    background-color: var(--agent-brand-surface, var(--muted));
+  }
+  .agent-ui-conversation [data-aui="alert"][data-aui-tone="success"] {
+    border-color: var(--border);
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="alert"][data-aui-tone="warning"] {
+    border-color: var(--border);
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="alert"][data-aui-tone="danger"] {
+    border-color: var(--border);
+    background-color: var(--agent-error-surface, var(--muted));
+  }
+  .agent-ui-conversation [data-aui="alert-desc"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="table-col"] {
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="table"] tbody tr:not(:last-child) td {
+    border-bottom: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="chart"][data-aui-color="secondary"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="chart"][data-aui-color="alpha-70"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="chart"][data-aui-color="white-70"] {
+    color: rgb(255 255 255 / 70%);
+  }
+  .agent-ui-conversation [data-aui="chart"][data-aui-color="white-50"] {
+    color: rgb(255 255 255 / 50%);
+  }
+  .agent-ui-conversation [data-aui="chart-series"][data-aui-color="secondary"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation
+    [data-aui="chart-legend-item"][data-aui-color="secondary"] {
+    --aui-series-color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="chart-series"][data-aui-color="alpha-70"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation
+    [data-aui="chart-legend-item"][data-aui-color="alpha-70"] {
+    --aui-series-color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="chart-series"][data-aui-color="white-70"] {
+    color: rgb(255 255 255 / 70%);
+  }
+  .agent-ui-conversation
+    [data-aui="chart-legend-item"][data-aui-color="white-70"] {
+    --aui-series-color: rgb(255 255 255 / 70%);
+  }
+  .agent-ui-conversation [data-aui="chart-series"][data-aui-color="white-50"] {
+    color: rgb(255 255 255 / 50%);
+  }
+  .agent-ui-conversation
+    [data-aui="chart-legend-item"][data-aui-color="white-50"] {
+    --aui-series-color: rgb(255 255 255 / 50%);
+  }
+  .agent-ui-conversation
+    [data-aui="listview-item"]
+    + [data-aui="listview-item"] {
+    border-top: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="listview-item-trigger"]:hover {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="divider"] {
+    border-top: 1px solid var(--border);
+  }
+  .agent-ui-conversation [data-aui="markdown"] code {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="markdown"] pre {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="markdown"] blockquote {
+    border-left: 2px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="badge"] {
+    color: var(--muted-foreground);
+  }
+  .agent-ui-conversation [data-aui="badge"][data-aui-variant="info"] {
+    background-color: var(--agent-brand-surface, var(--muted));
+  }
+  .agent-ui-conversation [data-aui="badge"][data-aui-variant="success"] {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="badge"][data-aui-variant="warning"] {
+    background-color: var(--muted);
+  }
+  .agent-ui-conversation [data-aui="badge"][data-aui-variant="danger"] {
+    background-color: var(--agent-error-surface, var(--muted));
+  }
+}
+
+.agent-ui-conversation [data-aui="carousel"]::-webkit-scrollbar {
+  height: 6px;
+}
+.agent-ui-conversation [data-aui="carousel"]::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}

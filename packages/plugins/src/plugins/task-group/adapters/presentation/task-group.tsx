@@ -1,3 +1,4 @@
+// 任务分组的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import type { ComponentProps, ReactNode } from 'react';
 import { ConversationTaskGroup } from '../../../../public.js';
 export type TaskGroupPluginProps = Partial<ComponentProps<typeof ConversationTaskGroup>> & {

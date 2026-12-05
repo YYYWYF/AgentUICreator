@@ -263,7 +263,7 @@
 }
 
 .agent-ui-conversation-debug {
-  background: color-mix(in oklch, var(--popover) 92%, transparent);
+  background: var(--popover);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   bottom: 0.75rem;
@@ -279,6 +279,12 @@
   right: 0.75rem;
   white-space: pre-wrap;
   z-index: 50;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-conversation-debug {
+    background: color-mix(in oklch, var(--popover) 92%, transparent);
+  }
 }
 
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));

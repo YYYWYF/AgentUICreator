@@ -22,7 +22,7 @@
 
 命令可来自公开 `source`，也可由业务插件通过[会话命令源](/plugins/conversation-command-source.md#随业务插件启停注册命令)注册。服务变化后菜单跟随更新，菜单查询与键盘选择由插件处理。
 
-## 数据来源与显示条件
+## 与 Composer 联动
 
 ### 交给 Composer 的数据
 

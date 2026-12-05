@@ -1,3 +1,4 @@
+// 处理文件下载按钮与下载状态；文件来源由 source 模块提供。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../../locale.js';

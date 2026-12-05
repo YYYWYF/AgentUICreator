@@ -1,3 +1,4 @@
+// 定义会话数据源的读写方法和分页参数；具体 HTTP 或 SDK 请求由项目实现。
 import type { ConversationDetail, ConversationSummary } from "./contract.js";
 
 export const AGENT_UI_CONVERSATION_DATA_SOURCE_SERVICE =

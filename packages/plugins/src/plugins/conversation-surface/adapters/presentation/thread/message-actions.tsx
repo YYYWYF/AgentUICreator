@@ -1,3 +1,4 @@
+// 组合消息的复制、重试、评价等操作；具体动作复用会话能力。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

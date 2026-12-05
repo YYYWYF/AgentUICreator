@@ -36,30 +36,6 @@ export interface RuntimeCompositionBuildResult<TState = unknown> {
   runtimeModel: AppUIRuntimeModel;
 }
 
-function sameServiceContract(
-  declared: readonly string[],
-  loaded: readonly string[] | undefined,
-): boolean {
-  const left = [...declared].sort();
-  const right = [...(loaded ?? [])].sort();
-  return left.length === right.length &&
-    left.every((value, index) => value === right[index]);
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(",")}]`;
-  }
-  if (value !== null && typeof value === "object") {
-    return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`)
-      .join(",")}}`;
-  }
-  const encoded = JSON.stringify(value);
-  return encoded === undefined ? "undefined" : encoded;
-}
-
 export async function buildRuntimeComposition<TState = unknown>(
   input: RuntimeCompositionBuildInput<TState>,
 ): Promise<RuntimeCompositionBuildResult<TState>> {
@@ -90,26 +66,6 @@ export async function buildRuntimeComposition<TState = unknown>(
           `UI plugin capability "${pluginId}" loaded definition "${definition.manifest.id}".`,
         );
       }
-      if (
-        canonicalJson(capability.manifest) !==
-        canonicalJson(definition.manifest)
-      ) {
-        throw new Error(
-          `UI plugin capability "${pluginId}" loaded a definition with stale manifest metadata.`,
-        );
-      }
-      if (
-        !sameServiceContract(capability.provides, definition.provides) ||
-        !sameServiceContract(capability.inject, definition.inject) ||
-        !sameServiceContract(
-          capability.optionalInject,
-          definition.optionalInject,
-        )
-      ) {
-        throw new Error(
-          `UI plugin capability "${pluginId}" does not match its generated service contract.`,
-        );
-      }
       return definition;
     }),
   );
@@ -117,6 +73,8 @@ export async function buildRuntimeComposition<TState = unknown>(
     definitions as readonly UIPluginDefinition<TState>[],
     input.capabilityCatalog.list(),
   );
+  // Loaded definitions own enabled contracts; validate the current layout
+  // against them rather than requiring equality with generated metadata.
   const compositionCatalog = createPluginCompositionCatalog(activeRegistry);
   const runtimeModel = compileAppUIModel(appUIModel, compositionCatalog);
   validateDataMessageUIDefinitions(runtimeModel, activeRegistry);

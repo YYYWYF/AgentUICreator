@@ -1,3 +1,4 @@
+// 会话展示入口：提供组件配置，并渲染消息布局。
 'use client';
 
 import { useTransientMessages } from '../../../../../internal/conversation-transient-messages.js';

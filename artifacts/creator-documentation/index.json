@@ -10,12 +10,12 @@
     "@za38.03/agent-ui-web-component": "0.0.15",
     "@za38.03/agent-ui-creator": "0.0.15"
   },
-  "sourceDigest": "ab28ecf7a94209f2b12bd9dcaa23e36bfd156d920cba778a6e58fb1ababbe418",
+  "sourceDigest": "8718b997626e330834580888e0781fd01cd68aa5f640c4ed48140b82bb985ff5",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 306512,
-      "sha256": "63266ff2ac57d278bb0fe35ed2263a2a02382a655aba8aa23634d26bb3a7b7f5"
+      "bytes": 303119,
+      "sha256": "b45d63da4b1634a881cbdcc214030ed08f299750f70ff27240bbdfe62097ee4d"
     },
     {
       "path": "creator-index.md",
@@ -84,8 +84,8 @@
     },
     {
       "path": "development/history-backend.md",
-      "bytes": 7548,
-      "sha256": "4aef12d317083e4ec3ddeb92deea0c9c60b336f0287442882e890c3da3f1c06f"
+      "bytes": 7525,
+      "sha256": "3af232a24df49e72113eaa28a8f5356ff19f7a735f227ce59b90a163f1655a4b"
     },
     {
       "path": "development/index.md",
@@ -269,8 +269,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 989922,
-      "sha256": "38456d0b34929175b2eb4796320c64832e720b348b100e679611bac398241e4d"
+      "bytes": 990018,
+      "sha256": "c31ce85299eb6399d9c9aa3708e1f23b63dc37360de39f63374745169ce34149"
     },
     {
       "path": "llms.txt",
@@ -299,8 +299,8 @@
     },
     {
       "path": "plugins/add-attachment-action.md",
-      "bytes": 6611,
-      "sha256": "8cea334bc1b7ff0118b0b42138152c169542148f6930d015e1caa1d4ed96d0c0"
+      "bytes": 6578,
+      "sha256": "939fb73ebec9b44b92e7c46b18c25fe59002c9c18366bb9dc1685c76309fa3e7"
     },
     {
       "path": "plugins/ag-ui-data.md",
@@ -309,23 +309,23 @@
     },
     {
       "path": "plugins/agent-identity.md",
-      "bytes": 5052,
-      "sha256": "c6a9b7204c16b539048a9f5eddd3a32289806d4515eb4d7eac5546de091d26e3"
+      "bytes": 5019,
+      "sha256": "8612069a483d435bc73a549113335e0237cfad1347410c5345cac31beb45cdd4"
     },
     {
       "path": "plugins/agent-plan-message.md",
-      "bytes": 6296,
-      "sha256": "3d9db81a3b5018e4bd0c022eff90b8a24f6d81ccd386fc830ebdde7e41753b18"
+      "bytes": 6263,
+      "sha256": "61992af117eb21b12fb3405b243a7dbb3da2c293a6dbca104a1cec6e36b6587e"
     },
     {
       "path": "plugins/agent-status-message.md",
-      "bytes": 5304,
-      "sha256": "9e7a4f5aba0ff78e702bbe1a3e8d479b2768ef9f77bfefc5460fa4fdd19c345f"
+      "bytes": 5271,
+      "sha256": "01b90f63091a547f45cade28557f43afc4faa6fd05ed054c3642b130402d8d36"
     },
     {
       "path": "plugins/ask-user-question.md",
-      "bytes": 17487,
-      "sha256": "48f2379f3a30e7882ecb6dc60e4a1bec55f11b3ba8a8385a7417a474e9133b03"
+      "bytes": 17493,
+      "sha256": "d9904ac551ffc69ddf618a113620ad843f1088d0b60849a317b2b1e8239cad9a"
     },
     {
       "path": "plugins/auth-account.md",
@@ -334,58 +334,58 @@
     },
     {
       "path": "plugins/auth-gate.md",
-      "bytes": 9495,
-      "sha256": "0c1e87283c1cd4cb3070f9a5f5500762a0825117559bac23dd723128f0ebb807"
+      "bytes": 9462,
+      "sha256": "d5698ccc4a153cfc66a1d5ec7753832b98fd6452c68e98c39ffaf903d343bb6c"
     },
     {
       "path": "plugins/chart-message.md",
-      "bytes": 7140,
-      "sha256": "d08ce127c6182a6d8261fd0a8867cbe903c10bc3e53f4e2d7720093494c79eb1"
+      "bytes": 7107,
+      "sha256": "6a81f8038f0f6351ebae2c5ded13434e3281fa08256fd4e89d2b79187612e110"
     },
     {
       "path": "plugins/composer.md",
-      "bytes": 37276,
-      "sha256": "c1b807a0df4b08b4353102aa7a4439c644ed321333c3ef30c514d7290a9b132a"
+      "bytes": 37285,
+      "sha256": "9a72975f1cfda779361c2eb077b0a47fb8e896ca101aa59ee3965a4655100c5a"
     },
     {
       "path": "plugins/context-retrieval-message.md",
       "bytes": 8617,
-      "sha256": "f6de601ffece0f12da266964de1c6b397f68d28534082befedf2b9bf214f19bf"
+      "sha256": "600904371cea9022c9e2e3e4fc16525071593a5cfe4ffc3c8fdc2818a34d02b9"
     },
     {
       "path": "plugins/conversation-command-source.md",
-      "bytes": 6199,
-      "sha256": "96f28a64034d7077c6b0a1505b205df7fdaf297ae88cc72c6ff3a990a7620cc3"
+      "bytes": 6193,
+      "sha256": "9011bbafeef3bb6199233a49214ff955900f630738f96d95ee046c811e0f39aa"
     },
     {
       "path": "plugins/conversation-data-source.md",
       "bytes": 7330,
-      "sha256": "6cb91293f16ce462d92bf8c8efcc4d97bba0a2a4f90d56f444a590bec0ef85d7"
+      "sha256": "a1fbf15ea7190e3c0d15792a8c9848cce8d9a521e65ff5fb84ed46d481e4cb5b"
     },
     {
       "path": "plugins/conversation-quote.md",
-      "bytes": 6447,
-      "sha256": "d4aae20b873a6602ef866231c37f17fafd65a5205f5579c0299917d3e10a775b"
+      "bytes": 6439,
+      "sha256": "44575090eb45b37ce47b1ce828e3c090ce8187a2cc0a819e5d79a30bcda4513f"
     },
     {
       "path": "plugins/conversation-service.md",
       "bytes": 9848,
-      "sha256": "9bfa7681f69cd01feb96eecc5b8d02543335b0eb36cd620c43768260d9e38fe3"
+      "sha256": "61207816b9037fa792fa0aaf860b0731a0f3e55b28fec4cd5666f0a4496bdf62"
     },
     {
       "path": "plugins/conversation-suggestions.md",
-      "bytes": 12887,
-      "sha256": "c5658ae5d9026b388d82d14ab18a4fbf8f9fbc6bb1cb4d5c952bd67cdacc948e"
+      "bytes": 12854,
+      "sha256": "dea155e583603aac77594903e7a685894bb6bf1a00b90ea09c23d995b8cb84a6"
     },
     {
       "path": "plugins/conversation-surface.md",
       "bytes": 12535,
-      "sha256": "8691368657d9765857c10266a5e601c3a43fe90364f944eb7ef94f9ce3b944b2"
+      "sha256": "f6e01d40ed4d9747f264ad02d941e179007da25bb3e08022f212bc41bbfdb434"
     },
     {
       "path": "plugins/conversation-thread-list.md",
-      "bytes": 20340,
-      "sha256": "b33fbd528f8bdf0e3a77f67c1172edd4c8ceebcee3a37623260a0d62798120ff"
+      "bytes": 21134,
+      "sha256": "2b4803aeb547769c4865657220d5f84876a0758ad5d127b231e4a330a48fd9ca"
     },
     {
       "path": "plugins/copy-action.md",
@@ -399,8 +399,8 @@
     },
     {
       "path": "plugins/dictation-action.md",
-      "bytes": 5712,
-      "sha256": "8bfdb47e75e28f40a8b8738fe0615da28f3d8f5d2352bea18f41e5870f2de2a7"
+      "bytes": 5679,
+      "sha256": "3a05f2ec476013465130eddf3c037fcafa792138db8842a263b65e993f2f5a02"
     },
     {
       "path": "plugins/export-markdown-action.md",
@@ -415,7 +415,7 @@
     {
       "path": "plugins/generated-file-message.md",
       "bytes": 5665,
-      "sha256": "09fd7b9b5fb33af08949347cee473d615033a5233204ba7f3af991f0f7a8915f"
+      "sha256": "008c92da8161ba8ad47087a8e8516a505943a926de8529a0cf362b0e89784741"
     },
     {
       "path": "plugins/index.md",
@@ -424,18 +424,18 @@
     },
     {
       "path": "plugins/job-progress-message.md",
-      "bytes": 8497,
-      "sha256": "a55b5210496510057b36b789c4ecb734e361c5ec840a715f1666f071d1f2204a"
+      "bytes": 8464,
+      "sha256": "e9b4621df90daba04e9fa7e6ab6d1cfd0d24ebcc632a004122c7492fb21fccf2"
     },
     {
       "path": "plugins/lexical-composer-input.md",
-      "bytes": 9400,
-      "sha256": "a54563ba25927dec7f236d9599eebce3887f34019c27e27d2526f10a5ce63a33"
+      "bytes": 9367,
+      "sha256": "1b1c5e440110cf670b497a099f55bb93199dfa39c46edc6b2c5e4f829d25b4c7"
     },
     {
       "path": "plugins/lexical-edit-composer.md",
-      "bytes": 9490,
-      "sha256": "48ff02758e4db7e10d87614db4b7310a6445a99ae7a06999f6d104fff3e0a2ca"
+      "bytes": 9457,
+      "sha256": "8d64d384a1c5b3b92ea950f71f9e9076bcb04de7245fdcec6db4ceee47b8ce8a"
     },
     {
       "path": "plugins/locale-provider.md",
@@ -449,8 +449,8 @@
     },
     {
       "path": "plugins/mention-trigger.md",
-      "bytes": 6907,
-      "sha256": "60664c8475f4dc89f168cec00c31155e869069f60100ad0dbb0a526186ef3363"
+      "bytes": 6874,
+      "sha256": "4356073c1c4162eb59fbd4dc08041abc20c7ba092a3f4caab212495a5292cbe4"
     },
     {
       "path": "plugins/navigation-menu.md",
@@ -459,8 +459,8 @@
     },
     {
       "path": "plugins/reasoning.md",
-      "bytes": 8041,
-      "sha256": "a23812651dba790099ac4ed388bf5fc20d3bb39eb3d0713ce58a740c5483209d"
+      "bytes": 8008,
+      "sha256": "430d328d2b4c73bdb1bb5285b009600bc6a7318dfe68a2139e9be8607c8ab621"
     },
     {
       "path": "plugins/reload-action.md",
@@ -474,38 +474,38 @@
     },
     {
       "path": "plugins/retrieval-chunks.md",
-      "bytes": 7295,
-      "sha256": "b5f12e31716f40bc9c00b1989c2edbca2bcca6c3785810ca25836e20de6ee0f7"
+      "bytes": 7262,
+      "sha256": "83a25a61ebc7e10e6bff6b273a199a9be1908a125e37703c47c3be9290253ed5"
     },
     {
       "path": "plugins/skills-selection.md",
-      "bytes": 3430,
-      "sha256": "c305edca489e0f588856e3eac76771a2c593d55cdf4e82bf093d701713098f29"
+      "bytes": 3397,
+      "sha256": "a44885edf5cca3abf8ea049e9b86ab49c5ab85a43eb85321f1da50169e953365"
     },
     {
       "path": "plugins/skills.md",
-      "bytes": 10952,
-      "sha256": "3b7309e7f5ac85d70d91923f8fff2f2e7b5103c08866a7c64181f8baa94e8ec2"
+      "bytes": 10959,
+      "sha256": "fab1862e26d2cefd179fdc8f84e3a03df718cedd034d1f07250b8c99d7fe9214"
     },
     {
       "path": "plugins/slash-command-trigger.md",
-      "bytes": 7962,
-      "sha256": "009d69b9827fc6425e904d3371b264368b1f3375b890685607d62ec2b2f31e0b"
+      "bytes": 7954,
+      "sha256": "9901b1e77d2306947cc562b1f482f4b147fac186914886d606cc511c0b7305cb"
     },
     {
       "path": "plugins/source-citations-message.md",
       "bytes": 7907,
-      "sha256": "b97ce99003add1a905ab3b935f6c2495fafafa89b096b20aa78dfc53fbeb6b2f"
+      "sha256": "9fac19fa3b54694641c8a54400c8aeeaa8568594fe43597cf198dbf822938c60"
     },
     {
       "path": "plugins/submit-action.md",
-      "bytes": 6693,
-      "sha256": "de551eba3be2b53b5e673bb5db0069898f4d5844bce59d261dfe922b87141f6d"
+      "bytes": 6660,
+      "sha256": "c6bce6ba9e2148a46fa9b9968a81eed67b463f45a9942dd48f99c1a6a34159e8"
     },
     {
       "path": "plugins/task-group.md",
-      "bytes": 8519,
-      "sha256": "d0b5e949c0efa9a151bf68675c46137cfc3c128cd1affadb99aada1569d452a1"
+      "bytes": 8486,
+      "sha256": "035d5f5eccdeabab4b6e44961b46f455308523af3ce2fd3cb2d5365b74d120bf"
     },
     {
       "path": "plugins/theme-provider.md",
@@ -519,23 +519,23 @@
     },
     {
       "path": "plugins/thinking-indicator.md",
-      "bytes": 5051,
-      "sha256": "6e230a486c12eecb0d4216eb355605f9a5a2403b7c7afce3c988f82a0c4162c7"
+      "bytes": 5018,
+      "sha256": "c3a349936ac366fc17c1587812118f695f99ba095ee0f2307b8f4c80a4b8175d"
     },
     {
       "path": "plugins/tool-group.md",
-      "bytes": 8032,
-      "sha256": "7dd222b04ac9924566872f1d223fc48ba119daa1c7c406b0aec5dfeb3be33ffb"
+      "bytes": 7999,
+      "sha256": "4265381f7aab77f284d2776156a76673977b053647d02d7d737e549c2e43caa0"
     },
     {
       "path": "plugins/tool-result.md",
-      "bytes": 41489,
-      "sha256": "213e6a6e3e2fb91c1aeb14ed7308c975bc4925972c4a74627826537a0a4a7ef1"
+      "bytes": 41507,
+      "sha256": "35c10ef44a7bfe05bd4e29db31ff5f8d16e355e815e233548db28a6644a83f08"
     },
     {
       "path": "plugins/tool-timeline.md",
-      "bytes": 5783,
-      "sha256": "c06c1f0701dbc965c77cfe1a68a3bc0b8f51a4c10cc10979b46e081fdbc927c0"
+      "bytes": 5750,
+      "sha256": "22396bdf868b647ac9e30757f396e655131541df6a12186c27daad95a4535666"
     },
     {
       "path": "plugins/transient-assistant-messages.md",
@@ -544,8 +544,8 @@
     },
     {
       "path": "plugins/web-search.md",
-      "bytes": 6923,
-      "sha256": "001bfd71b4f405b9f4bfab44dde62a4621da82b966f202d81d0a7d25b54ff9be"
+      "bytes": 6890,
+      "sha256": "138d71799c235096f2abfe1b58074b397cd06db68589cef452c5f6f79764aa8c"
     },
     {
       "path": "plugins/workbench-panel.md",

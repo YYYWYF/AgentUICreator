@@ -1,3 +1,4 @@
+// 展示消息编辑输入框，并连接保存、取消及输入框配置。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

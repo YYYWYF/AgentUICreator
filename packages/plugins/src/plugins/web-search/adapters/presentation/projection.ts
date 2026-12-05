@@ -1,3 +1,4 @@
+// 将工具或消息中的原始数据校验并转换为网页搜索所需结构；无效输入交回默认展示。
 import type { ConversationToolCallProps, WebSearchResult } from '../../../../public.js';
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};

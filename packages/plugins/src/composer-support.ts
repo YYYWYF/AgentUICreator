@@ -16,6 +16,7 @@ export type ConversationComposerRootProps = import("react").ComponentProps<typeo
 export type ConversationComposerDropzoneProps = import("react").ComponentProps<typeof import("@assistant-ui/react").ComposerPrimitive.AttachmentDropzone>;
 
 export { useComposer, type ComposerController, type ComposerState, type ComposerAttachment, type ComposerMessageDataAdapter, type ComposerRequestAdapter, type ComposerRequestAdapterInput, type ComposerData, type ComposerDataSource } from "./composer-data/request.js";
+export type { AgentComposerAttachmentInput, AgentComposerSetTextOptions } from "@za38.03/agent-ui-runtime";
 export { readComposerMessageData } from './composer-data/message-data.js';
 
 export { createComposerInputController } from './composer-data/input-controller.js';

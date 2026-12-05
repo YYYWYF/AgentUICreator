@@ -1,3 +1,4 @@
+// 工具调用分组的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ToolGroupContent as InternalToolGroupContent,

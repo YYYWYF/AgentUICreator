@@ -1,3 +1,4 @@
+// 组合消息滚动区、空状态和输入框；页面布局从这里调整。
 'use client';
 
 import { useTransientMessages } from '../../../../../internal/conversation-transient-messages.js';

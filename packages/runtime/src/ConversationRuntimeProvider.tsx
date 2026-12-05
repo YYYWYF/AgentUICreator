@@ -431,6 +431,9 @@ export function ConversationRuntimeProvider<TState = unknown>({
     const commandForwarder = commandForwarderRef.current;
     const agentRuntime = useMemo(() => createConversationAgentRuntimeBridge<TState>({
       runtime, threadBinding: ownedBinding, applicationEvents, commandForwarder, onAbort: () => toolContinuation.cancel(),
+      setComposerRunConfig: config => inputController?.setRunConfig
+        ? inputController.setRunConfig(owner.inputSessionId, config)
+        : runtime.thread.composer.setRunConfig(config),
       switchToNewThread: async () => {
         const threads = outerRuntime.current!.threads;
         if (threads.mainItem.getState().status === "new") await threads.mainItem.initialize();
@@ -456,7 +459,11 @@ export function ConversationRuntimeProvider<TState = unknown>({
     }, [agentRuntime, applicationEvents, bridge, item.id, registerHostThread]);
     return runtime;
   }, [endpoint, requestEndpointOverride, unstable_agentFactory, threadBinding, persistence, sessions, optionsStore, registerHostThread, inputController]);
-  const [controlledThreadId, setControlledThreadId] = useState<string | undefined>(persistence.initialId);
+  // An unsent initial conversation uses the native draft lifecycle, just like
+  // later new conversations, and only joins the list when first submitted.
+  const [controlledThreadId, setControlledThreadId] = useState<string | undefined>(() =>
+    threadBinding.getThreadIsNew?.(persistence.initialId) ? undefined : persistence.initialId,
+  );
   const assistantRuntime = useRemoteThreadListRuntime({
     adapter: persistence.adapter, runtimeHook,
     threadId: controlledThreadId, onThreadIdChange: setControlledThreadId,
@@ -546,7 +553,7 @@ function CurrentConversationBridge<TState>({ sessions, persistence, threadBindin
   return InputProvider ? <InputProvider threadId={currentBridge.inputSessionId ?? currentBridge.agentRuntime.getSnapshot().conversation.id}>{content}</InputProvider> : content;
 }
 
-function ConversationComposerGuard({ bridge, transientMessages, children }: { bridge: ConversationRuntimeBridge; transientMessages: ConversationTransientMessageService; children: ReactNode }) {
+function ConversationComposerGuard<TState>({ bridge, transientMessages, children }: { bridge: ConversationRuntimeBridge<TState>; transientMessages: ConversationTransientMessageService; children: ReactNode }) {
   const snapshot = useSyncExternalStore(bridge.agentRuntime.subscribe, bridge.agentRuntime.getSnapshot, bridge.agentRuntime.getSnapshot);
   const commandDecisions = new Map<string, ConversationCommandDecisionBinding>();
   for (const execution of snapshot.executions) {

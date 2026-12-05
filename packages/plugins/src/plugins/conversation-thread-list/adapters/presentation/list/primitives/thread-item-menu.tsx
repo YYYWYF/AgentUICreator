@@ -1,3 +1,4 @@
+// 列表项菜单基础组件：组合菜单触发器与操作内容。
 'use client';
 
 import { Button } from '../../../../../../internal/adapters-generated/assistant-ui/components/ui/button';

@@ -1,3 +1,4 @@
+// 组合图片、加载占位、预览和操作区；图片内容由 props 传入。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

@@ -1,6 +1,7 @@
 import type { AgentUserInput } from "./agent-input.js";
 import { snapshotAgentUIContext, type AgentSendOptions } from "./agent-context.js";
 import type { AgentInterruptResponse } from "./agent-interrupt.js";
+import type { AgentStateSetter, AgentStateUpdate } from "./agent-state.js";
 import type { AgentApplicationEventListener } from "./agent-application-event.js";
 import type {
   AgentTransport,
@@ -15,6 +16,7 @@ export interface AgentRuntime<TState = unknown> {
   getSnapshot(): AgentRuntimeSnapshot<TState>;
   subscribe(listener: () => void): () => void;
   subscribeApplicationEvents(listener: AgentApplicationEventListener): () => void;
+  setState: AgentStateSetter<TState>;
   sendMessage(input: string | AgentUserInput, options?: AgentSendOptions): Promise<void>;
   resumeInterrupts(responses: AgentInterruptResponse[]): Promise<void>;
   startNewConversation(): Promise<void>;
@@ -70,6 +72,10 @@ export function createAgentRuntime<TState = unknown>({
     subscribe: (listener) => transport.subscribe(listener),
     subscribeApplicationEvents: (listener) =>
       transport.subscribeApplicationEvents(listener),
+    setState: (next: AgentStateUpdate<TState>) => {
+      if (!transport.setState) throw new Error("AGENT_UI_STATE_UPDATE_UNSUPPORTED");
+      transport.setState(next);
+    },
     sendMessage: (input, options) => {
       if (transport.getSnapshot().interrupts.length > 0) {
         return Promise.reject(new Error(

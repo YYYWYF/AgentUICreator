@@ -43,7 +43,7 @@ export function generatedSourceTestConfig(packageRoot: string) {
         replacement: path.join(root, "packages/plugins/dist", delivery.id, "index.js"),
       })),
       { find: "@za38.03/agent-ui-plugins/theme", replacement: path.join(root, "packages/plugins/src/theme/theme-contract.ts") },
-      { find: "@za38.03/agent-ui-plugins/generative-ui.css", replacement: path.join(root, "packages/plugins/src/internal/vendor-generated/assistant-ui/generative-ui/generative-ui.css") },
+      { find: "@za38.03/agent-ui-plugins/generative-ui.css", replacement: path.join(root, "packages/plugins/src/generative-ui.css") },
       { find: "@za38.03/agent-ui-plugins/generative-ui", replacement: path.join(root, "packages/plugins/src/generative-ui.ts") },
       { find: "@za38.03/agent-ui-plugins/demo-attachments", replacement: path.join(root, "packages/plugins/src/demo-attachments.ts") },
       { find: "@za38.03/agent-ui-plugins/lexical", replacement: path.join(root, "packages/plugins/src/lexical.tsx") },

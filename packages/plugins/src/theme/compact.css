@@ -138,7 +138,9 @@
   height: 28px;
   transform: translateX(-50%);
   background: var(--agent-compact-welcome-icon);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 6 2.5 6.5L22 15l-6.5 2.5L13 24l-2.5-6.5L4 15l6.5-2.5L13 6Z'/%3E%3Cpath d='M22 3v6M19 6h6'/%3E%3C/svg%3E") center / contain no-repeat;
+  --agent-compact-welcome-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 6 2.5 6.5L22 15l-6.5 2.5L13 24l-2.5-6.5L4 15l6.5-2.5L13 6Z'/%3E%3Cpath d='M22 3v6M19 6h6'/%3E%3C/svg%3E");
+  -webkit-mask: var(--agent-compact-welcome-mask) center / contain no-repeat;
+  mask: var(--agent-compact-welcome-mask) center / contain no-repeat;
   pointer-events: none;
 }
 
@@ -277,3 +279,7 @@
     transition: none;
   }
 }
+
+/* Chrome 108 scrollbar styling uses the WebKit pseudo-elements. */
+.agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) [data-slot="aui_thread-viewport"]::-webkit-scrollbar { width: 6px; height: 6px; }
+.agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) [data-slot="aui_thread-viewport"]::-webkit-scrollbar-thumb { background: var(--agent-compact-scrollbar); border-radius: 9999px; }

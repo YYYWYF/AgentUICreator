@@ -22,9 +22,7 @@
 
 项目如何提供 HTTP 搜索、处理错误与缓存见[接入提及数据源](/development/composer-sources.md)。未提供可用来源时，不会自动出现业务候选。
 
-## 数据来源与显示条件
-
-### 交给 Composer 的数据
+## 交给 Composer 的数据
 
 
 

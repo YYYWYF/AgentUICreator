@@ -1,3 +1,4 @@
+// 组合侧栏、分组和菜单项；展开与移动端状态由组件及调用方管理。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

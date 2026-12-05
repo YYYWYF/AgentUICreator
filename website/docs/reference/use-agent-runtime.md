@@ -55,7 +55,17 @@ export function RunStatusBadge() {
 
 ### `AgentRuntimeController<TState>`（无参数模式）
 
-包含 `getSnapshot()`、`subscribe(listener)`、`subscribeApplicationEvents(listener)`、`sendMessage(input, options?)`、`resumeInterrupts(responses)`、`startNewConversation()` 与 `abortRun()`。
+包含 `getSnapshot()`、`subscribe(listener)`、`subscribeApplicationEvents(listener)`、`setState(valueOrUpdater)`、`sendMessage(input, options?)`、`resumeInterrupts(responses)`、`startNewConversation()` 与 `abortRun()`。
+
+插件内部也能修改同一份 AG-UI 共享 state：
+
+```tsx
+const runtime = useAgentRuntime<{ selectedId?: string }>();
+runtime.setState(previous => ({ ...previous, selectedId: 'A1' }));
+runtime.setState({}); // 整体替换为空对象
+```
+
+传对象时整体替换，传函数时基于最新状态更新。修改会通知订阅者，本身不发请求；下一次请求使用新值，后端后续的状态事件继续生效。宿主页面使用 [`useAgent().setState`](./use-agent)，输入框使用 [`useComposer`](./use-composer)。
 
 ## 高频实战用法
 

@@ -1,3 +1,4 @@
+// 绘制可选择的条目列表，统一选择状态、键盘操作与确认入口。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

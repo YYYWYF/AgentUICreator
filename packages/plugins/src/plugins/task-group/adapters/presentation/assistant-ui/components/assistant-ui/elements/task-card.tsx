@@ -1,3 +1,4 @@
+// 绘制单个任务卡片及展开内容；任务数据由调用方提供。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

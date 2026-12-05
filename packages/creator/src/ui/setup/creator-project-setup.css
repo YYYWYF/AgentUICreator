@@ -129,3 +129,6 @@
   .creator-dependency-groups { padding-inline: 12px; }
   .creator-dependency-manual { padding-inline: 12px; }
 }
+
+:is(.creator-project-setup, .creator-project-setup-content)::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.creator-project-setup, .creator-project-setup-content)::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }

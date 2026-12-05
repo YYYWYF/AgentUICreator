@@ -1,3 +1,4 @@
+// 列表项基础组件：承接会话选择状态与点击行为。
 'use client';
 
 import { ThreadListItemPrimitive, useAuiState } from '@assistant-ui/react';

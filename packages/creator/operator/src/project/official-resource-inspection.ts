@@ -28,7 +28,7 @@ export function inspectOfficialResourceImplementation(resource: OfficialAgentUIR
   let status: "ready" | "missing" | "disabled" | "conflict";
   if (blocked || duplicateProvider || targetPluginSlotOccupied) status = "conflict";
   else {
-    const sourceReady = packageOwned || (implementation.type !== "source" || sources.integrationRegistryReady !== false) &&
+    const sourceReady = packageOwned ||
       closure.every(item => item && (packageSourceDependency(item.id) || ["managed", "customized"].includes(item.status)) && !item.dependencyIssues?.length &&
         !(item.resolvedRequirements ?? []).some(requirement => requirement.installed === undefined));
     const source = composition.pluginSources.find(source => source.pluginId === pluginId);

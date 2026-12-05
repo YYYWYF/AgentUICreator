@@ -49,6 +49,8 @@ export type {
 } from "./agent-transport.js";
 export { ObservableAgentTransport } from "./observable-agent-transport.js";
 export { createAgentRuntime } from "./agent-runtime.js";
+export { resolveAgentStateUpdate } from "./agent-state.js";
+export type { AgentStateSetter, AgentStateUpdate, AgentStateUpdater } from "./agent-state.js";
 export type {
   AgentRuntime,
   AgentRuntimeSnapshot,

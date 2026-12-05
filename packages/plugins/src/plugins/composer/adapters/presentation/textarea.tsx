@@ -1,3 +1,4 @@
+// 连接原生文本框与会话输入状态，透传输入、提交和组合输入事件。
 import { useContext, useEffect, useImperativeHandle, useReducer, useState } from 'react';
 import {
   ComposerInputHostContext,

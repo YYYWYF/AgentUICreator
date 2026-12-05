@@ -1,3 +1,4 @@
+// 把工具传入的问题接到问答界面，并将用户回答交回当前工具调用。
 import { useLocale } from '../../../../plugin-support.js';
 import {
   ConversationQuestionFlow,

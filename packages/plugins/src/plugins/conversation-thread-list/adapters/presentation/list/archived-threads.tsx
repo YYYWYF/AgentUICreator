@@ -1,3 +1,4 @@
+// 展示归档会话区域，并处理该区域的展开收起。
 'use client';
 
 import { useContext } from 'react';

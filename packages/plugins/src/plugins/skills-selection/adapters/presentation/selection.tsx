@@ -1,3 +1,4 @@
+// 绘制已选技能标签与移除按钮；选择数据由外层传入。
 import type { ComponentProps } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { ConversationSkillData } from '../../../../public.js';

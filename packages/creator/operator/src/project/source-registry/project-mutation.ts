@@ -7,7 +7,6 @@ import { loadAgentUISourceRegistry, isAgentUISourceItemAvailable, resolveAgentUI
 import { collectAppUIPluginLocations, parseAppUIModelJson } from "../../framework/contracts/app-ui-model";
 import { writeGeneratedPluginRegistry } from "../../generate-plugin-registry";
 import { writeGeneratedFrontendToolRegistries } from "../../generate-frontend-tool-registry";
-import { writeGeneratedConversationIntegrationRegistry } from "../../generate-conversation-integration-registry";
 import { collectPluginAssets } from "../plugin-assets";
 import { assertCreatorCommitAllowed } from "../creator-cancel-marker";
 import { readAgentUIProjectConfig } from "../project-mode";
@@ -243,7 +242,6 @@ async function mutateAttempt(projectRoot: string, operation: "apply" | "remove",
     if (operation === "remove") await pruneEmptySourceDirectories(projectRoot, ctx.sourceRoot, result.changedPaths);
     const plugin = await writeGeneratedPluginRegistry(projectRoot, { initializeApplications: false });
     const tools = await writeGeneratedFrontendToolRegistries(projectRoot);
-    const integrations = await writeGeneratedConversationIntegrationRegistry(projectRoot);
     const after = await inspectAgentUISources(projectRoot, ctx.config, registry);
     if (operation === "apply") {
       const ids = new Set(resolveAgentUISourceItemClosure(registry, (input as ApplyAgentUISourceItemInput).itemId).map(item => item.id));
@@ -251,7 +249,7 @@ async function mutateAttempt(projectRoot: string, operation: "apply" | "remove",
       if (invalid.length) throw new AgentUISourceError("AGENT_UI_SOURCE_INTEGRITY_FAILED", "Installed source dependency closure is incomplete.", invalid);
     }
     const sourceChangedPaths = ordered(result.changedPaths.map(relative => path.posix.normalize(relative)));
-    const generatedChangedPaths = ordered([...(plugin.changed ? [plugin.path] : []), ...tools.changedPaths, ...integrations.changedPaths]);
+    const generatedChangedPaths = ordered([...(plugin.changed ? [plugin.path] : []), ...tools.changedPaths]);
     const changedPaths = ordered([...sourceChangedPaths, ...generatedChangedPaths]);
     await removeOptional(ctx.journalPath);
     return { operation, changed: changedPaths.length > 0, changedItems: ordered(result.changedItems), sourceChangedPaths, generatedChangedPaths, changedPaths, stateHash: after.stateHash };
@@ -308,7 +306,6 @@ export async function commitAgentUISourceUpgrade(projectRoot: string, input: {
       const regenerate = async () => {
         await writeGeneratedPluginRegistry(projectRoot, { initializeApplications: false });
         await writeGeneratedFrontendToolRegistries(projectRoot);
-        await writeGeneratedConversationIntegrationRegistry(projectRoot);
       };
       if (input.adoptOnly) {
         await regenerate();

@@ -7,18 +7,18 @@
   --radius: 0.625rem;
   --agent-brand: #866DFD;
   --agent-brand-solid: var(--agent-brand);
-  --agent-brand-subtle: color-mix(in oklab, var(--background) 97%, var(--agent-brand));
-  --agent-brand-surface: color-mix(in oklab, var(--background) 94%, var(--agent-brand));
-  --agent-brand-hover: color-mix(in oklab, var(--background) 92%, var(--agent-brand));
-  --agent-brand-selected: color-mix(in oklab, var(--background) 90%, var(--agent-brand));
-  --agent-brand-border: color-mix(in oklab, var(--background) 82%, var(--agent-brand));
-  --agent-brand-hover-border: color-mix(in oklab, var(--background) 78%, var(--agent-brand));
+  --agent-brand-subtle: #fbfbff;
+  --agent-brand-surface: #f7f7ff;
+  --agent-brand-hover: #f4f4ff;
+  --agent-brand-selected: #f2f1ff;
+  --agent-brand-border: #e7e6ff;
+  --agent-brand-hover-border: #e2e1ff;
   --agent-brand-focus-border: var(--agent-brand-solid);
-  --agent-brand-focus-ring: color-mix(in oklab, var(--agent-brand) 20%, transparent);
+  --agent-brand-focus-ring: #866dfd33;
   /* Composer focus stays soft; keyboard control outlines retain their contrast. */
-  --agent-composer-focus-border: color-mix(in srgb, var(--agent-brand) 34%, var(--background));
-  --agent-composer-focus-ring: color-mix(in srgb, var(--agent-brand) 7%, transparent);
-  --agent-composer-shadow: 0 8px 26px color-mix(in srgb, var(--agent-brand) 7%, transparent);
+  --agent-composer-focus-border: #d6cdfe;
+  --agent-composer-focus-ring: #866dfd12;
+  --agent-composer-shadow: 0 8px 26px #866dfd12;
   --agent-brand-active: var(--agent-brand);
 
   --background: oklch(1 0 0);
@@ -36,16 +36,16 @@
   --accent: var(--muted);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.577 0.245 27.325);
-  --agent-error-surface: color-mix(in oklab, var(--card) 95%, var(--destructive));
-  --agent-error-border: color-mix(in oklab, var(--card) 75%, var(--destructive));
+  --agent-error-surface: #fff5f4;
+  --agent-error-border: #ffcec8;
   --border: oklch(0.922 0 0);
   --input: var(--border);
   --ring: var(--agent-brand-focus-border);
-  --chart-1: color-mix(in oklab, var(--background) 65%, var(--agent-brand));
-  --chart-2: color-mix(in oklab, var(--background) 35%, var(--agent-brand));
+  --chart-1: #d1cfff;
+  --chart-2: #aca4ff;
   --chart-3: var(--agent-brand);
-  --chart-4: color-mix(in oklab, var(--foreground) 20%, var(--agent-brand));
-  --chart-5: color-mix(in oklab, var(--foreground) 40%, var(--agent-brand));
+  --chart-4: #6d5ccb;
+  --chart-5: #564b9b;
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--agent-brand-solid);
@@ -55,4 +55,25 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--agent-brand-focus-border);
   color-scheme: light;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  :is(.agent-ui-root, .agent-ui-conversation)[data-theme="violet"] {
+    --agent-brand-subtle: color-mix(in oklab, var(--background) 97%, var(--agent-brand));
+    --agent-brand-surface: color-mix(in oklab, var(--background) 94%, var(--agent-brand));
+    --agent-brand-hover: color-mix(in oklab, var(--background) 92%, var(--agent-brand));
+    --agent-brand-selected: color-mix(in oklab, var(--background) 90%, var(--agent-brand));
+    --agent-brand-border: color-mix(in oklab, var(--background) 82%, var(--agent-brand));
+    --agent-brand-hover-border: color-mix(in oklab, var(--background) 78%, var(--agent-brand));
+    --agent-brand-focus-ring: color-mix(in oklab, var(--agent-brand) 20%, transparent);
+    --agent-composer-focus-border: color-mix(in srgb, var(--agent-brand) 34%, var(--background));
+    --agent-composer-focus-ring: color-mix(in srgb, var(--agent-brand) 7%, transparent);
+    --agent-composer-shadow: 0 8px 26px color-mix(in srgb, var(--agent-brand) 7%, transparent);
+    --agent-error-surface: color-mix(in oklab, var(--card) 95%, var(--destructive));
+    --agent-error-border: color-mix(in oklab, var(--card) 75%, var(--destructive));
+    --chart-1: color-mix(in oklab, var(--background) 65%, var(--agent-brand));
+    --chart-2: color-mix(in oklab, var(--background) 35%, var(--agent-brand));
+    --chart-4: color-mix(in oklab, var(--foreground) 20%, var(--agent-brand));
+    --chart-5: color-mix(in oklab, var(--foreground) 40%, var(--agent-brand));
+  }
 }

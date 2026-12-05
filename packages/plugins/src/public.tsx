@@ -158,17 +158,17 @@ import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import {
   ConversationThreadListItemComposition,
+  type ConversationThreadListItemProps,
+  type ConversationThreadListItemOptions,
+  type ConversationThreadListArchiveOption,
+  type ConversationThreadListArchiveOptionConfig,
 } from "./internal/conversation-thread-list-item.js";
-export interface ConversationThreadListItemActions {
-  rename?: boolean;
-  archive?: boolean;
-  unarchive?: boolean;
-  delete?: boolean;
-}
-export interface ConversationThreadListItemProps {
-  onNavigate?: (() => void) | undefined;
-  actions?: ConversationThreadListItemActions;
-}
+export type {
+  ConversationThreadListItemProps,
+  ConversationThreadListItemOptions,
+  ConversationThreadListArchiveOption,
+  ConversationThreadListArchiveOptionConfig,
+};
 import {
   CanonicalUserEditComposer as InternalCanonicalUserEditComposer,
   CanonicalComposer as InternalConversationCanonicalComposer,
@@ -1424,7 +1424,13 @@ export type { ConversationThreadListPluginProps, ConversationThreadListRailActio
 export { CanonicalConversationQuote } from "./plugins/conversation-quote/adapters/presentation/conversation-quote.js";
 export type { ConversationQuotePluginProps, ConversationQuoteData } from "./plugins/conversation-quote/adapters/presentation/conversation-quote.js";
 
-export { PolicyThreadList as ConversationPolicyThreadList } from "./plugins/conversation-thread-list/adapters/presentation/PolicyThreadList.js";
+export {
+  PolicyThreadList as ConversationPolicyThreadList,
+  type ConversationThreadListControlOptions,
+  type ConversationThreadListFeatureOptions,
+  type ConversationThreadListSearchOption,
+} from "./plugins/conversation-thread-list/adapters/presentation/PolicyThreadList.js";
+export type { ConversationThreadListItemConfig } from "./plugins/conversation-thread-list/adapters/presentation/list/policy-context.js";
 
 export { CanonicalAgentIdentityPlugin } from "./plugins/agent-identity/adapters/presentation/agent-identity.js";
 export type { AgentIdentityPluginProps } from "./plugins/agent-identity/adapters/presentation/agent-identity.js";
@@ -1533,6 +1539,7 @@ export type { NavigationMenuProps, NavigationMenuItem } from './plugins/navigati
 
 export { useComposer, readComposerMessageData, type ComposerController, type ComposerState, type ComposerAttachment, type ComposerMessageDataAdapter, type ComposerData, type ComposerDataSource, type ComposerDataOptions, type ComposerRequestAdapter, type ComposerRequestAdapterInput } from "./composer-support.js";
 export { createComposerInputController } from "./composer-support.js";
+export type { AgentComposerAttachmentInput, AgentComposerSetTextOptions } from "./composer-support.js";
 
 
 import { ThreadFollowupSuggestions as InternalFollowupSuggestions } from "./internal/adapters-generated/assistant-ui/components/assistant-ui/elements/follow-up-suggestions.aui.js";

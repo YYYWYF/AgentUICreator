@@ -1,3 +1,4 @@
+// 根据消息发送方展示名称和头像，允许通过 props 定制身份外观。
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useConversation } from '../../../../public.js';

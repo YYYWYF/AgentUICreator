@@ -1,3 +1,4 @@
+// 封装对话框及遮罩；弹层挂载到当前 Agent 的容器中。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

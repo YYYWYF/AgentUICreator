@@ -1,3 +1,4 @@
+// 提供消息文本渲染器，将指令语法显示为行内标签；formatter 可自定义解析规则。
 'use client';
 
 import { memo } from 'react';

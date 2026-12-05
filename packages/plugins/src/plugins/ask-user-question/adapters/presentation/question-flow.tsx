@@ -1,3 +1,4 @@
+// 管理多步问答的当前步骤、选择和文本输入，完成后提交结构化回答。
 import { QuestionOptionList as ConversationOptionList, QuestionFlow as ConversationQuestionFlow } from "../../../../plugin-support.js";
 import { useRef, useState } from 'react';
 import {
@@ -23,6 +24,7 @@ export function HumanQuestionFlow({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const submitting = useRef(false);
+  // 已有回答或没有提交回调时，展示问答记录，不再开启新的作答流程。
   if (choice !== undefined || !onComplete) {
     return (
       <div data-agent-ui-owned=''>
@@ -56,6 +58,7 @@ export function HumanQuestionFlow({
     }
     setFailed(false);
     const next = { ...answers, [step.id]: selected };
+    // 中间步骤只暂存答案，最后一步才把整份回答交回工具调用。
     if (index < steps.length - 1) {
       setAnswers(next);
       setText(next[steps[index + 1]!.id]?.[0] ?? '');

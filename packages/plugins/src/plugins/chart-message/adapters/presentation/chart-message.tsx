@@ -1,3 +1,4 @@
+// 图表消息的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import type { DataMessageUIRenderProps } from '../../../../public.js';
 import { projectChartMessage, type ChartMessageData, type ChartMessageItem } from './projection.js';

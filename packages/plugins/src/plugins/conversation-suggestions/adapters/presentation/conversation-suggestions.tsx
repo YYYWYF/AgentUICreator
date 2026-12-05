@@ -1,3 +1,4 @@
+// 建议问题的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 'use client';
 import type { ComposerData } from '@za38.03/agent-ui-plugins/composer-support';
 import { Fragment, type ComponentProps, type CSSProperties, type ReactNode } from 'react';

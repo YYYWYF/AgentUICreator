@@ -1,3 +1,4 @@
+// 定义工具卡片、审批及结果渲染的扩展类型；自定义渲染器从这些接口接入。
 import type { ComponentPropsWithRef, ComponentType, ReactNode } from 'react';
 import type {
   ConversationCommandDecisionRequest,

@@ -1,3 +1,4 @@
+// 按 formatter 解析消息文本并绘制指令标签；可配置各类指令的图标。
 'use client';
 
 import type { FC } from 'react';

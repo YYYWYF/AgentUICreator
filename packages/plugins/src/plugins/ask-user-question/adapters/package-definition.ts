@@ -1,3 +1,4 @@
+// 注册用户问答的工具或消息渲染器；根组件返回 null，避免重复显示。
 import { parseUIPluginManifest, type UIPluginDefinition } from '../../framework/contracts/ui-plugin';
 import { askUserQuestionParameters } from './adapters/contract';
 import { AskUserQuestionPlugin } from './index';

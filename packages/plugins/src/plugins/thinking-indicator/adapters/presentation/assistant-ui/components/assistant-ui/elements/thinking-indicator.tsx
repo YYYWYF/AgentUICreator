@@ -1,3 +1,4 @@
+// 绘制等待回复时的动画提示，提示文字通过 props 提供。
 'use client';
 
 import type { ComponentProps } from 'react';

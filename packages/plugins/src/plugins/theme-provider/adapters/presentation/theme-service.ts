@@ -1,3 +1,4 @@
+// 创建主题状态服务，读取和更新当前主题并通知订阅者。
 import {createElement,type ComponentType,type ReactNode} from "react";
 import {AgentUIRoot} from "../../../../public.js";
 import { AGENT_UI_DEFAULT_THEME, isAgentUITheme, type AgentUITheme } from '../../../../public.js';

@@ -1,3 +1,4 @@
+// 读取当前消息错误并使用统一语言文案展示提示。
 'use client';
 
 import { ErrorPrimitive, MessagePrimitive } from '@assistant-ui/react';

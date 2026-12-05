@@ -1,3 +1,4 @@
+// 把面板操作接到工作台服务，供会话界面触发。
 import { useLocale } from '../../../../public.js';
 import type { WorkbenchPanelService } from '../../../../public.js';
 import type { UIPluginComponentProps } from '@za38.03/agent-ui-plugins/contracts';

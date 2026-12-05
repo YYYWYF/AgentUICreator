@@ -1,9 +1,13 @@
-import type { AgentRuntime, AgentRuntimeSnapshot, AgentUserInput, AgentInterruptResponse } from "@za38.03/agent-ui-core";
+import type { AgentRuntime, AgentRuntimeSnapshot, AgentUserInput, AgentInterruptResponse, AgentStateSetter } from "@za38.03/agent-ui-core";
+import type { AgentComposerController } from "../composer.js";
+import { createComposerProxy } from "../compatibility/conversation-composer.js";
 import type { AgentUISendOptions } from "../contracts/index.js";
 export type { AgentUISendOptions } from "../contracts/index.js";
 /** A handle to one upstream-owned thread. Reading it never navigates the UI. */
-export interface AgentUIThread {
-  getSnapshot(): AgentRuntimeSnapshot;
+export interface AgentUIThread<TState = unknown> {
+  getSnapshot(): AgentRuntimeSnapshot<TState>;
+  setState: AgentStateSetter<TState>;
+  readonly composer: AgentComposerController;
   subscribe(listener: () => void): () => void;
   subscribeApplicationEvents: AgentRuntime["subscribeApplicationEvents"];
   sendMessage(input: string | AgentUserInput, options?: AgentUISendOptions): Promise<void>;
@@ -19,7 +23,9 @@ export interface AgentUIThreadNavigation {
   sendComposer(options?: AgentUISendOptions): Promise<void>;
 }
 
-export type AgentUIThreadRuntime = Omit<AgentRuntime, "sendMessage"> & Pick<AgentUIThread, "sendMessage">;
+export type AgentUIThreadRuntime<TState = unknown> = Omit<AgentRuntime<TState>, "sendMessage"> & Pick<AgentUIThread<TState>, "sendMessage"> & {
+  readonly composer?: AgentComposerController | undefined;
+};
 
 /** Observation and delegation only; assistant-ui owns storage and lifetime. */
 export class HostThreads {
@@ -36,10 +42,19 @@ export class HostThreads {
   };
   register(runtime: AgentUIThreadRuntime) {
     let id = runtime.getSnapshot().conversation.id;
+    const assertCurrent = () => {
+      if (this.sources.get(id) !== handle) throw new Error("AGENT_UI_SESSION_ENDED");
+    };
     // Upstream may commit the replacement bridge before retiring the previous
     // one (including optimistic identity promotion). Cleanup is owner-checked.
     const handle: AgentUIThread = {
       getSnapshot: runtime.getSnapshot.bind(runtime), subscribe: runtime.subscribe.bind(runtime),
+      setState: next => { assertCurrent(); runtime.setState(next); },
+      composer: createComposerProxy(() => {
+        assertCurrent();
+        if (!runtime.composer) throw new Error("AGENT_UI_COMPOSER_UNAVAILABLE");
+        return runtime.composer;
+      }),
       subscribeApplicationEvents: runtime.subscribeApplicationEvents.bind(runtime),
       sendMessage: runtime.sendMessage.bind(runtime), resumeInterrupts: runtime.resumeInterrupts.bind(runtime),
       abortRun: runtime.abort.bind(runtime),

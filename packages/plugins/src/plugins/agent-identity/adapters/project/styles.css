@@ -1,3 +1,4 @@
+/*! Agent 名称与头像的局部样式；调整外观可从这里入手。 */
 .agent-identity-plugin { box-sizing: border-box; display: flex; align-items: center; height: 100%; min-height: 0; min-width: 0; padding: 8px calc(12px + var(--agent-ui-assistant-inset, 0px)); }
 .agent-identity-content { display: flex; align-items: center; min-height: 36px; min-width: 0; width: 100%; padding: 0; gap: 8px; cursor: default; }
 /* The default platform title track is 52px, shared with the 32px drawer

@@ -1,3 +1,4 @@
+// 展示输入框或消息中的附件，组合预览、上传状态和移除操作。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

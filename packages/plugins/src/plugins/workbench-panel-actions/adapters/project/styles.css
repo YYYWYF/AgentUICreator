@@ -1,3 +1,4 @@
+/*! 工作台面板操作的局部样式；调整外观可从这里入手。 */
 .workbench-panel-actions { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .workbench-panel-actions button { border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; background: var(--card); color: var(--foreground); cursor: pointer; }
 .workbench-panel-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

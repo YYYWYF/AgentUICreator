@@ -55,7 +55,8 @@ async function mount(source?: ConversationMentionSource, commands: readonly Conv
     const input = JSON.parse(String(init.body)) as RunAgentInput; requests.push(input);
     return new Response([{ type: "RUN_STARTED", threadId: input.threadId, runId: input.runId }, { type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId }].map(event => `data: ${JSON.stringify(event)}\n\n`).join(""), { headers: { "Content-Type": "text/event-stream" } });
   } });
-  const binding = { ...createEphemeralConversationThreadBinding(), getThreadIsDisabled: () => disabled,
+  // 历史恢复必须使用已有会话身份；未发送的新草稿不会加载历史。
+  const binding = { ...createEphemeralConversationThreadBinding(custom.history ? 'restored-history' : undefined), getThreadIsDisabled: () => disabled,
     ...(custom.history ? { loadThread: async () => custom.history ?? { messages: [] } } : {}),
   };
   function Capture() { runtime = useAui().threads.__internal_getAssistantRuntime!(); return null; }
@@ -183,6 +184,7 @@ it('collects @ and / data independently and assembles it once in Composer on key
   const restored = await mount(undefined, [], false, { history: {
     messages: projectLangChainHistory([{ id: 'saved-user', type: 'human', content: savedContent }]),
   } });
+  expect(restored.runtime.thread.getState().messages).toHaveLength(1);
   expect(restored.host.querySelector('[data-slot="directive-text-chip"][data-directive-id="one"]')?.textContent).toBe('@Person');
   expect(restored.host.querySelector('[data-slot="directive-text-chip"][data-directive-id="summarize"]')?.textContent).toBe('/Summary');
   expect(restored.requests).toHaveLength(0);
@@ -431,13 +433,23 @@ it("refreshes an open Mention menu when the mounted source publishes a new cache
   await until(() => host.textContent!.includes("New person"));
   expect(host.textContent).not.toContain("Old person");
 });
-it("aborts the captured Mention request when switching to a new thread", async () => {
+it("reuses an unsent draft and aborts the captured Mention request only after a real thread switch", async () => {
   let signal: AbortSignal | undefined;
   const { runtime, type } = await mount({ cacheKey: "one", search: input => {
     signal = input.signal; return new Promise(() => {});
   } });
   await type("@person"); await until(() => signal !== undefined);
+  const draftId = runtime.threads.getState().mainThreadId;
   await act(async () => runtime.threads.switchToNewThread());
+  expect(runtime.threads.getState().mainThreadId).toBe(draftId);
+  expect(runtime.thread.composer.getState().text).toBe("@person");
+  expect(signal!.aborted).toBe(false);
+  // 先初始化当前草稿，确保下一次操作真的切换会话，而不是复用草稿。
+  await act(async () => {
+    await runtime.threads.mainItem.initialize();
+    await runtime.threads.switchToNewThread();
+  });
+  expect(runtime.threads.getState().mainThreadId).not.toBe(draftId);
   await until(() => signal!.aborted);
   expect(runtime.thread.composer.getState().text).toBe("");
 });

@@ -124,11 +124,23 @@
 
 /* Separate navigation from the primary workspace on their shared edge only. */
 .app-ui-layout-drawer:is([data-layout-drawer-mode="inline"], [data-layout-drawer-mode="modal"][open])[data-layout-drawer-side="left"] {
-  border-right: 1px solid color-mix(in srgb, var(--border, #e5e7eb) 45%, transparent);
+  border-right: 1px solid var(--border, #e5e7eb);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .app-ui-layout-drawer:is([data-layout-drawer-mode="inline"], [data-layout-drawer-mode="modal"][open])[data-layout-drawer-side="left"] {
+    border-right: 1px solid color-mix(in srgb, var(--border, #e5e7eb) 45%, transparent);
+  }
 }
 
 .app-ui-layout-drawer:is([data-layout-drawer-mode="inline"], [data-layout-drawer-mode="modal"][open])[data-layout-drawer-side="right"] {
-  border-left: 1px solid color-mix(in srgb, var(--border, #e5e7eb) 45%, transparent);
+  border-left: 1px solid var(--border, #e5e7eb);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .app-ui-layout-drawer:is([data-layout-drawer-mode="inline"], [data-layout-drawer-mode="modal"][open])[data-layout-drawer-side="right"] {
+    border-left: 1px solid color-mix(in srgb, var(--border, #e5e7eb) 45%, transparent);
+  }
 }
 
 /* The Row policy supplies the side from its child order; templates do not override it. */

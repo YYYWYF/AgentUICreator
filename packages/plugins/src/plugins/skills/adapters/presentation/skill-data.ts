@@ -1,3 +1,4 @@
+// 校验并读取技能数据，只保留提交消息所需的技能标识和名称。
 import type {
   ComposerData,
   ComposerDataSource,

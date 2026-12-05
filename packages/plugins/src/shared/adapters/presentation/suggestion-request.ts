@@ -1,3 +1,4 @@
+// 把建议问题存入当前输入框的数据区；发送后只释放本次选择的数据。
 import { useContext, useState, type MouseEvent } from 'react';
 import { snapshotAgentUIContext } from '@za38.03/agent-ui-core';
 import { PluginInstanceContext } from '@za38.03/agent-ui-runtime/plugin-api';

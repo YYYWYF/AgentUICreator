@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { pluginTakeoverStyles } from "./plugin-takeover-styles.mjs";
 import { portableSource, sourceEntries } from "./plugin-source-recipes.mjs";
+import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const layout = JSON.parse(await readFile(path.join(root, "source-layout.json"), "utf8"));
@@ -134,7 +135,11 @@ function selectDeclarations(file, text, names) {
       } else result.push(node.getText(parsed));
     }
   }
-  return result.join("\n") + "\n";
+  const output = result.join("\n") + "\n";
+  // 按需提取声明时保留文件说明，避免解构后的辅助模块丢失阅读入口。
+  const header = (ts.getLeadingCommentRanges(text, 0) ?? [])
+    .map(range => text.slice(range.pos, range.end)).join("\n");
+  return header && !output.startsWith(header) ? `${header}\n${output}` : output;
 }
 
 /** One independently owned presentation closure per Plugin. Logical paths stay
@@ -267,6 +272,11 @@ export async function buildPluginTakeoverSources(delivery) {
 /** The package build and verifier share the complete source/CSS recipe. */
 export async function buildPluginTakeoverDistribution(delivery) {
   const takeover = await buildPluginTakeoverSources(delivery);
+  for (const file of takeover.files) {
+    if (file.target.endsWith(".css") && !file.origin.includes("/upstream/")) {
+      file.content = compileBrowserCss(file.content, file.origin);
+    }
+  }
   const styles = await pluginTakeoverStyles(root, takeover.files);
   takeover.files.push(...styles);
   const index = takeover.files.find(file => file.target === "index.tsx");

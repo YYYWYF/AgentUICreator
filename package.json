@@ -59,12 +59,16 @@
     "test:documentation": "node --test scripts/creator-documentation.test.mjs",
     "docs:install": "pnpm --dir website install --frozen-lockfile",
     "check:project-code": "node scripts/project-code-quality.mjs",
-    "check:package-integrity": "node scripts/package-build-integrity.mjs check"
+    "check:package-integrity": "node scripts/package-build-integrity.mjs check",
+    "verify:browser-css": "node scripts/verify-browser-css.mjs",
+    "test:browser-css": "node --test scripts/browser-css-compat.test.mjs"
   },
   "devDependencies": {
     "typescript-ui-audit": "npm:typescript@5.9.3",
     "get-tsconfig": "4.14.0",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "postcss": "8.5.28",
+    "lightningcss": "1.32.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

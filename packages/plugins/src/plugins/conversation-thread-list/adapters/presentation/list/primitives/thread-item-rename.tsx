@@ -1,3 +1,4 @@
+// 会话重命名基础组件：管理编辑值、提交和取消。
 'use client';
 
 import { Input } from '../../../../../../internal/adapters-generated/assistant-ui/components/ui/input';

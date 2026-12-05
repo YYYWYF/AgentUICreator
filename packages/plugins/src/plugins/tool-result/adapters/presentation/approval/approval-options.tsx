@@ -1,3 +1,4 @@
+// 展示审批选项、补充输入与二次确认内容。
 'use client';
 
 import { useLocale, type ToolApprovalOption } from '../../../../../plugin-support.js';

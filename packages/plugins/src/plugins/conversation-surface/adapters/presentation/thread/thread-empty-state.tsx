@@ -1,3 +1,4 @@
+// 处理空会话的欢迎内容和建议问题展示。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

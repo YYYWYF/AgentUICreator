@@ -1,3 +1,4 @@
+// 按结果内容选择文本、图片、文件或其他渲染器，支持外部覆盖组件。
 import { ToolFallbackResult, formatUnknownValue } from '../tool-content.js';
 import {
   hasToolResultParts,

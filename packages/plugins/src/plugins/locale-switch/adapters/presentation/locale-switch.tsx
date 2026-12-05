@@ -1,3 +1,4 @@
+// 读取统一语言服务，并提供切换语言的控件。
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { useLocaleSnapshot } from '../../../../plugin-support.js';
 import { NativeSelect, NativeSelectOption, useLocale, type AgentUILocaleCode } from '../../../../public.js';

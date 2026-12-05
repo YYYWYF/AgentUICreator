@@ -1,3 +1,4 @@
+// Lexical 富文本输入框的适配入口：透传原生输入与组合输入属性，复用统一会话状态。
 import { ConversationComposerLexicalInput } from '@za38.03/agent-ui-plugins/lexical';
 import type { ComponentProps, ReactNode } from 'react';
 export type ConversationLexicalComposerInputProps = ComponentProps<typeof ConversationComposerLexicalInput> & {

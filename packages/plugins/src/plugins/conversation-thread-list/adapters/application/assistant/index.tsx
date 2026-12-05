@@ -1,3 +1,4 @@
+// 助手形态的历史弹层：从宿主读取会话、主题和运行状态，再传给列表组件。
 import {
   AgentUIPopover,
   AgentUIPopoverContent,
@@ -70,7 +71,6 @@ export function ConversationThreadListPlugin(props: ComponentProps<typeof Canoni
             headerActions={
               props.renderSlot ? props.renderSlot('headerActions', props.headerActions ?? null) : props.headerActions
             }
-            showSearch={props.showSearch ?? true}
             snapshot={snapshot}
             serviceAvailable={serviceAvailable}
             onRefresh={refresh}

@@ -56,6 +56,8 @@ export function QuickAskButton() {
 | --- | --- | --- |
 | `sendMessage(input, options?)` | `string \| AgentUserInput`，可选 `{ endpoint?, ctx? }` | 发送文本或媒体 URL，可按次覆盖工作流地址和 `ctx`。需 `status === 'ready'`。 |
 | `sendComposer(options?)` | 可选 `{ endpoint?, ctx? }` | 提交当前输入框草稿、附件和引用。 |
+| `setState(valueOrUpdater)` | `TState` 或 `(previous: TState \| undefined) => TState` | 替换当前会话共享 state；传函数时读取最新值。修改本身不发送请求。 |
+| `composer` | `AgentComposerController` | 读写当前会话的输入框草稿，方法见下文。 |
 | `abortRun()` | 无参数，返回 `void` | 停止当前流式生成，保留会话与面板。 |
 | `startNewConversation()` | 返回 `Promise<void>` | 创建并切换到新会话。 |
 | `createThread()` | 返回 `Promise<string>` | 显式新建并切换会话，返回新 `threadId`（原挂载 Thread 可继续在后台运行）。 |
@@ -66,6 +68,33 @@ export function QuickAskButton() {
 | `on(event, listener)` / `onAppEvent(name, listener)` | 返回取消订阅函数 | 命令式订阅生命周期事件或业务事件。 |
 
 ## 高频实战用法
+
+### 修改共享 state 与输入框
+
+```tsx
+const agent = useAgent<{ customerId?: string }>();
+
+agent.setState(previous => ({ ...previous, customerId: 'C100' }));
+agent.setState({}); // 整体替换；可用于清空后续请求携带的 state
+
+agent.composer.setText('请分析这位客户');
+await agent.composer.addAttachment({
+  name: '报告.pdf',
+  type: 'file',
+  contentType: 'application/pdf',
+  content: [{ type: 'file', data: 'https://example.com/report.pdf', mimeType: 'application/pdf' }],
+});
+// 草稿已填好，用户可继续编辑，也可主动提交
+await agent.sendComposer();
+```
+
+`setState` 直接修改当前会话的 AG-UI 共享状态，下一次请求使用新值；后端随后发来的 `STATE_SNAPSHOT` / `STATE_DELTA` 仍会正常更新它。它不是每次发送前的过滤器。
+
+`composer` 提供 `getSnapshot()`、`subscribe(listener)`、`setText(text, options?)`、`setQuote(quote)`、`setRunConfig(config)`、`addAttachment(fileOrAttachment)`、`removeAttachment(id)`、`clearAttachments()`、`reset()`、`startDictation()`、`stopDictation()`。`setText` 的可选 `options.origin` 透传原生文本变更来源；本地文件和听写使用当前 Agent 配置的适配器。异步附件操作及 `reset()` 返回 Promise。
+
+`reset()` 清空文本、附件、引用、本次运行配置和插件草稿数据。历史消息和共享 state 保持原值。`setRunConfig` 保留插件已收集的数据。
+
+`agent.composer` 跟随当前选中的会话；要操作某个已挂载会话，用 `agent.thread(threadId).composer` 和 `agent.thread(threadId).setState(...)`。固定会话句柄不会因界面切换而改指其他会话。所有操作需等待 Agent 就绪。
 
 ### 1. 发送带业务 `ctx` 和文档 URL 的消息 {#发送已有附件-url}
 
@@ -124,6 +153,7 @@ export function TicketHeader({ ticketId }: { ticketId: string }) {
 | `AGENT_UI_PROVIDER_MISSING` | 组件未放在 `<AgentUIProvider>` 内（可选场景请改用 `useOptionalAgent`）。 |
 | `AGENT_UI_MULTIPLE_SURFACES` | 同一 Host 内挂载了多个 `<Agent />`；多助手请用 [`<AgentUIAgentProvider>`](./agent-ui-provider)。 |
 | `AGENT_UI_THREAD_NOT_FOUND` | `host.thread(id)` 的目标 Thread 未挂载；打开历史请用 `openThread(id)`。 |
+| `AGENT_UI_COMPOSER_UNAVAILABLE` | 自定义 Runtime 没有提供输入框控制器。 |
 
 ## 相关链接
 

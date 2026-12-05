@@ -1,3 +1,4 @@
+// 展示单条会话的重命名、归档和删除等可用操作。
 'use client';
 import { useLocale } from '../../../../../locale.js';
 import { ThreadListItemMorePrimitive, ThreadListItemPrimitive, useAui, useAuiState } from '@assistant-ui/react';
@@ -6,14 +7,14 @@ import { useRef } from 'react';
 import { Button } from '../../../../../internal/adapters-generated/assistant-ui/components/ui/button.js';
 import { usePortalContainer } from '../../../../../internal/style-boundary/AgentUIRoot.js';
 import { deleteThreadWithSelectionRecovery } from '../../../../../internal/thread-delete-recovery.js';
-import type { ConversationThreadListItemActions } from './thread-item.js';
+import type { ResolvedThreadItemActions } from './thread-item.js';
 
 export function ThreadItemMenu({
   actions,
   isRenaming,
   onRename,
 }: {
-  actions: ConversationThreadListItemActions;
+  actions: ResolvedThreadItemActions;
   isRenaming: boolean;
   onRename: () => void;
 }) {

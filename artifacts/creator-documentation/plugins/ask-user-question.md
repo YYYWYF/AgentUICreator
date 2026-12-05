@@ -42,7 +42,7 @@
 
 [前端工具接入](/development/frontend-tools.md) · [返回插件总览](/plugins/index.md)
 
-## 数据来源与显示条件
+## 问答提交流程与协议接入
 
 插件注册前端 `human` 工具 `ask_user_question`，用户回答后通过 `addResult()` 提交工具结果并请求续答，不要求后端使用 interrupt。具体事件和续答要求见[Agent 服务接入](#agent-服务接入)。
 
@@ -74,7 +74,7 @@
 <figcaption>本地 Mock 示例：提交后，选项变为“✓ 数据总览”的只读回执，Agent 在下方继续回复；这里不再显示提交按钮。</figcaption>
 </figure>
 
-### 显示条件与数据来源 \{#显示条件与数据来源}
+### 触发事件与显示条件 \{#显示条件与数据来源}
 
 **数据来源：**&#x53EA;在工具 `ask_user_question` 发起提问时显示，参数和答案见[Agent 服务接入](#agent-服务接入)。一次提问需要的事件如下，以 `RUN_FINISHED` 的成功 outcome 结束本轮，等待用户提交工具结果并通过后续请求续答；此时服务端不预先发送 `TOOL_CALL_RESULT`：
 

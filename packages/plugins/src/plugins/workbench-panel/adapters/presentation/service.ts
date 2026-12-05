@@ -1,3 +1,4 @@
+// 保存工作台面板的内容与开关状态，供面板和操作按钮共享。
 import type { UIPluginObservableService } from '@za38.03/agent-ui-plugins/contracts';
 
 export const WORKBENCH_PANEL_SERVICE = 'agent-ui.workbench-panel';

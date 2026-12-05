@@ -1,3 +1,4 @@
+// 处理预览图片的缩放、拖动与尺寸变化。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

@@ -17,7 +17,7 @@ export async function mergeOptionalResourceInspection<T extends ResourceSourceIn
   const resourceOwnedIds = new Set(resources.items
     .filter(item => item.owned)
     .map(item => item.id));
-  return { ...normal, ...(resources.integrationRegistryReady === undefined ? {} : { integrationRegistryReady: resources.integrationRegistryReady }), items: [
+  return { ...normal, items: [
     ...normal.items.filter(item => !resourceOwnedIds.has(item.id)),
     ...resources.items.filter(item => resourceOwnedIds.has(item.id)),
   ] };

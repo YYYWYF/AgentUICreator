@@ -1,3 +1,4 @@
+// 绘制文件容器、类型图标、文件名与大小；外观调整从这里入手。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

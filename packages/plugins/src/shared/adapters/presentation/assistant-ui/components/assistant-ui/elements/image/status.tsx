@@ -1,3 +1,4 @@
+// 展示图片生成中或生成失败的提示，文案使用统一语言层。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

@@ -53,6 +53,12 @@ Direct facade consumers can import `@za38.03/agent-ui-plugins/styles.css` for
 the complete stylesheet. Package updates preserve project stylesheets,
 framework files and customizations.
 
+The minimum supported browser is Chrome 108. Published themes, Plugin utility
+styles and source-takeover styles include compatible colors and prefixes.
+Newer browsers keep enhanced color mixing; older browsers use the built-in
+palette and semantic surface fallbacks. Custom themes can override the same
+public color tokens. Host-authored styles must also target Chrome 108.
+
 Run `node scripts/verify-plugin-demand-build.mjs` from the repository root after
 building Plugins to compare complete Vite production builds in disposable Host
 copies. This checks typechecking, disabled implementation removal, production

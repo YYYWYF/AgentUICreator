@@ -1,3 +1,4 @@
+// 将列表项配置传给子组件，并根据会话数据控制条目是否可用。
 'use client';
 
 import { createContext, useContext, type ComponentType } from 'react';
@@ -5,11 +6,14 @@ import {
   ConversationThreadListItem,
   useSidebarNavigation,
   useConversation,
-  type ConversationThreadListItemProps,
 } from '../../../../../public.js';
 
+export interface ConversationThreadListItemConfig {
+  onNavigate?: (() => void) | undefined;
+}
+
 export const ThreadListOptionsContext = /* @__PURE__ */ createContext<{
-  itemProps?: ConversationThreadListItemProps | undefined;
+  itemProps?: ConversationThreadListItemConfig | undefined;
   components?: { ThreadListItem?: ComponentType } | undefined;
 }>({});
 
@@ -21,11 +25,7 @@ export function PolicyThreadListItem() {
 
   return (
     <div className='contents' aria-disabled={disabled || undefined} inert={disabled || undefined}>
-      <ConversationThreadListItem
-        onNavigate={onNavigate}
-        actions={{ rename: true, archive: true, unarchive: true, delete: true }}
-        {...itemProps}
-      />
+      <ConversationThreadListItem onNavigate={itemProps?.onNavigate ?? onNavigate} />
     </div>
   );
 }

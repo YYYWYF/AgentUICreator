@@ -2685,13 +2685,12 @@ async delete(id, { signal } = {}) {
 
 - **进页面直接打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（见[打开已有会话](/development/agent-options.md#打开已有会话)）。
 - **重命名 / 归档 / 取消归档** <span id="重命名归档与取消归档"></span>：在 `data-source.ts` 对应方法中发请求，失败抛错即可；成功后列表接口应返回最新标题与状态。
-- **隐藏不需要的操作按钮**：在 `plugins/conversation-thread-list/index.tsx` 配置：
+- **隐藏不需要的操作按钮**：在 `plugins/conversation-thread-list/index.tsx` 通过 `options` 按需关闭（其余默认开启）：
 
 ```tsx
 <CanonicalConversationThreadList
   {...props}
-  itemProps={{ actions: { rename: false, archive: false, unarchive: false, delete: true } }}
-  showArchived={false}
+  options={{ rename: false, archive: false }}
 />
 ```
 
@@ -4542,7 +4541,7 @@ url: /plugins/conversation-surface.md
 
 组合消息、欢迎内容、建议和输入区，复用已有 Conversation 生命周期。
 
-## 数据来源与显示条件
+## 会话作用域与消息流
 
 
 ### 输入区与会话作用域
@@ -4553,7 +4552,7 @@ Composer 和它的附件、引用、提及、技能及发送入口需要使用�
 
 其他业务插件如何读写和订阅同一草稿，见 [Composer hooks](/plugins/composer.md#hook)；各插件提供的数据格式从 [Composer 联动入口](/plugins/composer.md#与哪些插件共享输入和发送)进入对应页面。切换 Thread 后使用新作用域的草稿；异步回调中保存的旧句柄仍绑定原 Thread，不会自动改为当前会话。
 
-### 显示条件与数据来源 \{#显示条件与数据来源}
+### 接入普通回复消息流 \{#显示条件与数据来源}
 
 会话界面由已有 Runtime 的消息、运行状态和子插件组成。以下是一次普通回复的完整事件顺序。`threadId`、`runId` 使用当前请求值，三条文字事件共用 `messageId`；每行按[共用 SSE 格式](/plugins/ag-ui-data.md#共用的-sse-格式)发送：
 
@@ -4749,36 +4748,45 @@ url: /plugins/conversation-thread-list.md
 
 以下定制均在生成项目 `sourceRoot` 下的 `plugins/conversation-thread-list/index.tsx` 中完成，**无需接管源码**。
 
-工作台项目在该文件中渲染 `<Implementation>`，悬浮助手／嵌入式项目在弹窗中渲染 `<CanonicalConversationThreadList>`。修改时请**保留文件中原有的 `snapshot`、`serviceAvailable`、`onRefresh`、`theme`、`runStatus` 和 `itemProps.onNavigate` 等属性**，并将新增属性放在 `{...props}` 之后，避免被展开属性覆盖。
+工作台项目在该文件中渲染 `<Implementation>`，悬浮助手／嵌入式项目在弹窗中渲染 `<CanonicalConversationThreadList>`。修改时请**保留文件中原有的 `snapshot`、`serviceAvailable`、`onRefresh`、`theme`、`runStatus` 和 `itemProps` 等属性**，并将新增属性放在 `{...props}` 之后，避免被展开属性覆盖。
 
-| 想调整什么                         | 配置方式                                             |
-| ----------------------------- | ------------------------------------------------ |
-| 隐藏搜索框、隐藏归档区、精简操作菜单            | `showSearch`、`showArchived`、`itemProps.actions`  |
-| 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                 |
-| 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`     |
-| 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                |
-| 完全自定义整张列表的分组布局                | `renderList` + `useConversationThreadListGroups` |
+| 想调整什么                         | 配置方式                                                            |
+| ----------------------------- | --------------------------------------------------------------- |
+| 开关搜索框、归档功能或重命名／删除菜单           | `options`（如 `options={{ archive: false }}` 或 `options={false}`） |
+| 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                                |
+| 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`                    |
+| 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                               |
+| 完全自定义整张列表的分组布局                | `renderList` + `useConversationThreadListGroups`                |
 
 ### 控制搜索、归档和菜单操作 \{#搜索归档和菜单操作}
 
 
-在 `plugins/conversation-thread-list/index.tsx` 的列表组件上设置开关。下面示例保留搜索、隐藏归档区，并只在菜单中显示「重命名」和「删除」：
+所有内置功能统一通过 `options` 配置：**默认全部开启**，只需按需关闭不需要的项（或直接传 `options={false}` 变成纯展示切换列表）：
 
 ```tsx
 <Implementation
   {...props}
-  showSearch={true}
-  showArchived={false}
-  itemProps={{
-    ...props.itemProps,
-    // 原文件若已配置 onNavigate，请保留在同一个 itemProps 对象中
-    actions: { rename: true, delete: true },
+  options={{
+    archive: false, // 关闭归档区，同时隐藏菜单中的「归档 / 取消归档」
+    delete: false,  // 隐藏「删除」菜单项；search 与 rename 保持默认开启
   }}
 />
 ```
 
-- `itemProps.actions` 是**完整开关对象**：省略时显示全部默认操作；一旦传入对象，只显示值为 `true` 的项（可选键：`rename`、`archive`、`unarchive`、`delete`），传入 `{}` 则隐藏全部菜单项。
-- 界面开关仅控制菜单可见性，不能替代后端接口的权限校验。
+需要更细粒度的配置时，`search` 和 `archive` 也支持传配置对象：
+
+```tsx
+<Implementation
+  {...props}
+  options={{
+    search: { placeholder: '按标题搜索历史会话' },
+    archive: { list: true, archive: false, unarchive: true }, // 仅允许查看并恢复历史归档，禁止新归档
+  }}
+/>
+```
+
+- `options={false}` 会一次性隐藏搜索框、归档区和所有行操作菜单，并取消搜索过滤。
+- 界面开关仅控制展示与入口，不能替代后端接口的权限校验。
 
 ### 自定义时间分组与排序 \{#自定义时间分组与业务分组}
 
@@ -4900,7 +4908,7 @@ export function CustomItemThreadList(props: ComponentProps<typeof Implementation
 }
 ```
 
-内部嵌套 `<ConversationThreadListItem>` 可以完整保留切换会话、运行态标记、重命名、归档和删除能力；传给它的 `onNavigate` 能让窄屏侧栏在选中会话后自动收起。如果项目限制过菜单项，也一并将 `actions` 传给 `<ConversationThreadListItem>`。
+内部嵌套 `<ConversationThreadListItem>` 可以完整保留切换会话、运行态标记、重命名、归档和删除能力，并自动继承列表的 `options` 配置；传给它的 `onNavigate` 能让窄屏侧栏在选中会话后自动收起。
 
 ### 自定义整张列表布局 \{#自定义排列与列表项}
 
@@ -4976,7 +4984,7 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 - **不要混用索引**：`group.indices` 和 `filteredIndices` 对应 `threadIds` 的原始索引；归档项的 `index` 对应 `archivedThreadIds` 且必须传 `archived`。如果归档区也需要搜索，先按标题过滤 `{ id, index }` 并保留原始 `index`。
 - **自行保留分页入口**：用 `renderList` 替换整张列表后，默认「加载更多」按钮不再自动渲染，有分页需求时需自行提供触发入口。
-- **结合已有规则**：`renderList(defaultList)` 收到的 `defaultList` 已应用当前传入的 `groupBy`、`groups` 和 `sortCompare`。
+- **结合已有规则**：`renderList(defaultList)` 收到的 `defaultList` 已应用当前传入的 `groupBy`、`groups` 和 `sortCompare`；单独使用 `<ConversationThreadListItem>` 时也可直接传 `options`（如 `options={{ delete: false }}` 或 `options={false}`）。
 
 ***
 
@@ -4990,18 +4998,29 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 #### 常用定制属性
 
-| 属性               | 类型                                                                                                 | 默认值与用途                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `showSearch?`    | `boolean`                                                                                          | 默认 `true`；设为 `false` 时隐藏搜索框并取消搜索过滤                    |
-| `showArchived?`  | `boolean`                                                                                          | 默认 `true`；是否展示「已归档会话」区                                |
-| `searchProps?`   | `Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 透传给搜索框组件的属性                                           |
-| `itemProps?`     | `ConversationThreadListItemProps`                                                                  | 列表项配置（`onNavigate`、`actions`），见下表                     |
-| `components?`    | `{ ThreadListItem?: ComponentType }`                                                               | 替换单个列表项组件                                             |
-| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`                            | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新 |
-| `groups?`        | `readonly { id: string; label: string }[]`                                                         | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题               |
-| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number`                       | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序   |
-| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                                            | 替换列表主体；外层错误提示与重试按钮保留                                  |
-| `headerActions?` | `ReactNode`                                                                                        | 列表顶部操作区                                               |
+| 属性               | 类型                                                                           | 默认值与用途                                                      |
+| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认全部开启（`true`）；设为 `false` 关闭搜索、归档区和全部行操作菜单，或传局部配置对象按需关闭，见下表 |
+| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新       |
+| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                     |
+| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序         |
+| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                   |
+| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                        |
+| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                     |
+| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                |
+
+#### `options` 配置项 \{#conversationthreadlistitemactions}
+
+`options` 支持 `boolean` 或局部配置对象，未填写的项默认为 `true`：
+
+| 字段         | 类型                                                                                                            | 默认值与用途                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `search?`  | `boolean \| Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 默认 `true`；设为 `false` 隐藏搜索框并取消搜索过滤；传对象可透传搜索框属性（如 `placeholder`、`aria-label`、受控 `value`） |
+| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 默认 `true`；设为 `false` 同时隐藏「已归档会话」区与菜单中的归档／取消归档；传对象可分别控制归档区（`list`）和菜单项                  |
+| `rename?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「重命名」                                                               |
+| `delete?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「删除」                                                                |
+
+列表项的按钮文案和无障碍提示统一在 `locales.threadList` 中覆盖，修改时需保持 `en-US` 与 `zh-CN` 对应。
 
 #### 宿主桥接属性（生成项目已自动接入）
 
@@ -5016,15 +5035,6 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 | `runStatus?`        | `string`                                                | 当前运行状态，用于标记正在运行的会话          |
 
 `snapshot` 包含以下可选字段（类型均为 `string`）：`activeConversationId`（当前会话 ID）、`listStatus`、`detailStatus`（加载状态）、`listError`、`loadMoreError`、`detailError`、`detailErrorConversationId`（错误信息与对应会话）。
-
-#### itemProps 与操作开关 \{#conversationthreadlistitemactions}
-
-| 字段            | 类型                                  | 用途                                                                  |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `onNavigate?` | `() => void`                        | 点击切换会话后的导航回调（如收起窄屏侧栏或切回聊天视图）                                        |
-| `actions?`    | `ConversationThreadListItemActions` | 菜单项可见性配置，可选键为 `rename`、`archive`、`unarchive`、`delete`（均为 `boolean`） |
-
-`actions` 省略时保留全部默认操作；传入对象后仅显示值为 `true` 的项。列表项的按钮文案和无障碍提示统一在 `locales.threadList` 中覆盖，修改时需保持 `en-US` 与 `zh-CN` 对应。
 
 ### Hook \{#hook}
 
@@ -5045,9 +5055,9 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 不会。`group` 只会被保存到 `item.custom.group`，默认日期分组不读取它。需要显式传入 `groupBy` 和 `groups` 才会启用业务分组，见[按接口字段做业务分组](#按接口字段做业务分组)。
 
-### 可以在 `AppUIModel` 里直接配置 `groupBy` 或 `itemProps` 吗？ \{#可以直接传-groupby-或修改-appuimodel-吗}
+### 可以在 `AppUIModel` 里直接配置 `groupBy` 或 `options` 吗？ \{#可以直接传-groupby-或修改-appuimodel-吗}
 
-不可以。`AppUIModel`（`app-ui.json`）只负责布局与插件实例组合，不存放回调函数或组件属性；分组规则和菜单开关直接写在 `plugins/conversation-thread-list/index.tsx` 中即可。
+不可以。`AppUIModel`（`app-ui.json`）只负责布局与插件实例组合，不存放回调函数或组件属性；分组规则和功能开关直接写在 `plugins/conversation-thread-list/index.tsx` 中即可。
 
 ### 最终用户能创建分组、把会话移入分组吗？ \{#最终用户能创建分组把会话移入分组吗}
 
@@ -5098,10 +5108,8 @@ export function ProjectThread(props: ComponentProps<typeof ConversationThread>) 
 
 独立 `ConversationSuggestion` 可提供 `requestItem` 作为完整原始条目；省略时仅按 `{ prompt }` 采集。`ConversationSuggestionTrigger` 从当前运行时建议作用域读取条目。
 
-## 数据来源与显示条件
+## 交给 Composer 的数据
 
-
-### 交给 Composer 的数据
 
 例如项目提供下列建议项：
 
@@ -6149,7 +6157,7 @@ export function DraftActions({ formatCount }: { formatCount: (count: number) => 
 
 `addAttachment(file)` 与 `removeAttachment(id)` 返回 Promise，调用方处理失败；前者走当前附件准备与上传配置，后者按 ID 操作草稿。它们不会把文件登记成一个 `pluginData` 条目。
 
-## 数据来源与显示条件
+## 与其他插件的联动和数据流
 
 ### 与哪些插件共享输入和发送
 
@@ -6411,9 +6419,7 @@ url: /plugins/submit-action.md
 
 等待审批或补充输入时，普通发送会被已有保护拦下并提示先处理当前操作，保留草稿。传入 `disabled={false}` 不会解除会话本身的不可用条件。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 发送通过当前 Composer 发起 AG-UI 请求，服务端按本次请求返回[响应流](/plugins/ag-ui-data.md#共用的-sse-格式)。停止使用当前运行的取消能力。
 
@@ -6530,9 +6536,7 @@ url: /plugins/add-attachment-action.md
 
 生成项目默认使用本地 Base64 附件适配器，单文件上限 20 MiB；这不等于已接入业务文件服务。需要地址型附件时，按[附件上传服务](/development/attachment-upload.md)接入现有 Host。上传、认证与失败处理配置属于附件服务，不是本按钮的外观属性。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 附件进入原生 `composer.attachments`，**不另建 `pluginData[附件插件ID]` 条目**。发送时由当前 AG-UI 适配器把它转换到用户消息的 `content` 数组，和正文一起进入最终 `request`。
 
@@ -6695,7 +6699,7 @@ url: /plugins/conversation-quote.md
 
 `content` 中，`>` 开头的是引用原文，`\n\n` 后是用户输入。Composer 默认自动拼接，无需业务代码处理。需要额外传递消息标识等结构化引用字段时，使用下方的 Composer 最终适配器示例。
 
-## 数据来源与显示条件
+## 与 Composer 联动
 
 ### 交给 Composer 的数据
 
@@ -6847,9 +6851,7 @@ url: /plugins/lexical-edit-composer.md
 
 没有自定义 `input` 时使用 Lexical。消息含当前编辑器不支持的指令时，保留普通输入回退，让已有消息仍能继续修改，不强行丢弃未知文字。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 编辑使用该消息的选择快照；仍在正文中的引用继续关联原始业务选择，移除引用后不再携带对应数据。重发请求还会经过同一个最终 [Composer `requestAdapter`](/plugins/composer.md#请求适配)。
 
@@ -6975,9 +6977,7 @@ url: /plugins/mention-trigger.md
 
 项目如何提供 HTTP 搜索、处理错误与缓存见[接入提及数据源](/development/composer-sources.md)。未提供可用来源时，不会自动出现业务候选。
 
-## 数据来源与显示条件
-
-### 交给 Composer 的数据
+## 交给 Composer 的数据
 
 
 
@@ -7118,7 +7118,7 @@ url: /plugins/slash-command-trigger.md
 
 命令可来自公开 `source`，也可由业务插件通过[会话命令源](/plugins/conversation-command-source.md#随业务插件启停注册命令)注册。服务变化后菜单跟随更新，菜单查询与键盘选择由插件处理。
 
-## 数据来源与显示条件
+## 与 Composer 联动
 
 ### 交给 Composer 的数据
 
@@ -7267,9 +7267,7 @@ url: /plugins/lexical-composer-input.md
 
 例如可见标签“小李”对应正文 `:user[小李]{name=u-1}`。展示名与稳定 ID 分开，标签外观不会把业务 ID 改成文案。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 此插件读写**同一份草稿文本**，不另建 `pluginData` 条目。原始业务选择由 @ 或 / 触发器保存，其数据格式、默认发送位置分别见[提及数据](/plugins/mention-trigger.md#交给-composer-的数据)与[命令数据](/plugins/slash-command-trigger.md#交给-composer-的数据)。
 
@@ -7408,9 +7406,7 @@ url: /plugins/dictation-action.md
 
 实际入口是否显示取决于当前 Runtime 的听写能力。样式配置不启用浏览器不支持的识别服务，也不替代麦克风授权。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 识别结果写入同一份草稿正文，`useComposer()` 的 `text` 会随之更新。录音期间的输入禁用状态也参与控制器的 `disabled`，自定义输入和发送入口应读取同一状态，见 [Composer 的草稿订阅与控制](/plugins/composer.md#hook)。
 
@@ -7556,7 +7552,7 @@ url: /plugins/skills.md
 
 需要完整技能输入 UI 时，在 Composer 的 `triggers` 中组合 `skills`，在 `beforeInput` 中组合 `skills-selection`，具体模型见[当前技能预览](/plugins/skills-selection.md#启用与使用)。两个插件均按需添加，初始化预设不会默认启用。
 
-## 数据来源与显示条件
+## 与 Composer 联动及历史恢复
 
 ### 交给 Composer 的数据
 
@@ -7757,9 +7753,7 @@ url: /plugins/skills-selection.md
 
 隐藏、停用或移除预览只影响展示，当前技能仍可发送。隐藏或卸载选择器组件不会清空已有选择；停用整个 `skills` 插件会销毁 Service，预览也随依赖失效停用。点击移除按钮调用 `service.clear(threadId)`。发送、重试和历史恢复由现有 Composer 数据能力处理，用户消息中的只读技能标签不依赖此输入区插件。
 
-## 数据来源与显示条件
-
-### 显示当前选择
+## 显示当前选择
 
 数据来自 `useSkillSelection(snapshot => snapshot.selected)`。当前 Thread 有技能选择时显示标签；没有选择时不占用内容空间。运行状态及项目的 `disabled` 控制移除按钮。
 
@@ -8477,9 +8471,7 @@ Agent 开始输出思考内容时，思考区域自动展开，标题显示进�
 
 用户向上滚动查看前面的内容时，自动跟随暂停，避免阅读位置被新内容拉走；滚动回到底部后恢复跟随。这部分滚动行为也由插件内置处理。
 
-## 数据来源与显示条件
-
-### 接入思考数据 \{#显示条件与数据来源}
+## 接入思考数据 \{#显示条件与数据来源}
 
 `reasoning` 使用会话中的思考数据，通常放在会话界面的 `reasoningGroup` 位置。现有插件入口负责取得当前思考分组和正文，业务代码无需另行创建一份思考状态。
 
@@ -8615,9 +8607,7 @@ url: /plugins/tool-group.md
 
 展开分组后，原有工具内容继续在组内展示。工具的输入、结果和错误由对应的工具展示处理，分组本身不会把它们改造成一段摘要，也不会替用户执行其中的操作。
 
-## 数据来源与显示条件
-
-### 从会话取得工具分组 \{#显示条件与数据来源}
+## 从会话取得工具分组 \{#显示条件与数据来源}
 
 插件消费当前回复中的工具调用，由会话渲染链组织分组。下面列出同一回复中的两次工具调用；通用运行事件和 SSE 包装见[通用工具事件](/plugins/ag-ui-data.md#通用工具事件)：
 
@@ -9059,7 +9049,7 @@ export function ConversationToolResultPlugin(props: PluginProps) {
 
 `header` 包含默认名称、状态和入参；`defaultView` 是不含 header 的错误、审批及结果区域。示例同时引用两者，因此保留默认内容，只调整排列和间距。
 
-## 数据来源与显示条件
+## 审批中断、流式输出与多模态结果
 
 
 ### 操作确认与中断 \{#操作确认}
@@ -9405,7 +9395,7 @@ url: /plugins/ask-user-question.md
 
 [前端工具接入](/development/frontend-tools.md) · [返回插件总览](/plugins/index.md)
 
-## 数据来源与显示条件
+## 问答提交流程与协议接入
 
 插件注册前端 `human` 工具 `ask_user_question`，用户回答后通过 `addResult()` 提交工具结果并请求续答，不要求后端使用 interrupt。具体事件和续答要求见[Agent 服务接入](#agent-服务接入)。
 
@@ -9437,7 +9427,7 @@ url: /plugins/ask-user-question.md
 <figcaption>本地 Mock 示例：提交后，选项变为“✓ 数据总览”的只读回执，Agent 在下方继续回复；这里不再显示提交按钮。</figcaption>
 </figure>
 
-### 显示条件与数据来源 \{#显示条件与数据来源}
+### 触发事件与显示条件 \{#显示条件与数据来源}
 
 **数据来源：**&#x53EA;在工具 `ask_user_question` 发起提问时显示，参数和答案见[Agent 服务接入](#agent-服务接入)。一次提问需要的事件如下，以 `RUN_FINISHED` 的成功 outcome 结束本轮，等待用户提交工具结果并通过后续请求续答；此时服务端不预先发送 `TOOL_CALL_RESULT`：
 
@@ -9707,9 +9697,7 @@ url: /plugins/thinking-indicator.md
 
 插件不自动计时。只有调用方提供 `elapsed` 时才展示相应文字；这不会改变提示出现和消失的判断。
 
-## 数据来源与显示条件
-
-### 接入运行与消息数据 \{#显示条件与数据来源}
+## 接入运行与消息数据 \{#显示条件与数据来源}
 
 思考提示读取当前助理消息的运行状态和内容。下面以普通文字回答为例；实际 HTTP 响应使用[共用 SSE 格式](/plugins/ag-ui-data.md#共用的-sse-格式)，`threadId` 和 `runId` 使用当前请求的值：
 
@@ -9811,9 +9799,7 @@ url: /plugins/tool-timeline.md
 
 用户切换展开状态不会重新执行工具。错误、审批、中断和多模态结果等需要独立展示的内容，仍由对应的工具详情呈现，时间线不会替代这些操作入口。
 
-## 数据来源与显示条件
-
-### 从工具调用取得时间线 \{#显示条件与数据来源}
+## 从工具调用取得时间线 \{#显示条件与数据来源}
 
 时间线消费当前回复的工具调用和运行状态。下面列出读取和编辑文件的工具事件；通用运行事件和 SSE 包装见[通用工具事件](/plugins/ag-ui-data.md#通用工具事件)：
 
@@ -9929,9 +9915,7 @@ url: /plugins/task-group.md
 
 当前任务卡片需要用户处理、且现有调用提供可用操作时，卡片保留原审批或继续入口。展开的子任务记录以只读方式查看，不会在历史记录里重新提交审批或继续已结束的运行。
 
-## 数据来源与显示条件
-
-### 接入嵌套任务消息 \{#显示条件与数据来源}
+## 接入嵌套任务消息 \{#显示条件与数据来源}
 
 先创建父工具调用，再通过 `parentToolCallId` 关联 SubAgent。子消息使用同一个 `subagentRunId`。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -10088,9 +10072,7 @@ url: /plugins/agent-status-message.md
 
 工具报错、处于未完成状态，或参数不能解析为有效状态说明时，插件回到通用工具详情。错误不会被一张普通的完成状态卡片掩盖。
 
-## 数据来源与显示条件
-
-### 接入状态工具 \{#显示条件与数据来源}
+## 接入状态工具 \{#显示条件与数据来源}
 
 当前默认注册名仍为 `mock_agent_status`；服务端要使用此准确工具名，或在项目应用层显式调整具名工具注册。文案来自工具参数。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -10209,9 +10191,7 @@ url: /plugins/agent-plan-message.md
 
 原始计划的数据结构无效时不显示卡片，展示属性不能代替一份有效计划。
 
-## 数据来源与显示条件
-
-### 接入计划消息 \{#显示条件与数据来源}
+## 接入计划消息 \{#显示条件与数据来源}
 
 计划由 `activityType: "agent-plan"` 的 Activity 快照提供，后续 delta 更新同一个 `messageId`。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -10352,9 +10332,7 @@ url: /plugins/job-progress-message.md
 
 缺少有效阶段参数、当前任务进度，或任务需要用户处理而不适合展示普通进度时，插件回到通用工具详情。修改卡片上的展示值不能代替真实进度和终态数据。
 
-## 数据来源与显示条件
-
-### 接入阶段、实时进度和结束结果 \{#显示条件与数据来源}
+## 接入阶段、实时进度和结束结果 \{#显示条件与数据来源}
 
 需要工具 `run_ci_job` 的参数、`STATE_*` 中的实时进度，以及最终工具结果三部分。`jobs` 的键必须与 `toolCallId` 相同。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -10501,7 +10479,7 @@ url: /plugins/context-retrieval-message.md
 
 某次查询没有片段时，该组显示空结果提示，其他分组仍正常展示。用户切换展开状态只影响阅读，不会再次发起检索。
 
-## 数据来源与显示条件
+## 接入上下文检索消息
 
 ### 由上下文消息更新
 
@@ -10642,7 +10620,7 @@ url: /plugins/generated-file-message.md
 
 工具尚未完成、报告错误，或结果中缺少有效文件名、类型和 HTTP(S) 地址时，插件继续展示通用工具详情，不提前显示一张成功文件卡片。
 
-## 数据来源与显示条件
+## 文件地址与事件接入
 
 ### 使用结果中的文件地址
 
@@ -10761,9 +10739,7 @@ url: /plugins/chart-message.md
 
 会话传入的图表数据变化时，标题、项目和条形一起更新。正式回答正文和图表数据分别展示，普通回答中的一段 JSON 不会自动成为图表。
 
-## 数据来源与显示条件
-
-### 接入图表消息 \{#显示条件与数据来源}
+## 接入图表消息 \{#显示条件与数据来源}
 
 启用后，在当前运行中发送 `CUSTOM`，消息名必须是 `chart`，`value` 为图表对象。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -10902,7 +10878,7 @@ url: /plugins/source-citations-message.md
 
 需要为文档增加业务预览时，可以在来源展示回调中按 ID 接入项目已有入口。默认插件不会根据 ID 猜测业务文档的访问路径。
 
-## 数据来源与显示条件
+## 来源校验与事件接入
 
 ### 保持来源数据完整
 
@@ -11055,9 +11031,7 @@ url: /plugins/retrieval-chunks.md
 
 片段中的来源名称和定位文字用于阅读与业务定位，不会自动变成可点击的文件地址。
 
-## 数据来源与显示条件
-
-### 接入文档检索结果 \{#显示条件与数据来源}
+## 接入文档检索结果 \{#显示条件与数据来源}
 
 当前默认注册工具名为 `search_docs`。参数的 `query` 显示查询内容，结果从 `chunks` 数组读取。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -11200,9 +11174,7 @@ url: /plugins/web-search.md
 
 搜索过程和结果展示都来自当前工具调用，插件不会自行请求搜索服务，也不会根据摘要推测新的结果。
 
-## 数据来源与显示条件
-
-### 接入网页搜索结果 \{#显示条件与数据来源}
+## 接入网页搜索结果 \{#显示条件与数据来源}
 
 当前默认注册工具名为 `web_search`。参数的 `query` 显示查询内容，结果从 `results` 数组读取。以下按顺序列出本插件需要的事件；通用运行事件和 SSE 包装见[共用格式](/plugins/ag-ui-data.md#共用的-sse-格式)。
 
@@ -11332,9 +11304,7 @@ url: /plugins/agent-identity.md
 
 默认无障碍名称和悬浮标题也跟随当前展示名称；缺少某种语言的配置时仍有默认名称可用。
 
-## 数据来源与显示条件
-
-### 标识与真实助手身份
+## 标识与真实助手身份
 
 插件显示的名称、Logo 和描述是界面内容。业务代码要识别当前逻辑助手时，应读取现有助手身份，而不是将显示名称当作稳定 ID；修改展示不会改变 Thread 的归属。
 
@@ -11796,9 +11766,7 @@ url: /plugins/auth-gate.md
 
 需要真实业务认证；**客户端门禁不能保护服务端数据**。未登录、无权限和网络失败要分别给出提示。
 
-## 数据来源与显示条件
-
-### 登录状态怎样影响界面 \{#authsessionsnapshot}
+## 登录状态怎样影响界面 \{#authsessionsnapshot}
 
 `state` 由现有认证服务提供，字段及展示行为如下：
 
@@ -11985,7 +11953,7 @@ url: /plugins/conversation-data-source.md
 - 调用已有业务函数：[在各方法中委托业务函数](/development/history-backend.md#使用自己的业务函数)。
 - 使用已有 Axios 或 SDK：[替换请求代码](/development/history-backend.md#使用自己的-axios-或-sdk)。
 
-## 数据来源与显示条件
+## 接口方法与返回约定
 
 项目实现 `list/get/delete/rename/archive/unarchive`，其中 `list()` 返回 `ConversationSummary[]` 或分页结果 `{ conversations, nextCursor }`，`get()` 返回包含 `history` 的 `ConversationDetail`。业务接口响应由项目映射，完整结构见[历史会话后端接入](/development/history-backend.md)。
 
@@ -12132,7 +12100,7 @@ url: /plugins/conversation-service.md
 
 调整列表组件的外观与属性，见[会话列表](/plugins/conversation-thread-list.md)。
 
-## 数据来源与显示条件
+## 读取与订阅会话数据
 
 <span id="取数与联动"></span>
 
@@ -12548,7 +12516,7 @@ url: /plugins/conversation-command-source.md
 
 业务插件可取得现有命令注册器，读取命令集合，或在启用时注册自己的命令；命令可以填入草稿或执行项目操作。注册返回的注销函数应在停用或卸载时执行，见[调用示例](#随业务插件启停注册命令)。
 
-## 数据来源与显示条件
+## 命令注册与订阅
 
 ### 与 Composer 联动
 

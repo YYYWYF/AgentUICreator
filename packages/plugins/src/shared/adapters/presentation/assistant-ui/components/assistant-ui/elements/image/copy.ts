@@ -1,3 +1,4 @@
+// 将图片写入系统剪贴板，供图片操作按钮调用。
 'use client';
 
 import type { ImageMessagePart } from '@assistant-ui/react';

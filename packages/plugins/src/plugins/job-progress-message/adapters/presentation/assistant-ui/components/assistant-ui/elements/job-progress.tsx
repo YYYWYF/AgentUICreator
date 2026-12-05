@@ -1,3 +1,4 @@
+// 绘制任务进度、当前步骤和取消操作；任务状态由 props 提供。
 'use client';
 
 import type { ComponentProps } from 'react';

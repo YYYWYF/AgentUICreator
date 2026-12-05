@@ -1,3 +1,4 @@
+// 注册会话服务所需服务；setup 创建实例，返回的清理函数在卸载时执行。
 import {AGENT_UI_THREAD_BINDING_SERVICE} from "@za38.03/agent-ui-runtime/plugin-api";
 import {createConversationService,createConversationThreadBindingFactory} from "@za38.03/agent-ui-plugins/conversation-service";
 import { type UIPluginDefinition, parseUIPluginManifest } from '@za38.03/agent-ui-plugins/contracts';

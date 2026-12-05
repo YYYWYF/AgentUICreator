@@ -21,6 +21,7 @@ it("isolates Runtime selectors while imperative commands always see the current 
     mode: "test", getSnapshot: () => snapshot,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeApplicationEvents: () => () => {},
+    setState: vi.fn(),
     sendMessage: vi.fn(async () => {}), resumeInterrupts: vi.fn(async () => {}), startNewConversation: vi.fn(async () => {}),
     abort: vi.fn(), dispose: vi.fn(),
   };
@@ -30,7 +31,7 @@ it("isolates Runtime selectors while imperative commands always see the current 
   function Selected() { const value = useAgentRuntime<string, State>(state => state.state.selected); renders.selected++; return <span>{value}</span>; }
   function Status() { useAgentRuntime(state => state.run.status); renders.status++; return null; }
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => root!.render(<AgentRuntimeContext.Provider value={runtime}><Handle /><Selected /><Status /></AgentRuntimeContext.Provider>));
+  await act(async () => root!.render(<AgentRuntimeContext.Provider value={runtime as unknown as AgentRuntime}><Handle /><Selected /><Status /></AgentRuntimeContext.Provider>));
   expect(listeners.size).toBe(2);
   await act(async () => { snapshot = { ...snapshot, state: { ...snapshot.state, unrelated: 1 } }; listeners.forEach(listener => listener()); });
   expect(renders).toEqual({ handle: 1, selected: 1, status: 1 });

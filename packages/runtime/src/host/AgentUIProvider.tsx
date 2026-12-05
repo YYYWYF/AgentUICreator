@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { AgentRuntime, AgentRuntimeSnapshot, AgentUserInput, AgentInterruptResponse } from "@za38.03/agent-ui-core";
+import type { AgentRuntime, AgentRuntimeSnapshot, AgentUserInput, AgentInterruptResponse, AgentStateSetter, AgentStateUpdate } from "@za38.03/agent-ui-core";
+import type { AgentComposerController } from "../composer.js";
+import { createComposerProxy } from "../compatibility/conversation-composer.js";
 import { useStoreValue } from "../observation/use-store-value.js";
 import type { AgentApplicationEvent } from "@za38.03/agent-ui-core";
 import { HostThreads, type AgentUIThread, type AgentUIThreadNavigation, type AgentUISendOptions, type AgentUIThreadRuntime } from "./threads.js";
@@ -31,6 +33,8 @@ export interface AgentUIEventMap<TState = unknown> {
 export interface AgentUIHost<TState = unknown> {
   getSnapshot(): AgentUIHostSnapshot<TState>;
   subscribe(listener: () => void): () => void;
+  setState: AgentStateSetter<TState>;
+  readonly composer: AgentComposerController;
   on<K extends keyof AgentUIEventMap<TState>>(event: K, listener: (payload: AgentUIEventMap<TState>[K]) => void): () => void;
   /** Live normalized business events; the Host validates its own payload contract. */
   onAppEvent<TPayload = unknown>(name: string, listener: AgentUIAppEventListener<TPayload>): () => void;
@@ -42,20 +46,28 @@ export interface AgentUIHost<TState = unknown> {
   /** Mounted native threads, including background runs. IDs are scoped to this Host. */
   getThreads(): readonly AgentRuntimeSnapshot[];
   subscribeThreads(listener: () => void): () => void;
-  thread(threadId: string): AgentUIThread;
+  thread(threadId: string): AgentUIThread<TState>;
   createThread(): Promise<string>;
   openThread(threadId: string): Promise<void>;
   sendComposer(options?: AgentUISendOptions): Promise<void>;
 }
 
 export class AgentUIHostError extends Error {
-  constructor(readonly code: "AGENT_UI_NOT_READY" | "AGENT_UI_SESSION_ENDED" | "AGENT_UI_PROVIDER_MISSING" | "AGENT_UI_MULTIPLE_SURFACES" | "AGENT_UI_THREAD_NOT_FOUND") {
+  constructor(readonly code: "AGENT_UI_NOT_READY" | "AGENT_UI_SESSION_ENDED" | "AGENT_UI_PROVIDER_MISSING" | "AGENT_UI_MULTIPLE_SURFACES" | "AGENT_UI_THREAD_NOT_FOUND" | "AGENT_UI_COMPOSER_UNAVAILABLE") {
     super(code);
     this.name = "AgentUIHostError";
   }
 }
 
 class HostStore implements AgentUIHost {
+  readonly composer = createComposerProxy(() => {
+    const composer = this.required().composer;
+    if (!composer) throw new AgentUIHostError("AGENT_UI_COMPOSER_UNAVAILABLE");
+    return composer;
+  }, {
+    read: () => this.source?.composer,
+    subscribe: listener => this.subscribe(listener),
+  });
   readonly threads = new HostThreads();
   getThreads = this.threads.getSnapshot;
   subscribeThreads = this.threads.subscribe;
@@ -108,7 +120,9 @@ class HostStore implements AgentUIHost {
     for (const listener of [...this.listeners]) listener();
     this.emit("status-change", { status });
   }
-  bind(source: AgentUIThreadRuntime) {
+  bind<TState>(typedSource: AgentUIThreadRuntime<TState>) {
+    // Host identity is dynamic; callers select its business state type through useAgent.
+    const source = typedSource as unknown as AgentUIThreadRuntime;
     const revision = ++this.bindingRevision;
     this.source = source;
     const update = () => {
@@ -157,6 +171,7 @@ class HostStore implements AgentUIHost {
     });
   }
   sendMessage = (input: string | AgentUserInput, options?: AgentUISendOptions) => this.invoke(source => options === undefined ? source.sendMessage(input) : source.sendMessage(input, options));
+  setState: AgentStateSetter = (next: AgentStateUpdate<unknown>) => this.required().setState(next);
   startNewConversation = async () => this.required().startNewConversation();
   resumeInterrupts = (responses: AgentInterruptResponse[]) => this.invoke(source => source.resumeInterrupts(responses));
   abortRun = () => this.required().abort();
@@ -211,14 +226,14 @@ export function useAgentAppEvent<TPayload = unknown>(name: string, listener: Age
 }
 
 /** Generated-composition seam; never creates or owns another conversation runtime. */
-export function useHostRuntimeConnection(runtime: AgentRuntime | undefined) {
+export function useHostRuntimeConnection<TState>(runtime: AgentRuntime<TState> | undefined) {
   const store = useContext(HostContext);
   useLayoutEffect(() => runtime === undefined ? undefined : store?.bind(runtime), [store, runtime]);
 }
 /** Capture the Host in a real React component before entering upstream resource hooks. */
 export function useThreadRegistrar() {
   const store = useContext(HostContext);
-  return useCallback((runtime: AgentUIThreadRuntime) => store?.threads.register(runtime), [store]);
+  return useCallback(<TState,>(runtime: AgentUIThreadRuntime<TState>) => store?.threads.register(runtime as unknown as AgentUIThreadRuntime), [store]);
 }
 export function useThreadNavigationBinding(navigation: AgentUIThreadNavigation) {
   const store = useContext(HostContext);
@@ -228,7 +243,7 @@ export function useThreadNavigationBinding(navigation: AgentUIThreadNavigation) 
     return () => { if (store.threads.navigation === navigation) store.threads.navigation = undefined; };
   }, [store, navigation]);
 }
-export function AgentUIRuntimeBinding({ runtime }: { runtime: AgentRuntime }) {
+export function AgentUIRuntimeBinding<TState>({ runtime }: { runtime: AgentRuntime<TState> }) {
   useHostRuntimeConnection(runtime);
   const active = useRef(runtime);
   active.current = runtime;

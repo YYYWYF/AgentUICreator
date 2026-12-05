@@ -1,3 +1,4 @@
+// 把技能选择服务接到当前会话与输入框，并向组件提供订阅状态。
 import { useLayoutEffect, useMemo } from 'react';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { usePluginService } from '@za38.03/agent-ui-runtime/plugin-api';

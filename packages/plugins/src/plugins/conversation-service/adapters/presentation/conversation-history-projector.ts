@@ -1,3 +1,4 @@
+// 把已保存的会话详情转换为 Runtime 可导入的历史消息。
 import {
   projectLangChainHistory,
   type ConversationMessage,
@@ -15,6 +16,7 @@ function normalizeHistoryMessage(message: unknown): unknown {
   const content = message.content.trimStart();
   // Only interpret the model's leading envelope. Tags in user messages, code
   // examples, ordinary prose and already structured content are literal data.
+  // 只拆分模型消息开头的思考标签，正文或用户输入中的标签保持原样。
   if (!content.startsWith("<think>")) return message;
 
   const end = content.indexOf("</think>", "<think>".length);

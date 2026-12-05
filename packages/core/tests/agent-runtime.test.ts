@@ -23,6 +23,21 @@ function describeExecution(execution: AgentExecution): string {
 }
 
 describe("protocol-independent runtime delegation", () => {
+  it("replaces shared state and applies updates against the latest transport snapshot without sending", () => {
+    const transport = new MockAgentTransport<{ count: number; removed?: boolean }>({ initialState: { count: 0, removed: true } });
+    const send = vi.spyOn(transport, "sendMessage");
+    const runtime = createAgentRuntime({ transport });
+    const listener = vi.fn();
+    runtime.subscribe(listener);
+    runtime.setState({ count: 1 });
+    runtime.setState(previous => ({ count: (previous?.count ?? 0) + 1 }));
+    expect(runtime.getSnapshot().state).toEqual({ count: 2 });
+    expect(transport.getSnapshot()).toBe(runtime.getSnapshot());
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    runtime.dispose();
+  });
+
   it("retains cached snapshots, releases subscriptions and delegates disposal", async () => {
     const transport = new MockAgentTransport();
     const dispose = vi.spyOn(transport, "dispose");

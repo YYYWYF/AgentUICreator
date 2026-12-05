@@ -70,7 +70,6 @@ export function ConversationThreadListPlugin(props: ComponentProps<typeof Canoni
             headerActions={
               props.renderSlot ? props.renderSlot('headerActions', props.headerActions ?? null) : props.headerActions
             }
-            showSearch={props.showSearch ?? true}
             snapshot={snapshot}
             serviceAvailable={serviceAvailable}
             onRefresh={refresh}

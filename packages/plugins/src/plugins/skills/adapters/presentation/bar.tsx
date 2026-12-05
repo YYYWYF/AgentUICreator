@@ -1,3 +1,4 @@
+// 展示技能选择栏，将用户选择交给外层提供的回调。
 import { useEffect, useRef, useState } from 'react';
 import { useComposer } from '@za38.03/agent-ui-plugins/composer-support';
 import { ConversationSkills, type ConversationSkillsProps } from './skills.js';

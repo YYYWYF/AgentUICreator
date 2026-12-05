@@ -9,6 +9,7 @@ export function createComposerInputController(options: { messageData?: ComposerM
   const parts = new ConversationRequestPartsRuntime(options.messageData);
   return {
     onHistoryLoaded: (_threadId, messages) => parts.onHistoryLoaded(messages),
+    setRunConfig: (threadId, config) => parts.setRunConfig(threadId, config),
     Provider: function ComposerInputProvider({ threadId, children }) {
       return <ConversationComposerDataContext.Provider value={{ runtime: parts, threadId }}>
         {children}

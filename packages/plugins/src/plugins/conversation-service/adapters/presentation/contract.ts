@@ -1,3 +1,4 @@
+// 会话列表与详情的数据约定；业务接口的返回值需转换为这些结构。
 import { z } from "zod";
 
 export interface ConversationSummary {

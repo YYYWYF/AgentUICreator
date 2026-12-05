@@ -1,3 +1,4 @@
+// 展示工具返回的图片、音频或视频，并处理加载失败。
 import type { ReactNode } from 'react';
 import { File, Image, useLocale } from '../../../../../plugin-support.js';
 import type {

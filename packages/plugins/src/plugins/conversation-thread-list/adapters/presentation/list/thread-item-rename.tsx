@@ -1,3 +1,4 @@
+// 将重命名输入框接到当前会话，并展示统一语言的操作提示。
 'use client';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { useEffect, useRef, useState } from 'react';

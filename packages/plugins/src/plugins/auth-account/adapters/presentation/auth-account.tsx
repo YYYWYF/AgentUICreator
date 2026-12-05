@@ -1,3 +1,4 @@
+// 展示当前账号与退出入口，用户资料从认证会话服务读取。
 import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import {

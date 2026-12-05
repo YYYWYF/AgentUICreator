@@ -1,6 +1,7 @@
 import type { AgentUserInput } from "./agent-input.js";
 import type { AgentSendOptions } from "./agent-context.js";
 import type { AgentInterruptResponse } from "./agent-interrupt.js";
+import { resolveAgentStateUpdate, type AgentStateSetter, type AgentStateUpdate } from "./agent-state.js";
 import type {
   AgentApplicationEvent,
   AgentApplicationEventListener,
@@ -24,6 +25,10 @@ export abstract class ObservableAgentTransport<TState = unknown>
   }
 
   getSnapshot = (): AgentTransportSnapshot<TState> => this.snapshot;
+
+  setState: AgentStateSetter<TState> = (next: AgentStateUpdate<TState>) => {
+    this.publish({ ...this.snapshot, state: resolveAgentStateUpdate(next, this.snapshot.state) });
+  };
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);

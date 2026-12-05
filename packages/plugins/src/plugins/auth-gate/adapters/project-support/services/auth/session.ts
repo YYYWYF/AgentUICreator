@@ -1,3 +1,4 @@
+// 项目认证服务的接口声明；对接认证时保持用户、状态和方法约定一致。
 import type { UIApplicationGateService } from '@za38.03/agent-ui-plugins/contracts';
 export const AUTH_SESSION_SERVICE = 'auth.session';
 export const AUTH_GATE_SERVICE = 'auth.gate';

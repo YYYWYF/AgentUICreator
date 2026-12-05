@@ -1,3 +1,4 @@
+// 注册会话数据源所需服务；setup 创建实例，返回的清理函数在卸载时执行。
 import { parseUIPluginManifest, type UIPluginDefinition } from '../../framework/contracts/ui-plugin';
 import { ConversationDataSourcePlugin } from './index';
 import manifestJson from './manifest.json';

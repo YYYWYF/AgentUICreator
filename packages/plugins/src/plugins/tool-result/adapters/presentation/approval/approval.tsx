@@ -1,3 +1,4 @@
+// 根据工具当前状态选择审批入口，并将审批能力交给默认或自定义界面。
 'use client';
 
 import { forwardRef, useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -104,6 +105,7 @@ export function useToolApproval({
     !tool?.isPreliminary;
   const settled = (approval != null && isSettled(approval)) || commandSettled;
   const actionable = status?.type === 'requires-action' && !hidePendingApproval;
+  // 使用当前请求实际提供的提交通道；没有通道时禁用操作。
   const transport = decisionRequest
     ? submitDecision
     : approval

@@ -1,3 +1,4 @@
+// 组合会话主体，并将语义插槽接到消息、输入框与回复底部区域。
 import {ConversationAdapter as DefaultAdapter} from "@za38.03/agent-ui-runtime/ui";
 import type {ConversationSurfacePresentationProps} from "@za38.03/agent-ui-runtime/presentation";
 import {ConversationSurface as OwnedSurface} from "./surface.js";

@@ -1,3 +1,4 @@
+// 组合消息引用展示与选中文字后的引用工具栏，复用当前会话的引用操作。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

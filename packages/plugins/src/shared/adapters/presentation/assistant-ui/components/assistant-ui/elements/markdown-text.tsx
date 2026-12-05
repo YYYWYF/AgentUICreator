@@ -1,3 +1,4 @@
+// 渲染 Markdown 消息及代码块；代码复制与提示使用统一语言文案。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

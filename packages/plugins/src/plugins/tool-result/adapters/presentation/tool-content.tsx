@@ -1,3 +1,4 @@
+// 展示工具参数、结果和错误，并为未知数据提供可读的兜底格式。
 'use client';
 
 import { useLocale, cn, type ToolCallMessagePartStatus } from '../../../../plugin-support.js';

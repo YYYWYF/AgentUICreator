@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import postcss from "postcss";
+import { compileBrowserCss, browserCssPlugin } from "./browser-css-compat.mjs";
+
+test("converts palette colors, prefixes masks and flattens CSS for Chrome 108", () => {
+  for (const filename of ["C:\\Agent UI\\主题\\styles.css", "/Agent UI/主题/styles.css"]) {
+    const output = compileBrowserCss('.root { --brand: oklch(.6 .2 280); mask: url("star.svg") center / contain no-repeat; & > .child { color: var(--brand, oklch(.6 .2 280)); } }', filename);
+    assert.match(output, /-webkit-mask:/u);
+    assert.doesNotMatch(output, /oklch\(|&\s*>/u);
+    assert.match(output, /\.root\s*>\s*\.child/u);
+  }
+});
+
+test("guards variable color-mix without losing legacy values or modern shorthand order", () => {
+  const output = compileBrowserCss('.card { background: var(--card); background: color-mix(in srgb, var(--brand) 10%, var(--card)); background-color: var(--accent); --ring: var(--primary); --ring: color-mix(in oklab, var(--primary) 20%, transparent); }');
+  const root = postcss.parse(output);
+  const legacy = root.nodes.find(node => node.type === "rule");
+  const modern = root.nodes.find(node => node.type === "atrule" && node.name === "supports");
+  assert.ok(legacy);
+  assert.doesNotMatch(legacy.toString(), /color-mix/u);
+  assert.match(legacy.toString(), /--ring:\s*var\(--primary\)/u);
+  assert.ok(modern);
+  assert.match(modern.params, /color-mix/u);
+  const declarations = modern.nodes[0].nodes.filter(node => node.type === "decl");
+  assert.ok(declarations.findIndex(node => node.prop === "background" && node.value.includes("color-mix")) < declarations.findIndex(node => node.prop === "background-color"));
+  assert.equal(compileBrowserCss(output), output);
+});
+
+test("preserves Tailwind directives and keeps theme palettes free of nested supports", () => {
+  const output = compileBrowserCss('@import "tailwindcss/utilities.css" layer(utilities) source(none); @source "./plugins"; @theme { --color-accent: oklch(.6 .2 280); }');
+  assert.match(output, /source\(none\)/u);
+  assert.match(output, /@source/u);
+  assert.doesNotMatch(output, /oklch\(|@supports/u);
+});
+
+test("preserves layer statement separators when Vite concatenates stylesheets", async () => {
+  const result = await postcss([browserCssPlugin()]).process("@layer utilities {}", { from: undefined });
+  assert.match(result.css, /@layer utilities;/u);
+  const joined = postcss.parse(`${result.css}\n@layer properties { .x { color: red; } }`);
+  assert.deepEqual(joined.nodes.map(node => node.name), ["layer", "layer"]);
+  assert.equal(joined.nodes[0].params, "utilities");
+  assert.equal(joined.nodes[1].params, "properties");
+});

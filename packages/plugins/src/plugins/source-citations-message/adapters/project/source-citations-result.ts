@@ -1,3 +1,4 @@
+// 将 search_sources 的结果校验并转换为引用来源；不符合约定时使用通用工具展示。
 import type { ConversationSourcePart } from '@za38.03/agent-ui-plugins';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

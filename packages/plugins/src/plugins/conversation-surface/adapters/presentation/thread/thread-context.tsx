@@ -1,3 +1,4 @@
+// 定义会话区域可替换的组件；整段消息、工具卡片和底部区域可分别定制。
 'use client';
 
 import { type ConversationTransientMessagesRenderScope } from '../../../../../internal/conversation-transient-messages.js';

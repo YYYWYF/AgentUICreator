@@ -1,3 +1,4 @@
+// 区分新会话与历史加载状态，让欢迎界面、占位和输入框布局正确切换。
 'use client';
 
 import { type AssistantState } from '@assistant-ui/react';

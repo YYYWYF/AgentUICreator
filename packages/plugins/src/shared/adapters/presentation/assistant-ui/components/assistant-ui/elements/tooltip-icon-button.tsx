@@ -1,3 +1,4 @@
+// 组合图标按钮和文字提示；按钮说明通过 tooltip 属性传入。
 'use client';
 
 import { type ComponentPropsWithRef, forwardRef } from 'react';

@@ -29,7 +29,6 @@ export interface AgentUIProjectOptions {
   appFrontendTools: readonly AppFrontendToolDefinition[];
   appEventSchemas: AppEventSchemas;
   baseConversationToolkit: ConversationToolkit;
-  Integrations: ComponentType<{ children: ReactNode }>;
   conversationServices: Pick<ConversationRuntimeProviderProps, "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter">;
   /** Organizes suggestion items; all default copy comes from the resolved locale. */
   getConversationStarterSuggestions(locale: AgentUILocaleCode, messages: AgentUILocaleMessages["starterSuggestions"]): readonly ConversationStarterSuggestion[];

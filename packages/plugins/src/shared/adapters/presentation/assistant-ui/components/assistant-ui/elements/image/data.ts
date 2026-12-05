@@ -1,3 +1,4 @@
+// 解析图片 Data URI、媒体类型和默认文件名，供复制与下载使用。
 'use client';
 
 export const extensionForMimeType = (mimeType?: string): string => {

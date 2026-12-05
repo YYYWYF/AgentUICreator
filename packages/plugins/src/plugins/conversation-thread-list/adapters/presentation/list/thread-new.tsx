@@ -1,3 +1,4 @@
+// 触发 Runtime 的新会话动作，并展示统一语言的按钮文案。
 'use client';
 
 import { Button } from '../../../../../internal/adapters-generated/assistant-ui/components/ui/button';

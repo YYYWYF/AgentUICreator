@@ -12,6 +12,7 @@ function source(id: string) {
     mode: "test", getSnapshot: () => snapshot,
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeApplicationEvents: () => () => {}, sendMessage: vi.fn(async () => {}),
+    setState: vi.fn(),
     startNewConversation: vi.fn(async () => {}), resumeInterrupts: vi.fn(async () => {}),
     abort: vi.fn(), dispose: vi.fn(),
   };

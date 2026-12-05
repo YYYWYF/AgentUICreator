@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { browserCssPlugin, browserCssTarget } from "../../scripts/browser-css-compat.mjs";
 import { developmentCachePlugin, developmentReloadPlugin } from "./dev";
 
 import { readCreatorHostConfigValue } from "../../packages/creator/src/creatorRuntimeConfig.js";
@@ -40,6 +41,8 @@ const workspaceManager = new CreatorWorkspaceManager({
 });
 
 export default defineConfig({
+  css: { postcss: { plugins: [browserCssPlugin()] } },
+  build: { target: browserCssTarget, cssTarget: browserCssTarget },
   envDir: workspaceRoot,
   define: {
     __CREATOR_HOST_WORKSPACE_ID__: JSON.stringify(
@@ -88,7 +91,7 @@ export default defineConfig({
     alias: {
       "@za38.03/agent-ui-plugins/composer-support": path.join(workspaceRoot, "packages/plugins/src/composer-support.ts"),
       "@za38.03/agent-ui-plugins/composer": path.join(workspaceRoot, "packages/plugins/dist/composer/index.js"),
-      "@za38.03/agent-ui-plugins/generative-ui.css": path.join(workspaceRoot, "packages/plugins/src/internal/vendor-generated/assistant-ui/generative-ui/generative-ui.css"),
+      "@za38.03/agent-ui-plugins/generative-ui.css": path.join(workspaceRoot, "packages/plugins/src/generative-ui.css"),
       "@za38.03/agent-ui-plugins/generative-ui": path.join(workspaceRoot, "packages/plugins/src/generative-ui.ts"),
       "@za38.03/agent-ui-plugins/theme": path.join(workspaceRoot, "packages/plugins/src/theme/theme-contract.ts"),
       "@za38.03/agent-ui-plugins/demo-attachments": path.join(workspaceRoot, "packages/plugins/src/demo-attachments.ts"),

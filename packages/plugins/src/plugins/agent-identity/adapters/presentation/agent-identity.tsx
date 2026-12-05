@@ -1,3 +1,4 @@
+// Agent 名称与头像的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { BotIcon as Bot } from '../../../../plugin-support.js';
 import { useLocale, useLocaleCode } from '../../../../public.js';

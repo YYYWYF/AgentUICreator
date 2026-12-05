@@ -1,28 +1,91 @@
+// 组合单条会话的标题、选中状态、重命名和操作菜单。
 'use client';
 import { useLocale } from '../../../../../locale.js';
 import { ThreadListItemPrimitive, useAuiState } from '@assistant-ui/react';
 import { Loader2Icon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ThreadRename } from './thread-item-rename.js';
 import { ThreadItemMenu } from './thread-item-menu.js';
 
-export interface ConversationThreadListItemActions {
-  rename?: boolean;
-  archive?: boolean;
-  unarchive?: boolean;
-  delete?: boolean;
+export interface ConversationThreadListArchiveOptionConfig {
+  /** Show the archived conversations section. Defaults to false. */
+  list?: boolean | undefined;
+  /** Show the archive action in regular thread menus. Defaults to true. */
+  archive?: boolean | undefined;
+  /** Show the unarchive action in archived thread menus. Defaults to true. */
+  unarchive?: boolean | undefined;
 }
 
+export type ConversationThreadListArchiveOption =
+  | boolean
+  | ConversationThreadListArchiveOptionConfig;
+
+export type ConversationThreadListItemOptions =
+  | boolean
+  | {
+      archive?: ConversationThreadListArchiveOption | undefined;
+      rename?: boolean | undefined;
+      delete?: boolean | undefined;
+    };
+
+export interface ResolvedThreadItemActions {
+  rename: boolean;
+  archive: boolean;
+  unarchive: boolean;
+  delete: boolean;
+}
+
+export const DEFAULT_THREAD_ITEM_ACTIONS: ResolvedThreadItemActions = {
+  rename: true,
+  archive: true,
+  unarchive: true,
+  delete: true,
+};
+
+export function resolveThreadItemActions(
+  options?: ConversationThreadListItemOptions,
+): ResolvedThreadItemActions {
+  if (options === false) {
+    return { rename: false, archive: false, unarchive: false, delete: false };
+  }
+  if (options === undefined || options === true) {
+    return DEFAULT_THREAD_ITEM_ACTIONS;
+  }
+  const archiveOption = options.archive;
+  const archive = archiveOption === false
+    ? false
+    : typeof archiveOption === 'object'
+      ? archiveOption.archive ?? true
+      : true;
+  const unarchive = archiveOption === false
+    ? false
+    : typeof archiveOption === 'object'
+      ? archiveOption.unarchive ?? true
+      : true;
+  return {
+    rename: options.rename ?? true,
+    archive,
+    unarchive,
+    delete: options.delete ?? true,
+  };
+}
+
+export const ThreadListItemOptionsContext = /* @__PURE__ */ createContext<ResolvedThreadItemActions | undefined>(undefined);
+
 export interface ConversationThreadListItemProps {
-  /** Omitted: preserve upstream presentation. Supplied: opt in to each action. */
   onNavigate?: (() => void) | undefined;
-  actions?: ConversationThreadListItemActions;
+  /** Built-in item menu switches (rename, archive, delete). Defaults to all enabled, or inherits from list options. */
+  options?: ConversationThreadListItemOptions | undefined;
 }
 
 export function ConversationThreadListItemComposition(props: ConversationThreadListItemProps) {
+  const inheritedActions = useContext(ThreadListItemOptionsContext);
+  const actions = props.options !== undefined
+    ? resolveThreadItemActions(props.options)
+    : (inheritedActions ?? DEFAULT_THREAD_ITEM_ACTIONS);
   return (
     <ConfiguredThreadListItem
-      actions={props.actions ?? { rename: true, archive: true, unarchive: true, delete: true }}
+      actions={actions}
       onNavigate={props.onNavigate}
     />
   );
@@ -34,7 +97,7 @@ function ConfiguredThreadListItem({
   onNavigate,
 }: {
   onNavigate?: (() => void) | undefined;
-  actions: ConversationThreadListItemActions;
+  actions: ResolvedThreadItemActions;
 }) {
   const isRunning = useAuiState((s) => s.threadListItem.isRunning);
   const labels = useLocale('threadList');

@@ -10,6 +10,7 @@ import type { ConversationMessageMetadataStore } from './compatibility/conversat
 import { ConversationMessageMetadataContext } from './plugin-api/message-metadata.js';
 import type { ConversationToolResultStore } from './compatibility/conversation-tool-results.js';
 import { ConversationToolOutputContext } from './plugin-api/tool-results.js';
+import { ConversationComposerContext } from './plugin-api/composer.js';
 
 export interface ConversationRuntimeBridge<TState = unknown> {
   agentRuntime: ConversationAgentRuntimeBridge<TState>;
@@ -38,7 +39,9 @@ export function ConversationRuntimeBridgeProvider<TState = unknown>({
     >
       <ConversationMessageMetadataContext.Provider value={bridge.messageMetadata}>
         <ConversationToolOutputContext.Provider value={bridge.toolResults}>
-          {children}
+          <ConversationComposerContext.Provider value={bridge.agentRuntime.composer}>
+            {children}
+          </ConversationComposerContext.Provider>
         </ConversationToolOutputContext.Provider>
       </ConversationMessageMetadataContext.Provider>
     </RuntimeBridgeContext.Provider>

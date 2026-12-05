@@ -1,3 +1,4 @@
+// 导航菜单的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { CirclePlusIcon, LayoutGridIcon } from 'lucide-react';
 import type { UIPluginComponentProps } from '@za38.03/agent-ui-runtime/contracts';

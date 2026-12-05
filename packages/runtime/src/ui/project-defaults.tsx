@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { createConversationToolkit } from "../plugin-api/index.js";
 import type { AgentUIProjectOptions } from "./project-context.js";
 import { createRuntimeCompositionStore, type RuntimeCompositionSnapshot } from "./runtime/composition/RuntimeCompositionStore.js";
@@ -14,9 +13,8 @@ export type CreateAgentUIProjectOptions = Pick<AgentUIProjectOptions,
   Partial<AgentUIProjectOptions> & { hot?: AgentUIProjectHotContext | undefined };
 
 const emptyToolkit = createConversationToolkit({});
-function PassThrough({ children }: { children: ReactNode }) { return children; }
 
-/** One source of defaults. Projects specify only their own overrides and integrations. */
+/** One source of defaults. Projects specify only their own overrides and resources. */
 export function createAgentUIProject({ hot, ...options }: CreateAgentUIProjectOptions): AgentUIProjectOptions {
   const compositionStore = options.compositionStore ?? createRuntimeCompositionStore<AppAgentState>(
     hot?.data.agentCompositionSnapshot as RuntimeCompositionSnapshot<AppAgentState> | undefined,
@@ -30,7 +28,7 @@ export function createAgentUIProject({ hot, ...options }: CreateAgentUIProjectOp
   }
   return {
     appFrontendTools: [], appEventSchemas: {}, baseConversationToolkit: emptyToolkit,
-    Integrations: PassThrough, conversationServices: {},
+    conversationServices: {},
     defaultLocale: "zh-CN", locales: { "en-US": {}, "zh-CN": {} },
     shell: {},
     getConversationStarterSuggestions: () => [],
@@ -38,13 +36,13 @@ export function createAgentUIProject({ hot, ...options }: CreateAgentUIProjectOp
   };
 }
 
-type ProjectResources = Pick<AgentUIProjectOptions, "appFrontendTools" | "baseConversationToolkit" | "Integrations">;
+type ProjectResources = Pick<AgentUIProjectOptions, "appFrontendTools" | "baseConversationToolkit">;
 /** Inputs are explicit build-time imports of Operator outputs, never runtime discovery. */
 export function resolveAgentUIProjectResources(modules: Record<string, unknown>): Partial<ProjectResources> {
   const result: Partial<ProjectResources> = {};
   for (const module of Object.values(modules)) {
     const value = module as Record<string, unknown>;
-    for (const [source, target] of [["generatedFrontendTools", "appFrontendTools"], ["generatedToolkit", "baseConversationToolkit"], ["GeneratedConversationIntegrations", "Integrations"]] as const) {
+    for (const [source, target] of [["generatedFrontendTools", "appFrontendTools"], ["generatedToolkit", "baseConversationToolkit"]] as const) {
       if (value[source] === undefined) continue;
       if (Object.hasOwn(result, target)) throw new Error(`Duplicate Agent UI resource export: ${source}`);
       Object.assign(result, { [target]: value[source] });

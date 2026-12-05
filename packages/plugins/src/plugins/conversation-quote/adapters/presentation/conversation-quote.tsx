@@ -1,3 +1,4 @@
+// 消息引用的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import { useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import {
   ConversationComposerDataContext,

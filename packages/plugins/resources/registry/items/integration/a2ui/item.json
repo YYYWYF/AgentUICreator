@@ -19,16 +19,8 @@
       "target": "integrations/a2ui/create-a2ui-toolkit.tsx"
     },
     {
-      "source": "files/integrations/a2ui/A2uiConversationIntegration.tsx",
-      "target": "integrations/a2ui/A2uiConversationIntegration.tsx"
-    },
-    {
       "source": "files/integrations/a2ui/index.ts",
       "target": "integrations/a2ui/index.ts"
-    },
-    {
-      "source": "files/agent-ui/conversation/integrations/a2ui.tsx",
-      "target": "agent-ui/conversation/integrations/a2ui.tsx"
     },
     {
       "source": "files/integrations/a2ui/components.ts",

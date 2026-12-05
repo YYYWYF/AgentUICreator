@@ -1,3 +1,4 @@
+// 注册会话命令来源所需服务；setup 创建实例，返回的清理函数在卸载时执行。
 import { resolveAgentUILocaleMessages } from '@za38.03/agent-ui-plugins';
 import { parseUIPluginManifest, type UIPluginDefinition } from '@za38.03/agent-ui-plugins/contracts';
 import { AGENT_UI_LOCALE_SERVICE } from '@za38.03/agent-ui-runtime/ui/services/agent-ui-locale';

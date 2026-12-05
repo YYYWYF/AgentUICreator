@@ -33,7 +33,7 @@ title: "会话服务（conversation-service）"
 
 调整列表组件的外观与属性，见[会话列表](./conversation-thread-list)。
 
-## 数据来源与显示条件
+## 读取与订阅会话数据
 
 <span id="取数与联动"></span>
 

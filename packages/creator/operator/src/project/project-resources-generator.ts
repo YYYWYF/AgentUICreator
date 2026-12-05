@@ -9,7 +9,6 @@ export const projectResourcesTarget = "application/resources.generated.ts";
 const resourceTargets = [
   "agent-contract/frontend-tools.generated.ts",
   "agent-ui/conversation/toolkit.generated.ts",
-  "agent-ui/conversation/integrations.generated.tsx",
 ] as const;
 
 /** Resolve optional resources in development tooling, never with bundler-specific browser APIs. */

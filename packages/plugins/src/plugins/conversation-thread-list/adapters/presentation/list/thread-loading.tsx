@@ -1,3 +1,4 @@
+// 展示历史会话列表加载时的占位内容。
 'use client';
 
 import { Skeleton } from '../../../../../internal/adapters-generated/assistant-ui/components/ui/skeleton';

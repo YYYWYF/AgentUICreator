@@ -1,3 +1,4 @@
+// 将工具或消息中的原始数据校验并转换为上下文检索消息所需结构；无效输入交回默认展示。
 export interface ContextRetrievalGroup {
   query: string;
   context: readonly string[];

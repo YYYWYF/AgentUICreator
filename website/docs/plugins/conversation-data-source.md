@@ -41,7 +41,7 @@ title: "会话数据源（conversation-data-source）"
 - 调用已有业务函数：[在各方法中委托业务函数](/development/history-backend#使用自己的业务函数)。
 - 使用已有 Axios 或 SDK：[替换请求代码](/development/history-backend#使用自己的-axios-或-sdk)。
 
-## 数据来源与显示条件
+## 接口方法与返回约定
 
 项目实现 `list/get/delete/rename/archive/unarchive`，其中 `list()` 返回 `ConversationSummary[]` 或分页结果 `{ conversations, nextCursor }`，`get()` 返回包含 `history` 的 `ConversationDetail`。业务接口响应由项目映射，完整结构见[历史会话后端接入](/development/history-backend)。
 

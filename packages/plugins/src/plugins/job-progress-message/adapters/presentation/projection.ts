@@ -1,3 +1,4 @@
+// 将工具或消息中的原始数据校验并转换为任务进度消息所需结构；无效输入交回默认展示。
 import type { ConversationJobOutcome, JobProgressStage } from '../../../../public.js';
 
 export interface JobProgressRuntimeState {
@@ -29,6 +30,7 @@ export function projectJobProgressState(state: unknown, toolCallId: string): Job
     return null;
   }
 
+  // 用工具调用 ID 读取对应任务，多个任务同时运行时不会串用进度。
   const job = state.jobs[toolCallId];
   if (
     !isRecord(job) ||

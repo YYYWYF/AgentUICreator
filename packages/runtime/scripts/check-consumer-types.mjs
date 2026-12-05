@@ -132,7 +132,7 @@ module.exports = { hooks: { readPackage(pkg) {
   AgentUiRuntimeBusyError, ConversationRuntimeProvider, UnsupportedAgentInputError,
   createEphemeralConversationThreadBinding, type ConversationRuntimeProviderProps,
   type ConversationRunContextGetter,
-  AgentUIProvider, useAgent, useAgentEvent, useAgentAppEvent,
+  AgentUIProvider, useAgent, useAgentRuntime, useAgentEvent, useAgentAppEvent,
   createAgentUIFrontendTools, combineAgentFrontendToolSources,
   type AgentUIUser, type AgentUIHost,
 } from "@za38.03/agent-ui-runtime";
@@ -148,6 +148,31 @@ const plugin: UIPluginDefinition={manifest:parseUIPluginManifest({id:"custom",na
 const factory:ConversationThreadBindingFactory=()=>createEphemeralConversationThreadBinding();void [plugin,factory];
 const optionalUser: AgentUIUser = {};
 const hostHook: () => AgentUIHost = useAgent;
+async function controlDraft(host: AgentUIHost<{ count: number }>, untyped: AgentUIHost) {
+  host.setState({ count: 1 });
+  host.setState(previous => ({ count: (previous?.count ?? 0) + 1 }));
+  untyped.setState(previous => ({ previous }));
+  host.thread("fixed").setState(previous => ({ count: previous?.count ?? 0 }));
+  const draft: import("@za38.03/agent-ui-runtime").AgentComposerController = host.composer;
+  const text: string = draft.getSnapshot().text;
+  draft.setText(text, { origin: "external" });
+  draft.setQuote({ text, messageId: "source" });
+  draft.setRunConfig({ custom: { business: true } });
+  await draft.addAttachment({ name: "report.pdf", content: [{ type: "file", data: "https://example.test/report.pdf", mimeType: "application/pdf" }] });
+  await draft.clearAttachments();
+  await host.thread("fixed").composer.reset();
+  draft.startDictation(); draft.stopDictation();
+}
+function PluginStateControl() {
+  const runtime = useAgentRuntime<{ count: number }>();
+  runtime.setState(previous => ({ count: (previous?.count ?? 0) + 1 }));
+  return null;
+}
+const removedIntegration: import("@za38.03/agent-ui-runtime/ui").AgentProps = {
+  // @ts-expect-error the unused wrapper extension has been removed
+  integrations: () => null,
+};
+void [controlDraft, PluginStateControl, removedIntegration];
 interface OrderContext { id: string; status: string }
 const orderContext: OrderContext = { id: "O-1042", status: "pending" };
 const ctx: import("@za38.03/agent-ui-runtime").AgentUIContext = { order: orderContext, nested: { values: [null, true, 1] } };

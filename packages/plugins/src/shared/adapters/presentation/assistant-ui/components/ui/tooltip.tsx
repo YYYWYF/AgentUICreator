@@ -1,3 +1,4 @@
+// 封装悬浮提示，将提示内容挂载到当前 Agent 的弹层容器。
 'use client';
 
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';

@@ -26,36 +26,45 @@
 
 以下定制均在生成项目 `sourceRoot` 下的 `plugins/conversation-thread-list/index.tsx` 中完成，**无需接管源码**。
 
-工作台项目在该文件中渲染 `<Implementation>`，悬浮助手／嵌入式项目在弹窗中渲染 `<CanonicalConversationThreadList>`。修改时请**保留文件中原有的 `snapshot`、`serviceAvailable`、`onRefresh`、`theme`、`runStatus` 和 `itemProps.onNavigate` 等属性**，并将新增属性放在 `{...props}` 之后，避免被展开属性覆盖。
+工作台项目在该文件中渲染 `<Implementation>`，悬浮助手／嵌入式项目在弹窗中渲染 `<CanonicalConversationThreadList>`。修改时请**保留文件中原有的 `snapshot`、`serviceAvailable`、`onRefresh`、`theme`、`runStatus` 和 `itemProps` 等属性**，并将新增属性放在 `{...props}` 之后，避免被展开属性覆盖。
 
-| 想调整什么                         | 配置方式                                             |
-| ----------------------------- | ------------------------------------------------ |
-| 隐藏搜索框、隐藏归档区、精简操作菜单            | `showSearch`、`showArchived`、`itemProps.actions`  |
-| 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                 |
-| 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`     |
-| 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                |
-| 完全自定义整张列表的分组布局                | `renderList` + `useConversationThreadListGroups` |
+| 想调整什么                         | 配置方式                                                            |
+| ----------------------------- | --------------------------------------------------------------- |
+| 开关搜索框、归档功能或重命名／删除菜单           | `options`（如 `options={{ archive: false }}` 或 `options={false}`） |
+| 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                                |
+| 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`                    |
+| 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                               |
+| 完全自定义整张列表的分组布局                | `renderList` + `useConversationThreadListGroups`                |
 
 ### 控制搜索、归档和菜单操作 \{#搜索归档和菜单操作}
 
 
-在 `plugins/conversation-thread-list/index.tsx` 的列表组件上设置开关。下面示例保留搜索、隐藏归档区，并只在菜单中显示「重命名」和「删除」：
+所有内置功能统一通过 `options` 配置：**默认全部开启**，只需按需关闭不需要的项（或直接传 `options={false}` 变成纯展示切换列表）：
 
 ```tsx
 <Implementation
   {...props}
-  showSearch={true}
-  showArchived={false}
-  itemProps={{
-    ...props.itemProps,
-    // 原文件若已配置 onNavigate，请保留在同一个 itemProps 对象中
-    actions: { rename: true, delete: true },
+  options={{
+    archive: false, // 关闭归档区，同时隐藏菜单中的「归档 / 取消归档」
+    delete: false,  // 隐藏「删除」菜单项；search 与 rename 保持默认开启
   }}
 />
 ```
 
-- `itemProps.actions` 是**完整开关对象**：省略时显示全部默认操作；一旦传入对象，只显示值为 `true` 的项（可选键：`rename`、`archive`、`unarchive`、`delete`），传入 `{}` 则隐藏全部菜单项。
-- 界面开关仅控制菜单可见性，不能替代后端接口的权限校验。
+需要更细粒度的配置时，`search` 和 `archive` 也支持传配置对象：
+
+```tsx
+<Implementation
+  {...props}
+  options={{
+    search: { placeholder: '按标题搜索历史会话' },
+    archive: { list: true, archive: false, unarchive: true }, // 仅允许查看并恢复历史归档，禁止新归档
+  }}
+/>
+```
+
+- `options={false}` 会一次性隐藏搜索框、归档区和所有行操作菜单，并取消搜索过滤。
+- 界面开关仅控制展示与入口，不能替代后端接口的权限校验。
 
 ### 自定义时间分组与排序 \{#自定义时间分组与业务分组}
 
@@ -177,7 +186,7 @@ export function CustomItemThreadList(props: ComponentProps<typeof Implementation
 }
 ```
 
-内部嵌套 `<ConversationThreadListItem>` 可以完整保留切换会话、运行态标记、重命名、归档和删除能力；传给它的 `onNavigate` 能让窄屏侧栏在选中会话后自动收起。如果项目限制过菜单项，也一并将 `actions` 传给 `<ConversationThreadListItem>`。
+内部嵌套 `<ConversationThreadListItem>` 可以完整保留切换会话、运行态标记、重命名、归档和删除能力，并自动继承列表的 `options` 配置；传给它的 `onNavigate` 能让窄屏侧栏在选中会话后自动收起。
 
 ### 自定义整张列表布局 \{#自定义排列与列表项}
 
@@ -253,7 +262,7 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 - **不要混用索引**：`group.indices` 和 `filteredIndices` 对应 `threadIds` 的原始索引；归档项的 `index` 对应 `archivedThreadIds` 且必须传 `archived`。如果归档区也需要搜索，先按标题过滤 `{ id, index }` 并保留原始 `index`。
 - **自行保留分页入口**：用 `renderList` 替换整张列表后，默认「加载更多」按钮不再自动渲染，有分页需求时需自行提供触发入口。
-- **结合已有规则**：`renderList(defaultList)` 收到的 `defaultList` 已应用当前传入的 `groupBy`、`groups` 和 `sortCompare`。
+- **结合已有规则**：`renderList(defaultList)` 收到的 `defaultList` 已应用当前传入的 `groupBy`、`groups` 和 `sortCompare`；单独使用 `<ConversationThreadListItem>` 时也可直接传 `options`（如 `options={{ delete: false }}` 或 `options={false}`）。
 
 ***
 
@@ -267,18 +276,29 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 #### 常用定制属性
 
-| 属性               | 类型                                                                                                 | 默认值与用途                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `showSearch?`    | `boolean`                                                                                          | 默认 `true`；设为 `false` 时隐藏搜索框并取消搜索过滤                    |
-| `showArchived?`  | `boolean`                                                                                          | 默认 `true`；是否展示「已归档会话」区                                |
-| `searchProps?`   | `Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 透传给搜索框组件的属性                                           |
-| `itemProps?`     | `ConversationThreadListItemProps`                                                                  | 列表项配置（`onNavigate`、`actions`），见下表                     |
-| `components?`    | `{ ThreadListItem?: ComponentType }`                                                               | 替换单个列表项组件                                             |
-| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`                            | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新 |
-| `groups?`        | `readonly { id: string; label: string }[]`                                                         | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题               |
-| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number`                       | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序   |
-| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                                            | 替换列表主体；外层错误提示与重试按钮保留                                  |
-| `headerActions?` | `ReactNode`                                                                                        | 列表顶部操作区                                               |
+| 属性               | 类型                                                                           | 默认值与用途                                                      |
+| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认全部开启（`true`）；设为 `false` 关闭搜索、归档区和全部行操作菜单，或传局部配置对象按需关闭，见下表 |
+| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新       |
+| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                     |
+| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序         |
+| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                   |
+| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                        |
+| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                     |
+| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                |
+
+#### `options` 配置项 \{#conversationthreadlistitemactions}
+
+`options` 支持 `boolean` 或局部配置对象，未填写的项默认为 `true`：
+
+| 字段         | 类型                                                                                                            | 默认值与用途                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `search?`  | `boolean \| Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 默认 `true`；设为 `false` 隐藏搜索框并取消搜索过滤；传对象可透传搜索框属性（如 `placeholder`、`aria-label`、受控 `value`） |
+| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 默认 `true`；设为 `false` 同时隐藏「已归档会话」区与菜单中的归档／取消归档；传对象可分别控制归档区（`list`）和菜单项                  |
+| `rename?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「重命名」                                                               |
+| `delete?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「删除」                                                                |
+
+列表项的按钮文案和无障碍提示统一在 `locales.threadList` 中覆盖，修改时需保持 `en-US` 与 `zh-CN` 对应。
 
 #### 宿主桥接属性（生成项目已自动接入）
 
@@ -293,15 +313,6 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 | `runStatus?`        | `string`                                                | 当前运行状态，用于标记正在运行的会话          |
 
 `snapshot` 包含以下可选字段（类型均为 `string`）：`activeConversationId`（当前会话 ID）、`listStatus`、`detailStatus`（加载状态）、`listError`、`loadMoreError`、`detailError`、`detailErrorConversationId`（错误信息与对应会话）。
-
-#### itemProps 与操作开关 \{#conversationthreadlistitemactions}
-
-| 字段            | 类型                                  | 用途                                                                  |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `onNavigate?` | `() => void`                        | 点击切换会话后的导航回调（如收起窄屏侧栏或切回聊天视图）                                        |
-| `actions?`    | `ConversationThreadListItemActions` | 菜单项可见性配置，可选键为 `rename`、`archive`、`unarchive`、`delete`（均为 `boolean`） |
-
-`actions` 省略时保留全部默认操作；传入对象后仅显示值为 `true` 的项。列表项的按钮文案和无障碍提示统一在 `locales.threadList` 中覆盖，修改时需保持 `en-US` 与 `zh-CN` 对应。
 
 ### Hook \{#hook}
 
@@ -322,9 +333,9 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 不会。`group` 只会被保存到 `item.custom.group`，默认日期分组不读取它。需要显式传入 `groupBy` 和 `groups` 才会启用业务分组，见[按接口字段做业务分组](#按接口字段做业务分组)。
 
-### 可以在 `AppUIModel` 里直接配置 `groupBy` 或 `itemProps` 吗？ \{#可以直接传-groupby-或修改-appuimodel-吗}
+### 可以在 `AppUIModel` 里直接配置 `groupBy` 或 `options` 吗？ \{#可以直接传-groupby-或修改-appuimodel-吗}
 
-不可以。`AppUIModel`（`app-ui.json`）只负责布局与插件实例组合，不存放回调函数或组件属性；分组规则和菜单开关直接写在 `plugins/conversation-thread-list/index.tsx` 中即可。
+不可以。`AppUIModel`（`app-ui.json`）只负责布局与插件实例组合，不存放回调函数或组件属性；分组规则和功能开关直接写在 `plugins/conversation-thread-list/index.tsx` 中即可。
 
 ### 最终用户能创建分组、把会话移入分组吗？ \{#最终用户能创建分组把会话移入分组吗}
 

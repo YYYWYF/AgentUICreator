@@ -8,272 +8,272 @@
     {
       "localPath": "components/assistant-ui/elements/agent-plan.tsx",
       "upstreamInstalledSha256": "5e7fb563225a3e939b5d1b8eb376c739e8096520d962441c40ed6713b7bb6c54",
-      "installedSha256": "94349326f90dde77cd4e9cf8c9788a8c5b71253ec5d2b4d10430721148394b50"
+      "installedSha256": "8fc7c9de82e41e70141dcbb3789c4044378211fa4f6c172b85a3ad3dd0cc0f42"
     },
     {
       "localPath": "components/assistant-ui/elements/agent-status.aui.tsx",
       "upstreamInstalledSha256": "2ecfd9d6ab88ec1bf379da9ac4f70b9a907cfced09f831da0cb761ee0fb45079",
-      "installedSha256": "0c3bb9c49adfdc73fc2726a442153d606c0bccd1a773c5922b21b27da7e2c8de"
+      "installedSha256": "de6bfc35f4e36e759723fe9fe3a5daacb8ab3279b07de1e847161c1c7ab34778"
     },
     {
       "localPath": "components/assistant-ui/elements/agent-status.tsx",
       "upstreamInstalledSha256": "f1c5f955f5fecef7e485a5eae13924f92a79869d8c21815a917fcc9e7b3d3e43",
-      "installedSha256": "8508efaa73e6a8019d5cc3e888ecb212f0777fb8bcf511ad11231d3807b348c3"
+      "installedSha256": "3598fed0969e3f623d5ee998ecaba97e14adbbb2c3f674b7cad102a812ae9bde"
     },
     {
       "localPath": "components/assistant-ui/elements/attachment.aui.tsx",
       "upstreamInstalledSha256": "b682a8cd3aa4c4c5ebfb49410c1a4cecf229d798842dbcac983f8d9723916ea5",
-      "installedSha256": "f3099529bd89644936ac6f917023ca4216dc5b0ab841c1815910170f6c88428f"
+      "installedSha256": "889583732172181314e522db57d87ce4ccc19e94e85edc681dcd35c767a3193e"
     },
     {
       "localPath": "components/assistant-ui/elements/composer-trigger-popover.aui.tsx",
       "upstreamInstalledSha256": "bd781f0fcf7534bf237dd81e874d7ad1583a7b7c92c186933f75b6d5eff61376",
-      "installedSha256": "02b58515775910c36a0391a30cadebdb322a10de49f6eb8d7f079fa5d3092179"
+      "installedSha256": "636d8032dcd5d6d0568e45205a9f12406830a890a9049fd49ec34f6679c668fc"
     },
     {
       "localPath": "components/assistant-ui/elements/directive-text.aui.tsx",
       "upstreamInstalledSha256": "3a8a0b8f0de9fd546c6e214c5ff8d833324fda0c3a730a2dcdb506e8d66cfffe",
-      "installedSha256": "ef594d5398080c9019340fb77eb2223979135478297aaaa47d042e460b7ed072"
+      "installedSha256": "01e8605d10a727ba1ddb4d936f8909ec43997a9e9e386aeb42b3dbf8ddd2d609"
     },
     {
       "localPath": "components/assistant-ui/elements/directive-text.tsx",
       "upstreamInstalledSha256": "5838f8ec1238d1097a1521be4ee33118fbd33b0329ec0806dab94e4682ab6d45",
-      "installedSha256": "bff828c3456ede823288e902b68c1749bd7b541458b0c70c43f51a79fc0f6824"
+      "installedSha256": "2c51ddfff0d2ebcbf566438e0d62ccba8024f232d091724fd26aefaa91c1c26a"
     },
     {
       "localPath": "components/assistant-ui/elements/file.tsx",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "f6564655de53e850bb35817e06d9da13bcbe47edb95c3b045e9712999231e59f"
+      "installedSha256": "038cad0cccf7673596753ef325e64d2e11d58cc6643098176fe2ec1f2795f313"
     },
     {
       "localPath": "components/assistant-ui/elements/file/source.ts",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "72e9b4313c96ac1b49b923bffc8217bdc8ddb218b71b245599d623619d61227e"
+      "installedSha256": "3acf0f6d380beb36a948b5595438e4ffd1ccc7b71d8c8dbab3f7786647dc3012"
     },
     {
       "localPath": "components/assistant-ui/elements/file/size.ts",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "a9155ad5b5f343aa44c5b7a2bc65abc0659836948b5a580ebb8a1d990ec0ed19"
+      "installedSha256": "fb747611f958ce5e3e93e312f78016ddf8b352f204b7a2c531e78e8116738b0f"
     },
     {
       "localPath": "components/assistant-ui/elements/file/appearance.tsx",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "e91691ce86f5564eb445124c73f2fb6b9d2aab54f340a9af7e01bf9bd94e55e5"
+      "installedSha256": "c04fff1a20b108891c95a0ff8e4b93f005663beab502a12c8e8bbd734f923b84"
     },
     {
       "localPath": "components/assistant-ui/elements/file/download.tsx",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "f1bd38fa125c74296cf30fc64634d4cf19ff6e3adbef87d53393cd656d50ddf1"
+      "installedSha256": "915ce3fa9b72012c3d2e79cb12608a40384470df4828b240cccf40e8eb8285c9"
     },
     {
       "localPath": "components/assistant-ui/elements/file/player.tsx",
       "upstreamInstalledSha256": "4a22cffb8cf001bff90d1ecaa0b113479e3bbf1f35c847c4b3a6df8b839747bc",
-      "installedSha256": "36bea027634457375f91045c6da11c1ba9db9a1e95dacd3c24c8ae6acb1f6ee8"
+      "installedSha256": "1ad53269d9bd1cf6e9b24bf4bdfe07435776445927ada01f56f987d815d30479"
     },
     {
       "localPath": "components/assistant-ui/elements/follow-up-suggestions.aui.tsx",
       "upstreamInstalledSha256": "f0db1e9cfc5f648adeb57c8ac61fbeca4ebbb4d55267a9c107709af01b73abb4",
-      "installedSha256": "a79e2a75305ebdcc808a804f6f04d2eb9f9132c37c166f17988c18c08a4f6169"
+      "installedSha256": "3f948279bb9180ac6e596c33fe6f5b6f3b7ac7edd93a05b09feb1a04d3c4c54f"
     },
     {
       "localPath": "components/assistant-ui/elements/image.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "018de1d7a4c253a929abc07559e424847639a70109e38cc9027cf8679844dd49"
+      "installedSha256": "929b776385dd14da6c86bff134a56134c0397cb28ea6abd510f04f513b8e3c08"
     },
     {
       "localPath": "components/assistant-ui/elements/image/data.ts",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "401b89209c47c1c3f700e7af3c3dfccacaacf138db35fe665451daa679f70154"
+      "installedSha256": "eb75be4dc988185e2a62e00a40f515d3955ee8bee09588f66e55a9346113bc72"
     },
     {
       "localPath": "components/assistant-ui/elements/image/download.ts",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "2684e19cac331d861db63a9e0ae71cc3e32c9d81d4ad27fa467089e041fce206"
+      "installedSha256": "e0008978ad049f666ff4df5598d2cf6ad8ea62e99193a296693db4bc94fb10d4"
     },
     {
       "localPath": "components/assistant-ui/elements/image/copy.ts",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "d9a8506ff7db8cd293454f45a35702280864616be74cb24eb044d1e7492d3911"
+      "installedSha256": "e3daeea112f3166aecef2153a728b71eab21f3386856866f802ac2cb65504fb4"
     },
     {
       "localPath": "components/assistant-ui/elements/image/root.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "1bebaaf8ef4369c677157814beb869a6af9e3e2e6ced024f476d796e8f36aa13"
+      "installedSha256": "fbd03efefcb562363888c3a8a9de52d88ae87db28769fccedad92db66e3b3050"
     },
     {
       "localPath": "components/assistant-ui/elements/image/preview.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "118b06849d9e2a14be3c7a3bdcfbe5d526e70a9ceb90e19c3761ec94c43cd7ed"
+      "installedSha256": "7df0603a6f3cff44a73e3a1af368426986f95a3146a7c1d57853d6b277cd245a"
     },
     {
       "localPath": "components/assistant-ui/elements/image/source.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "98193b68d82b29c1f06eb69a88b5f686f313bdbcb66bcc5cd796c41919cc1852"
+      "installedSha256": "de5c4e98658a31862b99b31152efa089c5014e86a782073044aea05179ff75c4"
     },
     {
       "localPath": "components/assistant-ui/elements/image/zoom.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "e153a41252e551b52e77d9c8ec5b2af18a35a73db1625659e8f6faf1af83fd22"
+      "installedSha256": "0614a5e2b253ab60cc1b464929c8cdd32e1178301aeb72468f25e818102359ca"
     },
     {
       "localPath": "components/assistant-ui/elements/image/status.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "7d4f97b006fdff0572884801551d37d789c03616d3962555b5918be96956abd3"
+      "installedSha256": "81a19a5a18191985b649a0dde3172caaf800cf06ad360f699ba6e064f7b8661f"
     },
     {
       "localPath": "components/assistant-ui/elements/image/actions.tsx",
       "upstreamInstalledSha256": "2e0501673bb976ae7d76de3eecccdaa3f037f84e71bd929c5084ba65ebaff457",
-      "installedSha256": "f281f22e37068d5a9e397b5c11bd60d03f2a686fcfbcdfdb4f398af1829698ba"
+      "installedSha256": "0aa7df24399662a2d7420de4cbf82ee79e78bb278f9c6b23c4f96dc1ca37c0ef"
     },
     {
       "localPath": "components/assistant-ui/elements/job-progress.tsx",
       "upstreamInstalledSha256": "691df51c66130cf66162eecb1ff8587d6448489a73e5c29f9e6810a35623d794",
-      "installedSha256": "67b5bec0a13177ec05b30421b984ef469624ef35a8ea7d0e643df0929c5685a1"
+      "installedSha256": "31ef8080a161a9284b48111d507e0ba122f95daaf924e92bbec3aeac7274f37a"
     },
     {
       "localPath": "components/assistant-ui/elements/markdown-text.tsx",
       "upstreamInstalledSha256": "c5d9023a80cd63b1cd7bb1f662d541cc801dd716decf2c78d398a376112abfa4",
-      "installedSha256": "ecf48ed866f8e10095f815f8de1a9bdf6515b00a89ddd710438b6ad33d9bf68c"
+      "installedSha256": "c0b902fb1e8df3549d34be963e1233f8434e417137744f69279bb769a0473915"
     },
     {
       "localPath": "components/assistant-ui/elements/media-player.tsx",
       "upstreamInstalledSha256": "91dc13e23108a810913f0a70207340505fcd8cdef4130dfa2d15dbfccaa5a682",
-      "installedSha256": "517b2f5a57242876b66284f332bfe3fb604b3c77ae18950c682c1f6df82e1b33"
+      "installedSha256": "9864d47dbe8cfdaf553266521409e7c599aea5eb1d565ae8913ba6e70db0c3fc"
     },
     {
       "localPath": "components/assistant-ui/elements/option-list.tsx",
       "upstreamInstalledSha256": "a8eca74524fd461722d6bf903be7bf01959592e8e0d54a52e1a212fa83e55a7f",
-      "installedSha256": "d7fb39e62db8c7af69f78909b362ad53e76eaf9a7908ba95db8a56ca0d64b39a"
+      "installedSha256": "594ce155c6139acc90501643b4129ddb40fa2ec526416a40cea489faf1cfe49c"
     },
     {
       "localPath": "components/assistant-ui/elements/quote.aui.tsx",
       "upstreamInstalledSha256": "b1b5a05a7a589499eaaf9b091579bb90ef19968650dd1a1940704b865f576142",
-      "installedSha256": "c498649246ceab28a16cf04f461fa809b0e6dffe7e0eb0ab24f6dd27d44289d8"
+      "installedSha256": "5159a21d9cb45851cfbe0940d64d407983573d058edb5326299dc86b6f4cd57b"
     },
     {
       "localPath": "components/assistant-ui/elements/reasoning.aui.tsx",
       "upstreamInstalledSha256": "4109512287000def5ebad664f77249a854bf4f5549e2f0cbd9da118ab11f1905",
-      "installedSha256": "97b81e0770f0a2e664e1fc6b6acff565b9d75a13578b2918abbae919d0d17670"
+      "installedSha256": "5d40540a2440404b6579bfcfb912fc7962b742a02ac8945b0e4a70730c461377"
     },
     {
       "localPath": "components/assistant-ui/elements/reasoning.tsx",
       "upstreamInstalledSha256": "eeb9d381cca86adc54ceb7afe08503ea873cad6e0ef64fd2151fac8bfc790dd0",
-      "installedSha256": "ceb2ca33f15d55a4555c8c6db3a3ab03f26b6497504ebb1d0e493867ae8ac73a"
+      "installedSha256": "3b399148c2be4e885389753ae96887f25e9688cd5ccaf0deb6d40c2b933bfa52"
     },
     {
       "localPath": "components/assistant-ui/elements/retrieval-chunks.tsx",
       "upstreamInstalledSha256": "d6d15a438c1da2985060149d77c0331ab9f6309e17cba6d9cc3ab5829e596926",
-      "installedSha256": "145ebceb99b91fbf45d840d88e9259cf8633c68ba4db636dec370227bd870c7d"
+      "installedSha256": "f6d7748c1396fa51d3e572ff0959ad37329c0d7950b81ab2e629a414e51ba46b"
     },
     {
       "localPath": "components/assistant-ui/elements/sources.aui.tsx",
       "upstreamInstalledSha256": "0603c5abf2ae511bee97ad1192750ade4501315165cdbc31af82ac9641d74280",
-      "installedSha256": "af8dbf9cce223368f6d0d3d77f769834085fd02f3b0fd56b0c0c4f7822722965"
+      "installedSha256": "c46860f6b687995709d15a994aecb1c1ea9521ed00e37fc10718e579359a7b69"
     },
     {
       "localPath": "components/assistant-ui/elements/subagent-list.tsx",
       "upstreamInstalledSha256": "b2b002a941cea857a61a9ac35255aabda5ce0f8a4b8e07a219a0792a9b8d93ea",
-      "installedSha256": "358b209465d51b6ae8fdef149ec4123c5dd7c1498b7e5777b49dfef20eb34a8d"
+      "installedSha256": "935700b71cbb726f029764e1d43490e4bd763751c7e81b7dcb07e3226e728c6e"
     },
     {
       "localPath": "components/assistant-ui/elements/task-card.aui.tsx",
       "upstreamInstalledSha256": "88c92f4e388d328383e425a2750d3f4b2660d3b639232beaa49c38deae0bcd14",
-      "installedSha256": "5f8b4e7e7f1ae0f94faaf710cd9985d70ae33b4b97d5ba778e5cb51681943e37"
+      "installedSha256": "20d1a9c2cf6aacdabfd8ffc6c6d4e9fe58ac4e029505abf5df3661fa0447ac42"
     },
     {
       "localPath": "components/assistant-ui/elements/task-card.tsx",
       "upstreamInstalledSha256": "0e7519b26f10e012034c8b7f1103ed32f47f6f955be6d69a888e07eca7359663",
-      "installedSha256": "1b295d5741169747b0596fb8ea7a6a3e15952e042d5be2880fe7a0cde3cfe581"
+      "installedSha256": "84851a7eaeab275185458a5553b4ae44391f2b8e16b2fd7a1ad49c75b110e16d"
     },
     {
       "localPath": "components/assistant-ui/elements/thinking-indicator.tsx",
       "upstreamInstalledSha256": "529efbe649d369b5b15d9b47706196c206ded49695ca201935d87a073914d735",
-      "installedSha256": "291fdaa63efa4d1545c36723b8b5b418babf50004f0c2a970d9ef65d9487597c"
+      "installedSha256": "f9265237227f5af07f8ff5f6c3e273bd80be425edeaaf8f38ef734d66fb5a01b"
     },
     {
       "localPath": "components/assistant-ui/elements/thread-list.aui.tsx",
       "upstreamInstalledSha256": "b34877aa20b5216c3acfa7360045a430887483739562701a0540b47def4ec5b6",
-      "installedSha256": "b8709c1a85321440194dd03adcd4cd9fdff5bff2789ec52108e13fb0eecf0dc4"
+      "installedSha256": "9dc54ce133ce23e45597ed110bc8b3f31771f3e899654f5ec0592a4d94ae0ec3"
     },
     {
       "localPath": "components/assistant-ui/elements/tool-call.tsx",
       "upstreamInstalledSha256": "b31df111ddbd7cf88a7e2ac3715f790492c76680f411839bfa8233e17430de2e",
-      "installedSha256": "15b11a27b9cc711da9c72a489c59e32b68be166f41478bebc430cf9f427034ed"
+      "installedSha256": "167237ad7dd42ff36c8f6495a99548e57841aca6654df6dbf8dbf84a6ab1c200"
     },
     {
       "localPath": "components/assistant-ui/elements/tool-fallback.aui.tsx",
       "upstreamInstalledSha256": "f42d426d014e50a97de8bea69ada02f66f68d350f62b2d59972c7213d097c6ae",
-      "installedSha256": "baea97655beb74982c02dc3613a3409948d276ecf42d55fea6a63c8b95b7b2e3"
+      "installedSha256": "fd03d05cdd7cd733eaddb6482e7fc6bfa5b310fc77509b695059f287197ad08f"
     },
     {
       "localPath": "components/assistant-ui/elements/tool-group.aui.tsx",
       "upstreamInstalledSha256": "9a07926ad687ea222fdee33fa4726f6d3ece64e8f94dd1ab8560c6e69558c76b",
-      "installedSha256": "59da1403a842222ea1e1e1688e54df484724682f9cedd52863d1f5d3f47a39c7"
+      "installedSha256": "00de5725cf67638b2f127fb16c6abfd00779794168df696342ea1dd0ddb67625"
     },
     {
       "localPath": "components/assistant-ui/elements/tool-timeline.tsx",
       "upstreamInstalledSha256": "825196f479c198990f7d47bb178b6595e965baa02773b9dc4e679378af974050",
-      "installedSha256": "84548206a151ba4e615ac59f595cc46084889bbebd83b3dd6d65bb6aa1c424e9"
+      "installedSha256": "a3f9afea254d8a2e9b1cc528fc1ac86a26a47ca6c019a1aa8eed4b1e6c8e0a74"
     },
     {
       "localPath": "components/assistant-ui/elements/tooltip-icon-button.tsx",
       "upstreamInstalledSha256": "94e64103f5e1faad3ad82502b94c298158126e70ceef138e88e28117f62dd77d",
-      "installedSha256": "a30f1d1e47ca5ddbdf288687544f922e4ffc242437e9f749f02f30ccddb800bb"
+      "installedSha256": "becb1b534d9d4896a41745261a69c44cc0eadb9b5f51df174b5d69b14852919f"
     },
     {
       "localPath": "components/assistant-ui/elements/web-search.tsx",
       "upstreamInstalledSha256": "032f0ce13ef9f537fff0dcc38b7c37a4986b3a8ec1fe11d457864a3a90ca4c97",
-      "installedSha256": "059ac319156b4ba0c90a9399701654e484940c2705491302651a26ba9bcd143e"
+      "installedSha256": "b2154cbe219384feaaeb62367cfbd1b5418cbd8f663e3d8dc8e56ce73954d598"
     },
     {
       "localPath": "components/ui/badge.tsx",
       "upstreamInstalledSha256": "fbf07bf1759ca6b84bb074d9f41c93a38489588be38e4f2f90ff0e249c873e28",
-      "installedSha256": "f20188a40dbc98e36527f47b431fc4884276bb927a9e3f97cddb783ee5bcda6c"
+      "installedSha256": "6e4038e1110f74a4d7727e46a26ef5a6e7a7f482211bdf207cd855e42dc0789b"
     },
     {
       "localPath": "components/ui/button.tsx",
       "upstreamInstalledSha256": "c8ab60aed434efb2ad25c9cf42cdf5102d6fc28f92a4e84d9db9564e14d54f9c",
-      "installedSha256": "2b4f501b7074c8c3bfeca4143e868b2885578c2d02640c02b870605945264536"
+      "installedSha256": "521aacf58eb18319ac5d244cbf4723c8b96b4871877de26ab1e5ceb60d0e4939"
     },
     {
       "localPath": "components/ui/collapsible.tsx",
       "upstreamInstalledSha256": "cf6333da05adc3d96abf7ce0928c0c9a3fe3c6df46f7771551220a9205c41975",
-      "installedSha256": "3e21c2371e08ccfd14ff89652b409c850a984c0383584a3afef43656d3c44c10"
+      "installedSha256": "97ecde254a16115ee50526d863f528e4d764cdfe021be1d860ea4f73b3336333"
     },
     {
       "localPath": "components/ui/dialog.tsx",
       "upstreamInstalledSha256": "dffa485c6923cced66a12bcfa893ed8432cee6b017d50316ab02b7f336111aba",
-      "installedSha256": "5cf55e5620532bf3e8f040ce6b029102ca7861703d5444f6f8a525d7979797a8"
+      "installedSha256": "ef707a460a7cf59b008dd51fd8e7e9e350c2a0ed5043215f194bc54570bc1732"
     },
     {
       "localPath": "components/ui/input.tsx",
       "upstreamInstalledSha256": "5bf9f599d8955a7b865b470dc54f444af3bf6835a1406483b6d8a3bd2efea282",
-      "installedSha256": "677d6630e928bb32902867f1cf75411411ef94bbdbea4bbea968428d28048706"
+      "installedSha256": "b5bbe3cb6a5f8eaebf0f378a666466066e05de3f7d9411ceb5119eb5980bbde0"
     },
     {
       "localPath": "components/ui/popover.tsx",
       "upstreamInstalledSha256": "95665f5c30dcfd46ee49034c4b3cee8e6f08c26d14930223b56efce505967f34",
-      "installedSha256": "0ecd04d419b8ccf3ff30b42f7533c8e4311789b1fba6f8897a8c81f510a06579"
+      "installedSha256": "e6043e11d84d8aad01e24ccd8943b5ed50630d1219a98e2af409e404cf2624df"
     },
     {
       "localPath": "components/ui/sheet.tsx",
       "upstreamInstalledSha256": "56d09016b4d57fb14b3a0dbdfdb57d9920b6ef8737b4229c39a7ec27dab5b6da",
-      "installedSha256": "ce411849b7beaf20d3b153b0423d0ea6e3fe62932b583dbf030cd738a7c453ad"
+      "installedSha256": "066be59490b6877fd9c5d43a89126e05c1c59099b09bf885f141db2730ded174"
     },
     {
       "localPath": "components/ui/sidebar.tsx",
       "upstreamInstalledSha256": "6289a09ebea0df90e6445396fad6f29a42795e2e24dc26513c479084ceb77b23",
-      "installedSha256": "19adb90d434961e12fdc66a4617022a739d5b4e9879f60fb940093509fb0c6a6"
+      "installedSha256": "4698ece369ba528c2af26f1e0e2787eb923881d602efb34a305c019d0d589e1c"
     },
     {
       "localPath": "components/ui/skeleton.tsx",
       "upstreamInstalledSha256": "8a3ccc9d056e05dc420ee82a3a722600654ee1e4a656bd844a25856ca6dc0fb4",
-      "installedSha256": "21da1ad1a9a0482858b985a5fbc9fac5a161b1a21af7ab3e97d7b1bc81324068"
+      "installedSha256": "5a163bea3fbdeb08ecdad9324a4b46daf5307e5995dfc13f49c11c7ed64b272b"
     },
     {
       "localPath": "components/ui/tooltip.tsx",
       "upstreamInstalledSha256": "cdbf8fa744fe61171e1d7bc9224e04f45dc7c1d3119eaacd434c603a11e789ec",
-      "installedSha256": "16cdb2eeb85a469e386696e77e111733a72e0f5ed0149b5d4289a7d2b0c94083"
+      "installedSha256": "ee4a9f3dc27d7e25a11bb86b5699bd141c5806fabbcbb81a66fb7ef6b1ad12f3"
     }
   ]
 }

@@ -1,3 +1,4 @@
+// Agent 计划消息的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 import type { ComponentProps, ReactNode } from 'react';
 import { AgentPlan, type DataMessageUIRenderProps, type UIPluginElementProps } from '../../../../public.js';
 import { projectAgentPlanActivity } from './projection.js';

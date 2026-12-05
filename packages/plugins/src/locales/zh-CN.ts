@@ -180,6 +180,7 @@ export const zhCN = {
     "delete": "删除",
     "loading": "正在加载会话列表",
     "empty": "没有找到会话",
+    "noConversations": "暂无会话",
     "loadFailed": "加载会话失败",
     "historyFailed": "历史会话加载失败",
     "newThread": "新建会话",

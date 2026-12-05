@@ -1,3 +1,4 @@
+// 展示会话空白时的欢迎内容；标题与说明使用统一语言文案。
 import type { ReactNode } from 'react';
 
 export function ConversationWelcome({ title, description }: { title: string; description?: string | undefined }) {

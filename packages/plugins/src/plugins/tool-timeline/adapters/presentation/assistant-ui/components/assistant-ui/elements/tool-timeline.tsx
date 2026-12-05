@@ -1,3 +1,4 @@
+// 绘制工具调用的时间线与耗时，支持展开查看每个步骤。
 'use client';
 
 import { ChevronRightIcon, type LucideIcon } from 'lucide-react';

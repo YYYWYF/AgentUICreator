@@ -1,3 +1,4 @@
+// 回复底部区域的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 'use client';
 import type { ComponentProps, ReactNode } from 'react';
 import { ResponseActionBarRoot, ResponseBranchPicker } from '../../../../plugin-support.js';

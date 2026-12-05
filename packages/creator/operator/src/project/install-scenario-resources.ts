@@ -2,7 +2,6 @@ import { type OfficialAgentUIResource } from "../source-catalog/index.js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { buildLayoutRefIndex, collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
-import { generateConversationIntegrationRegistry } from "../generate-conversation-integration-registry";
 import { verifyUIProject } from "../verify-ui";
 import { inspectAgentUISources } from "./source-registry/index";
 import { recoverPendingAgentUISourceProjectMutation } from "./source-registry/project-mutation";
@@ -13,14 +12,7 @@ import type { AppUIOperation } from "./app-ui-operations";
 export async function inspectScenarioResources(projectRoot: string) {
   const { config } = await resourcePaths(projectRoot);
   await recoverPendingAgentUISourceProjectMutation(projectRoot, config);
-  const inspection = await inspectAgentUISources(projectRoot, config);
-  let integrationRegistryReady = false;
-  try {
-    const { destination, source, empty } = await generateConversationIntegrationRegistry(projectRoot);
-    const current = await readFile(destination, "utf8").catch(error => { if (error.code === "ENOENT") return undefined; throw error; });
-    integrationRegistryReady = current === source || (empty && current === undefined);
-  } catch { /* Missing/stale derived integration files never imply readiness. */ }
-  return { ...inspection, integrationRegistryReady };
+  return inspectAgentUISources(projectRoot, config);
 }
 
 /** Resource-owned composition through the existing AppUIModel transaction. */

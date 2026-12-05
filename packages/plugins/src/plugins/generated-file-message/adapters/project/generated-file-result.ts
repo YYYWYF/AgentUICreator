@@ -1,3 +1,4 @@
+// 将 generate_file 的工具结果转为文件卡片数据；无效结果保留通用工具展示。
 /** Tool-local projection for the pinned stack's JSON generate_file result. */
 export interface GeneratedFileResult {
   filename: string;

@@ -1,3 +1,4 @@
+// 计算 Base64 或 Data URL 的文件大小，并格式化为 B、KB 或 MB。
 'use client';
 
 export function getBase64PayloadSize(payload: string): number {

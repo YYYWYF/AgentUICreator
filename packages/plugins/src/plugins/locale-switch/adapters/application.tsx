@@ -1,3 +1,4 @@
+// 语言切换的项目入口：优先在这里调整 props 或子组件，业务配置保留在项目中。
 import { usePluginService } from '@za38.03/agent-ui-plugins';
 import { LocaleSwitchPlugin as Implementation } from '@za38.03/agent-ui-plugins/locale-switch';
 import {

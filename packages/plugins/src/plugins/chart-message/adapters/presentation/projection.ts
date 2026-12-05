@@ -1,3 +1,4 @@
+// 将工具或消息中的原始数据校验并转换为图表消息所需结构；无效输入交回默认展示。
 export interface ChartMessageItem {
   label: string;
   value: number;

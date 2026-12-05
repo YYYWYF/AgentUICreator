@@ -1,3 +1,4 @@
+// 集中导出会话展示组件和类型，方便外层按需组合。
 export { type ThreadGroupPart } from './thread-context.js';
 export { type ThreadComponents } from './thread-context.js';
 export { type ThreadProps } from './thread-context.js';

@@ -1,3 +1,4 @@
+// 按分组渲染会话条目和分组标题。
 'use client';
 
 import { ThreadListPrimitive } from '@assistant-ui/react';

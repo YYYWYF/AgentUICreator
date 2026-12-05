@@ -36,7 +36,7 @@
 
 需要完整技能输入 UI 时，在 Composer 的 `triggers` 中组合 `skills`，在 `beforeInput` 中组合 `skills-selection`，具体模型见[当前技能预览](/plugins/skills-selection.md#启用与使用)。两个插件均按需添加，初始化预设不会默认启用。
 
-## 数据来源与显示条件
+## 与 Composer 联动及历史恢复
 
 ### 交给 Composer 的数据
 

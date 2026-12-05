@@ -1,3 +1,4 @@
+// 展示工作台内容与操作区，并连接面板服务的开关和更新。
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FileTextIcon, PanelRightIcon, XIcon } from 'lucide-react';
 import { useLocale, usePluginService } from '../../../../public.js';

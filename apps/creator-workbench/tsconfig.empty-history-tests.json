@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["tests/empty-history-host.spec.ts", "playwright.empty-history.config.ts"],
+  "exclude": []
+}

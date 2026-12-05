@@ -1,3 +1,4 @@
+// 定义并校验问答步骤、可选项和回答结果；协议字段名保持不变。
 export interface HumanQuestionOption {
   id: string;
   label: string;

@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   ConversationRuntimeProvider,
+  createEphemeralConversationThreadBinding,
   type ConversationAgentFactory,
   type ConversationLoadedThread,
   type ConversationThreadBinding} from "../src/index.js";
@@ -108,6 +109,46 @@ function RuntimeFixture({
 }
 
 describe("runtime-assistant-ui thread-list binding", () => {
+  it("keeps the initial draft out of history until its first submission, before the response finishes", async () => {
+    const binding = createEphemeralConversationThreadBinding();
+    let runtime!: AssistantRuntime;
+    let renderer: ReactTestRenderer | undefined;
+    let finishRun: (() => void) | undefined;
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const input = JSON.parse(String(init.body)) as { threadId: string; runId: string };
+      const encoder = new TextEncoder();
+      const frame = (type: string) => encoder.encode(`data: ${JSON.stringify({ type, threadId: input.threadId, runId: input.runId })}\n\n`);
+      return new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(frame("RUN_STARTED"));
+          finishRun = () => { controller.enqueue(frame("RUN_FINISHED")); controller.close(); };
+        },
+      }), { headers: { "Content-Type": "text/event-stream" } });
+    });
+    try {
+      await act(async () => {
+        renderer = create(<ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={binding} fetch={fetch}>
+          <RuntimeCapture onRuntime={next => { runtime = next; }} />
+        </ConversationRuntimeProvider>);
+      });
+      expect(runtime.threads.mainItem.getState().status).toBe("new");
+      expect(runtime.threads.getState().threadIds).toEqual([]);
+      await act(async () => { runtime.thread.composer.setText("First request"); });
+      expect(runtime.threads.getState().threadIds).toEqual([]);
+      expect(fetch).not.toHaveBeenCalled();
+      await act(async () => {
+        runtime.thread.composer.send();
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      });
+      expect(runtime.threads.getState().threadIds).toEqual([runtime.threads.getState().mainThreadId]);
+      expect(runtime.threads.mainItem.getState()).toMatchObject({ status: "regular", title: "First request" });
+      expect(runtime.thread.getState().isRunning).toBe(true);
+      await act(async () => { finishRun?.(); });
+    } finally {
+      if (renderer) await act(async () => { renderer?.unmount(); });
+    }
+  });
+
   it("does not treat a cached thread outside the loaded pages as deleted", async () => {
     const { binding } = createBinding();
     let nextCursor: string | undefined = "next";

@@ -1,3 +1,4 @@
+// 工具时间线的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
 'use client';
 import { useState, type ComponentProps } from 'react';
 import {

@@ -1,3 +1,4 @@
+// 从消息元数据解析发送者信息，供名称与头像展示使用。
 export interface MessageSpeaker {
   readonly id: string;
   readonly name: string;

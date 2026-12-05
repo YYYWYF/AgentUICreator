@@ -81,7 +81,13 @@
 
 :is(.agent-ui-root, .agent-ui-conversation) :where([class^="aui-"], [class*=" aui-"], [data-slot^="agent-ui-"], [data-agent-ui-owned])::placeholder {
   opacity: 1;
-  color: color-mix(in oklab, currentcolor 50%, transparent);
+  color: var(--muted-foreground, currentColor);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  :is(.agent-ui-root, .agent-ui-conversation) :where([class^="aui-"], [class*=" aui-"], [data-slot^="agent-ui-"], [data-agent-ui-owned])::placeholder {
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+  }
 }
 
 :is(.agent-ui-root, .agent-ui-conversation) :where([class^="aui-"], [class*=" aui-"], [data-slot^="agent-ui-"], [data-agent-ui-owned]):where(textarea) {

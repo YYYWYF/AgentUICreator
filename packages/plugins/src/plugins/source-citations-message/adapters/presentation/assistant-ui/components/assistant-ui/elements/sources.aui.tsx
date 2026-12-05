@@ -1,3 +1,4 @@
+// 展示引用来源的图标、标题和链接；来源信息取自当前消息。
 'use client';
 
 import { forwardRef, memo, useCallback, useState, type ComponentProps } from 'react';

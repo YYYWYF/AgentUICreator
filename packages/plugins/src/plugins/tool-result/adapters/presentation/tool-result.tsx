@@ -1,3 +1,4 @@
+// 将工具结果的语义插槽接到通用工具卡片，支持应用层替换渲染。
 import { ToolCallCard, type ToolCallCardProps } from './tool-call-card.js';
 import { useStreamedToolResult } from '@za38.03/agent-ui-runtime/plugin-api';
 export type {

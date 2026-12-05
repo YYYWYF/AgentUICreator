@@ -124,7 +124,7 @@ type NestedProps = {
   "response-footer.actionBarProps": NonNullable<PublicProps["response-footer"]["actionBarProps"]>;
   "response-footer.branchPickerProps": NonNullable<PublicProps["response-footer"]["branchPickerProps"]>;
   "conversation-suggestions.buttonProps": NonNullable<PublicProps["conversation-suggestions"]["buttonProps"]>;
-  "conversation-thread-list.searchProps": NonNullable<PublicProps["conversation-thread-list"]["searchProps"]>;
+  "conversation-thread-list.options.search": Exclude<NonNullable<Exclude<PublicProps["conversation-thread-list"]["options"], boolean | undefined>["search"]>, boolean>;
   "auth-account.buttonProps": NonNullable<PublicProps["auth-account"]["buttonProps"]>;
   "auth-account.menuProps": NonNullable<PublicProps["auth-account"]["menuProps"]>;
   "auth-account.signOutButtonProps": NonNullable<PublicProps["auth-account"]["signOutButtonProps"]>;

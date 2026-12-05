@@ -1,3 +1,4 @@
+// 组合助手消息的正文、状态和操作区，按消息分组选择对应组件。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

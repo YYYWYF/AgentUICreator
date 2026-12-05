@@ -1,3 +1,4 @@
+// 读取当前任务组并组合任务卡片，使用统一语言的进度文案。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

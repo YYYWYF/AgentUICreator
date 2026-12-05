@@ -1,3 +1,4 @@
+// 将当前会话的思考内容接入折叠面板，并提供统一语言的标题。
 'use client';
 
 import { forwardRef, memo, useCallback, useRef } from 'react';

@@ -1,3 +1,4 @@
+// 读取文件的数据或地址，统一供文件卡片和下载操作使用。
 'use client';
 
 export type FileDataKind = 'data-uri' | 'url' | 'base64' | 'id';

@@ -1,3 +1,4 @@
+// 为音频或视频文件选择对应播放器；其他文件类型不在这里预览。
 'use client';
 
 import { cn } from '../../../../../../vendor-generated/assistant-ui/lib/utils.js';

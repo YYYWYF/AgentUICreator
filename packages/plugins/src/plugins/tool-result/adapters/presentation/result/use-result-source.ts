@@ -1,3 +1,4 @@
+// 解析工具结果中的媒体来源，并在内容变化或卸载时取消旧解析请求。
 import { useEffect, useState } from 'react';
 import type { ToolResultContentProps } from './result-content.js';
 import type { ToolResultPart } from './content.js';
@@ -50,6 +51,7 @@ export function useResultSources(
       ][],
     );
     if (!files.size) return;
+    // 每批媒体解析共用取消信号，结果切换后不再接收旧批次的回写。
     const controller = new AbortController();
     setResolved({
       signature,

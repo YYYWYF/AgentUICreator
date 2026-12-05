@@ -1,3 +1,4 @@
+// 展示用户消息、附件和编辑入口，复用当前消息的会话上下文。
 'use client';
 
 import { ConversationUserDirectiveText } from '../../../../../internal/conversation-directive-text.js';

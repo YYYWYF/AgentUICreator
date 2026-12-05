@@ -37,10 +37,8 @@ export function ProjectThread(props: ComponentProps<typeof ConversationThread>) 
 
 独立 `ConversationSuggestion` 可提供 `requestItem` 作为完整原始条目；省略时仅按 `{ prompt }` 采集。`ConversationSuggestionTrigger` 从当前运行时建议作用域读取条目。
 
-## 数据来源与显示条件
+## 交给 Composer 的数据
 
-
-### 交给 Composer 的数据
 
 例如项目提供下列建议项：
 

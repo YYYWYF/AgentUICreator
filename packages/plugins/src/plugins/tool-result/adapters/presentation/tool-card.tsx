@@ -1,3 +1,4 @@
+// 工具卡片的基础布局与折叠组件；标题、状态和内容由外层传入。
 'use client';
 
 import { useCallback, useRef, useState } from 'react';

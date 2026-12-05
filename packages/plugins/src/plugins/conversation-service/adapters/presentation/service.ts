@@ -1,3 +1,4 @@
+// 维护会话列表、详情缓存与加载状态；实际读写交给注入的数据源。
 import { createConversationServiceThreadBinding } from "./thread-binding.js";
 import type { ConversationThreadBindingFactory } from "@za38.03/agent-ui-runtime/plugin-api";
 import type { ConversationDetail, ConversationSummary } from "./contract.js";
@@ -74,6 +75,7 @@ export function createConversationService({
 } {
   let snapshot: ConversationSnapshot = { ...EMPTY_CONVERSATION_SNAPSHOT, listRevision: 0 };
   // Business detail observation only; messages in mounted runtimes remain upstream-owned.
+  // 每个会话单独缓存详情与请求，后台会话的读取互不取消。
   const historyReads = new Map<
     string,
     {
@@ -120,6 +122,7 @@ export function createConversationService({
     return [...items.values()];
   };
 
+  // 先保存到业务接口，成功后再更新列表与缓存，避免界面显示未保存的结果。
   const changeConversation = async (
     id: string,
     patch: Partial<Pick<ConversationSummary, "title" | "status">>,
@@ -235,6 +238,7 @@ export function createConversationService({
           : {}),
       });
     },
+    // 刷新只保留最新请求，旧请求的返回值不能覆盖较新的列表。
     async refresh() {
       if (disposed) return;
       listRequest?.abort();

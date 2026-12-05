@@ -1,3 +1,4 @@
+// 展示计划中的步骤及完成状态；可通过 props 调整标题、步骤与样式。
 'use client';
 
 import type { ComponentProps } from 'react';

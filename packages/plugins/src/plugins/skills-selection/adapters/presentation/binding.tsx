@@ -1,3 +1,4 @@
+// 把当前会话已选技能和移除操作接到展示组件。
 import { ConversationSkillSelection, type ConversationSkillSelectionProps } from './selection.js';
 import { useSkillSelection } from '../../../../public.js';
 

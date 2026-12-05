@@ -1,3 +1,4 @@
+// 组合技能入口、选项和选择状态；数据与外观可通过 props 定制。
 'use client';
 
 import {

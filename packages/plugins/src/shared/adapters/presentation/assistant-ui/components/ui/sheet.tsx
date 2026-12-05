@@ -1,3 +1,4 @@
+// 封装侧边面板；可指定所属容器，使遮罩和面板限制在该容器内。
 'use client';
 
 import { useLocale } from '../../../../../locale.js';

@@ -106,13 +106,12 @@ async delete(id, { signal } = {}) {
 
 - **进页面直接打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（见[打开已有会话](./agent-options#打开已有会话)）。
 - **重命名 / 归档 / 取消归档** <span id="重命名归档与取消归档"></span>：在 `data-source.ts` 对应方法中发请求，失败抛错即可；成功后列表接口应返回最新标题与状态。
-- **隐藏不需要的操作按钮**：在 `plugins/conversation-thread-list/index.tsx` 配置：
+- **隐藏不需要的操作按钮**：在 `plugins/conversation-thread-list/index.tsx` 通过 `options` 按需关闭（其余默认开启）：
 
 ```tsx
 <CanonicalConversationThreadList
   {...props}
-  itemProps={{ actions: { rename: false, archive: false, unarchive: false, delete: true } }}
-  showArchived={false}
+  options={{ rename: false, archive: false }}
 />
 ```
 

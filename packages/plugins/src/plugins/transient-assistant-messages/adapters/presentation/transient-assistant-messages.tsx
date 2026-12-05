@@ -1,3 +1,4 @@
+// 展示回复过程中的临时助手消息，复用统一存储与当前会话作用域。
 import * as React from 'react';
 import {
   resolveTransientMessageAnchor,

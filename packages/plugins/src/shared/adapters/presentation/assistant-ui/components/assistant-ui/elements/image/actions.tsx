@@ -1,3 +1,4 @@
+// 组合图片的下载、复制和重新生成按钮；重新生成逻辑由回调提供。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

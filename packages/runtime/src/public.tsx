@@ -9,6 +9,8 @@ export { AgentUIRuntimeBinding, AgentUIConnectionState, AgentUIOutlet, AgentUIHo
 export type { AgentUIUser, AgentUIHost, AgentUIHostSnapshot, AgentUIEventMap, AgentUIConnectionStatus, AgentUIAppEventListener } from "./host/AgentUIProvider.js";
 export * from "./host/AgentUIAgentsProvider.js";
 export type { AgentUIThread, AgentUISendOptions } from "./host/threads.js";
+export type { AgentStateSetter, AgentStateUpdate, AgentStateUpdater } from "@za38.03/agent-ui-core";
+export type { AgentComposerController, AgentComposerSnapshot, AgentComposerAttachmentInput, AgentComposerSetTextOptions, AgentComposerQuote, AgentComposerRunConfig } from "./composer.js";
 export type { AgentUIContext, AgentUIContextValue, AgentSendOptions } from "@za38.03/agent-ui-core";
 export { InvalidAgentUIContextError } from "@za38.03/agent-ui-core";
 export { createAgentUIFrontendTools, combineAgentFrontendToolSources } from "./host/frontend-tools.js";
@@ -131,6 +133,7 @@ export function useConversationRuntimeObservation(): ConversationObservationSnap
 
 export interface ConversationAgentRuntimeBridge<TState = unknown>
   extends AgentRuntime<TState> {
+  readonly composer: import("./composer.js").AgentComposerController;
   readonly observation: ConversationObservationSource;
   recordCancellation(): void;
   recordError(value: unknown): void;

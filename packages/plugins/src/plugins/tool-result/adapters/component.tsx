@@ -1,3 +1,4 @@
+// 工具结果的项目入口：在这里调整组件 props 或语义插槽的组合。
 import {
   ConversationToolResult,
   type ConversationToolResultProps,

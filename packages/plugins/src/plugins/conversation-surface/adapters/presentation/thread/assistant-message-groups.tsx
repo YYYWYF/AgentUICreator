@@ -1,3 +1,4 @@
+// 把助手消息的思考、工具和任务分组接到可替换的展示组件。
 'use client';
 
 import { isTaskPart } from '../../../../../internal/adapters-generated/assistant-ui/components/assistant-ui/elements/task-card.aui.js';

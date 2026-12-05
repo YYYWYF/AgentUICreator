@@ -6,7 +6,7 @@ import type { AppEventSchemas } from "../runtime/events/AppEventRegistry.js";
 import type { AgentUILocaleCode } from "../agent-ui/i18n/locale-types.js";
 import { usePreviewAgentEnvironment } from "./preview-environment.js";
 import type { ConversationRuntimeProviderProps } from "@za38.03/agent-ui-runtime";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   combineAgentFrontendToolSources,
@@ -35,7 +35,6 @@ export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
   /** Project-owned history implementation; its enabled Plugin remains the service owner. */
   services?: Readonly<Record<string,unknown>> | undefined;
   toolkit?: ConversationRuntimeProviderProps["toolkit"];
-  integrations?: ComponentType<{ children: ReactNode }> | undefined;
   /** Explicit Host-owned page operations, combined with the project tool allowlist. */
   frontendTools?: ConversationRuntimeProviderProps["frontendTools"];
   /** Read current Host data into AG-UI context on each run and interrupt resume. */
@@ -133,7 +132,7 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
   composition: NonNullable<ReturnType<AgentUIProjectOptions["compositionStore"]["getSnapshot"]>>;
   toolkit: import("../../plugin-api/index.js").ConversationToolkit;
 }) {
-  const { conversationServices, Integrations: GeneratedConversationIntegrations, development } = useProject();
+  const { conversationServices, development } = useProject();
   const preview = usePreviewAgentEnvironment(development);
   const epoch = useApplicationSessionEpoch();
   const threadBinding = useConversationServiceThreadBinding<AppAgentState>(runResumeProvider, epoch === 0 ? initialThreadId : undefined);
@@ -154,12 +153,10 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
       threadBinding={threadBinding}
       toolkit={toolkit}
     >
-      <GeneratedConversationIntegrations>
         <AgentEnvironment composition={composition} frontendToolRuntime={frontendToolRuntime} locale={locale} presentationLocale={presentationLocale}>
           <AgentUIConversationBinding />
           <AgentSurfacePortal><AgentSurface theme={theme} onThemeChange={onThemeChange} presentationLocale={presentationLocale} locale={locale} onLocaleChange={setPresentationLocale} frontendToolRuntime={frontendToolRuntime} composition={composition} observability={observability} /></AgentSurfacePortal>
         </AgentEnvironment>
-      </GeneratedConversationIntegrations>
     </ConversationRuntimeProvider>
   );
 }
@@ -200,10 +197,6 @@ export function AgentApplication({ project, ...props }: AgentProps & { project: 
     "en-US": mergeAgentUILocaleOverrides(project.locales["en-US"], props.locales?.["en-US"]),
     "zh-CN": mergeAgentUILocaleOverrides(project.locales["zh-CN"], props.locales?.["zh-CN"]),
   }), [project.locales, props.locales]);
-  const GeneratedIntegrations = project.Integrations;
-  const HostIntegrations = props.integrations;
-  const Integrations = useMemo(() => HostIntegrations === undefined ? GeneratedIntegrations
-    : ({ children }: { children: ReactNode }) => <GeneratedIntegrations><HostIntegrations>{children}</HostIntegrations></GeneratedIntegrations>, [GeneratedIntegrations, HostIntegrations]);
   const serviceOverrides = useMemo(() => ({
     ...project.serviceOverrides,
     ...props.services,
@@ -213,13 +206,13 @@ export function AgentApplication({ project, ...props }: AgentProps & { project: 
     for (const key of ["attachments", "dictation", "feedback", "attachmentAdapter", "dictationAdapter", "feedbackAdapter"] as const) {
       if (props[key] !== undefined) Object.assign(conversationServices, { [key]: props[key] });
     }
-    return { ...project, locales, conversationServices, serviceOverrides, Integrations,
+    return { ...project, locales, conversationServices, serviceOverrides,
       appEventSchemas: props.appEventSchemas ?? project.appEventSchemas,
       defaultLocale: props.locale ?? props.defaultLocale ?? project.defaultLocale,
       shell: props.assistantPanelWidth === undefined ? project.shell : { assistantPanelWidth: props.assistantPanelWidth },
       baseConversationToolkit: props.toolkit ?? project.baseConversationToolkit,
     };
-  }, [project, locales, serviceOverrides, Integrations, props.appEventSchemas, props.assistantPanelWidth,
+  }, [project, locales, serviceOverrides, props.appEventSchemas, props.assistantPanelWidth,
     props.locale, props.defaultLocale, props.services, props.toolkit,
     props.attachments, props.dictation, props.feedback,
     props.attachmentAdapter, props.dictationAdapter, props.feedbackAdapter]);

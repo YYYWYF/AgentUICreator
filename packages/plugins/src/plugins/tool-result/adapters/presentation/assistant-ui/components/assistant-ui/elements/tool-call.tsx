@@ -1,3 +1,4 @@
+// 绘制工具调用的折叠标题与内容区域，状态和内容由外层提供。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

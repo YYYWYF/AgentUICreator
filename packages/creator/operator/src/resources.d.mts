@@ -25,7 +25,6 @@ export interface ResourceSourceItemInspection {
   issues?: readonly { code: string }[];
 }
 export interface ResourceSourceInspection {
-  integrationRegistryReady?: boolean;
   items: readonly ResourceSourceItemInspection[];
 }
 export interface ResourceImplementationInspection {

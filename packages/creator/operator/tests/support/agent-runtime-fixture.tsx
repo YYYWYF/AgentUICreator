@@ -22,6 +22,7 @@ export function createStaticAgentRuntime<TState>(
     getSnapshot: () => snapshot,
     subscribe: () => () => undefined,
     subscribeApplicationEvents: () => () => undefined,
+    setState: () => undefined,
     sendMessage: async () => undefined,
     resumeInterrupts: async () => undefined,
     startNewConversation: async () => undefined,

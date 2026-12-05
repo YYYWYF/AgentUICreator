@@ -3,7 +3,9 @@ export const allowedAssistantUiTypeImports = new Map([
   ["@assistant-ui/react", new Set(["AttachmentAdapter", "DictationAdapter"])],
   // Defining-module fallback: react 0.15.22 pulls invalid Radix declarations into strict consumers.
   // The published-package consumer check requires core to be a declared dependency.
-  ["@assistant-ui/core", new Set(["AttachmentAdapter", "DictationAdapter"])],
+  ["@assistant-ui/core", new Set(["AttachmentAdapter", "DictationAdapter",
+    // Public draft values preserve the native attachment and Composer contracts.
+    "ComposerSetTextOptions", "CreateAttachment", "QuoteInfo", "ThreadComposerState"])],
 ]);
 
 const forbiddenTokens = [

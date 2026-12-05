@@ -1,3 +1,4 @@
+// 创建统一语言服务，合并内置文案与宿主覆盖，并通知订阅者语言变化。
 import {
   resolveAgentUILocaleMessages,
   type AgentUILocaleCode,

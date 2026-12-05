@@ -1,3 +1,4 @@
+/*! 工作台面板的局部样式；调整外观可从这里入手。 */
 .workbench-panel {
   position: relative;
   --workbench-panel-rail: var(--agent-brand-surface);
@@ -162,6 +163,12 @@
   opacity: 0.65;
 }
 .workbench-panel .workbench-panel-tab-close svg { width: 16px; height: 16px; stroke-width: 1.6; }
-.workbench-panel .workbench-panel-tab-close:hover { background: color-mix(in srgb, currentColor 9%, transparent); opacity: 1; }
+.workbench-panel .workbench-panel-tab-close:hover { background: var(--muted); opacity: 1; }
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .workbench-panel .workbench-panel-tab-close:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+}
 .workbench-panel .workbench-panel-header button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .workbench-panel .workbench-panel-content { flex: 1; min-height: 0; padding: 16px; overflow: auto; }

@@ -20,7 +20,7 @@ it("stages a replacement project composition store through the existing applicat
     pluginCapabilityCatalog: createPluginCapabilityCatalog([{ manifest, provides: [], inject: [], optionalInject: [], loadDefinition: async () => ({ manifest, Component: () => <div data-testid="sample">Project presentation</div> }) }]),
     capabilityCatalogRevision: "a".repeat(64), compositionStore: store,
     appFrontendTools: [], appEventSchemas: {}, baseConversationToolkit: {},
-    Integrations: ({ children }) => <>{children}</>, conversationServices: {},
+    conversationServices: {},
     getConversationStarterSuggestions: () => [],
     defaultLocale: "en-US", locales: AGENT_UI_PRESENTATION_LOCALES,
     shell: {},
@@ -57,7 +57,7 @@ it("routes plugin/setup sends by endpoint in the same Thread and preserves Agent
     pluginCapabilityCatalog: createPluginCapabilityCatalog([{ manifest: definition.manifest, provides: [], inject: [], optionalInject: [], loadDefinition: async () => definition }]),
     capabilityCatalogRevision: "b".repeat(64), compositionStore: createRuntimeCompositionStore(),
     appFrontendTools: [], appEventSchemas: {}, baseConversationToolkit: {},
-    Integrations: ({ children }) => <>{children}</>, conversationServices: {},
+    conversationServices: {},
     getConversationStarterSuggestions: () => [],
     defaultLocale: "en-US", locales: AGENT_UI_PRESENTATION_LOCALES, shell: {},
   };

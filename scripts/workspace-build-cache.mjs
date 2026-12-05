@@ -75,7 +75,7 @@ function packageInputs(root, name) {
   const own = hashPaths(packageRoot, files, file => isDevelopmentInput(file, generated));
   const shared = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "tsconfig.json", ".npmrc", ".pnpmfile.cjs", "pnpmfile.cjs", "releases/compatibility.json",
     "scripts/clean-package-dist.mjs", "scripts/sync-package-release-metadata.mjs", "scripts/public-package-types.mjs", "scripts/pnpm-process.mjs",
-    "scripts/workspace-build-cache.mjs", "node_modules/.agent-ui-platform.json"];
+    "scripts/workspace-build-cache.mjs", "scripts/browser-css-compat.mjs", "node_modules/.agent-ui-platform.json"];
   if (name === "plugins") shared.push("scripts/plugin-presentation-usage.mjs", "scripts/finalize-esm-imports.mjs", "packages/creator/operator/src/project/generated-code-format.mjs");
   if (name === "creator") shared.push("artifacts/creator-documentation");
   return createHash("sha256").update(own).update(hashPaths(root, shared)).digest("hex");

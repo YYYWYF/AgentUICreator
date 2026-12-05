@@ -1,3 +1,4 @@
+// 定义审批状态、选项与展示配置；协议结果使用固定值，界面文案使用语言层。
 'use client';
 
 import type { ConversationCommandDecisionRequest, ConversationToolCallProps } from '../../../../../public.js';

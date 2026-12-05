@@ -15,9 +15,7 @@
 
 生成项目默认使用本地 Base64 附件适配器，单文件上限 20 MiB；这不等于已接入业务文件服务。需要地址型附件时，按[附件上传服务](/development/attachment-upload.md)接入现有 Host。上传、认证与失败处理配置属于附件服务，不是本按钮的外观属性。
 
-## 数据来源与显示条件
-
-### 与 Composer 联动
+## 与 Composer 联动
 
 附件进入原生 `composer.attachments`，**不另建 `pluginData[附件插件ID]` 条目**。发送时由当前 AG-UI 适配器把它转换到用户消息的 `content` 数组，和正文一起进入最终 `request`。
 

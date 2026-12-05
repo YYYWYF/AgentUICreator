@@ -1,3 +1,4 @@
+// 组合文件卡片的图标、大小、预览与下载；具体内容读取拆分模块。
 'use client';
 
 import { memo } from 'react';

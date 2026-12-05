@@ -1,3 +1,4 @@
+// 展示工具返回的文件及下载入口。
 import { File } from '../../../../../plugin-support.js';
 
 export function ResultFile({

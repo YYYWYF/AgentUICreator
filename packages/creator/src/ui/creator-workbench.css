@@ -3113,7 +3113,13 @@
 .creator-release + .creator-release { margin-top: 12px; }
 .creator-release-heading { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .creator-release-heading > strong { font-size: 14px; color: var(--creator-foreground); }
-.creator-release-latest { color: var(--creator-primary); background: color-mix(in srgb, var(--creator-primary) 10%, transparent); border-radius: 4px; padding: 0 6px; font-size: 11px; }
+.creator-release-latest { color: var(--creator-primary); background: rgb(0 0 0 / 8%); border-radius: 4px; padding: 0 6px; font-size: 11px; }
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .creator-release-latest {
+    background: color-mix(in srgb, var(--creator-primary) 10%, transparent);
+  }
+}
 .creator-release-notes { color: var(--creator-foreground); line-height: 1.8; overflow-wrap: anywhere; }
 .creator-update-page .creator-release-notes { font-size: 14px; margin-block: 12px; }
 .creator-update-page .creator-release-notes > li + li { margin-top: 10px; }
@@ -3212,3 +3218,7 @@
   .creator-update-banner .creator-update-entry { padding: 0 4px; }
   .creator-update-banner .creator-update-entry span[aria-hidden="true"] { display: none; }
 }
+
+/* Match the standard scrollbar rules on the minimum supported Chrome. */
+:is(.creator-panel-messages, .creator-mock-panel, .creator-update-page)::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.creator-panel-messages, .creator-mock-panel, .creator-update-page)::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }

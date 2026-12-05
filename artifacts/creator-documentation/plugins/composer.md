@@ -308,7 +308,7 @@ export function DraftActions({ formatCount }: { formatCount: (count: number) => 
 
 `addAttachment(file)` 与 `removeAttachment(id)` 返回 Promise，调用方处理失败；前者走当前附件准备与上传配置，后者按 ID 操作草稿。它们不会把文件登记成一个 `pluginData` 条目。
 
-## 数据来源与显示条件
+## 与其他插件的联动和数据流
 
 ### 与哪些插件共享输入和发送
 

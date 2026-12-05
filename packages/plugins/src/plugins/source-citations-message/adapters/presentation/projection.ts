@@ -1,3 +1,4 @@
+// 将工具或消息中的原始数据校验并转换为来源引用消息所需结构；无效输入交回默认展示。
 import type { ConversationSourcePart } from '../../../../public.js';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -1,3 +1,4 @@
+// 把业务会话服务接到 Runtime 的 Thread 接口，保持会话 ID 与历史消息对应。
 import type { ConversationService, ConversationSnapshot } from "./service.js";
 import type {
   ConversationLoadedThread,
@@ -112,6 +113,7 @@ function historyItem<TStatus extends "regular" | "archived">(
   };
 }
 
+// 将业务摘要转换成 Runtime 列表数据，普通会话与归档会话分别展示。
 function createListSnapshot(
   serviceSnapshot: ConversationSnapshot | undefined,
   revision?: object,
@@ -174,6 +176,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     conversationService
       ?.getSnapshot()
       .conversations.find((item) => item.id === id)?.disabled === true;
+  // 加载指定 Thread 的历史；是否可恢复执行由应用提供的 resumeProvider 决定。
   const loadThread = async (
     id: string,
   ): Promise<ConversationLoadedThread<TState>> => {

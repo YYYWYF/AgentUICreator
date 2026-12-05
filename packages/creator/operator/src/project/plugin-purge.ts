@@ -15,7 +15,6 @@ import { generatePluginRegistry } from "./registry-generator";
 import { analyzePluginServiceDeclarations } from "./service-dependency-inspector";
 import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { writeGeneratedFrontendToolRegistries } from "../generate-frontend-tool-registry";
-import { writeGeneratedConversationIntegrationRegistry } from "../generate-conversation-integration-registry";
 import { verifyUIProject } from "../verify-ui";
 import { inspectAgentUISources } from "./source-registry/inspector";
 import { readAgentUISourceLock, readOptionalBuffer, sha256 } from "./source-registry/lock";
@@ -146,7 +145,6 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
     }
     await writeGeneratedPluginRegistry(temporary);
     await writeGeneratedFrontendToolRegistries(temporary);
-    await writeGeneratedConversationIntegrationRegistry(temporary);
     const generation = await generatePluginRegistry(temporary, finalModel, { paths: staged.paths, config: staged.config });
     if (generation.errors.length || generation.assets.some(asset => removedPluginIds.has(asset.pluginId) && asset.ownership !== "official_package") || remaining.some(({ plugin }) => removedPluginIds.has(plugin.pluginId))) fail("Final Plugin inventory still contains a purged Plugin or is invalid.");
     compileAppUIModel(finalModel, generation.activeComposition.compositionCatalog);
@@ -168,7 +166,7 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
       return before === next ? [] : [{ path: relative, before, after: next }];
     });
     const disappearingFiles = new Set(files.filter(file => file.after === null).map(file => file.path));
-    const generatedFiles = new Set(["plugins/registry.generated.ts", "application/resources.generated.ts", "agent-contract/frontend-tools.generated.ts", "agent-ui/conversation/toolkit.generated.ts", "agent-ui/conversation/integrations.generated.tsx"].map(target => projectRelativePath(root, path.join(ctx.paths.sourceRoot, target))));
+    const generatedFiles = new Set(["plugins/registry.generated.ts", "application/resources.generated.ts", "agent-contract/frontend-tools.generated.ts", "agent-ui/conversation/toolkit.generated.ts"].map(target => projectRelativePath(root, path.join(ctx.paths.sourceRoot, target))));
     for (const asset of inventory.assets.filter(asset => removedPluginIds.has(asset.pluginId) && asset.ownership !== "official_package")) {
       const references = await inspectPluginSourceReferences(root, ctx.paths, asset.pluginId, asset.directory);
       if (references.truncated || references.references.some(reference => !disappearingFiles.has(reference.path) && !generatedFiles.has(reference.path)))

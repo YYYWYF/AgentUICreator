@@ -1,3 +1,4 @@
+// 会话界面的项目入口：优先在这里调整 props 或子组件，业务配置保留在项目中。
 import { ConversationSurfacePlugin as Implementation } from '@za38.03/agent-ui-plugins/conversation-surface';
 import { ConversationAdapter } from '@za38.03/agent-ui-runtime/ui';
 import { useConversationRendererSlots } from '@za38.03/agent-ui-runtime/ui/agent-ui/conversation/useConversationRendererSlots';

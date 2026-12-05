@@ -1,3 +1,4 @@
+// 注册主题服务所需服务；setup 创建实例，返回的清理函数在卸载时执行。
 import { type UIPluginDefinition, parseUIPluginManifest } from '@za38.03/agent-ui-plugins/contracts';
 
 import { AGENT_UI_THEME_SERVICE } from '@za38.03/agent-ui-runtime/ui/services/agent-ui-theme';

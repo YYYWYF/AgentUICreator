@@ -1,3 +1,4 @@
+// 处理同意、拒绝和选项提交，防止重复提交并管理确认与焦点状态。
 'use client';
 
 import {
@@ -60,6 +61,7 @@ export function useApprovalInteraction({
   available.current = { canAnswer, voiceActive, isRequiresAction };
   const [prevRequiresAction, setPrevRequiresAction] =
     useState(isRequiresAction);
+  // 工具调用或审批 ID 变化后视为新请求，旧提交状态不能沿用。
   const identity = JSON.stringify([tool?.toolCallId, approval?.id]);
   const [previousIdentity, setPreviousIdentity] = useState(identity);
   const [attempt, setAttempt] = useState(0);
@@ -136,6 +138,7 @@ export function useApprovalInteraction({
 
   // A refused response leaves the request open, so the controls come back
   // rather than staying spent on a decision the runtime never recorded.
+  // 提交期间锁住按钮；失败后恢复操作，允许用户重试。
   const submit = async (send: () => Promise<void> | void): Promise<void> => {
     if (
       !available.current.canAnswer ||
@@ -165,6 +168,7 @@ export function useApprovalInteraction({
     }
   };
 
+  // 按当前工具提供的能力回传决定：审批接口、中断恢复或普通工具结果。
   const respond = (approved: boolean) => {
     if (locked) {
       return;

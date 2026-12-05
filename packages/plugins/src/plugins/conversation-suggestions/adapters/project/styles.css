@@ -1,3 +1,4 @@
+/*! 建议问题的局部样式；调整外观可从这里入手。 */
 .conversation-suggestions-plugin {
   box-sizing: border-box;
   display: flex;
@@ -53,13 +54,27 @@
 /* Compact panels own shortcut accents and icons; platform keeps the base pills. */
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion {
   --suggestion-accent: #8062e8;
-  border-color: color-mix(in srgb, var(--suggestion-accent) 20%, var(--border));
-  background: color-mix(in srgb, var(--suggestion-accent) 7%, var(--background));
+  border-color: var(--border);
+  background: var(--background);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion {
+    border-color: color-mix(in srgb, var(--suggestion-accent) 20%, var(--border));
+    background: color-mix(in srgb, var(--suggestion-accent) 7%, var(--background));
+  }
 }
 
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion:hover {
-  background: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
-  border-color: color-mix(in srgb, var(--suggestion-accent) 35%, var(--border));
+  background: var(--muted);
+  border-color: var(--border);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion:hover {
+    background: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+    border-color: color-mix(in srgb, var(--suggestion-accent) 35%, var(--border));
+  }
 }
 
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion::before {
@@ -69,10 +84,16 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 0.375rem;
-  background-color: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+  background-color: var(--muted);
   background-position: center;
   background-repeat: no-repeat;
   background-size: 1rem;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion::before {
+    background-color: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+  }
 }
 
 /* Assistant-only compact shortcuts; platform pills keep their base presentation. */
@@ -92,15 +113,29 @@
   width: 100%;
   max-width: 100%;
   padding: 0.75rem 0.875rem;
-  border: 1px solid color-mix(in srgb, var(--suggestion-accent) 20%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--suggestion-accent) 7%, var(--background));
+  background: var(--background);
   text-align: start;
 }
 
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-assistant-panel .conversation-suggestion {
+    border: 1px solid color-mix(in srgb, var(--suggestion-accent) 20%, var(--border));
+    background: color-mix(in srgb, var(--suggestion-accent) 7%, var(--background));
+  }
+}
+
 .agent-ui-assistant-panel .conversation-suggestion:hover {
-  background: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
-  border-color: color-mix(in srgb, var(--suggestion-accent) 35%, var(--border));
+  background: var(--muted);
+  border-color: var(--border);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-assistant-panel .conversation-suggestion:hover {
+    background: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+    border-color: color-mix(in srgb, var(--suggestion-accent) 35%, var(--border));
+  }
 }
 
 .agent-ui-assistant-panel .conversation-suggestion-title {
@@ -124,10 +159,16 @@
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 0.375rem;
-  background-color: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+  background-color: var(--muted);
   background-position: center;
   background-repeat: no-repeat;
   background-size: 1.125rem;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-assistant-panel .conversation-suggestion::before {
+    background-color: color-mix(in srgb, var(--suggestion-accent) 13%, var(--background));
+  }
 }
 
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion:nth-child(3n + 1)::before {

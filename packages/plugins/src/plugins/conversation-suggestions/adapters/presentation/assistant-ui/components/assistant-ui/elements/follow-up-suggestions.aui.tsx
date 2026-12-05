@@ -1,3 +1,4 @@
+// 读取会话中的后续问题建议，并组合可点击的建议列表。
 'use client';
 
 import { AuiIf, useAuiState } from '@assistant-ui/react';

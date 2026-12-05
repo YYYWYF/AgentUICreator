@@ -1,3 +1,4 @@
+// 绘制检索片段与相关度；数据、搜索状态和语言文案由外层传入。
 'use client';
 
 import type { ComponentProps } from 'react';

@@ -1,3 +1,4 @@
+// 根据认证状态展示登录表单或检查状态，实际认证交给注入的会话服务。
 import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { Button, Input, useLocale } from '../../../../public.js';

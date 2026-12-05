@@ -1,3 +1,4 @@
+// 插件注册入口：将历史会话列表的清单、组件和服务依赖交给 Runtime。
 import { type UIPluginDefinition, parseUIPluginManifest } from '../../framework/contracts/ui-plugin';
 
 import { ConversationThreadListPlugin } from './index';

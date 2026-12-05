@@ -1,3 +1,4 @@
+// 封装折叠区域的基础组件，展开状态由底层组件管理。
 'use client';
 
 import { Collapsible as CollapsiblePrimitive } from '@base-ui/react/collapsible';

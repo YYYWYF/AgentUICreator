@@ -1,3 +1,4 @@
+// 从当前会话读取任务状态，并用统一语言文案组合状态与任务列表。
 'use client';
 
 import { useLocale, DEFAULT_AGENT_UI_MESSAGES, formatPresentationMessage } from '../../../../../../locale.js';

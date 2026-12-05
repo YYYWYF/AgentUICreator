@@ -1,3 +1,4 @@
+// 展示图片、加载占位与失败状态；通过 ratio 和 fit 调整预览比例与填充方式。
 'use client';
 
 import { useLocale } from '../../../../../../../locale.js';

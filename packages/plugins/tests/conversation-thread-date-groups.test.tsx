@@ -34,14 +34,18 @@ async function until(predicate: () => boolean) {
 
 async function fixture(records: ConversationSummary[], locale: "en-US" | "zh-CN" = "en-US", props: ComponentProps<typeof CanonicalConversationThreadList> = {}) {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const archive = vi.fn(async (_id: string) => {});
+  const unarchive = vi.fn(async (_id: string) => {});
   const service = createConversationService({
     dataSource: {
       ...createEmptyConversationDataSource(),
       list: async () => records,
       get: async id => ({ id, title: records.find(item => item.id === id)!.title, history: { format: "langchain", messages: [] } }),
+      archive,
+      unarchive,
     },
   });
-  const binding = createConversationServiceThreadBinding(undefined, records[0]!.id);
+  const binding = createConversationServiceThreadBinding(undefined, records[0]?.id);
   const detach = binding.attachConversationService(service);
   dispose = () => { detach(); service.dispose(); };
   await service.refresh();
@@ -60,9 +64,9 @@ async function fixture(records: ConversationSummary[], locale: "en-US" | "zh-CN"
       </AgentUILocaleProvider></AgentUIRoot>
     </ConversationRuntimeProvider>,
   ));
-  await until(() => !!runtime && host.textContent!.includes(records[0]!.title));
+  await until(() => !!runtime && !runtime.threads.getState().isLoading && (records.length === 0 || host.textContent!.includes(records[0]!.title)));
   return {
-    host, service, binding,
+    host, service, binding, archive, unarchive,
     get runtime() {
       if (!runtime) throw new Error("Missing test runtime");
       return runtime;
@@ -78,6 +82,39 @@ function daysAgo(days: number) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12).toISOString();
 }
 
+it.each(["en-US", "zh-CN"] as const)("%s shows the empty-history placeholder without listing the initial draft", async locale => {
+  const f = await fixture([], locale);
+  expect(f.runtime.threads.getState().threadIds).toEqual([]);
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty-title"]')?.textContent).toBe(locale === "zh-CN" ? "暂无会话" : "No conversations yet");
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty-hint"]')).toBeNull();
+  expect(f.host.querySelector('[data-slot="aui_thread-list-item"]')).toBeNull();
+  expect(f.host.querySelector('[data-slot="aui_thread-list-search"]')).not.toBeNull();
+});
+
+it.each([false, { search: false }] as const)("only hides empty-history search when externally disabled: %j", async options => {
+  const f = await fixture([], "zh-CN", { options });
+  expect(f.host.querySelector('[data-slot="aui_thread-list-search"]')).toBeNull();
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty-title"]')?.textContent).toBe("暂无会话");
+});
+
+it("keeps search feedback separate from the empty-history title", async () => {
+  const f = await fixture([{ id: "saved", title: "Saved conversation" }], "zh-CN");
+  const search = f.host.querySelector<HTMLInputElement>('[data-slot="aui_thread-list-search"] input')!;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(search, "missing");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty"]')?.textContent).toBe("没有找到会话");
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty-title"]')).toBeNull();
+});
+
+it("shows loading instead of an empty-history placeholder while the service is loading", async () => {
+  const f = await fixture([], "zh-CN", { snapshot: { listStatus: "loading" } });
+  expect(f.host.querySelector('[data-slot="aui_thread-list-empty"]')).toBeNull();
+  expect(f.host.querySelector('[data-slot="aui_thread-list-skeleton"]')).not.toBeNull();
+});
+
 it.each(["en-US", "zh-CN"] as const)("%s orders local-day groups from newest to oldest and refreshes metadata", async locale => {
   const records: ConversationSummary[] = [
     { id: "older", title: "Older conversation", updatedAt: daysAgo(3) },
@@ -88,7 +125,7 @@ it.each(["en-US", "zh-CN"] as const)("%s orders local-day groups from newest to 
   const labels = locale === "zh-CN" ? ["今天", "昨天", "更早"] : ["Today", "Yesterday", "Earlier"];
   expect(f.labels()).toEqual(labels);
   const list = f.host.querySelector('[data-slot="aui_thread-list-items"]')!;
-  expect([...list.children].map(node => node.querySelector('[data-slot="aui_thread-list-item-trigger"]')?.textContent ?? node.textContent)).toEqual([
+  expect([...list.querySelectorAll('[data-slot="aui_thread-list-group-label"], [data-slot="aui_thread-list-item-trigger"]')].map(node => node.textContent)).toEqual([
     labels[0], "Today conversation", labels[1], "Yesterday conversation", labels[2], "Older conversation",
   ]);
   expect(f.runtime.threads.getItemById("yesterday").getState().lastMessageAt).toEqual(new Date(daysAgo(1)));
@@ -100,6 +137,33 @@ it.each(["en-US", "zh-CN"] as const)("%s orders local-day groups from newest to 
   expect([...f.host.querySelectorAll('[data-slot="aui_thread-list-item-title"]')].map(node => node.textContent))
     .toEqual(["Yesterday conversation", "Today conversation", "Older conversation"]);
   expect(f.runtime.threads.getItemById("yesterday").getState().lastMessageAt).toEqual(new Date(daysAgo(0)));
+});
+
+it.each(["en-US", "zh-CN"] as const)("%s collapses each date group independently without navigating or reloading history", async locale => {
+  const f = await fixture([
+    { id: "today", title: "Today conversation", updatedAt: daysAgo(0) },
+    { id: "yesterday", title: "Yesterday conversation", updatedAt: daysAgo(1) },
+    { id: "older", title: "Older conversation", updatedAt: daysAgo(3) },
+  ], locale);
+  const triggers = [...f.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-group-label"]')];
+  const groups = [...f.host.querySelectorAll('[data-slot="aui_thread-list-group"]')];
+  const activeId = f.runtime.threads.getState().mainThreadId;
+  const refresh = vi.spyOn(f.service, 'refresh');
+  expect(triggers.map(trigger => trigger.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'true']);
+  expect(triggers.every(trigger => trigger.getAttribute('aria-controls') === trigger.nextElementSibling?.id)).toBe(true);
+
+  await act(async () => { triggers[0]!.click(); triggers[2]!.click(); });
+  expect(triggers.map(trigger => trigger.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
+  expect(groups[0]!.querySelector('[data-slot="aui_thread-list-item-trigger"]')).toBeNull();
+  expect(groups[1]!.textContent).toContain('Yesterday conversation');
+  expect(groups[2]!.querySelector('[data-slot="aui_thread-list-item-trigger"]')).toBeNull();
+
+  await act(async () => { triggers[0]!.click(); });
+  expect(groups[0]!.textContent).toContain('Today conversation');
+  expect(triggers[2]!.getAttribute('aria-expanded')).toBe('false');
+  expect(f.runtime.threads.getState().mainThreadId).toBe(activeId);
+  expect(f.runtime.threads.getState().threadIds).toEqual(['today', 'yesterday', 'older']);
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 it("merges interleaved date groups, leading with undated rows and retaining backend order within groups", async () => {
@@ -188,7 +252,8 @@ it('customizes natural-day buckets, headings and order without changing runtime 
       { id: '30days', label: 'Month' }, { id: 'earlier', label: 'Earlier' },
       { id: 'empty', label: 'Empty' },
     ],
-    itemProps: { onNavigate: navigate, actions: {} },
+    options: { rename: false, archive: { list: true, archive: false, unarchive: false }, delete: false },
+    itemProps: { onNavigate: navigate },
   });
   expect(f.labels()).toEqual(['Today', 'Week', 'Month', 'Earlier']);
   expect(titlesIn(f.host)).toEqual(['Today row', 'Missing', 'Invalid', 'Disabled', 'Week', 'Month', 'Day seven', 'Old', 'Archived']);
@@ -196,7 +261,7 @@ it('customizes natural-day buckets, headings and order without changing runtime 
   expect(groupBy.mock.calls.every(([item]) => item.id !== 'archived')).toBe(true);
   expect(groupBy.mock.calls[0]![1].now.getHours()).toBe(0);
   expect(f.host.querySelector('[inert]')?.textContent).toContain('Disabled');
-  expect(f.host.querySelector('[data-slot="aui_thread-list-item-more"]')).toBeNull();
+  expect(f.host.querySelector('[data-slot="agent-ui-thread-action-more"]')).toBeNull();
   const target = [...f.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')]
     .find(node => node.textContent === 'Month')!;
   await act(async () => { target.click(); });
@@ -221,7 +286,7 @@ it('sorts inside the default date groups and archive, retaining original indices
     { id: 'tie-b', title: 'Tie', updatedAt: daysAgo(0) },
     { id: 'archive-z', title: 'Z archived', status: 'archived' },
     { id: 'archive-a', title: 'A archived', status: 'archived' },
-  ], 'en-US', { sortCompare: (a, b) => (a.title ?? '').localeCompare(b.title ?? '') });
+  ], 'en-US', { options: { archive: { list: true } }, sortCompare: (a, b) => (a.title ?? '').localeCompare(b.title ?? '') });
   expect(f.labels()).toEqual(['Today', 'Earlier']);
   expect(titlesIn(f.host)).toEqual(['A today', 'Tie', 'Tie', 'Z today', 'A older', 'A archived', 'Z archived']);
   const rows = f.host.querySelector('[data-slot="aui_thread-list-items"]')!.querySelectorAll('[data-slot="aui_thread-list-item"]');
@@ -240,6 +305,12 @@ it('supports business groups without dates and appends undeclared groups without
     groups: [{ id: 'work', label: 'Work' }],
   });
   expect(f.labels()).toEqual(['Work', 'other']);
+  expect(titlesIn(f.host)).toEqual(['Z work', 'A work', 'Other first']);
+  const work = f.host.querySelector<HTMLButtonElement>('[data-slot="aui_thread-list-group-label"]')!;
+  await act(async () => { work.click(); });
+  expect(work.getAttribute('aria-expanded')).toBe('false');
+  expect(titlesIn(f.host)).toEqual(['Other first']);
+  await act(async () => { work.click(); });
   expect(titlesIn(f.host)).toEqual(['Z work', 'A work', 'Other first']);
 });
 
@@ -269,4 +340,67 @@ it('recomputes custom date grouping when the local day changes', async () => {
   vi.setSystemTime(new Date(2026, 11, 3));
   await act(async () => { if (typeof callback === 'function') callback(); });
   expect(f.labels()).toEqual(['earlier']);
+});
+
+it('hides the archived section by default while preserving archive and unarchive operations', async () => {
+  const f = await fixture([
+    { id: 'regular', title: 'Regular row', updatedAt: daysAgo(0) },
+    { id: 'archived', title: 'Archived row', status: 'archived', updatedAt: daysAgo(1) },
+  ]);
+  expect(f.host.querySelector('[data-slot="agent-ui-archived-threads"]')).toBeNull();
+  expect(titlesIn(f.host)).toEqual(['Regular row']);
+  expect(f.runtime.threads.getState().archivedThreadIds).toContain('archived');
+  const more = f.host.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    more.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    more.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-archive"]'));
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-archive"]')).not.toBeNull();
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  await act(async () => { await f.runtime.threads.getItemById('regular').archive(); });
+  await until(() => f.runtime.threads.getState().archivedThreadIds.includes('regular'));
+  expect(f.host.querySelector('[data-slot="agent-ui-archived-threads"]')).toBeNull();
+  await act(async () => { await f.runtime.threads.getItemById('regular').unarchive(); });
+  await until(() => f.runtime.threads.getState().threadIds.includes('regular'));
+  expect(titlesIn(f.host)).toContain('Regular row');
+  expect(f.archive).toHaveBeenCalledWith('regular');
+  expect(f.unarchive).toHaveBeenCalledWith('regular');
+});
+
+it('controls search, archive section and item menus through unified options', async () => {
+  const records: ConversationSummary[] = [
+    { id: 'regular', title: 'Regular row', updatedAt: daysAgo(0) },
+    { id: 'archived', title: 'Archived row', status: 'archived', updatedAt: daysAgo(1) },
+  ];
+  const hiddenArchive = await fixture(records, 'en-US', { options: { archive: false } });
+  expect(hiddenArchive.host.querySelector('[data-slot="agent-ui-archived-threads"]')).toBeNull();
+  const more = hiddenArchive.host.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    more.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    more.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-menu"]'));
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-archive"]')).toBeNull();
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-rename"]')).not.toBeNull();
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-delete"]')).not.toBeNull();
+
+  const readOnly = await fixture(records, 'en-US', { options: false });
+  expect(readOnly.host.querySelector('[data-slot="aui_thread-list-search"]')).toBeNull();
+  expect(readOnly.host.querySelector('[data-slot="agent-ui-archived-threads"]')).toBeNull();
+  expect(readOnly.host.querySelector('[data-slot="agent-ui-thread-action-more"]')).toBeNull();
+
+  const fineGrained = await fixture(records, 'en-US', {
+    options: { archive: { list: true, archive: false, unarchive: true }, delete: false },
+  });
+  expect(fineGrained.host.querySelector('[data-slot="agent-ui-archived-threads"]')).not.toBeNull();
+  const regularTrigger = fineGrained.host.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    regularTrigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    regularTrigger.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-menu"]'));
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-archive"]')).toBeNull();
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-delete"]')).toBeNull();
+  expect(document.querySelector('[data-slot="agent-ui-thread-action-rename"]')).not.toBeNull();
 });

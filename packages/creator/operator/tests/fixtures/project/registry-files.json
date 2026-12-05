@@ -25,7 +25,6 @@
   "plugins/conversation-thread-list/PolicyThreadList.tsx": "packages/plugins/resources/registry/items/plugin/conversation-thread-list/files/plugins/conversation-thread-list/PolicyThreadList.tsx",
   "plugins/conversation-thread-list/manifest.json": "packages/plugins/resources/registry/items/plugin/conversation-thread-list/files/plugins/conversation-thread-list/manifest.json",
   "plugins/index.ts": "packages/plugins/resources/registry/items/foundation/core/files/plugins/index.ts",
-  "agent-ui/conversation/integrations.generated.tsx": "packages/plugins/resources/registry/items/foundation/core/files/agent-ui/conversation/integrations.generated.tsx",
   "plugins/composer/index.tsx": "packages/plugins/resources/registry/items/plugin/composer/files/plugins/composer/index.tsx",
   "plugins/composer/definition.ts": "packages/plugins/resources/registry/items/plugin/composer/files/plugins/composer/definition.ts",
   "plugins/composer/manifest.json": "packages/plugins/resources/registry/items/plugin/composer/files/plugins/composer/manifest.json",

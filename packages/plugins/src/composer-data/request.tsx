@@ -2,7 +2,8 @@ import { useContext, useLayoutEffect, useMemo } from 'react';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import type { RunAgentInput } from '@ag-ui/client';
 import type { AgentUIContextValue } from '@za38.03/agent-ui-core';
-import { ConversationInputContext, ConversationComposerGuardContext, PluginInstanceContext, type ConversationComposerRunConfig, usePluginService } from '@za38.03/agent-ui-runtime/plugin-api';
+import type { AgentComposerAttachmentInput, AgentComposerSetTextOptions } from '@za38.03/agent-ui-runtime';
+import { ConversationInputContext, ConversationComposerContext, ConversationComposerGuardContext, PluginInstanceContext, type ConversationComposerRunConfig, usePluginService } from '@za38.03/agent-ui-runtime/plugin-api';
 import { useConversationComposerSendGuard } from '../internal/conversation-composer-guard.js';
 import { emptyData } from './message-data.js';
 
@@ -70,6 +71,7 @@ function isComposerDataPort(value: unknown): value is ComposerDataPort {
  */
 function useComposerController(name?: string) {
   const scope = useContext(ConversationComposerDataContext);
+  const canonicalComposer = useContext(ConversationComposerContext);
   const instance = useContext(PluginInstanceContext);
   const aui = useAui();
   const guardSend = useConversationComposerSendGuard();
@@ -143,7 +145,7 @@ function useComposerController(name?: string) {
         return () => { stopGuard(); stopFallback?.(); stopNative?.(); stopThread?.(); stopData?.(); };
       },
       setQuote: (quote: Parameters<typeof native.setQuote>[0]) => native.setQuote(quote),
-      setText: (text: string) => native.setText(text),
+      setText: (text: string, options?: AgentComposerSetTextOptions) => canonicalComposer ? canonicalComposer.setText(text, options) : native.setText(text, options),
       setRunConfig: (config: Parameters<typeof native.setRunConfig>[0]) => {
         if (assistant) {
           const threads = assistant.threads.getState();
@@ -155,7 +157,11 @@ function useComposerController(name?: string) {
       },
       send: () => { if (!guardSend() && !getState().isRunning) native.send(); },
       cancel: () => native.cancel(),
-      addAttachment: (file: File) => native.addAttachment(file),
+      addAttachment: (input: File | AgentComposerAttachmentInput) => canonicalComposer ? canonicalComposer.addAttachment(input) : native.addAttachment(input),
+      clearAttachments: () => canonicalComposer ? canonicalComposer.clearAttachments() : native.clearAttachments(),
+      reset: () => canonicalComposer ? canonicalComposer.reset() : native.reset(),
+      startDictation: () => canonicalComposer ? canonicalComposer.startDictation() : native.startDictation(),
+      stopDictation: () => canonicalComposer ? canonicalComposer.stopDictation() : native.stopDictation(),
       removeAttachment: (id: string): Promise<void> => {
         if (!nativeComposer) return fallback.attachment({ id }).remove();
         const index = nativeComposer.getState().attachments.findIndex(attachment => attachment.id === id);
@@ -168,7 +174,7 @@ function useComposerController(name?: string) {
       },
       clearData: () => { if (runtime && threadId) runtime.clearData(threadId, owner); },
     };
-  }, [native, nativeComposer, nativeThread, nativeThreadId, assistant, fallback, runtime, threadId, owner, source, guardState, guardSend, aui]);
+  }, [native, nativeComposer, nativeThread, nativeThreadId, assistant, fallback, runtime, threadId, owner, source, guardState, guardSend, aui, canonicalComposer]);
   return composer;
 }
 

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import postcss from "postcss";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
 
 /** Ship the installed presentation's CSS with the source closure. Consumers do
  * not need Creator or Tailwind just to build an unchanged source-owned Plugin.
@@ -13,7 +14,7 @@ export async function pluginTakeoverStyles(root, files) {
   const code = files.filter(file => /\.tsx?$/u.test(file.target)).map(file => file.content).join("\n");
   const candidates = new Scanner({}).scanFiles([{ content: code, extension: "tsx" }]);
   const compiler = await compile('@layer properties, theme, base, components, utilities;\n@reference "./src/styles.css";\n@layer utilities { @tailwind utilities; }', { base: root, onDependency() {} });
-  const styles = [{ target: "presentation.css", origin: "src/styles.css", content: compiler.build(candidates) }];
+  const styles = [{ target: "presentation.css", origin: "src/styles.css", content: compileBrowserCss(compiler.build(candidates)) }];
   // Product-authored selectors complement utility classes (Markdown spacing,
   // attachment states, shimmer, etc.). Keep only rules used by this closure.
   for (const origin of ["src/styles.css", "src/theme/compact.css", "src/theme/conversation-shimmer.css", "src/theme/assistant-ui-theme-overrides.css"]) {
@@ -33,7 +34,7 @@ export async function pluginTakeoverStyles(root, files) {
     });
     let changed;
     do { changed = false; css.walkAtRules(rule => { if (rule.nodes?.length === 0) { rule.remove(); changed = true; } }); } while (changed);
-    if (css.nodes.length) styles.push({ target: "presentation/styles/" + origin.slice(4).replaceAll("/", "-"), origin, content: css.toString() + "\n" });
+    if (css.nodes.length) styles.push({ target: "presentation/styles/" + origin.slice(4).replaceAll("/", "-"), origin, content: compileBrowserCss(css.toString(), origin) });
   }
   return styles;
 }

@@ -1,3 +1,4 @@
+// 组合输入触发菜单的分类、条目和空状态；支持传入子内容与图标。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';

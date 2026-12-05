@@ -28,7 +28,7 @@
       "types": "./dist/generative-ui.d.ts",
       "import": "./dist/generative-ui.js"
     },
-    "./generative-ui.css": "./dist/internal/vendor-generated/assistant-ui/generative-ui/generative-ui.css",
+    "./generative-ui.css": "./dist/generative-ui.css",
     "./composer": {
       "types": "./dist/composer/index.d.ts",
       "import": "./dist/composer/index.js",

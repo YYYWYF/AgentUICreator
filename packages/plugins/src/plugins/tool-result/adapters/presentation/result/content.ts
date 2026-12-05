@@ -1,3 +1,4 @@
+// 识别工具结果中的文本和媒体内容，供不同结果组件选择展示方式。
 /** Presentation-only recognition; AG-UI decoding and message storage remain upstream. */
 export type ToolResultSource =
   | { type: 'url'; value: string; mimeType?: string }

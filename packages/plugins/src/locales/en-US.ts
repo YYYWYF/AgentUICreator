@@ -180,6 +180,7 @@ export const enUS = {
     "delete": "Delete",
     "loading": "Loading threads",
     "empty": "No threads found",
+    "noConversations": "No conversations yet",
     "loadFailed": "Could not load conversations",
     "historyFailed": "Could not load conversation history",
     "newThread": "New Thread",

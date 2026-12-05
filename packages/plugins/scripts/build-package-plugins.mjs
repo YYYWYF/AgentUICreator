@@ -1,4 +1,5 @@
 import { sharedStyleScanSources } from "./shared-style-sources.mjs";
+import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
 import { finalizeEsmImports } from "../../../scripts/finalize-esm-imports.mjs";
 import { deliveries, packageDefinitionSource, portableSource, sourceEntries } from "./plugin-source-recipes.mjs";
 import { cp, mkdir, rm, readFile, writeFile } from "node:fs/promises";
@@ -92,6 +93,10 @@ if (result.status !== 0) throw new Error("Official plugin type compilation faile
 for (const { id, symbol, component } of plugins) {
   const output = await build({ entryPoints: { [`${id}/index`]: path.join(generated, "plugins", id, "definition.ts") },
     outdir: path.join(root, "dist"), bundle: true, packages: "external", format: "esm", platform: "browser", jsx: "automatic", metafile: true });
+  for (const file of Object.keys(output.metafile.outputs).filter(file => file.endsWith(".css"))) {
+    const cssPath = path.resolve(root, file);
+    await writeFile(cssPath, compileBrowserCss(await readFile(cssPath, "utf8"), cssPath));
+  }
   if ((deliveries.find(delivery => delivery.id === id).projectFiles ?? []).some(file => file.endsWith(".css"))) {
     const entry = path.join(root, "dist", id, "index.js");
     await writeFile(entry, 'import "./index.css";\n' + await readFile(entry, "utf8"));
@@ -151,7 +156,7 @@ const importsByPlugin = new Map(plugins.map(({ id }) => [id, []]));
 const utilityFilesByPlugin = new Map(plugins.map(({ id }) => [id, []]));
 for (const [key, group] of groups) {
   const compiler = await compile('@layer properties, theme, base, components, utilities;\n@reference "./src/styles.css";\n@layer utilities { @tailwind utilities; }', { base: root, onDependency() {} });
-  const css = compiler.build(group.candidates);
+  const css = compileBrowserCss(compiler.build(group.candidates));
   // Invalid scanner tokens produce an empty utilities layer; skip those groups.
   if (!css.includes("{")) continue;
   const file = createHash("sha256").update(key).digest("hex").slice(0, 16) + ".css";

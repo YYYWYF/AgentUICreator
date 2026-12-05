@@ -1,3 +1,4 @@
+// 管理思考面板的展开状态和流式内容展示；可通过子组件定制布局。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';

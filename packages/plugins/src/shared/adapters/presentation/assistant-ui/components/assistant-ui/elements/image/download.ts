@@ -1,3 +1,4 @@
+// 把图片来源转换为浏览器下载操作，并释放临时地址。
 'use client';
 
 import type { ImageMessagePart } from '@assistant-ui/react';

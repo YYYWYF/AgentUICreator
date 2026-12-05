@@ -1,3 +1,4 @@
+// 把回复底部内容挂到一次完整回复的末尾，避免每段消息重复展示。
 'use client';
 
 import { cn } from '../../../../../internal/vendor-generated/assistant-ui/lib/utils.js';

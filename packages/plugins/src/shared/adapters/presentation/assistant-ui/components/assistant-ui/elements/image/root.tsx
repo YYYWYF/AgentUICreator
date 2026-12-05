@@ -1,3 +1,4 @@
+// 图片卡片的外层样式容器；通过 variant 和 size 调整边框、背景与宽度。
 'use client';
 
 import { cva, type VariantProps } from 'class-variance-authority';

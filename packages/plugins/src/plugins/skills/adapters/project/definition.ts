@@ -1,3 +1,4 @@
+// 插件注册入口：将技能选择的清单、组件和服务依赖交给 Runtime。
 import {
   parseUIPluginManifest,
   type UIPluginDefinition,

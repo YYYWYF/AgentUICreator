@@ -1,3 +1,4 @@
+// 展示已提交的审批结果与确认记录。
 'use client';
 
 import { useLayoutEffect } from 'react';

@@ -1,3 +1,4 @@
+// 封装浮层的触发器和内容区，保持在当前 Agent 的弹层容器内。
 'use client';
 
 import * as React from 'react';

@@ -1,3 +1,4 @@
+// 提供统一样式的输入框，并透传原生输入属性与 ref。
 import * as React from 'react';
 import { Input as InputPrimitive } from '@base-ui/react/input';
 

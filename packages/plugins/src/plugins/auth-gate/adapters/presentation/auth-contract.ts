@@ -1,3 +1,4 @@
+// 约定登录用户、凭据与认证适配器的接口，供宿主接入自己的认证系统。
 export interface UIApplicationGateSnapshot {
   status: 'checking' | 'ready' | 'blocked' | 'error';
   message?: string;

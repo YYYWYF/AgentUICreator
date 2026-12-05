@@ -27,7 +27,11 @@ it('shares waiting state, snapshot subscriptions and protected submission with n
   for (const Composer of [NpmComposer, SourceComposer]) {
     let composer!: import("@za38.03/agent-ui-plugins").ComposerController;
     let runs = 0;
-    function Capture() { composer = useComposer(); return <output>{String(composer.awaitingReply)}</output>; }
+    function Capture() {
+      composer = useComposer();
+      const awaitingReply = useComposer(state => state.awaitingReply);
+      return <output>{String(awaitingReply)}</output>;
+    }
     function Host({ awaitingReply }: { awaitingReply: boolean }) {
       const runtime = useLocalRuntime({ async *run() { runs++; yield { content: [{ type: 'text' as const, text: 'Done' }] }; } });
       return <AssistantRuntimeProvider runtime={runtime}><AgentUIRoot theme='violet'><AgentUILocaleProvider locale='en-US'>
