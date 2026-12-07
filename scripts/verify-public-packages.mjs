@@ -55,7 +55,7 @@ try {
       if (type === "5") continue;
       assert(type === "0" || type === "", `Unexpected archive entry: ${type} ${name}`);
       assert(name.startsWith("package/") && !name.split("/").includes(".."), name);
-      assert(!/(?:^|\/)(?:[^/]*a2ui[^/]*|experimental)(?:\/|$)/iu.test(name), `Deferred A2UI artifact leaked: ${manifest.name}: ${name}`);
+      assert(!/(?:^|\/)(?:integration\/a2ui|experimental|[^/]*\.deferred)(?:\/|$)/iu.test(name), `Deferred A2UI artifact leaked: ${manifest.name}: ${name}`);
       const file = path.join(packageRoot, ...name.slice("package/".length).split("/"));
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, data);
@@ -115,6 +115,9 @@ import { createDefaultAgentUIPresetRegistry, initializeAgentUIProject } from "@z
 import { handleUIOperatorRequest } from "@za38.03/agent-ui-creator/project/dev";
 import { loadAgentUISourceRegistry } from "@za38.03/agent-ui-creator/source-registry";
 import composer from "@za38.03/agent-ui-plugins/composer";
+import { CanonicalA2ui, a2uiSchema, defineA2uiComponent } from "@za38.03/agent-ui-plugins/a2ui";
+const badge = defineA2uiComponent({ description: "status", properties: a2uiSchema.object({ status: a2uiSchema.string() }), render: ({ status }) => <output>{status}</output> });
+void <CanonicalA2ui components={{ OrderBadge: badge }} toolCallId="a2ui:s" toolName="present" args={{}} status={{ type: "complete" }} />;
 void [createAgentUIGenerativeUI, Button, DemoAttachmentAdapter, LayoutRenderer, useConversationRuntimeBridge, createCreatorClient, createMockAgentHttpHandler, createDefaultAgentUIPresetRegistry, initializeAgentUIProject, handleUIOperatorRequest, loadAgentUISourceRegistry, composer];
 let theme: AgentUITheme | undefined; void theme;
 `);

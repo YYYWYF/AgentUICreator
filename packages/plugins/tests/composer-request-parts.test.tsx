@@ -12,6 +12,8 @@ import { PluginInstanceProvider } from '@za38.03/agent-ui-runtime/plugin-api';
 import type { AgentFrontendToolSource } from '@za38.03/agent-ui-core';
 import { findAgUiMessage } from './support/ag-ui-message.js';
 
+import { useConversationA2uiAction } from '../../runtime/src/plugin-api/a2ui.js';
+
 const controllerFactory = () => createComposerInputController({ messageData: skillsMessageDataAdapter });
 let tree: ReactTestRenderer | undefined;
 afterEach(async () => { await act(async () => tree?.unmount()); tree = undefined; });
@@ -35,6 +37,7 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
     text: string; attachmentNames: readonly string[]; skillId: string | undefined;
     quoteText: string | undefined; isRunning: boolean; canSend: boolean; canCancel: boolean;
   };
+  let sendAction!: (action: Readonly<Record<string, unknown>>) => void;
   let active = 'A';
   const deleted = new Set<string>();
   const binding = {
@@ -46,6 +49,7 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
     loadThread: async (id: string) => id === 'A' ? options.history ?? { messages: [] } : { messages: [] },
   };
   function Capture() {
+    sendAction = useConversationA2uiAction();
     native = useAui().threads.__internal_getAssistantRuntime!(); bridge = useConversationRuntimeBridge();
     host = useAgent<SharedState>(); runtime = useAgentRuntime<SharedState>();
     composer = useComposer('test');
@@ -92,7 +96,8 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
   </ConversationRuntimeProvider></AgentUIProvider>); });
   await until(() => !native.thread.getState().isLoading);
   return {
-    runs, errors, get native() { return native; }, get bridge() { return bridge; }, get host() { return host; }, get runtime() { return runtime; },
+    runs, errors, action: (action: Readonly<Record<string, unknown>>) => sendAction(action),
+    get native() { return native; }, get bridge() { return bridge; }, get host() { return host; }, get runtime() { return runtime; },
     get rendered() { return rendered; },
     update(next: Callback) { callback = next; },
     async select(data: ComposerData, fallbackText = ':user[Person]{name=business}') {
@@ -742,4 +747,30 @@ it('keeps the message skill for retry/edit and restores it from public history m
   const assistant = [...restored.native.thread.getState().messages].reverse().find(message => message.role === 'assistant')!;
   await act(async () => restored.native.thread.getMessageById(assistant.id).reload()); await restored.settle(1);
   expect(restored.runs[0]!.input.forwardedProps).toHaveProperty('ctx.skill', original);
+});
+
+it('reuses submitted business parameters for A2UI while keeping new composer drafts local', async () => {
+  const f = await fixture(forwardData, { hold: true });
+  try {
+    await act(async () => f.setData({ selected: 'submitted' }));
+    await f.send('Show status');
+    await until(() => f.runs.length === 1);
+    await act(async () => {
+      f.runs[0]!.emit({ type: 'ACTIVITY_SNAPSHOT', messageId: 'status', activityType: 'a2ui-surface', replace: true, content: { a2ui_operations: [
+        { version: 'v0.9', createSurface: { surfaceId: 's' } },
+        { version: 'v0.9', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Ready' }] } },
+      ] } });
+      f.runs[0]!.finish();
+    });
+    await f.settle(1);
+    await act(async () => { f.setData({ selected: 'draft' }); f.composer.setText('Unsent draft'); });
+    await act(async () => f.action({ type: 'a2ui:action', name: 'continue', surfaceId: 's', sourceComponentId: 'root' }));
+    await until(() => f.runs.length === 2);
+    expect(f.runs[1]!.input.messages).toEqual([]);
+    expect(f.runs[1]!.input.forwardedProps).toMatchObject({ 'standalone:test': { selected: 'submitted' },
+      a2uiAction: { userAction: { name: 'continue' } } });
+    expect(f.composer.text).toBe('Unsent draft');
+    await act(async () => f.runs[1]!.finish());
+    await f.settle(2);
+  } finally { await f.close(); }
 });

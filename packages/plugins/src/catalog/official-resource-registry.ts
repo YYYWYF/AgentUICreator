@@ -43,6 +43,7 @@ export function createOfficialResourceRegistry(resources: readonly OfficialAgent
 }
 
 const productResourceRegistry = createOfficialResourceRegistry([
+  { id: "a2ui", discoverable: true, label: "A2UI", implementation: { type: "plugin", pluginId: "a2ui" } },
   { id: "skills", discoverable: true, label: "技能选择", implementation: { type: "plugin", pluginId: "skills", slot: "triggers" } },
   { id: "skills-selection", discoverable: true, label: "当前技能", implementation: { type: "plugin", pluginId: "skills-selection", slot: "beforeInput" } },
   { id: "transient-assistant-messages", discoverable: true, label: "临时消息", implementation: { type: "plugin", pluginId: "transient-assistant-messages", slot: "transientMessages" } },

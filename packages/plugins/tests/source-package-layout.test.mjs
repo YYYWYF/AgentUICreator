@@ -75,7 +75,7 @@ it("ships exact canonical plugin and shared source bytes with its own package ve
   expect(catalog.plugins.some(plugin => plugin.id === "reasoning")).toBe(true);
   const deliveries = JSON.parse(await readFile(path.join(root, "src/catalog/plugin-delivery.json"), "utf8"));
   const ids = deliveries.map(plugin => plugin.id).sort();
-  expect(ids).toHaveLength(49);
+  expect(ids).toHaveLength(50);
   expect(ids).not.toContain('conversation-new');
   expect(pkg.exports).not.toHaveProperty('./conversation-new');
   expect(ids).not.toContain('content-switcher');
@@ -197,6 +197,13 @@ it("binds takeover integrity to final runtime entries including appended utility
   const question = catalog.plugins.find(plugin => plugin.id === "ask-user-question");
   expect(question.takeover.files.some(file => file.target === "adapters/contract.ts")).toBe(true);
   expect(question.application.registration).toEqual({ kind: "tool", name: "ask_user_question" });
+  const a2ui = catalog.plugins.find(plugin => plugin.id === "a2ui");
+  expect(a2ui.takeover.sharedDependencies).toEqual(expect.arrayContaining([
+    "@za38.03/agent-ui-plugins/generative-ui", "@za38.03/agent-ui-plugins/generative-ui.css",
+  ]));
+  expect(a2ui.takeover.compatibility).toMatchObject({ pluginSupport: 1, generativeUi: 1 });
+  for (const plugin of catalog.plugins) expect(catalog.sharedApis, plugin.id).toMatchObject(plugin.takeover.compatibility);
+  expect(a2ui.application).toMatchObject({ hostApplication: false, files: [], registration: { kind: "tool", name: "present" } });
 });
 
 it("owns each Plugin's presentation closure while preserving upstream bytes and npm Context owners", async () => {

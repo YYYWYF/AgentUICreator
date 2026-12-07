@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AgentUIProvider, AgentUIConversationBinding, useAgent,
   ConversationRuntimeProvider, createEphemeralConversationThreadBinding,
-  useConversationRuntimeBridge, createAgentUIFrontendTools,
+  createAgentUIFrontendTools,
   type AgentUIHost, type AgentUIContext, type AgentUISendOptions,
-  type ConversationRuntimeProviderProps, type ConversationRuntimeBridge} from "../src/public.js";
+  type ConversationRuntimeProviderProps } from "../src/public.js";
+import { useConversationRuntimeBridge, type ConversationRuntimeBridge } from '../src/ConversationRuntimeBridgeContext.js';
 
 async function until(predicate: () => boolean) {
   for (let i = 0; i < 150; i++) {
@@ -17,13 +18,18 @@ async function until(predicate: () => boolean) {
   throw new Error("CTX_REQUEST_DID_NOT_SETTLE");
 }
 
+import { useConversationA2uiAction } from '../src/plugin-api/a2ui.js';
+import { ConversationA2uiActions, isA2uiActionContinuation } from '../src/compatibility/conversation-a2ui-actions.js';
+
 type Reply = (input: RunAgentInput, index: number) => Record<string, unknown>[];
-async function fixture(ctx?: AgentUIContext, reply?: Reply) {
+async function fixture(ctx?: AgentUIContext, reply?: Reply, beforeRequest?: ConversationRuntimeProviderProps['beforeRequest']) {
   const requests: RunAgentInput[] = [], urls: string[] = [];
   const errors = vi.fn();
   let host!: AgentUIHost, native!: AssistantRuntime, bridge!: ConversationRuntimeBridge;
+  let sendAction!: (action: Readonly<Record<string, unknown>>) => void;
   function Capture() {
     host = useAgent();
+    sendAction = useConversationA2uiAction();
     native = useAui().threads.__internal_getAssistantRuntime!();
     bridge = useConversationRuntimeBridge();
     return <AgentUIConversationBinding />;
@@ -42,7 +48,7 @@ async function fixture(ctx?: AgentUIContext, reply?: Reply) {
   };
   const view = (ctx: AgentUIContext | undefined) => <AgentUIProvider>
     <ConversationRuntimeProvider endpoint="https://example.test/agent" ctx={ctx} fetch={fetch}
-      threadBinding={binding} frontendTools={tools} onError={errors}
+      threadBinding={binding} frontendTools={tools} onError={errors} beforeRequest={beforeRequest}
       getRunContext={() => [{ description: "independent", value: "context" }]}><Capture /></ConversationRuntimeProvider>
   </AgentUIProvider>;
   let tree!: ReactTestRenderer;
@@ -57,6 +63,8 @@ async function fixture(ctx?: AgentUIContext, reply?: Reply) {
   }
   return {
     requests, urls, errors, settle,
+    action: (action: Readonly<Record<string, unknown>>) => settle(async () => { sendAction(action); }),
+    triggerA2ui: (action: Readonly<Record<string, unknown>>) => act(async () => { sendAction(action); }),
     get host() { return host; }, get native() { return native; }, get bridge() { return bridge; },
     send: (text: string, options?: AgentUISendOptions) => settle(() => host.sendMessage(text, options)),
     update: async (ctx?: AgentUIContext) => { await act(async () => tree.update(view(ctx))); },
@@ -170,9 +178,12 @@ describe("default and per-send forwardedProps.ctx", () => {
     try {
       await f.send("old", { ctx: { turn: "old" } });
       const oldId = f.requests[0]!.threadId;
-      await act(async () => { await f.host.createThread(); });
+      let creating!: Promise<string>;
+      await act(async () => { creating = f.host.createThread(); });
+      const createdThread = await creating;
       await f.send("new", { ctx: { turn: "new" } });
       const newId = f.requests[1]!.threadId;
+      expect(newId).toBe(createdThread);
       expect(newId).not.toBe(oldId);
       await f.settle(() => f.host.thread(oldId).resumeInterrupts([{ interruptId: "confirm", status: "resolved" }]));
       await until(() => f.requests.length === 3);
@@ -232,4 +243,194 @@ describe("default and per-send forwardedProps.ctx", () => {
       expect(f.requests[0]!.forwardedProps.ctx).toEqual({ valid: true });
     } finally { await f.close(); }
   });
+});
+
+it.each([false, true])('continues an A2UI card with text=%s without resending the user or losing workflow routing', async withText => {
+  const f = await fixture({ tenant: 'host' }, (_input, index) => [
+    ...(withText ? [{ type: 'TEXT_MESSAGE_START', messageId: `text-${index}`, role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: `text-${index}`, delta: 'Status' },
+      { type: 'TEXT_MESSAGE_END', messageId: `text-${index}` }] : []),
+    { type: 'ACTIVITY_SNAPSHOT', messageId: 'panel', activityType: 'a2ui-surface', replace: true, content: { a2ui_operations: [
+      { version: 'v0.9', createSurface: { surfaceId: 'status' } },
+      { version: 'v0.9', updateComponents: { surfaceId: 'status', components: [{ id: 'root', component: 'Button', label: 'Continue', action: { name: 'continue' } }] } },
+    ] } },
+  ]);
+  try {
+    await f.send('Show panel', { endpoint: 'https://example.test/workflow', ctx: { scene: 'panel' } });
+    await f.action({ type: 'a2ui:action', surfaceId: 'status', sourceComponentId: 'root', name: 'continue' });
+    expect(f.requests).toHaveLength(2);
+    expect(f.requests[1]!.messages).toEqual([]);
+    expect(f.requests[1]!.forwardedProps).toMatchObject({ ctx: { tenant: 'host', scene: 'panel' },
+      a2uiAction: { userAction: { surfaceId: 'status', name: 'continue' } } });
+    expect(f.urls).toEqual(['https://example.test/workflow', 'https://example.test/workflow']);
+    expect(f.requests[0]!.threadId).toBe(f.requests[1]!.threadId);
+    expect(f.native.thread.getState().messages.filter(message => message.role === 'user')).toHaveLength(1);
+    await f.send('New turn');
+    expect(f.requests[2]!.forwardedProps.a2uiAction).toBeUndefined();
+    expect(f.urls[2]).toBe('https://example.test/agent');
+    expect(f.errors).not.toHaveBeenCalled();
+  } finally { await f.close(); }
+});
+
+it('identifies cards from live activity without granting submission to a transcript snapshot', async () => {
+  const operations = [
+    { version: 'v0.9', createSurface: { surfaceId: 'status' } },
+    { version: 'v0.9', updateComponents: { surfaceId: 'status', components: [{ id: 'root', component: 'Button', label: 'Continue', action: { name: 'continue' } }] } },
+  ];
+  const activity = { activityType: 'a2ui-surface', content: { a2ui_operations: operations } };
+  const f = await fixture(undefined, (_input, index) => index === 1
+    ? [{ type: 'ACTIVITY_SNAPSHOT', messageId: 'activity', ...activity }]
+    : [{ type: 'MESSAGES_SNAPSHOT', messages: [
+      { role: 'assistant', id: 'saved', content: 'Saved card' },
+      { role: 'activity', id: 'saved-activity', ...activity },
+    ] }]);
+  function lastA2uiArtifact(): unknown {
+    const part = f.native.thread.getState().messages.at(-1)?.content.find(candidate =>
+      candidate.type === 'tool-call' && candidate.toolCallId === 'a2ui:status');
+    expect(part?.type).toBe('tool-call');
+    return part?.type === 'tool-call' ? part.artifact : undefined;
+  }
+  try {
+    await f.send('Show live card');
+    const live = lastA2uiArtifact();
+    expect(f.bridge.a2uiActions?.has('a2ui:status', live)).toBe(true);
+    await f.send('Restore transcript');
+    expect(f.bridge.a2uiActions?.has('a2ui:status', lastA2uiArtifact())).toBe(false);
+    expect(f.bridge.a2uiActions?.has('a2ui:status', live)).toBe(false);
+  } finally { await f.close(); }
+});
+
+it.each(['error', 'cancelled', 'transport', 'beforeRequest', 'manual cancel'] as const)('keeps a live A2UI card available after %s and retires it after a successful retry', async failure => {
+  const callId = 'a2ui:status';
+  const operations = [
+    { version: 'v0.9', createSurface: { surfaceId: 'status' } },
+    { version: 'v0.9', updateComponents: { surfaceId: 'status', components: [{ id: 'root', component: 'Button', label: 'Continue', action: 'continue' }] } },
+  ];
+  const event = (items: unknown[]) => ({ type: 'ACTIVITY_SNAPSHOT', activityType: 'a2ui-surface', messageId: 'activity', content: { a2ui_operations: items } });
+  let attempts = 0;
+  const f = await fixture(undefined, (input, index) => {
+    if (index === 1) return [event(operations), { ...event([{ version: 'v0.9', deleteSurface: { surfaceId: 'status' } }]), replace: false }];
+    if (index !== 2) return [];
+    if (failure === 'transport') throw Error('Transport unavailable');
+    if (failure === 'error') return [{ type: 'RUN_ERROR', message: 'Cannot save' }];
+    if (failure === 'beforeRequest' || failure === 'manual cancel') return [];
+    return [{ type: 'RUN_FINISHED', threadId: input.threadId, runId: input.runId, outcome: { type: 'cancelled' } }];
+  }, async (input, { signal }) => {
+    if (!input.forwardedProps.a2uiAction || ++attempts > 1) return;
+    if (failure === 'beforeRequest') throw Error('Request vetoed');
+    if (failure === 'manual cancel') await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+  });
+  try {
+    await f.send('Show live card');
+    const part = f.native.thread.getState().messages.flatMap(message => message.role === 'assistant' ? message.content : []).find(candidate =>
+      candidate.type === 'tool-call' && candidate.toolCallId === callId);
+    const artifact = part?.type === 'tool-call' ? part.artifact : undefined;
+    const action = { type: 'a2ui:action', name: 'continue', surfaceId: 'status', sourceComponentId: 'root' };
+    expect(f.bridge.a2uiActions?.has(callId, artifact)).toBe(true);
+    if (failure === 'beforeRequest' || failure === 'manual cancel') {
+      await f.triggerA2ui(action);
+      await until(() => attempts === 1);
+      if (failure === 'manual cancel') await act(async () => { f.native.thread.cancelRun(); });
+      await until(() => !f.native.thread.getState().isRunning);
+      expect(f.requests).toHaveLength(1);
+    } else await f.action(action);
+    expect(f.bridge.a2uiActions?.has(callId, artifact)).toBe(true);
+    await f.action(action);
+    expect(f.bridge.a2uiActions?.has(callId, artifact)).toBe(false);
+    expect(f.requests).toHaveLength(failure === 'beforeRequest' || failure === 'manual cancel' ? 2 : 3);
+  } finally { await f.close(); }
+});
+
+it('keeps actions on the current Agent when two providers display the same Surface ID', async () => {
+  const reply: Reply = (_input, index) => index === 1 ? [{
+    type: 'ACTIVITY_SNAPSHOT', messageId: 'shared', activityType: 'a2ui-surface',
+    content: { a2ui_operations: [
+      { version: 'v0.9', createSurface: { surfaceId: 'shared' } },
+      { version: 'v0.9', updateComponents: { surfaceId: 'shared', components: [{ id: 'root', component: 'Button', label: 'Continue', action: 'continue' }] } },
+    ] },
+  }] : [];
+  const first = await fixture({ tenant: 'first' }, reply);
+  const second = await fixture({ tenant: 'second' }, reply);
+  const toolCallId = 'a2ui:shared';
+  function artifact(runtime: AssistantRuntime) {
+    const part = runtime.thread.getState().messages.at(-1)?.content.find(candidate =>
+      candidate.type === 'tool-call' && candidate.toolCallId === toolCallId);
+    return part?.type === 'tool-call' ? part.artifact : undefined;
+  }
+  try {
+    await first.send('Show first');
+    await second.send('Show second');
+    const firstArtifact = artifact(first.native);
+    const secondArtifact = artifact(second.native);
+    expect(first.bridge.a2uiActions?.has(toolCallId, firstArtifact)).toBe(true);
+    expect(second.bridge.a2uiActions?.has(toolCallId, firstArtifact)).toBe(false);
+    await first.action({ type: 'a2ui:action', surfaceId: 'shared', sourceComponentId: 'root', name: 'continue' });
+    expect(first.requests[1]).toMatchObject({ threadId: first.requests[0]?.threadId, forwardedProps: { ctx: { tenant: 'first' } } });
+    expect(second.requests).toHaveLength(1);
+    expect(second.bridge.a2uiActions?.has(toolCallId, secondArtifact)).toBe(true);
+  } finally { await first.close(); await second.close(); }
+});
+
+it('tracks replacement snapshots without accepting malformed A2UI envelopes', () => {
+  expect(isA2uiActionContinuation(undefined)).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: null })).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: [] })).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: { userAction: undefined } })).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: { userAction: null } })).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: { userAction: [] } })).toBe(false);
+  expect(isA2uiActionContinuation({ a2uiAction: { userAction: { name: 'confirm' } } })).toBe(true);
+
+  let agentSubscriber: {
+    onRunInitialized?: (payload: { input: RunAgentInput }) => void;
+    onActivitySnapshotEvent?: (payload: { event: { activityType: string; messageId?: string; replace?: boolean; content: unknown } }) => void;
+  } | undefined;
+  let threadListener: (() => void) | undefined;
+  const artifact = { a2ui: [{ version: 'v0.9', createSurface: { surfaceId: 's1' } }] };
+  const replacement = { a2ui: [{ version: 'v0.9', createSurface: { surfaceId: 's2' } }] };
+  let messages: Array<{ id: string; role: string; content: Array<{ type: string; toolName: string; toolCallId: string; artifact: unknown }> }> = [];
+  const actions = new ConversationA2uiActions(
+    {
+      subscribe: (subscriber) => {
+        agentSubscriber = subscriber as typeof agentSubscriber;
+        return { unsubscribe: () => {} };
+      },
+    },
+    {
+      getState: () => ({ messages, isRunning: false }) as unknown as ReturnType<AssistantRuntime['thread']['getState']>,
+      subscribe: (listener) => {
+        threadListener = listener;
+        return () => {};
+      },
+    },
+  );
+  const stop = actions.start();
+  try {
+    expect(() => agentSubscriber?.onActivitySnapshotEvent?.({
+      event: { activityType: 'a2ui-surface', messageId: 'bad', replace: true, content: null },
+    })).not.toThrow();
+
+    agentSubscriber?.onActivitySnapshotEvent?.({
+      event: { activityType: 'a2ui-surface', messageId: 'm1', replace: true, content: { a2ui_operations: artifact.a2ui } },
+    });
+    messages = [{ id: 'm1', role: 'assistant', content: [{ type: 'tool-call', toolName: 'present', toolCallId: 'a2ui:s1', artifact }] }];
+    threadListener?.();
+    expect(actions.has('a2ui:s1', artifact)).toBe(true);
+
+    // A full replacement can remove a Surface by omission, without a deleteSurface operation.
+    agentSubscriber?.onActivitySnapshotEvent?.({
+      event: { activityType: 'a2ui-surface', messageId: 'm1', replace: true, content: { a2ui_operations: replacement.a2ui } },
+    });
+    messages = [{ id: 'm1', role: 'assistant', content: [{ type: 'tool-call', toolName: 'present', toolCallId: 'a2ui:s2', artifact: replacement }] }];
+    threadListener?.();
+    expect(actions.has('a2ui:s1', artifact)).toBe(false);
+    expect(actions.has('a2ui:s2', replacement)).toBe(true);
+
+    // Malformed a2uiAction must not be treated as a submission run and should clear active live cards.
+    agentSubscriber?.onRunInitialized?.({
+      input: { threadId: 't1', runId: 'r2', messages: [], state: {}, tools: [], context: [], forwardedProps: { a2uiAction: { userAction: undefined } } },
+    });
+    expect(actions.has('a2ui:s2', replacement)).toBe(false);
+  } finally {
+    stop();
+  }
 });

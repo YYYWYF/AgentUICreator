@@ -1,0 +1,34 @@
+{
+  "id": "plugin/a2ui",
+  "kind": "agent-component",
+  "description": "Display A2UI surfaces and submit conversation actions with project-owned React components.",
+  "requires": [
+    "foundation/core"
+  ],
+  "packages": {
+    "react": ">=18 <20",
+    "@za38.03/agent-ui-plugins": "0.0.16"
+  },
+  "files": [
+    {
+      "source": "files/plugins/a2ui/definition.ts",
+      "target": "plugins/a2ui/definition.ts"
+    },
+    {
+      "source": "files/plugins/a2ui/index.tsx",
+      "target": "plugins/a2ui/index.tsx"
+    },
+    {
+      "source": "files/plugins/a2ui/manifest.json",
+      "target": "plugins/a2ui/manifest.json"
+    },
+    {
+      "source": "files/plugins/a2ui/style.css",
+      "target": "plugins/a2ui/style.css"
+    },
+    {
+      "source": "files/plugins/a2ui/style.css.d.ts",
+      "target": "plugins/a2ui/style.css.d.ts"
+    }
+  ]
+}

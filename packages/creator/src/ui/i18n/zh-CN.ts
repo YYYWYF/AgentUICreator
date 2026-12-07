@@ -786,6 +786,8 @@ export const zhCN = {
     "cancelBeforeTheFirstResponse": "首次回复前取消运行",
     "showAnExecutionPlanThroughActivityEvents": "通过 Activity 事件展示执行计划",
     "showAgentStatusThroughToolArguments": "通过工具参数展示 Agent 状态",
+    "a2uiInteractiveOrder": "A2UI 交互卡片",
+    "a2uiFormControls": "A2UI 表单输入",
     "showACustomChartInMessages": "在消息中展示自定义图表",
     "showContextRetrievalResults": "在助手消息中展示检索到的上下文",
     "updateTaskProgressThroughAgentState": "Agent 状态实时更新任务进度",
@@ -895,6 +897,8 @@ export const zhCN = {
     "viewRecordingDirectory": "查看文件读取位置",
     "couldNotReadLocalMock": "无法读取本地 Mock：",
     "selectedForTheNextRequest": "已选择 {0}，下一次请求生效。",
+    "selectedDemoSendMessage": "已选中。在「连接 Agent」中使用示例 Agent，再到助手里发一条消息运行示例。",
+    "selectedDemoStartService": "已选中。先启动上方的 Mock 服务，再连接示例 Agent 并到助手里发一条消息。",
     "switchingMockSource": "正在切换 Mock 来源…",
     "eventsS": "{0} events · {1}s",
     "couldNotRead": "无法读取：{0}",
@@ -1082,6 +1086,8 @@ export const zhCN = {
     "thisQuestionSAgentExecutionHasExpiredStart": "这个问题对应的 Agent 执行状态已经失效，请重新发起请求。"
   },
   "mockDescriptions": {
+    "a2ui-interactive-order": "通过 A2UI 卡片确认或取消，结果会在当前会话继续显示。",
+    "a2ui-form-controls": "填写行程偏好并保存。结果卡默认显示摘要，可切换查看实际提交的 JSON。",
     "tool-result-content-array": "TOOL_CALL_RESULT 直接返回标准 content 数组。展开工具组，由现有 tool-result 组件展示文字、图片、音频、视频和文件；演示素材无需外网。",
     "tool-timeline-thinking": "切换简洁占位、详细思考和两者组合；展开三次同名工具的摘要及原始详情。",
     "thinking-placeholder": "持续 reasoning 时的简洁占位；启用 ThinkingIndicator 并关闭 Reasoning 展示实例。",

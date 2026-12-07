@@ -1958,5 +1958,55 @@
         ]
       ]
     }
+  },
+  {
+    "id": "a2ui",
+    "component": "A2uiPlugin",
+    "symbol": "a2uiPlugin",
+    "support": "pluginSupport",
+    "presentation": [
+      "a2ui.tsx"
+    ],
+    "implementationExports": [
+      "CanonicalA2ui",
+      "A2uiPluginProps"
+    ],
+    "implementationImport": "@za38.03/agent-ui-plugins/a2ui",
+    "supportEntry": "plugin-support",
+    "presentationOwner": "a2ui",
+    "implementationModule": "a2ui",
+    "takeoverSharedDependencies": [
+      "@za38.03/agent-ui-plugins/generative-ui",
+      "@za38.03/agent-ui-plugins/generative-ui.css"
+    ],
+    "takeoverCompatibility": {
+      "generativeUi": 1
+    },
+    "applicationAlias": "Implementation",
+    "services": {
+      "provides": [],
+      "inject": [],
+      "optionalInject": []
+    },
+    "publicPresentationTypes": true,
+    "componentSource": "adapters/component.tsx",
+    "definitionSource": "adapters/package-definition.ts",
+    "registration": {
+      "kind": "tool",
+      "name": "present"
+    },
+    "projectFiles": [
+      "style.css",
+      "style.css.d.ts"
+    ],
+    "definitionExports": [
+      "CanonicalA2ui",
+      "A2uiPluginProps",
+      "a2uiSchema",
+      "defineA2uiComponent",
+      "A2uiComponent",
+      "A2uiComponents",
+      "A2uiComponentContext"
+    ]
   }
 ]

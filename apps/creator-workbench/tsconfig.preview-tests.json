@@ -3,6 +3,7 @@
   "include": [
     "tests/agent-connection-host.spec.ts",
     "tests/ag-ui-runtime-host.spec.ts",
+    "tests/a2ui-host.spec.ts",
     "tests/run-context-host.spec.ts",
     "tests/run-resume-production-refresh.e2e.spec.ts",
     "tests/shared-tooltip-host.spec.ts",

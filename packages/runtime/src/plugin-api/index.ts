@@ -25,3 +25,5 @@ export { useOptionalAgents, useAgents, useAgentIdentity } from "../host/AgentUIA
 export type { AgentUIAgents, AgentUIAgentsSnapshot, AgentUIAgentIdentity, AgentUIThreadRef } from "../host/AgentUIAgentsProvider.js";
 
 export { useOptionalAgent } from "../host/AgentUIProvider.js";
+
+export { useConversationA2uiAction, useConversationA2uiActionAvailable } from './a2ui.js';

@@ -300,7 +300,8 @@ export class ConversationRequestPartsRuntime implements ComposerDataPort {
   }
   transformRequest(input: RunAgentInput, context: ConversationInputRequestContext): RunAgentInput {
     const last = input.messages.at(-1);
-    const continuation = 'resume' in input || last?.role === 'tool' ||
+    const continuingA2ui = record(record(record(input.forwardedProps)?.a2uiAction)?.userAction) !== undefined;
+    const continuation = continuingA2ui || 'resume' in input || last?.role === 'tool' ||
       (typeof input.forwardedProps === 'object' && input.forwardedProps !== null && 'command' in input.forwardedProps);
     const native = readNativeInputSession(context.runtime)?.thread.getState().messages ?? [];
     const messages = [...context.submittedMessages.filter(isSubmittedUserMessage), ...native];

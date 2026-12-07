@@ -23,13 +23,6 @@ await chmod(new URL("../dist/cli.js", import.meta.url), 0o755);
 await copyFile(new URL("../src/mock-agent/builtins/context-retrieval-sample.json", import.meta.url), new URL("../dist/mock-agent/builtins/context-retrieval-sample.json", import.meta.url));
 await copyFile(new URL("../src/mock-agent/builtins/tool-result-content-array-sample.json", import.meta.url), new URL("../dist/mock-agent/builtins/tool-result-content-array-sample.json", import.meta.url));
 
-// Retain deferred demos only in the workspace, never in the npm payload.
-for (const name of ["a2ui-form-controls", "a2ui-interactive-order"]) {
-  for (const extension of [".js", ".js.map", ".d.ts", ".d.ts.map"]) {
-    await rm(new URL(`../dist/mock-agent/builtins/${name}${extension}`, import.meta.url), { force: true });
-  }
-}
-
 await mkdir(new URL("../dist/agent/", import.meta.url), { recursive: true });
 await copyFile(new URL("../src/agent/prompts.json", import.meta.url), new URL("../dist/agent/prompts.json", import.meta.url));
 const { cp } = await import("node:fs/promises");

@@ -786,6 +786,8 @@ export const enUS = {
     "cancelBeforeTheFirstResponse": "Cancel before the first response",
     "showAnExecutionPlanThroughActivityEvents": "Show an execution plan through Activity events",
     "showAgentStatusThroughToolArguments": "Show Agent status through tool arguments",
+    "a2uiInteractiveOrder": "A2UI interactive card",
+    "a2uiFormControls": "A2UI form inputs",
     "showACustomChartInMessages": "Show a custom chart in messages",
     "showContextRetrievalResults": "Show retrieved context in an assistant message",
     "updateTaskProgressThroughAgentState": "Update task progress through Agent state",
@@ -895,6 +897,8 @@ export const enUS = {
     "viewRecordingDirectory": "View recording directory",
     "couldNotReadLocalMock": "Could not read local Mock:",
     "selectedForTheNextRequest": "Selected {0} for the next request.",
+    "selectedDemoSendMessage": "Selected. Switch to the example Agent in Connect Agent, then send a message in the assistant to run this demo.",
+    "selectedDemoStartService": "Selected. Start the Mock service above, then connect to the example Agent and send a message in the assistant.",
     "switchingMockSource": "Switching Mock source…",
     "eventsS": "{0} events · {1}s",
     "couldNotRead": "Could not read: {0}",
@@ -1082,6 +1086,8 @@ export const enUS = {
     "thisQuestionSAgentExecutionHasExpiredStart": "This question's Agent execution has expired. Start a new request."
   },
   "mockDescriptions": {
+    "a2ui-interactive-order": "Confirm or cancel an A2UI card and continue the current conversation.",
+    "a2ui-form-controls": "Edit and save your trip preferences. The result card shows a summary and lets you inspect the submitted JSON.",
     "tool-result-content-array": "Return a standard content array in TOOL_CALL_RESULT. Expand the tool group to see text, an image, audio, video and a file with the existing tool-result component. All sample assets work offline.",
     "tool-timeline-thinking": "Compare placeholder-only, reasoning-only and both; expand three same-name tools and original details.",
     "thinking-placeholder": "Stream reasoning with ThinkingIndicator enabled and the Reasoning display instance disabled.",

@@ -1,5 +1,6 @@
 import {AGENT_UI_RUNTIME_LOCALES} from "@za38.03/agent-ui-runtime/locale";
 export const zhCN = {
+  a2ui: { readOnly: '此卡片为只读展示。', mixedInputs: '此卡片同时包含自定义组件和输入控件，当前版本以只读方式展示。', actionFailed: '操作发送失败，请重试。' },
   navigationMenu: { label: '功能菜单', newConversation: '新建会话', actionFailed: '操作失败，请重试。', chat: '聊天', projects: '项目空间', knowledge: '知识库', workflows: '工作流', collapse: '收起侧栏', expand: '展开侧栏' },
   workbenchPanel: {
   "region": "工作台侧栏",

@@ -9,13 +9,31 @@ import { hasPendingToolAction } from '../../../../../internal/tool-timeline-proj
 import { useConversationCommandDecisions } from '../../../../../internal/conversation-command-decisions.js';
 import { type ThreadGroupPart, type ThreadComponents } from './thread-context.js';
 
-export const messageGroupBy = groupPartByType({
+const groupByPresentation = groupPartByType({
   reasoning: ['group-chainOfThought', 'group-reasoning'],
   'tool-call': ['group-chainOfThought', 'group-tool'],
   'standalone-tool-call': [],
 });
 
 export type ThreadGroupKey = 'group-chainOfThought' | 'group-reasoning' | 'group-tool' | 'group-task';
+
+export function messageGroupBy(
+  part: Parameters<typeof groupByPresentation>[0],
+  context?: Parameters<typeof groupByPresentation>[1],
+): readonly ThreadGroupKey[] {
+  if (
+    part.type === 'tool-call' &&
+    part.toolName === 'present' &&
+    part.toolCallId.startsWith('a2ui:') &&
+    context?.toolUIs?.present?.length &&
+    typeof part.artifact === 'object' &&
+    part.artifact !== null &&
+    'a2ui' in part.artifact &&
+    Array.isArray(part.artifact.a2ui)
+  )
+    return [];
+  return groupByPresentation(part, context);
+}
 
 export const TASK_GROUP_PATH: readonly ThreadGroupKey[] = ['group-chainOfThought', 'group-task'];
 

@@ -1,4 +1,6 @@
 import type { ConversationToolkit } from "../../../plugin-api/index.js";
+import { ConversationDefaultTool } from "../../../presentation.js";
+import { composePresentEntry } from "../../../tools/composed-present-renderer.js";
 import type { AppUIRuntimeModel } from "../../framework/contracts/app-ui-runtime-model.js";
 import type { PluginRegistry } from "./PluginRegistry.js";
 
@@ -17,7 +19,18 @@ export function resolvePluginConversationToolkit<TState>(
           (entry.type === "human" && (!entry.description || !entry.parameters))) {
         throw new Error(`Invalid named Tool UI in plugin ${instance.pluginId}`);
       }
-      if (Object.hasOwn(result, name)) throw new Error(`Duplicate Tool UI registration: ${name}`);
+      if (Object.hasOwn(result, name)) {
+        const hostEntry = result[name];
+        if (name === "present" && entry.type === "backend" &&
+            plugin?.manifest.capabilities?.includes("a2ui-surface-renderer") &&
+            hostEntry && hostEntry === base.present) {
+          result[name] = composePresentEntry(hostEntry, {
+            Surface: entry.render, Host: hostEntry.render ?? ConversationDefaultTool,
+          });
+          continue;
+        }
+        throw new Error(`Duplicate Tool UI registration: ${name}`);
+      }
       result[name] = entry;
     }
   }

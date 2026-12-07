@@ -247,6 +247,10 @@
     {
       "id": "plugin/navigation-menu",
       "path": "items/plugin/navigation-menu/item.json"
+    },
+    {
+      "id": "plugin/a2ui",
+      "path": "items/plugin/a2ui/item.json"
     }
   ]
 }

@@ -228,3 +228,50 @@ describe("public Mock API boundary", () => {
     }
   });
 });
+
+it('publishes A2UI demos through the official plugin resource and replays their native actions', async () => {
+  const catalog = api.listOfficialMockScenarios();
+  for (const id of ['a2ui-form-controls', 'a2ui-interactive-order']) {
+    expect(catalog.find(scenario => scenario.id === id)).toMatchObject({ resources: ['a2ui'], capabilities: ['a2ui'] });
+    const events = [];
+    for await (const event of api.runOfficialMockScenario(input, id, { timingScale: 0 })) events.push(event);
+    expect(events.some(event => event.type === 'ACTIVITY_SNAPSHOT' && event.activityType === 'a2ui-surface')).toBe(true);
+    for (const event of events) expect(EventSchemas.safeParse(event).success).toBe(true);
+  }
+  for (const name of ['confirm_order', 'cancel_order']) {
+    const events = [];
+    for await (const event of api.runOfficialMockScenario({ ...input, forwardedProps: {
+      a2uiAction: { userAction: { name, surfaceId: 'order', sourceComponentId: 'confirm' } },
+    } }, 'a2ui-interactive-order', { timingScale: 0 })) events.push(event);
+    expect(JSON.stringify(events)).toContain(name === 'confirm_order' ? '订单已确认' : '订单已取消');
+  }
+});
+
+it('returns a summary and the exact action context in separate A2UI receipt tabs', async () => {
+  const context = { preferences: {
+    name: '输入的新姓名', tripType: 'personal', destination: 'seoul', departure: '2027-01-18', transfer: false,
+  } };
+  const events = [];
+  for await (const event of api.runOfficialMockScenario({ ...input, forwardedProps: {
+    a2uiAction: { userAction: { name: 'save_trip', surfaceId: 'trip', sourceComponentId: 'save', context } },
+  } }, 'a2ui-form-controls', { timingScale: 0 })) {
+    events.push(event);
+  }
+  expect(events.some(event => event.type === 'TEXT_MESSAGE_CONTENT')).toBe(false);
+  expect(events.find(event => event.type === 'ACTIVITY_SNAPSHOT')).toMatchObject({
+    activityType: 'a2ui-surface',
+    content: { a2ui_operations: [
+      { createSurface: { surfaceId: 'trip-receipt' } },
+      { updateComponents: { components: expect.arrayContaining([
+        { id: 'receipt-tabs', component: 'Tabs', tabs: [
+          { title: '保存摘要', child: 'summary' },
+          { title: '查看原始提交数据', child: 'raw' },
+        ] },
+      ]) } },
+      { updateDataModel: { contents: {
+        summary: '**个人出行 · 首尔**\n\n2027-01-18 出发 · 未选机场接送\n\n出行人：输入的新姓名',
+        raw: ['```json', JSON.stringify(context, null, 2), '```'].join('\n'),
+      } } },
+    ] },
+  });
+});

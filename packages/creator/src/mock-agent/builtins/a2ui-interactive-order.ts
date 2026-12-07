@@ -10,19 +10,31 @@ export function a2uiOrderSnapshot(status: "review" | "confirmed" | "cancelled" =
     content: { a2ui_operations: [
       { version: "v0.9", createSurface: { surfaceId: "order" } },
       { version: "v0.9", updateComponents: { surfaceId: "order", components: [
-        { id: "root", component: "Card", title: interactive ? "确认订单" : "订单状态", children: interactive ? ["summary", "actions"] : ["summary"] },
-        { id: "summary", component: "Text", text: { path: "/summary" } },
         ...(interactive ? [
-          { id: "actions", component: "Row", children: ["confirm", "cancel"] },
-          { id: "confirm", component: "Button", label: "确认", action: { name: "confirm_order" } },
-          { id: "cancel", component: "Button", label: "取消", action: { name: "cancel_order" } },
-        ] : []),
+          { id: "root", component: "Card", title: "确认订单", children: ["details", "divider", "total", "actions"] },
+          { id: "details", component: "Column", gap: 2, children: ["product", "seats"] },
+          { id: "product", component: "Row", align: "center", justify: "between", children: ["product-label", "product-value"] },
+          { id: "product-label", component: "Text", variant: "caption", text: "产品" },
+          { id: "product-value", component: "Text", text: { path: "/product" } },
+          { id: "seats", component: "Row", align: "center", justify: "between", children: ["seats-label", "seats-value"] },
+          { id: "seats-label", component: "Text", variant: "caption", text: "席位数" },
+          { id: "seats-value", component: "Text", text: { path: "/seats" } },
+          { id: "divider", component: "Divider" },
+          { id: "total", component: "Row", align: "center", justify: "between", children: ["total-label", "total-value"] },
+          { id: "total-label", component: "Text", variant: "caption", text: "总价" },
+          { id: "total-value", component: "Text", text: { path: "/total" } },
+          { id: "actions", component: "Row", justify: "end", children: ["cancel", "confirm"] },
+          { id: "cancel", component: "Button", label: "取消", buttonStyle: "outline", action: { name: "cancel_order" } },
+          { id: "confirm", component: "Button", label: "确认", variant: "primary", action: { name: "confirm_order" } },
+        ] : [
+          { id: "root", component: "Card", title: "订单状态", children: ["summary"] },
+          { id: "summary", component: "Text", text: { path: "/summary" } },
+        ]),
       ] } },
-      { version: "v0.9", updateDataModel: { surfaceId: "order", path: "/", contents: {
-        summary: interactive
-          ? "产品：开发者套餐\n\n席位数：5\n\n总价：每月 50 美元"
-          : status === "confirmed" ? "订单已确认 ✓" : status === "cancelled" ? "订单已取消" : "订单待确认",
-      } } },
+      { version: "v0.9", updateDataModel: { surfaceId: "order", path: "/", contents: interactive
+        ? { product: "开发者套餐", seats: "5", total: "**50 美元** / 月" }
+        : { summary: status === "confirmed" ? "订单已确认 ✓" : "订单已取消" },
+      } },
     ] },
   };
 }
@@ -37,7 +49,7 @@ export const a2uiInteractiveOrderScenario = defineScenario({
     pattern: "ACTIVITY_SNAPSHOT → native conversion → present renderer → user action → forwardedProps.a2uiAction → continuation Run",
     presentation: "Interactive A2UI Surface", level: "advanced",
     eventFlow: ["RUN_STARTED", "ACTIVITY_SNAPSHOT", "RUN_FINISHED"],
-    notes: ["No Frontend Tool permission or Plugin required.", "Live and in-memory revisit only; persisted cold A2UI history requires a separate backend contract."],
+    notes: ["Enable the a2ui UI Plugin. Confirmation and cancellation continue the same Thread. Historical cards remain read-only.", "Live and in-memory revisit only; persisted cold A2UI history requires a separate backend contract."],
   },
   steps: [a2uiOrderSnapshot()],
   a2uiActions: {

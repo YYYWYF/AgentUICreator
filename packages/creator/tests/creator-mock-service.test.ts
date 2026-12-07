@@ -159,7 +159,14 @@ describe("Creator independent local Mock service", () => {
 
   it("controls the independent service through the Creator HTTP API", async () => {
     const mock = service();
-    const server = createServer((request, response) => { void handleCreatorMockRequest(request, response, mock); });
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "mock-control-"));
+    temporaryRoots.push(projectRoot);
+    const inspectProject = async () => {
+      throw Object.assign(new Error("Operator build changed."), { code: "CREATOR_OPERATOR_RESTART_REQUIRED" });
+    };
+    const server = createServer((request, response) => {
+      void handleCreatorMockRequest(request, response, mock, () => ({ id: "control-test", projectRoot }), inspectProject);
+    });
     controlServers.push(server);
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
     const address = server.address();
@@ -168,6 +175,10 @@ describe("Creator independent local Mock service", () => {
     const post = (route: string, data = {}) => fetch(`${base}${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     expect(await (await fetch(base)).json()).toMatchObject({ status: "stopped" });
     expect(await (await post("/select", { scenarioId: "simple-chat", speed: 0 })).json()).toMatchObject({ scenarioId: "simple-chat" });
+    const staleOperator = await post("/select", { scenarioId: "a2ui-interactive-order", speed: 0 });
+    expect(staleOperator.status).toBe(503);
+    expect(await staleOperator.json()).toMatchObject({ code: "CREATOR_OPERATOR_RESTART_REQUIRED" });
+    expect(mock.getState().scenarioId).toBe("simple-chat");
     const started = await (await post("/start")).json();
     expect(started.status).toBe("running");
     expect(new URL(started.endpoint).port).not.toBe(String(address.port));

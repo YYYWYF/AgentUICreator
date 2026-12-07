@@ -1921,18 +1921,21 @@
   color: #667085;
 }
 
-.creator-mock-install-status {
+.creator-mock-install-status,
+.creator-mock-selection-status {
   margin: 0.4rem 0 0 1.5rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
   color: #175cd3;
 }
 
-.creator-mock-install-status[data-status="success"] {
+.creator-mock-install-status[data-status="success"],
+.creator-mock-selection-status[data-status="success"] {
   color: #027a48;
 }
 
-.creator-mock-install-status[data-status="error"] {
+.creator-mock-install-status[data-status="error"],
+.creator-mock-selection-status[data-status="error"] {
   color: #b42318;
 }
 
@@ -2284,7 +2287,8 @@
   font-size: 13px;
 }
 
-.creator-mock-install-status {
+.creator-mock-install-status,
+.creator-mock-selection-status {
   font-size: 12px;
 }
 

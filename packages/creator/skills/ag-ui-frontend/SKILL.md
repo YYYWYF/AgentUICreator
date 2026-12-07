@@ -1,6 +1,6 @@
 ---
 name: ag-ui-frontend
-description: Use for frontend consumption of AG-UI messages, shared state, run status, executions, interrupts, and controlled Application Events, Frontend Tools, Agent-controlled frontend capabilities, and browser/client tool execution through project Runtime hooks.
+description: Use for AG-UI messages, A2UI surfaces and custom components, shared state, executions, interrupts, Application Events, and Frontend Tools through the project Runtime.
 compatibility: One AG-UI Agent connection per Thread; multiple isolated frontend instances reuse canonical Conversation Runtime. Project-owned application, Plugin and supporting Service source are editable; Runtime remains read-only.
 allowed-tools: enable_creator_tools read_file ls glob grep edit_file
 ---
@@ -105,6 +105,18 @@ Integrations can be pluginless and tool-less. Demo consumers own UI, field names
 Service lifecycle and replayable receipts; the Integration owns reusable contracts.
 
 ## Agent UI Generative UI
+
+For backend A2UI surfaces, use the official `a2ui` Plugin through the existing
+Plugin enablement flow. For custom components, inspect the Plugin contract and
+edit `<sourceRoot>/plugins/a2ui/index.tsx`, the generated application wrapper.
+Import `defineA2uiComponent` and `a2uiSchema` from
+`@za38.03/agent-ui-plugins/a2ui`, then pass the component registrations as
+`components` to the existing implementation. Keep a standard `Card` or
+`Column` around custom nodes, and use the `submit` callback supplied to the
+component for its declared action. Use `disabled={!submit}` for custom business
+controls and keep local details or navigation available in history. Registering components only needs an
+application-layer edit. Keep component props out of AppUIModel and use the
+existing Runtime to receive A2UI activity and return actions.
 
 `@za38.03/agent-ui-plugins/generative-ui` is the canonical component vocabulary and
 renderer. Prefer official vocabulary before creating custom components. Inspect
