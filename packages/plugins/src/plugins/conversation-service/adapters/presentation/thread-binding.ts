@@ -12,7 +12,7 @@ import type {
 import { projectConversationDetail } from "./conversation-history-projector.js";
 import type { ConversationDetail, ConversationSummary } from "./contract.js";
 
-/** The application decides whether this exact persisted snapshot has a durable run. */
+/** 判断某条历史会话是否有正在后台运行、可恢复的任务（按需在应用层接入）。 */
 export type ConversationRunResumeProvider<TState = unknown> = (snapshot: {
   threadId: string;
   detail: ConversationDetail;
@@ -136,6 +136,7 @@ function emptyLoadedThread<TState>(): ConversationLoadedThread<TState> {
   return { messages: [] };
 }
 
+// 运行时桥接入口：把业务历史列表接到标准会话生命周期和恢复能力。
 export function createConversationServiceThreadBinding<TState = unknown>(
   resumeProvider?: ConversationRunResumeProvider<TState>,
   initialThreadId?: string,
@@ -232,7 +233,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       ephemeralThreadIds.add(id);
     },
     async initializeThread(id) {
-      // Reserve identity only; the first AG-UI request creates the backend record.
+      // 这里只预留会话标识；首次 AG-UI 请求才创建后端记录。
       ephemeralThreadIds.add(id);
       return id;
     },
@@ -247,8 +248,8 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       ephemeralThreadIds.delete(id);
     },
     async renameThread(id, title) {
-      // Unpersisted threads are managed by the canonical in-page thread list.
-      // A history data source must only receive mutations for its own records.
+      // 尚未持久化的会话由标准页面内会话列表管理。
+      // 历史数据源只接收属于自身已有记录的修改请求。
       if (ephemeralThreadIds.has(id) && !hasPersistedThread(id)) return;
       if (conversationService?.renameConversation === undefined)
         throw new Error("CONVERSATION_OPERATION_NOT_CONFIGURED");

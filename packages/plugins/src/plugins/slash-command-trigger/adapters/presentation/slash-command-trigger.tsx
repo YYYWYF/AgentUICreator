@@ -4,6 +4,7 @@ import { ConversationComposerCommandTrigger } from '../../../../public.js';
 export type ConversationSlashCommandTriggerProps = ComponentProps<typeof ConversationComposerCommandTrigger> & {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
 };
+// 斜杠命令入口：复用统一触发菜单，命令来源和执行行为通过公开属性配置。
 export function CanonicalConversationSlashCommandTrigger(props: ConversationSlashCommandTriggerProps) {
   return <ConversationComposerCommandTrigger {...props} />;
 }

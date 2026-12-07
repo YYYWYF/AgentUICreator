@@ -13,6 +13,7 @@ export interface RetrievalChunksPluginProps extends ConversationToolCallProps, U
   renderRetrieval?: (props: RetrievalChunksProps, tool: ConversationToolCallProps) => ReactNode;
   Fallback?: ComponentType<ConversationToolCallProps>;
 }
+// 检索片段入口：连接外部检索结果、进行中状态和统一语言文案。
 export function CanonicalRetrievalChunks({
   visibleCount,
   className,

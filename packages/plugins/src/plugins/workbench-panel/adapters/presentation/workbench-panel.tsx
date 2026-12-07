@@ -5,28 +5,38 @@ import { useLocale, usePluginService } from '../../../../public.js';
 import type { UIPluginComponentProps } from '@za38.03/agent-ui-plugins/contracts';
 import type { WorkbenchPanelService, WorkbenchPanelSnapshot } from './service.js';
 
+// 单个工作台页签配置：包含唯一 id、标题、可选图标和要展示的业务组件 content。
 export interface WorkbenchPanelItem {
   id: string;
   label: string;
   icon?: ReactNode;
   content: ReactNode;
 }
+// 工作台侧栏可配置项：可配置页签列表、右侧面板宽度（默认 360px，最大 45% 容器宽），或完全受控开关状态。
 export interface WorkbenchPanelProps extends Partial<UIPluginComponentProps> {
   service?: WorkbenchPanelService | undefined;
+  /** 面板中可展示的全部页签；配合 service 使用时，id 需与初始化服务时一致。 */
   items?: readonly WorkbenchPanelItem[] | undefined;
+  /** 左侧主内容区渲染回调（通常放会话界面）。 */
   renderMain?: () => ReactNode;
+  /** 左侧主区域顶部的操作按钮。 */
   mainActions?: ReactNode;
+  /** 受控展开状态；不传时自动读取工作台面板服务。 */
   open?: boolean | undefined;
+  /** 受控当前选中页签的 id。 */
   activeItemId?: string | undefined;
+  /** 受控可见页签 id 列表（数组顺序即页签展示顺序）。 */
   visibleItemIds?: readonly string[] | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   onActiveItemChange?: ((id: string) => void) | undefined;
   onVisibleItemsChange?: ((ids: readonly string[]) => void) | undefined;
+  /** 右侧面板目标宽度（单位 px），实际不会超过容器宽度的 45%。 */
   panelWidth?: number | undefined;
   className?: string | undefined;
   style?: CSSProperties | undefined;
 }
 const CLOSED: WorkbenchPanelSnapshot = { open: false, activeItemId: '', visibleItemIds: [] };
+// 工作台面板整体布局：左侧主会话区 + 右上角展开/收起按钮 + 右侧多页签业务面板。
 export function WorkbenchPanel({
   service,
   items: suppliedItems,
@@ -44,6 +54,7 @@ export function WorkbenchPanel({
   style,
 }: WorkbenchPanelProps) {
   const messages = useLocale('workbenchPanel');
+  // 状态来源：优先使用受控属性，未提供的状态再读取面板服务。
   const snapshot = usePluginService(service, snapshot => snapshot, CLOSED);
   const open = controlledOpen ?? snapshot.open;
   const activeId = controlledActive ?? snapshot.activeItemId;
@@ -64,6 +75,7 @@ export function WorkbenchPanel({
   const active = visibleItems.find((item) => item.id === activeId) ?? visibleItems[0];
   const expanded = open && !!active;
   const mainContent = renderMain?.();
+  // 恢复面板：优先打开原有页签；已关闭的页签也可重新加入。
   function restore() {
     const itemId = active?.id ?? items.find((item) => item.id === activeId)?.id ?? items[0]?.id;
     if (!itemId) return;
@@ -76,6 +88,7 @@ export function WorkbenchPanel({
     onOpenChange?.(true);
   }
   function select(itemId: string) {
+    // 点击页签时同时展开面板，并向受控模式报告当前选择。
     service?.open(itemId);
     onActiveItemChange?.(itemId);
     onOpenChange?.(true);
@@ -85,6 +98,7 @@ export function WorkbenchPanel({
     onOpenChange?.(false);
   }
   function close(itemId: string) {
+    // 关闭页签后把焦点交给相邻页签；没有剩余页签时回到展开按钮。
     const index = visibleItems.findIndex((item) => item.id === itemId);
     const remaining = visibleItems.filter((item) => item.id !== itemId);
     const next = active?.id === itemId ? remaining[Math.min(index, remaining.length - 1)] : active;
@@ -109,12 +123,14 @@ export function WorkbenchPanel({
         gridTemplateColumns: expanded ? `minmax(0, 1fr) min(${Math.max(0, panelWidth)}px, 45%)` : 'minmax(0, 1fr) 48px',
       }}
     >
+      {/* 1. 左侧主区域（通常是会话区） */}
       <div className='workbench-panel-main'>
         <div className='workbench-panel-main-actions'>{renderSlot?.('mainActions', mainActions) ?? mainActions}</div>
         <div className='workbench-panel-conversation'>
           {renderSlot?.('main', mainContent, { sizing: 'fill' }) ?? mainContent}
         </div>
       </div>
+      {/* 2. 右上角展开 / 收起工作台按钮 */}
       <button
         ref={toggleRef}
         type='button'
@@ -128,6 +144,7 @@ export function WorkbenchPanel({
       >
         <PanelRightIcon aria-hidden='true' />
       </button>
+      {/* 3. 右侧多页签工作台（收起时仅保留窄边栏 rail） */}
       <div className='workbench-panel-rail' hidden={expanded} />
       <aside id={`${id}-side`} className='workbench-panel-side' hidden={!expanded} aria-label={messages.region}>
         <header className='workbench-panel-header'>
@@ -193,6 +210,7 @@ export function WorkbenchPanel({
             ))}
           </div>
         </header>
+        {/* 4. 页签内容区：所有页签保持挂载、仅用 hidden 隐藏未选中项，切换页签不丢表单状态 */}
         {items.map((item) => (
           <div
             key={item.id}

@@ -70,7 +70,7 @@
 }
 
 
-/* Separate the two assistant header actions without changing their hit targets. */
+/* 分隔助手面板顶部的两个操作按钮，同时保留原有点击范围。 */
 .conversation-thread-list-application::before {
   content: "";
   width: 1px;

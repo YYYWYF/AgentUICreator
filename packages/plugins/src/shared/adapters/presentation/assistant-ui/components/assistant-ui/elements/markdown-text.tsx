@@ -1,4 +1,4 @@
-// 渲染 Markdown 消息及代码块；代码复制与提示使用统一语言文案。
+// Markdown 正文与代码块渲染组件：组合标题、链接、表格、行内代码与代码块标题栏。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';
@@ -62,8 +62,10 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({ components, componentsByLangu
   );
 };
 
+// Markdown 正文入口组件：支持传 components / componentsByLanguage 按标签或语言自定义渲染。
 export const MarkdownText = memo(MarkdownTextImpl);
 
+// 代码块顶部标题栏：展示语言标识与一键复制按钮。
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const localeMessages = useLocale();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
@@ -91,6 +93,7 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   );
 };
 
+// Markdown 各元素默认样式映射（h1~h6、段落、链接、引用、列表、表格、行内代码与代码块）。
 const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
     <h1

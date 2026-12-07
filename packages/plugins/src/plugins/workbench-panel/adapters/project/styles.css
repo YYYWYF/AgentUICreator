@@ -1,4 +1,5 @@
-/*! 工作台面板的局部样式；调整外观可从这里入手。 */
+/*! 工作台面板局部样式（配色变量、展开/收起按钮、页签栏与内容区）。 */
+/* 容器布局与配色变量 */
 .workbench-panel {
   position: relative;
   --workbench-panel-rail: var(--agent-brand-surface);
@@ -24,6 +25,7 @@
   overflow: hidden;
 }
 .workbench-panel .workbench-panel-conversation { min-width: 0; min-height: 0; overflow: hidden; }
+/* 右侧工作台容器与收起时的窄边栏 */
 .workbench-panel .workbench-panel-side {
   display: flex;
   flex-direction: column;
@@ -42,6 +44,7 @@
   min-height: 0;
   background: var(--sidebar);
 }
+/* 右上角展开 / 收起按钮 */
 .workbench-panel .workbench-panel-toggle {
   position: absolute;
   z-index: 1;
@@ -62,6 +65,7 @@
 .workbench-panel .workbench-panel-toggle svg { width: 16px; height: 16px; stroke-width: 1.8; }
 .workbench-panel .workbench-panel-toggle:hover { background: var(--muted); color: var(--foreground); }
 .workbench-panel .workbench-panel-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* 顶部页签栏容器与单个页签（含选中态圆角弧边效果） */
 .workbench-panel .workbench-panel-header {
   box-sizing: border-box;
   display: flex;
@@ -150,6 +154,7 @@
 .workbench-panel .workbench-panel-tab-icon { display: flex; flex-shrink: 0; }
 .workbench-panel .workbench-panel-tab-icon svg { width: 16px; height: 16px; stroke-width: 1.6; }
 .workbench-panel .workbench-panel-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 页签内关闭（×）按钮 */
 .workbench-panel .workbench-panel-tab-close {
   z-index: 2;
   display: grid;
@@ -171,4 +176,5 @@
   }
 }
 .workbench-panel .workbench-panel-header button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* 页签业务内容滚动区 */
 .workbench-panel .workbench-panel-content { flex: 1; min-height: 0; padding: 16px; overflow: auto; }

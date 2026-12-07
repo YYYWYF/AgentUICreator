@@ -28,7 +28,7 @@ export const ThreadListItemRename: FC<{
       return;
     }
 
-    // Deferred so a synchronous throw lands on the rejection path too.
+    // 延后执行，让同步抛出的异常也进入统一的失败处理。
     Promise.resolve()
       .then(() => aui.threadListItem.rename(next))
       .then(

@@ -1,4 +1,4 @@
-// 从当前会话读取任务状态，并用统一语言文案组合状态与任务列表。
+// 读取当前会话的任务列表，展示总体运行状态与可展开的任务明细。
 'use client';
 
 import { useLocale, DEFAULT_AGENT_UI_MESSAGES, formatPresentationMessage } from '../../../../../../locale.js';
@@ -29,6 +29,7 @@ export type TaskSummary = {
   readonly runningLabel: string | undefined;
 };
 
+// 统计全部任务数量、完成数与失败状态。
 const summarize = (tasks: readonly TaskState[]): TaskSummary => {
   let running = 0;
   let waiting = 0;
@@ -95,6 +96,7 @@ export const summaryLabel = (summary: TaskSummary, messages = DEFAULT_AGENT_UI_M
   return formatPresentationMessage(summary.total === 1 ? messages.doneOne : messages.done, { count: summary.total });
 };
 
+// 状态栏主组件：组合当前运行摘要、展开按钮与任务明细列表。
 export const AgentStatus: FC<{ className?: string }> = ({ className }) => {
   const localeMessages = useLocale();
   const summary = useTaskSummary();
@@ -160,6 +162,7 @@ const TaskTrayItem: FC<{ task: TaskState }> = ({ task }) => {
   );
 };
 
+// 展开后的任务明细列表：逐项展示每个任务的状态与错误信息。
 export const TaskTray: FC<{ className?: string }> = ({ className }) => {
   const localeMessages = useLocale();
   const tasks = useAuiState((s) => s.thread.tasks);

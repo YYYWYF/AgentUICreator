@@ -12,6 +12,7 @@ export type CanonicalResponseCopyActionProps = Omit<
   ComponentProps<typeof TooltipIconButton>,
   'tooltip' | 'children'
 > & { icon?: ReactNode };
+// “复制回复”按钮：写入整轮回复正文到剪贴板，成功后短暂切为对勾图标（3 秒后还原）。
 export const CanonicalResponseCopyAction: FC<CanonicalResponseCopyActionProps> = ({
   icon,
   onClick,

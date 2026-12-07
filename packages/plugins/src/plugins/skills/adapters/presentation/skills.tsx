@@ -24,7 +24,7 @@ import {
 } from '../../../../public.js';
 
 interface SkillEntry {
-  /** Stable application/backend identity; labels are presentation only. */
+  /** 技能/工作流的唯一 ID（会传给后端，修改显示文字请改 label）。 */
   id: string;
   label: string;
   description?: string;
@@ -36,10 +36,11 @@ export interface ConversationSkill extends SkillEntry {
 }
 export interface ConversationWorkflow extends SkillEntry {
   kind: 'workflow';
-  /** Invoked by this entry's action button; the application owns the operation. */
+  /** 点击工作流右侧“开始”按钮时触发的业务回调。 */
   onStart: () => void | Promise<void>;
 }
 export type ConversationSkillItem = ConversationSkill | ConversationWorkflow;
+// 技能选择器可配置项：配置技能/工作流列表、默认选中项、外露快捷按钮数量（quickItemCount）及切换回调。
 export interface ConversationSkillsProps
   extends Omit<ComponentProps<'div'>, 'children'> {
   items?: readonly ConversationSkillItem[];
@@ -48,12 +49,13 @@ export interface ConversationSkillsProps
   onSelectedSkillChange?: (skill: ConversationSkill | null) => void;
   quickItemCount?: number;
   disabled?: boolean;
-  /** Change with the active thread/account to reset local selection and pending UI. */
+  /** 会话或账号切换时的作用域键；值变化时自动重置本地搜索与等待状态。 */
   scopeKey?: string;
 }
 
 const EMPTY_ITEMS: readonly ConversationSkillItem[] = [];
 
+// 技能选择器入口：通过 scopeKey 在切换会话/账号时自动重置浮层状态。
 export function ConversationSkills({
   scopeKey,
   ...props
@@ -61,6 +63,7 @@ export function ConversationSkills({
   return <SkillsContent key={scopeKey} {...props} />;
 }
 
+// 技能栏与弹出浮层主实现：组合快捷技能胶囊、搜索筛选、技能/工作流分组与执行状态。
 function SkillsContent({
   items = EMPTY_ITEMS,
   selectedSkillId,
@@ -73,8 +76,7 @@ function SkillsContent({
   const labels = useLocale('skills');
   const portalContainer = usePortalContainer();
   const [rootElement, setRootElement] = useState<HTMLDivElement | null>(null);
-  // Stay inside the current conversation's stacking and clipping boundary,
-  // including a floating or embedded shell. Never portal to the page body.
+  // 将浮层限制在当前会话容器内（适配悬浮助手窗与嵌入式容器，避免溢出到整个页面）。
   const surfaceBoundary =
     rootElement?.closest<HTMLElement>('[data-agent-ui-conversation]') ??
     rootElement?.closest<HTMLElement>('[data-agent-ui-root]') ??
@@ -159,6 +161,7 @@ function SkillsContent({
         .join(' ')}
     >
       <div className="skills-bar" role="group" aria-label={labels.title}>
+        {/* 1. 外露的快捷技能胶囊（数量由 quickItemCount 控制，默认前 2 个） */}
         {quick.map((skill) => (
           <button
             key={skill.id}
@@ -174,6 +177,7 @@ function SkillsContent({
             {selected?.id === skill.id && <Check aria-hidden="true" />}
           </button>
         ))}
+        {/* 2. “更多”按钮与弹出浮层（包含搜索框、全部技能分组、工作流分组） */}
         <Popover.Root
           open={open}
           onOpenChange={(next) => {

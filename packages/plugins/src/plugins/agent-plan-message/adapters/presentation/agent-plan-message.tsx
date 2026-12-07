@@ -5,6 +5,7 @@ import { projectAgentPlanActivity } from './projection.js';
 export interface AgentPlanMessageProps extends DataMessageUIRenderProps<unknown>, UIPluginElementProps {
   renderPlan?: (props: ComponentProps<typeof AgentPlan>) => ReactNode;
 }
+// 执行计划消息组件：解析活动数据（见 projection.ts）后交给 AgentPlan 展示。
 export function CanonicalAgentPlanMessage({
   data,
   className,

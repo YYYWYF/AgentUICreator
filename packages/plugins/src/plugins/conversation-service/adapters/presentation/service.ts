@@ -9,6 +9,7 @@ export const AGENT_UI_CONVERSATION_SERVICE = "agent-ui.conversations";
 export type ConversationViewMode = "live" | "history";
 export type ConversationLoadStatus = "idle" | "loading" | "ready" | "error";
 
+// 会话列表与详情的当前状态快照：界面展示列表、加载状态和报错都从这里读取。
 export interface ConversationSnapshot {
   mode: ConversationViewMode;
   conversations: ConversationSummary[];
@@ -34,16 +35,13 @@ export interface ConversationService {
   archiveConversation?(id: string): Promise<void>;
   unarchiveConversation?(id: string): Promise<void>;
   selectConversation(id: string): Promise<ConversationDetail | undefined>;
-  /** Independent per-thread history read; never cancels a sibling thread request. */
+  /** 按会话 ID 单独拉取历史消息，不会打断其他正在加载的会话。 */
   loadConversation(id: string): Promise<ConversationDetail>;
-  /** Business selection only; does not refetch history. */
+  /** 只切换业务侧记录的选中 ID，不重新请求历史接口。 */
   showConversation(id: string): void;
-  /** Select the already-existing live conversation. */
+  /** 切回到当前正在进行的实时会话。 */
   showLiveConversation(): void;
-  /**
-   * Synchronize Conversation Service state after the Runtime has created or
-   * switched to a new conversation. This must not perform Runtime navigation.
-   */
+  /** 新建或切换会话后同步清理服务侧选中状态（不触发页面跳转）。 */
   resetForNewConversation(): void;
 }
 
@@ -68,14 +66,14 @@ function isAbortError(error: unknown): boolean {
     : error instanceof Error && error.name === "AbortError";
 }
 
+// 创建会话管理服务：负责调用数据源接口、合并分页、缓存历史详情并通知界面更新。
 export function createConversationService({
   dataSource,
 }: ConversationServiceOptions): ConversationService & {
   dispose(): void;
 } {
   let snapshot: ConversationSnapshot = { ...EMPTY_CONVERSATION_SNAPSHOT, listRevision: 0 };
-  // Business detail observation only; messages in mounted runtimes remain upstream-owned.
-  // 每个会话单独缓存详情与请求，后台会话的读取互不取消。
+  // 按会话 ID 独立缓存历史读取状态与请求控制器，避免切换会话时互相取消。
   const historyReads = new Map<
     string,
     {
@@ -135,7 +133,7 @@ export function createConversationService({
       throw new Error("CONVERSATION_OPERATION_NOT_CONFIGURED");
     await persist(normalizedId);
     if (disposed) return;
-    // A list request started before persistence completed must not undo the result.
+    // 持久化完成前发出的列表请求，不能覆盖已经保存成功的结果。
     listRequest?.abort();
     listRequest = undefined;
     const read = historyReads.get(normalizedId);
@@ -208,7 +206,7 @@ export function createConversationService({
         throw new Error("Conversation id must not be blank.");
       if (disposed) throw new Error("Conversation service was disposed.");
       await dataSource.delete(normalizedId);
-      // Invalidate observations only after persistence succeeds; navigation is upstream-owned.
+      // 持久化成功后才使观察缓存失效；会话导航仍交给上游。
       listRequest?.abort();
       listRequest = undefined;
       historyReads.get(normalizedId)?.request?.abort();
@@ -254,9 +252,9 @@ export function createConversationService({
         const page = normalizePage(await dataSource.list({ signal: request.signal }));
         if (listRequest !== request || request.signal.aborted || disposed)
           return;
-        // A routine refresh updates the first page without discarding the
-        // already loaded tail or rewinding its cursor. Full-list sources keep
-        // their existing replacement semantics.
+        // 普通刷新只更新第一页，保留已经加载的后续页，
+        // 也不回退分页游标；一次返回全量列表的数据源
+        // 继续沿用原有的整体替换方式。
         const retainTail = hasLoadedMore && page.nextCursor !== null;
         const conversations = retainTail
           ? mergeConversations(page.conversations, snapshot.conversations)
@@ -288,6 +286,7 @@ export function createConversationService({
       }
     },
     async loadPage(cursor) {
+      // 下一页：游标失效时停止读取；有效结果按会话标识合并，避免重复条目。
       if (disposed || cursor !== snapshot.nextCursor)
         throw new DOMException("Conversation page invalidated.", "AbortError");
       listRequest?.abort();
@@ -315,6 +314,7 @@ export function createConversationService({
       }
     },
     async selectConversation(id) {
+      // 选择历史会话并读取详情；只允许最新一次选择更新当前展示。
       const normalizedId = id.trim();
       if (normalizedId.length === 0 || disposed) return undefined;
       detailRequest?.abort();
@@ -385,6 +385,7 @@ export function createConversationService({
       }
     },
     async loadConversation(id) {
+      // 独立历史读取：每个会话单独保存请求与缓存，后台会话之间互不取消。
       if (disposed) throw new Error("Conversation service was disposed.");
       historyReads.get(id)?.request?.abort();
       const read = {
@@ -433,6 +434,7 @@ export function createConversationService({
       }
     },
     showConversation(id) {
+      // 仅展示已加载的详情或其加载状态，不再次访问数据源。
       detailRequest?.abort();
       detailRequest = undefined;
       const read = historyReads.get(id);
@@ -472,7 +474,7 @@ declare module "@za38.03/agent-ui-runtime/contracts" {
   }
 }
 
-/** The selected service implementation supplies the standard Runtime adapter. */
+/** 由选定的会话服务实现提供标准运行时适配器。 */
 export function createConversationThreadBindingFactory(
   service: ConversationService,
 ): ConversationThreadBindingFactory {

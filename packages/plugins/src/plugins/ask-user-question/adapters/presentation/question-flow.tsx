@@ -6,7 +6,7 @@ import {
 } from '../../../../public.js';
 import type { HumanQuestionStep } from './contract.js';
 
-/** Text and mixed questionnaires use the same answer envelope as option questions. */
+/** 多步问答表单组件（支持单选、多选和文本输入题；文本题与选择题共用同一答案格式）。 */
 export function HumanQuestionFlow({
   steps,
   choice,
@@ -24,7 +24,7 @@ export function HumanQuestionFlow({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const submitting = useRef(false);
-  // 已有回答或没有提交回调时，展示问答记录，不再开启新的作答流程。
+  // 1. 只读回执模式：已经回答过（或不可操作）时，直接展示每道题和已提交答案
   if (choice !== undefined || !onComplete) {
     return (
       <div data-agent-ui-owned=''>
@@ -75,6 +75,7 @@ export function HumanQuestionFlow({
       throw new Error(labels.unavailable, { cause: error });
     }
   };
+  // 2. 交互作答模式：顶部步骤进度条 + 当前题目（文本题或选择题） + 底部返回按钮
   const confirmLabel = busy ? labels.submitting : index < steps.length - 1 ? labels.next : labels.submit;
   return (
     <section data-agent-ui-owned='' className='flex min-w-0 w-full max-w-sm flex-col gap-2' aria-label={step.question}>

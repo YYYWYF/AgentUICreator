@@ -23,6 +23,7 @@ export const UserImagePart: ImageMessagePartComponent = (part) => (
   </div>
 );
 
+// 用户消息布局：组合附件/技能标签/引用原文、用户消息气泡、悬浮编辑按钮与分支切换器。
 export const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root
@@ -31,12 +32,14 @@ export const UserMessage: FC = () => {
       data-role='user'
       data-aui-quote-selectable='false'
     >
+      {/* 1. 用户消息附带的附件、已选技能标签与引用原文 */}
       <UserMessageAttachments />
       <ConversationMessageSkill />
       <MessagePrimitive.Quote>
         {(quote) => <InternalConversationQuoteBlock text={quote.text} messageId={quote.messageId} />}
       </MessagePrimitive.Quote>
 
+      {/* 2. 用户消息气泡与左侧悬浮操作栏（如“编辑”按钮） */}
       <div className='aui-user-message-content-wrapper relative col-start-2 min-w-0'>
         <div
           data-slot='aui_user-message-content'
@@ -51,6 +54,7 @@ export const UserMessage: FC = () => {
         </div>
       </div>
 
+      {/* 3. 编辑重发后的多分支切换器（如 1 / 2） */}
       <BranchPicker
         data-slot='aui_user-branch-picker'
         className='col-span-full col-start-1 row-start-3 -me-1 justify-end'

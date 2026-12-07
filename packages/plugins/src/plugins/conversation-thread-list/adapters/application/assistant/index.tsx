@@ -55,7 +55,7 @@ export function ConversationThreadListPlugin(props: ComponentProps<typeof Canoni
           initialFocus={(interactionType) => {
             const popup = popupRef.current;
             const search = popup?.querySelector<HTMLElement>('[role="searchbox"], input[type="search"]');
-            // Preserve touch keyboard behavior and focus access without moving the Host.
+            // 保留触摸键盘和焦点访问行为，避免移动整个宿主。
             const target = interactionType === 'touch' ? popup : (search ?? popup);
             target?.focus({ preventScroll: true });
             return false;

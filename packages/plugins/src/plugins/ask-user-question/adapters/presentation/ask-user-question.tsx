@@ -11,6 +11,7 @@ import { HumanQuestionFlow } from './question-flow.js';
 
 export interface AskUserQuestionProps extends ConversationToolCallProps, UIPluginElementProps {}
 
+// 问答工具卡片总入口：校验问题参数，区分待作答表单与已提交回执（含文本题时用 HumanQuestionFlow，纯选择题用 ConversationQuestionFlow）。
 export function CanonicalAskUserQuestion(props: AskUserQuestionProps) {
   const labels = useLocale('humanQuestion');
   const wrap = (content: import('react').ReactNode) => (

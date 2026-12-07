@@ -5,7 +5,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
-/** Only search_sources owns this schema. Invalid results retain the Tool fallback. */
+/** 解析 search_sources 工具返回的引用来源列表，格式不匹配时回退为普通工具卡片。 */
 export function projectSourceCitationsResult(result: unknown): ConversationSourcePart[] | null {
   if (!isRecord(result) || !Array.isArray(result.sources)) {
     return null;

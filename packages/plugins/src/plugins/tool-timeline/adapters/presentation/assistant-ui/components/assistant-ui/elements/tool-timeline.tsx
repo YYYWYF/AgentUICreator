@@ -40,6 +40,7 @@ export interface ToolTimelineProps {
   className?: string;
 }
 
+// 时间线外观：组合步骤顺序、执行状态和耗时统计。
 export function ToolTimeline({
   steps,
   visibleSteps,

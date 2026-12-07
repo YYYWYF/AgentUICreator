@@ -7,6 +7,7 @@ import {
   type ConversationComposerInputProps,
 } from '../../../../composer-support.js';
 
+// 默认多行文本框：接入会话输入状态、自动高度测量及组合输入事件。
 export function ComposerTextareaInput(props: ConversationComposerInputProps = {}) {
   const host = useContext(ComposerInputHostContext);
   const loading = useAuiState((s) => s.thread.isLoading);
@@ -28,11 +29,8 @@ export function ComposerTextareaInput(props: ConversationComposerInputProps = {}
         frame = undefined;
       }
       if (!entry || entry.contentRect.width <= 0) return;
-      // Upstream autosize measures on render/window resize, not container resize.
-      // Include height changes: a rapid collapse/reopen can restore the width
-      // before the observer runs, leaving only the incorrect height to observe.
-      // Defer the render; autosize skips writing an unchanged height, so it settles
-      // without a resize loop or replacing the focused input.
+      // 容器缩放或面板折叠展开时，重新触发一次高度测量，避免自动增高失效。
+      // 用下一帧异步触发，防止出现反复缩放循环或打断输入框聚焦。
       frame = view.requestAnimationFrame(() => {
         frame = undefined;
         remeasure();
@@ -47,6 +45,7 @@ export function ComposerTextareaInput(props: ConversationComposerInputProps = {}
   if (!host) {
     throw new Error('ComposerTextareaInput requires a canonical Composer input host.');
   }
+  // 文本框样式：区分“编辑历史消息”和“底部提问输入框”两种外观。
   return (
     <ComposerPrimitive.Input
       placeholder={host.placeholder}

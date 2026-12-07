@@ -9,6 +9,7 @@ import { usePortalContainer } from '../../../../../internal/style-boundary/Agent
 import { deleteThreadWithSelectionRecovery } from '../../../../../internal/thread-delete-recovery.js';
 import type { ResolvedThreadItemActions } from './thread-item.js';
 
+// 单条会话的“更多”操作菜单（重命名、归档/取消归档、删除）。
 export function ThreadItemMenu({
   actions,
   isRenaming,
@@ -41,8 +42,7 @@ export function ThreadItemMenu({
             </span>
           </Button>
         </ThreadListItemMorePrimitive.Trigger>
-        {/* Retire the closing menu before focusing the inline editor. Its exit
-              animation must not retain a focus scope over the next interaction. */}
+        {/* 进入行内重命名时先关闭菜单，避免关闭动画抢走重命名输入框的焦点 */}
         {portalContainer !== null && !isRenaming && (
           <ThreadListItemMorePrimitive.Content
             side='right'
@@ -100,7 +100,7 @@ export function ThreadItemMenu({
                       aui.thread.getState().messages.length === 0 &&
                       aui.composer.getState().isEmpty,
                   }).catch(() => {
-                    /* The canonical action already reports errors. */
+                    /* 删除失败的错误提示已由底层会话操作统一上报，这里不重复弹窗。 */
                   });
                 }}
                 className='text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none'

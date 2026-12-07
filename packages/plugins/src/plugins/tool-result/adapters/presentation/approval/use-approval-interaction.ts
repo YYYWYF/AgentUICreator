@@ -34,6 +34,7 @@ type ApprovalInteractionProps = {
   carryFocusRef: React.MutableRefObject<boolean>;
 };
 
+// 审批交互状态管理：处理提交锁定、文字备注、高风险选项二次确认、报错提示与焦点恢复。
 export function useApprovalInteraction({
   addResult,
   resume,
@@ -131,13 +132,12 @@ export function useApprovalInteraction({
     }
   };
 
-  // Preserve the host's approval choices and the existing refusal path.
+  // 保留宿主提供的审批选项以及已有的拒绝处理路径。
   const declaredOptions = respondToApproval ? approval?.options : undefined;
   const acceptsText =
     respondToApproval != null && approval?.allowFreeform === true;
 
-  // A refused response leaves the request open, so the controls come back
-  // rather than staying spent on a decision the runtime never recorded.
+  // 审批请求被拒绝或失败后重新放开按钮，允许用户重新选择。
   // 提交期间锁住按钮；失败后恢复操作，允许用户重试。
   const submit = async (send: () => Promise<void> | void): Promise<void> => {
     if (
@@ -201,9 +201,7 @@ export function useApprovalInteraction({
     if (locked) {
       return;
     }
-    // A custom kind has no decision class for the runtime to derive, and
-    // responding without one throws; picking a declared option is an answer,
-    // so it resolves as approved.
+    // 非标准 allow/reject 的自定义选项没有内置决策类型，选中后按 approved=true 提交给后端。
     void submit(() =>
       respondToApproval?.(
         isKnownKind(option.kind)

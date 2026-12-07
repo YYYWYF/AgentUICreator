@@ -8,6 +8,7 @@ interface ResolvedSource {
   url?: string;
   pending: boolean;
 }
+// 媒体地址安全校验：过滤不可用的 URL/协议，防止非法地址传入图片/音视频组件。
 function safeMediaUrl(value: string): string | undefined {
   try {
     return ['http:', 'https:', 'blob:'].includes(new URL(value).protocol)
@@ -21,7 +22,7 @@ function sourceKey(part: MediaPart): string {
   return JSON.stringify(part.source);
 }
 
-/** Resolve a changing collection without calling Hooks in a variable-length loop. */
+/** 统一解析动态长度的文件/媒体来源列表（替代在循环里调用 Hook）。 */
 export function useResultSources(
   parts: readonly ToolResultPart[],
   resolveFile: ToolResultContentProps['resolveFile'],

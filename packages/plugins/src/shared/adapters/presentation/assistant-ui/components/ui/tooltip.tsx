@@ -39,8 +39,8 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        // Floating Hosts can have a zero-width root. Size from the content,
-        // bounded by Base UI's collision area, rather than that containing block.
+        // 浮动宿主的根节点宽度可能为零；浮层按自身内容确定宽度，
+        // 并受 Base UI 可用碰撞区域限制，避免依赖根节点宽度。
         className='isolate z-50 w-max max-w-[var(--available-width)]'
       >
         <TooltipPrimitive.Popup

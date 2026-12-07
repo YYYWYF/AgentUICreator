@@ -1,4 +1,4 @@
-// 读取当前任务组并组合任务卡片，使用统一语言的进度文案。
+// 并行任务组与单个任务卡片的会话接入层：读取子任务进度、结果与内部对话记录。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';
@@ -75,6 +75,7 @@ const NestedMessage: FC = () => {
   );
 };
 
+// 任务展开后的内部对话记录：展示子任务产生的消息与工具调用。
 const TaskTranscript: FC<{ messages: readonly ThreadMessage[] }> = ({ messages }) => (
   <ReadonlyThreadProvider messages={messages}>
     <ThreadPrimitive.Messages>{() => <NestedMessage />}</ThreadPrimitive.Messages>
@@ -92,6 +93,7 @@ const TaskResult: FC<{ result: unknown }> = ({ result }) =>
     </pre>
   );
 
+// 任务卡片数据接入：将当前子任务的状态、结果和内部消息传给展示卡片。
 export const TaskCard: FC<{ part: TaskPart; className?: string }> = ({ part, className }) => {
   const elapsedMs = useTaskElapsed(
     part.timing,
@@ -158,6 +160,7 @@ const TaskLane: FC<{ index: number }> = ({ index }) => {
   );
 };
 
+// 并行任务组布局：按分支横向或纵向排列多个子任务卡片。
 export const TaskGroup: FC<{
   group: MessagePrimitive.GroupedParts.GroupPart;
   className?: string;
@@ -165,7 +168,7 @@ export const TaskGroup: FC<{
   const localeMessages = useLocale();
   const [visible, setVisible] = useState(TASK_PAGE_SIZE);
   const { indices, counts } = group;
-  // A selector has to return a stable value, so the lane keys travel as one string and are split afterwards.
+  // 为保证状态选择器返回值引用稳定，先将分支 key 拼成字符串再拆分。
   const laneKeys = useAuiState((s) =>
     indices
       .map((index) => {

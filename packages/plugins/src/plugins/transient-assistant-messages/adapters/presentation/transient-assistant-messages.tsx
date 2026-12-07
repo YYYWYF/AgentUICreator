@@ -13,7 +13,10 @@ export interface ConversationTransientMessagesProps extends Omit<React.Component
   styles?: { text?: React.CSSProperties };
   renderMessage?: (message: TransientMessage) => React.ReactNode;
 }
-/** Standalone display entries: without quote scope, retry, edit or feedback actions. */
+/**
+ * 临时提示消息展示（如系统通知、错误提示等独立气泡；不带引用、重试、编辑或评价操作）。
+ * 默认按 error / system / user / assistant 区分气泡样式，也支持通过 renderMessage 自定义渲染。
+ */
 export function ConversationTransientMessages({
   afterMessageId,
   classNames,

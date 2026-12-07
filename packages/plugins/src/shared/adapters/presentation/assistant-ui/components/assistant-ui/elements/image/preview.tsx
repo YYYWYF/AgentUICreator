@@ -12,6 +12,7 @@ export type ImagePreviewProps = Omit<React.ComponentProps<'img'>, 'children'> & 
   fit?: 'cover' | 'contain' | undefined;
 };
 
+// 图片预览：处理加载、失败状态，以及比例和填充方式。
 export function ImagePreview({
   className,
   containerClassName,

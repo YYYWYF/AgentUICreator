@@ -15,9 +15,7 @@ export const AssistantResponseFooterHost: FC<{
   const turn = resolveConversationTurnGroup(messages, messages[messageIndex]?.id ?? '');
   if (!FooterComponent || !turn || turn.tailAssistantMessageId !== messages[messageIndex]?.id) return null;
 
-  // Product layout policy: reserve the semantic footer's full height in flow.
-  // Plugin footers can vary in height, so cancelling a fixed action-bar height
-  // would let the next message overlap them. Keep this policy on the host.
+  // 保持底部操作栏在正常文档流中占位，避免自定义页脚高度变化时与下一条消息重叠。
   return (
     <AssistantResponseRuntimeProvider key={turn.turnId} group={turn}>
       <div

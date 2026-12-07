@@ -13,14 +13,14 @@ function command(input: ConversationCommandRequestItem): ConversationCommandRequ
     ...(input.data === undefined ? {} : { data: input.data }),
   };
 }
-/** Preserve the reference and raw selection; Composer owns request assembly. */
+/** 保留引用和原始选择数据，最终请求由输入框组装。 */
 function useRequest<T>(kind: 'mention' | 'command') {
   const instance = useContext(PluginInstanceContext);
   const pluginId = kind === 'mention' ? 'mention-trigger' : 'slash-command-trigger';
   const composer = useComposer(instance?.instance.pluginId === pluginId ? undefined : kind);
   return (item: T, insertion: string) => {
     if (!insertion) throw new Error('AGENT_UI_INVALID_REQUEST_SELECTION');
-    // Optional top-level fields may be explicitly undefined in a source result.
+    // 来源结果中的可选顶层字段允许显式为 undefined。
     const raw = snapshotAgentUIContext(Object.fromEntries(Object.entries(item as Record<string, unknown>)
       .filter(([, value]) => value !== undefined))) as ComposerData;
     composer.setData(raw, {
@@ -36,5 +36,5 @@ export function useCommandRequest() {
   return useRequest<ConversationCommandRequestItem>('command');
 }
 export function commandRequestItem(input: ConversationCommandRequestItem): ConversationCommandRequestItem {
-  return command(input); // Never snapshot the action's execute function.
+  return command(input); // 不把操作的 execute 函数保存进数据快照。
 }

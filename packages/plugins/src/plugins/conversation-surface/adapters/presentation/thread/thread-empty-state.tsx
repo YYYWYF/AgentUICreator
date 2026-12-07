@@ -9,6 +9,7 @@ import { SuggestionPrimitive, ThreadPrimitive } from '@assistant-ui/react';
 import { ArrowDownIcon } from 'lucide-react';
 import { type FC } from 'react';
 
+// 历史记录加载骨架屏：切换历史会话且数据尚未返回时显示。
 export const ThreadHistorySkeleton: FC = () => {
   const localeMessages = useLocale();
   return (
@@ -36,6 +37,7 @@ export const ThreadHistorySkeleton: FC = () => {
   );
 };
 
+// 回到底部悬浮按钮：向上滚动离开底部后显示。
 export const ThreadScrollToBottom: FC = () => {
   const localeMessages = useLocale();
   return (
@@ -51,6 +53,7 @@ export const ThreadScrollToBottom: FC = () => {
   );
 };
 
+// 默认欢迎标题：新会话尚无消息时展示。
 export const ThreadWelcome: FC = () => {
   const localeMessages = useLocale();
   return (
@@ -62,6 +65,7 @@ export const ThreadWelcome: FC = () => {
   );
 };
 
+// 新会话初始推荐问题列表与单个胶囊按钮。
 export const ThreadSuggestions: FC = () => {
   return (
     <div className='aui-thread-welcome-suggestions flex w-full flex-wrap items-center justify-center gap-2 px-4'>

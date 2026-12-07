@@ -23,6 +23,7 @@ function createSnapshot(locale: AgentUILocaleCode): AgentUILocaleSnapshot {
   };
 }
 
+// 语言服务配置：设置初始语言和业务覆盖文案，切换时通知所有订阅者。
 export function createAgentUILocaleService(
   initialLocale: AgentUILocaleCode = 'zh-CN',
   initialMessages: Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>> = {},

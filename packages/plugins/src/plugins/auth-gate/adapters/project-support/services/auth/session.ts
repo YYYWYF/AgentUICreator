@@ -21,7 +21,7 @@ export interface AuthAdapter {
   restore(): Promise<AuthUser | null>;
   signIn(input: AuthCredentials): Promise<AuthUser>;
   signOut(): Promise<void>;
-  /** Notify expiry/401 with null; profile updates with the current user. */
+  /** 登录过期或收到 401 时传入 null；资料更新时传入当前用户。 */
   subscribe?(listener: (user: AuthUser | null) => void): () => void;
 }
 export interface AuthSessionService {

@@ -3,11 +3,10 @@
 
 import { type AssistantState } from '@assistant-ui/react';
 
-// Startup exposes a loading placeholder thread; treat it as a new chat so
-// the composer mounts centered. Loads after startup keep the docked layout.
+// 首次启动加载时先按“新会话”展示（输入框居中）；切换历史会话后再按底部固定布局展示。
 export const isNewChatView = (s: AssistantState) =>
   s.thread.messages.length === 0 && (!s.thread.isLoading || s.threads.isLoading);
 
-// A switched thread that is still fetching its history: skeleton, not welcome.
+// 切换到某条历史会话且记录还在拉取时，显示加载骨架屏而不是新会话欢迎页。
 export const isHistoryLoadingView = (s: AssistantState) =>
   s.thread.messages.length === 0 && s.thread.isLoading && !s.thread.isDisabled && !s.threads.isLoading;

@@ -18,6 +18,7 @@ export interface AuthAccountUser {
   userName?: string | undefined;
   avatar?: string | undefined;
 }
+// 账号区可配置项：支持传入宿主用户信息、会话退出方法及按钮/弹层属性。
 export interface AuthAccountPluginProps extends Omit<ComponentProps<'div'>, 'children'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
@@ -28,6 +29,7 @@ export interface AuthAccountPluginProps extends Omit<ComponentProps<'div'>, 'chi
   menuProps?: Omit<ComponentProps<typeof AgentUIPopoverContent>, 'children'>;
   signOutButtonProps?: Omit<ComponentProps<typeof Button>, 'children'>;
 }
+// 账号入口组件：由宿主托管登录或未登录时仅展示头像和名称；使用内置登录时点击弹出含“退出登录”的菜单。
 export function CanonicalAuthAccountPlugin({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,
@@ -101,6 +103,7 @@ export function CanonicalAuthAccountPlugin({
             {avatar}
             {identity}
           </div>
+          {/* 账号菜单操作区 */}
           <div className='auth-account-menu-actions'>
             <Button
               className='auth-account-sign-out'

@@ -19,6 +19,7 @@ import {
   type ToolCallMessagePartStatus,
 } from '../../../../plugin-support.js';
 
+// 折叠展开动画时长（毫秒）。
 const ANIMATION_DURATION = 200;
 
 export type ToolFallbackRootProps = Omit<React.ComponentProps<typeof Collapsible>, 'open' | 'onOpenChange'> & {
@@ -27,6 +28,7 @@ export type ToolFallbackRootProps = Omit<React.ComponentProps<typeof Collapsible
   defaultOpen?: boolean;
 };
 
+// 工具卡片折叠容器：管理展开/收起状态，并在动画期间锁定会话滚动位置防跳动。
 export function ToolFallbackRoot({
   className,
   open: controlledOpen,
@@ -74,8 +76,8 @@ export function ToolFallbackRoot({
 
 type ToolStatus = ToolCallMessagePartStatus['type'];
 
-// Resolve shared exports at render time; the support barrel also exposes
-// response controls that import this presentation during module initialization.
+// 工具各状态对应的图标（运行中 / 完成 / 失败 / 待操作）；
+// 写成函数在渲染时取值，避免模块循环初始化时读到未就绪的导出。
 const statusIcon = (status: ToolStatus): React.ElementType =>
   ({
     running: LoaderIcon,
@@ -84,6 +86,7 @@ const statusIcon = (status: ToolStatus): React.ElementType =>
     'requires-action': AlertCircleIcon,
   })[status];
 
+// 将毫秒耗时格式化为 <1s / 1.2s / 1m 5s。
 const formatToolDuration = (ms: number) => {
   if (ms < 1000) {
     return '<1s';
@@ -115,6 +118,7 @@ function ToolFallbackDuration({ className, ...props }: React.ComponentProps<'spa
   );
 }
 
+// 工具卡片标题栏：显示状态图标、状态文案、工具名、耗时与展开箭头。
 export function ToolFallbackTrigger({
   toolName,
   status,
@@ -192,6 +196,7 @@ export function ToolFallbackTrigger({
   );
 }
 
+// 工具卡片展开后的内容容器与折叠过渡动画。
 export function ToolFallbackContent({
   className,
   children,

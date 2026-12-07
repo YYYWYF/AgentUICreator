@@ -10,14 +10,13 @@ import {
   type ToolCallMessagePartStatus,
 } from '../../../../../plugin-support.js';
 
-// These affect presentation only; approval handlers and permissions stay internal.
-/** Action row, every action button, and the explicit approve/reject buttons. */
+/** 审批按钮样式类覆盖（只改样式，不影响审批逻辑与权限）：可分别定制按钮行、通用按钮、同意按钮、拒绝按钮。 */
 export type ToolApprovalClassNames = Partial<Record<'actions' | 'button' | 'approveButton' | 'rejectButton', string>>;
 export type ToolApprovalStyles = Partial<Record<keyof ToolApprovalClassNames, React.CSSProperties>>;
 export interface ToolFallbackApprovalAppearance {
-  /** Changes presentation without replacing approval callbacks or permissions. */
+  /** 审批区域各部分的 className 覆盖（仅影响外观）。 */
   approvalClassNames?: ToolApprovalClassNames | undefined;
-  /** Per-action styles override common button styles. */
+  /** 审批区域各部分的内联 style 覆盖（单项按钮样式优先于通用 button 样式）。 */
   approvalStyles?: ToolApprovalStyles | undefined;
 }
 
@@ -61,10 +60,7 @@ export type ApprovalReceipt = {
   option?: string | undefined;
 };
 
-/**
- * A settled request reads as a past-tense record of what happened to it, so
- * scrolling back never shows a live control for a decision already made.
- */
+/** 把已完成的审批转换成只读回执（回看历史消息时只显示结果，不再显示可点按钮）。 */
 export const approvalReceipt = (
   approval: NonNullable<ToolCallMessagePart['approval']>,
   messages = DEFAULT_AGENT_UI_MESSAGES.toolPresentation,

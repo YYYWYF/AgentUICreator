@@ -16,18 +16,18 @@ export type DirectiveTextSegment =
     };
 
 export type DirectiveTextFormatter = {
-  /** Parse text into alternating text and directive segments. */
+  /** 将文本拆成普通文字与指令片段交替的序列。 */
   parse(text: string): readonly DirectiveTextSegment[];
 };
 
 export type CreateDirectiveTextOptions = {
-  /** Maps a directive `type` to an icon component. */
+  /** 按指令 type 查找对应的图标组件。 */
   iconMap?: Record<string, IconComponent>;
-  /** Icon rendered when `iconMap` has no entry for the segment type. */
+  /** iconMap 没有匹配类型时使用的默认图标。 */
   fallbackIcon?: IconComponent;
 };
 
-/** Creates a text component that parses directive syntax and renders inline chips. */
+/** 创建文本组件，将指令语法解析并显示为行内标签。 */
 export function createDirectiveText(
   formatter: DirectiveTextFormatter,
   options?: CreateDirectiveTextOptions,

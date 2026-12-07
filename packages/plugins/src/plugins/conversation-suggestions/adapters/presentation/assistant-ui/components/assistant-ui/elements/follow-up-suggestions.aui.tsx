@@ -1,10 +1,11 @@
-// 读取会话中的后续问题建议，并组合可点击的建议列表。
+// 回复后的“追问建议”横向栏：读取当前会话推荐的下一轮问题，支持横向滚动与左右渐隐提示。
 'use client';
 
 import { AuiIf, useAuiState } from '@assistant-ui/react';
 import { ConversationSuggestion } from '@za38.03/agent-ui-plugins';
 import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
+// 横向滚动建议条：处理胶囊排列、左右溢出渐隐遮罩与滚动位置。
 const FollowupSuggestionsRow: FC = () => {
   const suggestions = useAuiState((s) => s.thread.suggestions);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -15,9 +16,9 @@ const FollowupSuggestionsRow: FC = () => {
     const el = scrollRef.current;
     if (!el) return;
     const maxScroll = el.scrollWidth - el.clientWidth;
-    // scrollLeft runs 0..-max in RTL; normalize to hidden width per physical edge.
+    // 兼容 RTL（从右到左）语言下的 scrollLeft 负值，统一换算为左右两侧实际溢出宽度。
     const fromStart = Math.abs(el.scrollLeft);
-    // getComputedStyle forces a style recalc per scroll event; direction is stable, read it once.
+    // 排版方向不会在滚动中变化，只读取一次 getComputedStyle 避免滚动时重复触发布局计算。
     const rtl = (rtlRef.current ??= getComputedStyle(el).direction === 'rtl');
     const [left, right] = rtl ? [maxScroll - fromStart, fromStart] : [fromStart, maxScroll - fromStart];
     setFades((prev) => {
@@ -44,7 +45,7 @@ const FollowupSuggestionsRow: FC = () => {
     <div
       ref={scrollRef}
       onScroll={updateFades}
-      // overflow-x clips both axes; py-1/-my-1 gives focus rings vertical room without changing outer height.
+      // 用 py-1/-my-1 给按钮聚焦外框留出上下空间，避免被横向滚动容器裁切，同时不改变外层高度。
       className='aui-thread-followup-suggestions -my-1 w-full [scrollbar-width:none] overflow-x-auto py-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
       style={{ maskImage, WebkitMaskImage: maskImage }}
     >
@@ -70,6 +71,7 @@ const FollowupSuggestionsRow: FC = () => {
   );
 };
 
+// 追问建议总入口：模型回复完成后自动显示推荐问题列表。
 export const ThreadFollowupSuggestions: FC = () => (
   <AuiIf condition={(s) => !s.thread.isEmpty && !s.thread.isRunning && s.thread.suggestions.length > 0}>
     <FollowupSuggestionsRow />

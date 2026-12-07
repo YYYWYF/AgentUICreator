@@ -1,48 +1,626 @@
 {
-  "components/assistant-ui/elements/agent-plan.tsx": "展示计划中的步骤及完成状态；可通过 props 调整标题、步骤与样式。",
-  "components/assistant-ui/elements/agent-status.aui.tsx": "从当前会话读取任务状态，并用统一语言文案组合状态与任务列表。",
-  "components/assistant-ui/elements/agent-status.tsx": "绘制 Agent 的状态图标和提示文字；状态数据由调用方传入。",
-  "components/assistant-ui/elements/attachment.aui.tsx": "展示输入框或消息中的附件，组合预览、上传状态和移除操作。",
-  "components/assistant-ui/elements/composer-trigger-popover.aui.tsx": "组合输入触发菜单的分类、条目和空状态；支持传入子内容与图标。",
-  "components/assistant-ui/elements/directive-text.aui.tsx": "提供消息文本渲染器，将指令语法显示为行内标签；formatter 可自定义解析规则。",
-  "components/assistant-ui/elements/directive-text.tsx": "按 formatter 解析消息文本并绘制指令标签；可配置各类指令的图标。",
+  "components/assistant-ui/elements/agent-plan.tsx": {
+    "summary": "执行计划卡片组件：展示计划标题、步骤列表与完成状态，可通过 props 定制外观。",
+    "replacements": [
+      {
+        "before": "export function AgentPlan({",
+        "after": "// 计划卡片主体：组合计划标题、步骤序号与完成状态图标。\nexport function AgentPlan({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/agent-status.aui.tsx": {
+    "summary": "读取当前会话的任务列表，展示总体运行状态与可展开的任务明细。",
+    "replacements": [
+      {
+        "before": "export const TaskTray: FC<{ className?: string }> = ({ className }) => {",
+        "after": "// 展开后的任务明细列表：逐项展示每个任务的状态与错误信息。\nexport const TaskTray: FC<{ className?: string }> = ({ className }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const AgentStatus: FC<{ className?: string }> = ({ className }) => {",
+        "after": "// 状态栏主组件：组合当前运行摘要、展开按钮与任务明细列表。\nexport const AgentStatus: FC<{ className?: string }> = ({ className }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const summarize = (tasks: readonly TaskState[]): TaskSummary => {",
+        "after": "// 统计全部任务数量、完成数与失败状态。\nconst summarize = (tasks: readonly TaskState[]): TaskSummary => {",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/agent-status.tsx": "任务状态提示条外观：绘制状态圆点与提示文案，状态数据由外层传入。",
+  "components/assistant-ui/elements/attachment.aui.tsx": {
+    "summary": "附件卡片组件：展示输入框草稿附件和已发送消息中的附件，支持图片预览、上传状态与移除按钮。",
+    "replacements": [
+      {
+        "before": "// An attachment on a submission is still being prepared, whether or not the",
+        "after": "// 正在提交中的附件仍处于准备阶段，即使上传接口未上报实时进度，",
+        "expectedCount": 1
+      },
+      {
+        "before": "// adapter reports progress while it uploads.",
+        "after": "// 也继续显示加载状态直到准备完成。",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const ComposerAttachments: FC = () => {",
+        "after": "// 输入框内的待发送草稿附件列表。\nexport const ComposerAttachments: FC = () => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const UserMessageAttachments: FC = () => {",
+        "after": "// 已发送用户消息中的附件列表。\nexport const UserMessageAttachments: FC = () => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const AttachmentRemove: FC<{ name: string }> = ({ name }) => {",
+        "after": "// 附件右上角的移除（×）按钮。\nconst AttachmentRemove: FC<{ name: string }> = ({ name }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const AttachmentPreview: FC<AttachmentPreviewProps> = ({ src, name }) => {",
+        "after": "// 点击图片附件后的大图预览：包含加载中占位和加载失败提示。\nconst AttachmentPreview: FC<AttachmentPreviewProps> = ({ src, name }) => {",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/composer-trigger-popover.aui.tsx": {
+    "summary": "组合输入触发菜单的分类、条目和空状态；支持传入子内容与图标。",
+    "replacements": [
+      {
+        "before": "/** Formatter used to serialize the selected item into composer text. */",
+        "after": "/** 将选中条目转换为输入框中的指令文字。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Called after the directive text has been inserted into the composer. */",
+        "after": "/** 指令文字插入输入框后触发。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Formatter used to serialize the audit-trail chip (when `removeOnExecute` is false). */",
+        "after": "/** removeOnExecute 为 false 时，将操作记录转换为保留在输入框中的标签。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Invoked with the selected item at the moment of selection. */",
+        "after": "/** 选择条目时立即触发，并传入该条目。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** If `true`, strip the trigger text from the composer after executing. @default false */",
+        "after": "/** 为 true 时，执行后移除输入框中的触发文字。@default false */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n   * Maps icon keys to components. Items look up via `item.metadata?.icon`\n   * (string); categories look up via their `id`.\n   */",
+        "after": "/** 图标名称与组件的对应表；条目按 item.metadata?.icon 查找，分类按 id 查找。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Fallback icon when no entry in `iconMap` matches. */",
+        "after": "/** iconMap 没有匹配项时使用的默认图标。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Label shown on the back button. @default \"Back\" */",
+        "after": "/** 返回按钮文案；默认使用统一语言层的返回文案。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Label shown when no categories are available. @default \"No items available\" */",
+        "after": "/** 没有可用分类时显示的文案。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Label shown when no items match. @default \"No matching items\" */",
+        "after": "/** 没有匹配条目时显示的文案。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Label shown while an async adapter is resolving items. @default \"Loading…\" */",
+        "after": "/** 异步读取条目时显示的加载文案。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Insert-directive behavior. */",
+        "after": "/** 指令模式：选择后向输入框插入标签。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Action behavior. */",
+        "after": "/** 操作模式：选择后执行回调。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n * Pre-built popover UI for a trigger-driven picker (mentions, slash commands, etc).\n * Pass exactly one of `directive` (inserts a chip) or `action` (fires a handler).\n */",
+        "after": "/**\n * 输入触发浮层主组件（如 @ 提及、/ 斜杠命令）：管理分类切换、条目选择及插入/执行动作。\n * directive（插入标签）和 action（执行回调）必须二选一。\n */",
+        "expectedCount": 1
+      },
+      {
+        "before": "const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, loadingLabel, isLoading }) => {",
+        "after": "// 候选项列表：渲染可选项图标、标题、描述、加载中与空状态。\nconst Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, loadingLabel, isLoading }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const Categories: FC<CategoriesProps> = ({ iconMap, fallbackIcon, emptyLabel }) => (",
+        "after": "// 一级分类菜单列表：渲染分类图标与名称。\nconst Categories: FC<CategoriesProps> = ({ iconMap, fallbackIcon, emptyLabel }) => (",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/directive-text.aui.tsx": {
+    "summary": "提供消息文本渲染器，将指令语法显示为行内标签；formatter 可自定义解析规则。",
+    "replacements": [
+      {
+        "before": "/** Creates a `Text` message part component that parses directive syntax and renders inline chips. */",
+        "after": "/** 创建文本消息片段组件，将指令语法解析为行内标签。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** `Text` message part component that renders directive syntax as inline chips. */",
+        "after": "/** 将指令语法显示为行内标签的文本消息片段组件。 */",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/directive-text.tsx": {
+    "summary": "按 formatter 解析消息文本并绘制指令标签；可配置各类指令的图标。",
+    "replacements": [
+      {
+        "before": "/** Parse text into alternating text and directive segments. */",
+        "after": "/** 将文本拆成普通文字与指令片段交替的序列。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Maps a directive `type` to an icon component. */",
+        "after": "/** 按指令 type 查找对应的图标组件。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Icon rendered when `iconMap` has no entry for the segment type. */",
+        "after": "/** iconMap 没有匹配类型时使用的默认图标。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Creates a text component that parses directive syntax and renders inline chips. */",
+        "after": "/** 创建文本组件，将指令语法解析并显示为行内标签。 */",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/file.tsx": "组合文件卡片的图标、大小、预览与下载；具体内容读取拆分模块。",
   "components/assistant-ui/elements/file/source.ts": "读取文件的数据或地址，统一供文件卡片和下载操作使用。",
-  "components/assistant-ui/elements/file/size.ts": "计算 Base64 或 Data URL 的文件大小，并格式化为 B、KB 或 MB。",
-  "components/assistant-ui/elements/file/appearance.tsx": "绘制文件容器、类型图标、文件名与大小；外观调整从这里入手。",
-  "components/assistant-ui/elements/file/download.tsx": "处理文件下载按钮与下载状态；文件来源由 source 模块提供。",
+  "components/assistant-ui/elements/file/size.ts": {
+    "summary": "计算 Base64 或 Data URL 的文件大小，并格式化为 B、KB 或 MB。",
+    "replacements": [
+      {
+        "before": "// Each percent escape is one byte, including octets that are not valid UTF-8.",
+        "after": "// 每个百分号转义代表一个字节，包括不构成有效 UTF-8 的字节。",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/file/appearance.tsx": {
+    "summary": "文件卡片外观模块：定义卡片变体、尺寸、MIME 类型图标与文件大小展示。",
+    "replacements": [
+      {
+        "before": "export const fileVariants = cva(",
+        "after": "// 文件卡片变体样式（outline / ghost / muted 与 sm / default / lg 尺寸）。\nexport const fileVariants = cva(",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function FileSize({ bytes, className, ...props }: FileSizeProps) {",
+        "after": "// 文件大小文本：将字节数格式化为 B / KB / MB。\nexport function FileSize({ bytes, className, ...props }: FileSizeProps) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function FileRoot({ className, variant, size, children, ...props }: FileRootProps) {",
+        "after": "// 文件卡片外层容器。\nexport function FileRoot({ className, variant, size, children, ...props }: FileRootProps) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function getMimeTypeIcon(mimeType: string): FC<{ className?: string }> {",
+        "after": "// 按 MIME 类型匹配文件图标（图片、PDF、JSON、文本、音视频等）。\nexport function getMimeTypeIcon(mimeType: string): FC<{ className?: string }> {",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/file/download.tsx": {
+    "summary": "文件下载按钮组件：处理点击下载与下载中状态，文件读取由同目录 source.ts 提供。",
+    "replacements": [
+      {
+        "before": "export function FileDownload({",
+        "after": "// 文件下载按钮：触发文件下载并显示下载中状态。\nexport function FileDownload({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/file/player.tsx": "为音频或视频文件选择对应播放器；其他文件类型不在这里预览。",
-  "components/assistant-ui/elements/follow-up-suggestions.aui.tsx": "读取会话中的后续问题建议，并组合可点击的建议列表。",
+  "components/assistant-ui/elements/follow-up-suggestions.aui.tsx": {
+    "summary": "回复后的“追问建议”横向栏：读取当前会话推荐的下一轮问题，支持横向滚动与左右渐隐提示。",
+    "replacements": [
+      {
+        "before": "// scrollLeft runs 0..-max in RTL; normalize to hidden width per physical edge.",
+        "after": "// 兼容 RTL（从右到左）语言下的 scrollLeft 负值，统一换算为左右两侧实际溢出宽度。",
+        "expectedCount": 1
+      },
+      {
+        "before": "// getComputedStyle forces a style recalc per scroll event; direction is stable, read it once.",
+        "after": "// 排版方向不会在滚动中变化，只读取一次 getComputedStyle 避免滚动时重复触发布局计算。",
+        "expectedCount": 1
+      },
+      {
+        "before": "// overflow-x clips both axes; py-1/-my-1 gives focus rings vertical room without changing outer height.",
+        "after": "// 用 py-1/-my-1 给按钮聚焦外框留出上下空间，避免被横向滚动容器裁切，同时不改变外层高度。",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const ThreadFollowupSuggestions: FC = () => (",
+        "after": "// 追问建议总入口：模型回复完成后自动显示推荐问题列表。\nexport const ThreadFollowupSuggestions: FC = () => (",
+        "expectedCount": 1
+      },
+      {
+        "before": "const FollowupSuggestionsRow: FC = () => {",
+        "after": "// 横向滚动建议条：处理胶囊排列、左右溢出渐隐遮罩与滚动位置。\nconst FollowupSuggestionsRow: FC = () => {",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/image.tsx": "组合图片、加载占位、预览和操作区；图片内容由 props 传入。",
   "components/assistant-ui/elements/image/data.ts": "解析图片 Data URI、媒体类型和默认文件名，供复制与下载使用。",
   "components/assistant-ui/elements/image/download.ts": "把图片来源转换为浏览器下载操作，并释放临时地址。",
   "components/assistant-ui/elements/image/copy.ts": "将图片写入系统剪贴板，供图片操作按钮调用。",
   "components/assistant-ui/elements/image/root.tsx": "图片卡片的外层样式容器；通过 variant 和 size 调整边框、背景与宽度。",
-  "components/assistant-ui/elements/image/preview.tsx": "展示图片、加载占位与失败状态；通过 ratio 和 fit 调整预览比例与填充方式。",
+  "components/assistant-ui/elements/image/preview.tsx": {
+    "summary": "展示图片、加载占位与失败状态；通过 ratio 和 fit 调整预览比例与填充方式。",
+    "replacements": [
+      {
+        "before": "export function ImagePreview({",
+        "after": "// 图片预览：处理加载、失败状态，以及比例和填充方式。\nexport function ImagePreview({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/image/source.tsx": "展示图片来源链接、来源图标和文件名；图标加载失败时显示占位文字。",
-  "components/assistant-ui/elements/image/zoom.tsx": "处理预览图片的缩放、拖动与尺寸变化。",
+  "components/assistant-ui/elements/image/zoom.tsx": {
+    "summary": "处理预览图片的缩放、拖动与尺寸变化。",
+    "replacements": [
+      {
+        "before": "export function ImageZoom({ src, alt, children }: ImageZoomProps) {",
+        "after": "// 图片放大交互：处理缩放、拖动及预览区域的尺寸变化。\nexport function ImageZoom({ src, alt, children }: ImageZoomProps) {",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/image/status.tsx": "展示图片生成中或生成失败的提示，文案使用统一语言层。",
-  "components/assistant-ui/elements/image/actions.tsx": "组合图片的下载、复制和重新生成按钮；重新生成逻辑由回调提供。",
-  "components/assistant-ui/elements/job-progress.tsx": "绘制任务进度、当前步骤和取消操作；任务状态由 props 提供。",
-  "components/assistant-ui/elements/markdown-text.tsx": "渲染 Markdown 消息及代码块；代码复制与提示使用统一语言文案。",
-  "components/assistant-ui/elements/media-player.tsx": "绘制音视频播放器，处理播放、进度、音量和加载状态。",
-  "components/assistant-ui/elements/option-list.tsx": "绘制可选择的条目列表，统一选择状态、键盘操作与确认入口。",
-  "components/assistant-ui/elements/quote.aui.tsx": "组合消息引用展示与选中文字后的引用工具栏，复用当前会话的引用操作。",
-  "components/assistant-ui/elements/reasoning.aui.tsx": "将当前会话的思考内容接入折叠面板，并提供统一语言的标题。",
-  "components/assistant-ui/elements/reasoning.tsx": "管理思考面板的展开状态和流式内容展示；可通过子组件定制布局。",
-  "components/assistant-ui/elements/retrieval-chunks.tsx": "绘制检索片段与相关度；数据、搜索状态和语言文案由外层传入。",
-  "components/assistant-ui/elements/sources.aui.tsx": "展示引用来源的图标、标题和链接；来源信息取自当前消息。",
-  "components/assistant-ui/elements/subagent-list.tsx": "展示子任务条目及状态；此处仅负责显示传入的数据。",
-  "components/assistant-ui/elements/task-card.aui.tsx": "读取当前任务组并组合任务卡片，使用统一语言的进度文案。",
-  "components/assistant-ui/elements/task-card.tsx": "绘制单个任务卡片及展开内容；任务数据由调用方提供。",
+  "components/assistant-ui/elements/image/actions.tsx": {
+    "summary": "组合图片的下载、复制和重新生成按钮；重新生成逻辑由回调提供。",
+    "replacements": [
+      {
+        "before": "/**\n   * Wire to your own generation call to show a regenerate button. The button\n   * renders only when this is set and the part carries a `prompt`.\n   */",
+        "after": "/** 接入项目自己的生成回调后显示重新生成按钮；图片数据还必须包含 prompt。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {",
+        "after": "// 图片操作区：排列下载、复制与可选的重新生成按钮。\nexport function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/job-progress.tsx": {
+    "summary": "长任务进度卡片组件：展示标题、总进度条、各阶段名称、耗时及取消按钮。",
+    "replacements": [
+      {
+        "before": "function formatElapsed(elapsedMs: number) {",
+        "after": "// 将毫秒耗时格式化为 12s / 2m 5s 等可读时间。\nfunction formatElapsed(elapsedMs: number) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function JobProgress({",
+        "after": "// 任务进度卡片主体：组合状态图标、进度条、阶段列表、耗时与取消按钮。\nexport function JobProgress({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/markdown-text.tsx": {
+    "summary": "Markdown 正文与代码块渲染组件：组合标题、链接、表格、行内代码与代码块标题栏。",
+    "replacements": [
+      {
+        "before": "const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {",
+        "after": "// 代码块顶部标题栏：展示语言标识与一键复制按钮。\nconst CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const MarkdownText = memo(MarkdownTextImpl);",
+        "after": "// Markdown 正文入口组件：支持传 components / componentsByLanguage 按标签或语言自定义渲染。\nexport const MarkdownText = memo(MarkdownTextImpl);",
+        "expectedCount": 1
+      },
+      {
+        "before": "const defaultComponents = memoizeMarkdownComponents({",
+        "after": "// Markdown 各元素默认样式映射（h1~h6、段落、链接、引用、列表、表格、行内代码与代码块）。\nconst defaultComponents = memoizeMarkdownComponents({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/media-player.tsx": {
+    "summary": "音视频播放器组件：封装视频播放区与音频播放条（播放/暂停、进度、音量与加载状态）。",
+    "replacements": [
+      {
+        "before": "// A server-rendered media element can load metadata before hydration attaches onLoadedMetadata.",
+        "after": "// 服务端渲染出的媒体元素可能在浏览器绑定事件前就已加载完元数据，需补读初始时长。",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function VideoPlayer({",
+        "after": "// 视频播放器：封装原生视频控件、预览尺寸与加载状态。\nexport function VideoPlayer({",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function AudioPlayer({ src, title, artwork, durationMs, className, ...props }: AudioPlayerProps) {",
+        "after": "// 音频播放条：组合封面图、播放控制、进度条与时长。\nexport function AudioPlayer({ src, title, artwork, durationMs, className, ...props }: AudioPlayerProps) {",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/option-list.tsx": {
+    "summary": "绘制可选择的条目列表，统一选择状态、键盘操作与确认入口。",
+    "replacements": [
+      {
+        "before": "/** One option answers the question, or several do. */",
+        "after": "/** 选择方式：单选或多选。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n   * Options the list starts selected: checked in a multiple selection, and\n   * marked as the current answer in a single one.\n   */",
+        "after": "/** 初始选中项：多选时作为勾选项，单选时标记为当前答案。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** The fewest options a multiple selection confirms with. */",
+        "after": "/** 多选提交时要求的最少选项数。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** The most options a multiple selection may hold. */",
+        "after": "/** 多选允许选择的最多选项数。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n   * Commits the answer: a single selection commits on pick, a multiple one on\n   * the confirm button. Without it the list only displays its options. A\n   * rejected promise reopens the list, because the answer never landed.\n   */",
+        "after": "/**\n   * 提交答案：单选在选中时提交，多选通过确认按钮提交。\n   * 未传入回调时只展示选项；提交失败会重新开放选择，因为答案尚未提交成功。\n   */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n   * The committed answer. Once set, the list is a receipt of just these\n   * options and takes no further input.\n   */",
+        "after": "/** 已经提交的答案；设置后仅展示这些选项作为回执，不再接受输入。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function OptionList({",
+        "after": "// 选项交互入口：管理单选、多选、提交限制与已提交回执。\nexport function OptionList({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/quote.aui.tsx": {
+    "summary": "组合消息引用展示与选中文字后的引用工具栏，复用当前会话的引用操作。",
+    "replacements": [
+      {
+        "before": "/**\n * Renders quoted text in user messages.\n *\n * Pass this to `MessagePrimitive.Parts` as the `Quote` renderer.\n *\n * @example\n * ```tsx\n * <MessagePrimitive.Quote>\n *   {(quote) => <QuoteBlock {...quote} />}\n * </MessagePrimitive.Quote>\n * ```\n */",
+        "after": "/**\n * 在用户消息中显示引用文字。\n * 传给 MessagePrimitive.Parts，作为 Quote 渲染器使用。\n *\n * @example\n * ```tsx\n * <MessagePrimitive.Quote>\n *   {(quote) => <QuoteBlock {...quote} />}\n * </MessagePrimitive.Quote>\n * ```\n */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n * Floating toolbar that appears when text is selected in a message.\n *\n * Render anywhere inside `ThreadPrimitive.Root` (or any `AssistantRuntimeProvider` scope).\n *\n * @example\n * ```tsx\n * <ThreadPrimitive.Root>\n *   <ThreadPrimitive.Viewport>...</ThreadPrimitive.Viewport>\n *   <SelectionToolbar />\n * </ThreadPrimitive.Root>\n * ```\n */",
+        "after": "/**\n * 选中消息文字后显示的浮动工具栏。\n * 放在 ThreadPrimitive.Root 或任意 AssistantRuntimeProvider 作用域内。\n *\n * @example\n * ```tsx\n * <ThreadPrimitive.Root>\n *   <ThreadPrimitive.Viewport>...</ThreadPrimitive.Viewport>\n *   <SelectionToolbar />\n * </ThreadPrimitive.Root>\n * ```\n */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n * Quote preview inside the composer. Only renders when a quote is set.\n *\n * Place inside `ComposerPrimitive.Root`.\n *\n * @example\n * ```tsx\n * <ComposerPrimitive.Root>\n *   <ComposerQuotePreview />\n *   <ComposerPrimitive.Input />\n *   <ComposerPrimitive.Send />\n * </ComposerPrimitive.Root>\n * ```\n */",
+        "after": "/**\n * 输入框内的引用预览，仅在存在引用时显示；放在 ComposerPrimitive.Root 内。\n *\n * @example\n * ```tsx\n * <ComposerPrimitive.Root>\n *   <ComposerQuotePreview />\n *   <ComposerPrimitive.Input />\n *   <ComposerPrimitive.Send />\n * </ComposerPrimitive.Root>\n * ```\n */",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/reasoning.aui.tsx": {
+    "summary": "将当前会话的思考内容接入折叠面板，并提供统一语言的标题。",
+    "replacements": [
+      {
+        "before": "/** `ReasoningRoot` with the thread viewport scroll locked during disclosure animations. */",
+        "after": "/** 展开或折叠动画期间锁定会话视口滚动的 ReasoningRoot。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/**\n * @deprecated This wrapper targets the legacy `components.ReasoningGroup`\n * prop on `<MessagePrimitive.Parts>`. Use `<MessagePrimitive.GroupedParts>`\n * with a `groupBy` returning `\"group-reasoning\"` and compose `ReasoningRoot`\n * / `ReasoningTrigger` / `ReasoningContent` / `ReasoningText` directly.\n * See `thread.aui.tsx` for an example.\n */",
+        "after": "/**\n * @deprecated 此包装用于旧的 MessagePrimitive.Parts.components.ReasoningGroup。\n * 请改用 MessagePrimitive.GroupedParts，让 groupBy 返回 \"group-reasoning\"，\n * 并直接组合 ReasoningRoot、ReasoningTrigger、ReasoningContent 和 ReasoningText。\n * 可参考 thread.aui.tsx。\n */",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/reasoning.tsx": {
+    "summary": "管理思考面板的展开状态和流式内容展示；可通过子组件定制布局。",
+    "replacements": [
+      {
+        "before": "/**\n     * Whether the reasoning is currently streaming. While `true` the\n     * disclosure is held open with a bottom-pinned live preview; when\n     * streaming ends it returns to `defaultOpen`, and the first manual\n     * toggle takes over the open/close state permanently. The live preview\n     * keeps following the newest tokens while the disclosure is open during\n     * streaming, even after a manual toggle, and pauses while the reader is\n     * scrolled up.\n     */",
+        "after": "/**\n     * 是否正在流式输出思考内容。为 true 时自动展开，并在底部预览最新内容；\n     * 流式结束后恢复 defaultOpen，首次手动切换后由用户控制展开状态。\n     * 流式输出且面板展开时，即使手动切换过也继续跟随最新内容；\n     * 用户向上阅读时暂停自动跟随。\n     */",
+        "expectedCount": 1
+      },
+      {
+        "before": "/** Called right before the disclosure animates, on toggle and on streaming transitions. */",
+        "after": "/** 展开切换或流式状态切换触发动画前调用。 */",
+        "expectedCount": 1
+      },
+      {
+        "before": "// A streaming transition only animates the panel when the resting state",
+        "after": "// 只有默认收起的面板才在流式状态变化时播放展开动画；",
+        "expectedCount": 1
+      },
+      {
+        "before": "// is collapsed; with `defaultOpen` the disclosure stays open across it.",
+        "after": "// 设置 defaultOpen 后，面板在状态切换期间始终保持展开。",
+        "expectedCount": 1
+      },
+      {
+        "before": "// A pin's own scroll event can arrive after new content grew the scroll",
+        "after": "// 自动贴底产生的滚动事件可能在新内容增加高度后才到达，",
+        "expectedCount": 1
+      },
+      {
+        "before": "// height and read as \"not at bottom\"; only an upward move at unchanged",
+        "after": "// 此时不能误判为用户离开底部；只有滚动高度不变时向上滚动，",
+        "expectedCount": 1
+      },
+      {
+        "before": "// scroll height is user intent.",
+        "after": "// 才视为用户主动向上阅读。",
+        "expectedCount": 1
+      },
+      {
+        "before": "function ReasoningContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {",
+        "after": "// 思考正文容器：处理折叠动画、滚动和流式内容跟随。\nfunction ReasoningContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "function ReasoningTrigger({",
+        "after": "// 思考标题栏：组合触发按钮、状态提示和展开图标。\nfunction ReasoningTrigger({",
+        "expectedCount": 1
+      },
+      {
+        "before": "const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, 'ref'>>(function ReasoningRoot(",
+        "after": "// 展开状态：协调默认展开、流式预览与用户手动切换。\nconst ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, 'ref'>>(function ReasoningRoot(",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/retrieval-chunks.tsx": {
+    "summary": "知识库检索片段卡片：展示检索中状态、命中片段正文、来源与相关度分数条。",
+    "replacements": [
+      {
+        "before": "export function RetrievalChunks({",
+        "after": "// 检索片段卡片主体：组合片段正文、来源标签与相关度进度条。\nexport function RetrievalChunks({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/sources.aui.tsx": {
+    "summary": "引用来源列表组件：展示每条引用来源的网站图标、标题与外链。",
+    "replacements": [
+      {
+        "before": "// A server-rendered image that fails before hydration never fires onError.",
+        "after": "// 服务端渲染的站点图标如果在浏览器接管前已加载失败，不会再触发 onError，需手动检查。",
+        "expectedCount": 1
+      },
+      {
+        "before": "const Sources = memo(SourcesImpl) as unknown as SourceMessagePartComponent & {",
+        "after": "// 引用来源列表入口：渲染当前消息携带的全部来源。\nconst Sources = memo(SourcesImpl) as unknown as SourceMessagePartComponent & {",
+        "expectedCount": 1
+      },
+      {
+        "before": "function Source({ className, variant, size, target = '_blank', rel = 'noopener noreferrer', ...props }: SourceProps) {",
+        "after": "// 单条引用来源标签：组合图标、标题与外链跳转属性。\nfunction Source({ className, variant, size, target = '_blank', rel = 'noopener noreferrer', ...props }: SourceProps) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const SourceIcon = forwardRef<",
+        "after": "// 来源网站图标：优先加载站点 favicon，失败时显示默认图标。\nconst SourceIcon = forwardRef<",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/subagent-list.tsx": "子代理任务列表组件：按列表展示子任务条目与当前状态，数据由外层传入。",
+  "components/assistant-ui/elements/task-card.aui.tsx": {
+    "summary": "并行任务组与单个任务卡片的会话接入层：读取子任务进度、结果与内部对话记录。",
+    "replacements": [
+      {
+        "before": "// A selector has to return a stable value, so the lane keys travel as one string and are split afterwards.",
+        "after": "// 为保证状态选择器返回值引用稳定，先将分支 key 拼成字符串再拆分。",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const TaskGroup: FC<{",
+        "after": "// 并行任务组布局：按分支横向或纵向排列多个子任务卡片。\nexport const TaskGroup: FC<{",
+        "expectedCount": 1
+      },
+      {
+        "before": "export const TaskCard: FC<{ part: TaskPart; className?: string }> = ({ part, className }) => {",
+        "after": "// 任务卡片数据接入：将当前子任务的状态、结果和内部消息传给展示卡片。\nexport const TaskCard: FC<{ part: TaskPart; className?: string }> = ({ part, className }) => {",
+        "expectedCount": 1
+      },
+      {
+        "before": "const TaskTranscript: FC<{ messages: readonly ThreadMessage[] }> = ({ messages }) => (",
+        "after": "// 任务展开后的内部对话记录：展示子任务产生的消息与工具调用。\nconst TaskTranscript: FC<{ messages: readonly ThreadMessage[] }> = ({ messages }) => (",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/task-card.tsx": {
+    "summary": "单个任务卡片展示组件：组合状态图标、折叠标题栏、操作区、内部对话记录与结果区。",
+    "replacements": [
+      {
+        "before": "export function TaskStateIcon({ state, className }: { state: TaskCardState; className?: string }) {",
+        "after": "// 任务状态图标（完成 / 失败 / 取消 / 进行中 / 等待中）。\nexport function TaskStateIcon({ state, className }: { state: TaskCardState; className?: string }) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "export function TaskCard({",
+        "after": "// 任务卡片主体：包含顶部可折叠状态栏、操作区、展开后的对话详情与底部结果区。\nexport function TaskCard({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/thinking-indicator.tsx": "绘制等待回复时的动画提示，提示文字通过 props 提供。",
   "components/assistant-ui/elements/thread-list.aui.tsx": "兼容导出历史会话列表组件；实际实现由会话列表插件统一维护。",
   "components/assistant-ui/elements/tool-call.tsx": "绘制工具调用的折叠标题与内容区域，状态和内容由外层提供。",
   "components/assistant-ui/elements/tool-fallback.aui.tsx": "兼容导出通用工具卡片；实际实现由 tool-result 插件统一维护。",
-  "components/assistant-ui/elements/tool-group.aui.tsx": "组合一组工具调用的折叠标题、数量提示和调用内容。",
-  "components/assistant-ui/elements/tool-timeline.tsx": "绘制工具调用的时间线与耗时，支持展开查看每个步骤。",
+  "components/assistant-ui/elements/tool-group.aui.tsx": {
+    "summary": "组合一组工具调用的折叠标题、数量提示和调用内容。",
+    "replacements": [
+      {
+        "before": "/**\n * @deprecated This wrapper targets the legacy `components.ToolGroup` prop\n * on `<MessagePrimitive.Parts>`. Use `<MessagePrimitive.GroupedParts>` with\n * a `groupBy` returning `\"group-tool\"` and compose `ToolGroupRoot` /\n * `ToolGroupTrigger` / `ToolGroupContent` directly. See `thread.tsx`.\n */",
+        "after": "/**\n * @deprecated 此包装用于旧的 MessagePrimitive.Parts.components.ToolGroup。\n * 请改用 MessagePrimitive.GroupedParts，让 groupBy 返回 \"group-tool\"，\n * 并直接组合 ToolGroupRoot、ToolGroupTrigger 和 ToolGroupContent；可参考 thread.tsx。\n */",
+        "expectedCount": 1
+      },
+      {
+        "before": "function ToolGroupContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {",
+        "after": "// 工具组正文：承载展开后的工具列表与折叠动画。\nfunction ToolGroupContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {",
+        "expectedCount": 1
+      },
+      {
+        "before": "function ToolGroupTrigger({",
+        "after": "// 工具组标题：组合状态、数量和展开按钮。\nfunction ToolGroupTrigger({",
+        "expectedCount": 1
+      },
+      {
+        "before": "function ToolGroupRoot({",
+        "after": "// 工具组容器：统一提供折叠状态、动画及样式。\nfunction ToolGroupRoot({",
+        "expectedCount": 1
+      }
+    ]
+  },
+  "components/assistant-ui/elements/tool-timeline.tsx": {
+    "summary": "绘制工具调用的时间线与耗时，支持展开查看每个步骤。",
+    "replacements": [
+      {
+        "before": "export function ToolTimeline({",
+        "after": "// 时间线外观：组合步骤顺序、执行状态和耗时统计。\nexport function ToolTimeline({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/assistant-ui/elements/tooltip-icon-button.tsx": "组合图标按钮和文字提示；按钮说明通过 tooltip 属性传入。",
-  "components/assistant-ui/elements/web-search.tsx": "绘制网页搜索结果、搜索状态和来源链接；数据与语言文案由外层传入。",
+  "components/assistant-ui/elements/web-search.tsx": {
+    "summary": "网页搜索结果卡片：展示搜索中提示、命中网页链接与摘要，数据与文案由外层传入。",
+    "replacements": [
+      {
+        "before": "export function WebSearch({",
+        "after": "// 网页搜索结果卡片主体：组合搜索状态提示、来源链接与摘要条目。\nexport function WebSearch({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/ui/badge.tsx": "提供统一样式的徽标；可用 variant 和 className 调整外观。",
   "components/ui/button.tsx": "提供统一样式的按钮，并透传原生按钮属性与 ref。",
   "components/ui/collapsible.tsx": "封装折叠区域的基础组件，展开状态由底层组件管理。",
@@ -50,7 +628,40 @@
   "components/ui/input.tsx": "提供统一样式的输入框，并透传原生输入属性与 ref。",
   "components/ui/popover.tsx": "封装浮层的触发器和内容区，保持在当前 Agent 的弹层容器内。",
   "components/ui/sheet.tsx": "封装侧边面板；可指定所属容器，使遮罩和面板限制在该容器内。",
-  "components/ui/sidebar.tsx": "组合侧栏、分组和菜单项；展开与移动端状态由组件及调用方管理。",
+  "components/ui/sidebar.tsx": {
+    "summary": "组合侧栏、分组和菜单项；展开与移动端状态由组件及调用方管理。",
+    "replacements": [
+      {
+        "before": "function SidebarMenuButton({",
+        "after": "// 侧栏菜单按钮：集中配置选中状态、图标、提示及大小。\nfunction SidebarMenuButton({",
+        "expectedCount": 1
+      },
+      {
+        "before": "function Sidebar({",
+        "after": "// 侧栏布局：选择桌面与移动端容器，以及折叠后的展示方式。\nfunction Sidebar({",
+        "expectedCount": 1
+      },
+      {
+        "before": "function SidebarProvider({",
+        "after": "// 侧栏状态入口：连接受控状态、移动端开关和切换回调。\nfunction SidebarProvider({",
+        "expectedCount": 1
+      }
+    ]
+  },
   "components/ui/skeleton.tsx": "提供加载占位块；尺寸和形状通过 className 调整。",
-  "components/ui/tooltip.tsx": "封装悬浮提示，将提示内容挂载到当前 Agent 的弹层容器。"
+  "components/ui/tooltip.tsx": {
+    "summary": "封装悬浮提示，将提示内容挂载到当前 Agent 的弹层容器。",
+    "replacements": [
+      {
+        "before": "// Floating Hosts can have a zero-width root. Size from the content,",
+        "after": "// 浮动宿主的根节点宽度可能为零；浮层按自身内容确定宽度，",
+        "expectedCount": 1
+      },
+      {
+        "before": "// bounded by Base UI's collision area, rather than that containing block.",
+        "after": "// 并受 Base UI 可用碰撞区域限制，避免依赖根节点宽度。",
+        "expectedCount": 1
+      }
+    ]
+  }
 }

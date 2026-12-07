@@ -1,4 +1,4 @@
-// 绘制音视频播放器，处理播放、进度、音量和加载状态。
+// 音视频播放器组件：封装视频播放区与音频播放条（播放/暂停、进度、音量与加载状态）。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';
@@ -41,7 +41,7 @@ function useMediaDuration(mediaRef: RefObject<HTMLMediaElement | null>, src: str
     src,
   });
 
-  // A server-rendered media element can load metadata before hydration attaches onLoadedMetadata.
+  // 服务端渲染出的媒体元素可能在浏览器绑定事件前就已加载完元数据，需补读初始时长。
   useEffect(() => {
     const media = mediaRef.current;
     if (!media || media.readyState < HTMLMediaElement.HAVE_METADATA) return;
@@ -62,6 +62,7 @@ function useMediaDuration(mediaRef: RefObject<HTMLMediaElement | null>, src: str
   };
 }
 
+// 音频播放条：组合封面图、播放控制、进度条与时长。
 export function AudioPlayer({ src, title, artwork, durationMs, className, ...props }: AudioPlayerProps) {
   const messages = useLocale('media');
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -180,6 +181,7 @@ export function AudioPlayer({ src, title, artwork, durationMs, className, ...pro
   );
 }
 
+// 视频播放器：封装原生视频控件、预览尺寸与加载状态。
 export function VideoPlayer({
   src,
   controlsList,

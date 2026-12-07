@@ -11,6 +11,7 @@ export interface GeneratedFileMessageProps extends ConversationToolCallProps, UI
   renderFile?: (props: ComponentProps<typeof ConversationFile>, tool: ConversationToolCallProps) => ReactNode;
   Fallback?: ComponentType<ConversationToolCallProps>;
 }
+// 生成文件消息组件：解析文件信息（见 projection.ts）后展示文件卡片、预览与下载按钮。
 export function CanonicalGeneratedFileMessage({
   className,
   style,

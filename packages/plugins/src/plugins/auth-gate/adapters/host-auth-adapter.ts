@@ -1,10 +1,11 @@
 // 接入宿主认证的修改入口：替换 restore、signIn 和 signOut，凭据由认证客户端管理。
 import type { AuthAdapter } from '@za38.03/agent-ui-plugins/auth-gate';
-/** Host-owned seam. Replace this factory with the application's existing auth
- * client. Keep credentials, cookies and tokens in that client, outside UI state.
- * Throw during restore for unrecoverable initialization; return null for expiry.
- * Protected APIs must independently authorize every request on the backend.
- * Never enable the demo adapter automatically, including in development.
+/**
+ * 宿主认证适配器：将 restore / signIn / signOut 接入项目现有的认证客户端。
+ * 约束说明：
+ * - Token、Cookie、密码等凭据仅保存在认证客户端中，不进入 UI state；
+ * - restore 遇到无法恢复的初始化错误应抛出异常；未登录或会话过期返回 null；
+ * - 受保护接口须在后端对每次请求独立鉴权；演示适配器仅显式启用。
  */
 export function createHostAuthAdapter(): AuthAdapter {
   return {

@@ -12,6 +12,7 @@ export type ImageZoomProps = PropsWithChildren<{
   alt?: string;
 }>;
 
+// 图片放大交互：处理缩放、拖动及预览区域的尺寸变化。
 export function ImageZoom({ src, alt, children }: ImageZoomProps) {
   const localeMessages = useLocale();
   alt ??= localeMessages.images.preview;

@@ -3,12 +3,14 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { ComposerActions, PlusIcon, TooltipIconButton, useLocale } from '../../../../plugin-support.js';
 import { useComposer } from '../../../../composer-support.js';
+// “添加附件”按钮可配置项：可换图标、传原生按钮属性，或用 multiple 控制是否支持多选文件。
 export type ConversationComposerAddAttachmentProps = Omit<
   ComponentProps<typeof TooltipIconButton>,
   'tooltip' | 'children'
 > & { icon?: ReactNode } & {
   multiple?: boolean;
 };
+// “添加附件”图标按钮：接入输入框附件上传能力，会话未启用附件时自动隐藏。
 export function ConversationComposerAddAttachment({
   multiple,
   icon,

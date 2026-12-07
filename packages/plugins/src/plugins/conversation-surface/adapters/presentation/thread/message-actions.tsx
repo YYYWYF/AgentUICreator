@@ -12,6 +12,7 @@ import { CanonicalResponseCopyAction } from '../../../../copy-action/adapters/pr
 import { CanonicalResponseReloadAction } from '../../../../reload-action/adapters/presentation/reload-action.js';
 import { CanonicalResponseExportMarkdownAction } from '../../../../export-markdown-action/adapters/presentation/export-markdown-action.js';
 
+// 助手回复操作栏外层容器：控制显示时机（生成时隐藏、非最后一条悬停显示）与按钮间距。
 export const ResponseActionBarRoot: FC<import('../../../../../public.js').ConversationResponseActionBarProps> = ({
   children,
   ...props
@@ -26,6 +27,7 @@ export const ResponseActionBarRoot: FC<import('../../../../../public.js').Conver
   </ActionBarPrimitive.Root>
 );
 
+// 回复版本切换器（如 1 / 2）：同一轮重试多次时，用于在多个生成版本间切换。
 export const ResponseBranchPicker: FC<import('../../../../../public.js').ConversationResponseBranchPickerProps> = ({
   hideWhenSingleBranch = true,
   previousProps,
@@ -86,6 +88,7 @@ export const CanonicalAssistantResponseFooter: FC = () => (
   </>
 );
 
+// 助手默认操作按钮栏：复制、重新生成、导出 Markdown。
 export const AssistantActionBar: FC = () => (
   <ResponseActionBarRoot>
     <CanonicalResponseCopyAction />
@@ -94,6 +97,7 @@ export const AssistantActionBar: FC = () => (
   </ResponseActionBarRoot>
 );
 
+// 用户消息左侧悬浮操作栏（编辑按钮）。
 export const UserActionBar: FC = () => {
   const localeMessages = useLocale();
   const isDisabled = useAuiState((s) => s.thread.isDisabled);

@@ -3,6 +3,7 @@
 
 import { useLocale, cn, type ToolCallMessagePartStatus } from '../../../../plugin-support.js';
 
+// 工具调用入参展示区。
 export function ToolFallbackArgs({
   argsText,
   className,
@@ -46,6 +47,7 @@ export const formatUnknownValue = (value: unknown, space?: number): string => {
   }
 };
 
+// 工具原始结果展示区：默认格式化为缩进 JSON 文本块。
 export function ToolFallbackResult({
   result,
   className,
@@ -68,6 +70,7 @@ export function ToolFallbackResult({
   );
 }
 
+// 工具报错与取消原因展示区。
 export function ToolFallbackError({
   status,
   className,

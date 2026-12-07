@@ -17,11 +17,12 @@ import { useComposer } from '../../../../composer-support.js';
 export type ConversationComposerSendProps = Omit<ComponentProps<typeof TooltipIconButton>, 'tooltip' | 'children'> & {
   icon?: ReactNode;
 } & {
-  /** Use this URL for the current send and its continuations. */
+  /** 指定本次发送（及后续续传）使用的独立后端地址，适合工作流按钮场景。 */
   endpoint?: string;
   onSendError?: ((error: Error) => void) | undefined;
 };
 export type ConversationComposerCancelProps = Omit<ComponentProps<typeof Button>, 'children'> & { icon?: ReactNode };
+// 发送按钮总入口：未传 endpoint 时走当前会话默认发送，传了 endpoint 时走指定工作流地址。
 export function ConversationComposerSend({ endpoint, onSendError, ...props }: ConversationComposerSendProps = {}) {
   return endpoint === undefined ? (
     <CurrentComposerSend {...props} />
@@ -29,6 +30,7 @@ export function ConversationComposerSend({ endpoint, onSendError, ...props }: Co
     <WorkflowComposerSend {...props} endpoint={endpoint} onSendError={onSendError} />
   );
 }
+// 默认发送按钮：发送当前输入框内容。
 function CurrentComposerSend({ icon, className, disabled, ...props }: ConversationComposerSendProps = {}) {
   const messages = useLocale('composer');
   const composer = useComposer();
@@ -60,6 +62,7 @@ function CurrentComposerSend({ icon, className, disabled, ...props }: Conversati
     </AuiIf>
   );
 }
+// 指定工作流地址的发送按钮：在同一会话内切换到指定 endpoint 发送，失败时显示错误提示。
 function WorkflowComposerSend({
   endpoint,
   onSendError,
@@ -111,6 +114,7 @@ function WorkflowComposerSend({
     </>
   );
 }
+// 停止生成 / 取消发送按钮：模型运行中或发送可取消时自动显示。
 export function ConversationComposerCancel({ icon, className, ...props }: ConversationComposerCancelProps = {}) {
   const messages = useLocale('composer');
   const running = useAuiState((s) => s.thread.isRunning);

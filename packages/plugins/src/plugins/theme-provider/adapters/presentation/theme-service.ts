@@ -15,6 +15,7 @@ export function readAgentUITheme(value: unknown): AgentUITheme {
 
 function ThemeServiceRoot({theme,children}:{theme:string;children:ReactNode}) { return createElement(AgentUIRoot,{theme:readAgentUITheme(theme),children}); }
 
+// 主题服务配置：设置初始主题，并在有效主题变化时通知界面。
 export function createAgentUIThemeService(initialTheme: AgentUITheme = AGENT_UI_DEFAULT_THEME): AgentUIThemeService {
   let theme = readAgentUITheme(initialTheme);
   const listeners = new Set<() => void>();

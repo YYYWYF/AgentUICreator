@@ -10,24 +10,25 @@ interface SkillSelection {
 export interface ConversationSkillComposerBinding {
   setData(data: ComposerData): () => void;
 }
-/** Skills observes its Host's existing Thread lifecycle through this binding. */
+/** 技能通过此绑定观察宿主已有的会话生命周期。 */
 export interface ConversationSkillsLifecycle {
   readonly identity: object;
   getThreadId(): string;
   subscribe(listener: () => void): () => void;
   observeComposer(threadId: string, listener: (event: 'submit' | 'send' | 'reset') => void): () => void;
 }
+// 技能选择服务：按会话读取、选择和清除技能，并订阅已有会话生命周期。
 export interface ConversationSkillsService {
   getSnapshot(threadId: string): ConversationSkillData | null;
   subscribe(listener: () => void): () => void;
   select(threadId: string, skill: ConversationSkillData, composer: ConversationSkillComposerBinding): void;
   clear(threadId: string): void;
-  /** Observe the existing canonical Runtime; never create a separate Thread store. */
+  /** 观察现有标准运行时，复用其会话状态。 */
   connect(lifecycle: ConversationSkillsLifecycle): void;
   dispose(): void;
 }
 
-/** Created in skills.setup, once for each Agent service scope. */
+/** 在技能插件的 setup 中创建，每个 Agent 服务作用域各一份。 */
 export function createConversationSkillsService(): ConversationSkillsService {
   const entries = new Map<string, SkillSelection>();
   const listeners = new Set<() => void>();
@@ -49,7 +50,7 @@ export function createConversationSkillsService(): ConversationSkillsService {
       const parsed = readConversationSkillData(value);
       if (!parsed) throw new Error('AGENT_UI_INVALID_SKILL');
       const skill = Object.freeze({ id: parsed.id, label: parsed.label });
-      // Validate/collect first, so a failed write preserves the previous selection.
+      // 先校验并写入新数据，写入失败时保留原有选择。
       // 保存释放函数，清除技能时只撤回它写入的输入数据。
       const release = composer.setData({ ...skill });
       entries.get(threadId)?.release();

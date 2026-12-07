@@ -1,4 +1,4 @@
-// 处理文件下载按钮与下载状态；文件来源由 source 模块提供。
+// 文件下载按钮组件：处理点击下载与下载中状态，文件读取由同目录 source.ts 提供。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../../locale.js';
@@ -13,6 +13,7 @@ export type FileDownloadProps = Omit<React.ComponentProps<'a'>, 'href'> & {
   sourceType?: 'url' | 'id';
 };
 
+// 文件下载按钮：触发文件下载并显示下载中状态。
 export function FileDownload({
   data,
   mimeType,

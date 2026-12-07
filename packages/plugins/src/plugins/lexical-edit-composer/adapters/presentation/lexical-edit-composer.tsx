@@ -5,6 +5,7 @@ export type ConversationLexicalEditComposerProps = ComponentProps<typeof Convers
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
 };
+// 富文本编辑入口：用于修改已发送消息，沿用原有会话编辑流程。
 export function CanonicalConversationLexicalEditComposer({
   renderSlot: _,
   renderScopedSlot: __,

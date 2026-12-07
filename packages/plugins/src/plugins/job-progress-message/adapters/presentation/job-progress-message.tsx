@@ -8,7 +8,7 @@ import {
 } from '../../../../public.js';
 import { projectJobProgressState, projectRunCiJobArgs, projectRunCiJobResult } from './projection.js';
 export interface JobProgressMessageProps extends ConversationToolCallProps, UIPluginElementProps {
-  /** Supplied by the project's existing Runtime bridge, never a second store. */
+  /** 由宿主运行时传入任务进度与取消方法（不要在组件内部另建状态）。 */
   state?: unknown;
   abortRun?: () => void;
   renderProgress?: (props: ComponentProps<typeof JobProgress>, tool: ConversationToolCallProps) => ReactNode;
@@ -29,6 +29,7 @@ function lifecycleOutcome(tool: ConversationToolCallProps) {
   }
   return null;
 }
+// 长任务进度消息组件：汇总实时进度、最终结果与取消按钮（外观组件见 elements/job-progress.tsx）。
 export function CanonicalJobProgressMessage({
   state,
   abortRun,

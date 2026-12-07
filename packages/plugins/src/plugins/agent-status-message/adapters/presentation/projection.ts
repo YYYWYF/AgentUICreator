@@ -26,10 +26,7 @@ function stateFromToolStatus(status: ConversationToolCallStatus): AgentStatusSta
   return null;
 }
 
-/**
- * Projects presentation data from Tool args while deriving lifecycle state
- * from the canonical ConversationToolCall status.
- */
+/** 从工具参数提取状态标题与描述，执行状态统一取自当前工具调用状态。 */
 export function projectAgentStatus(value: unknown, status: ConversationToolCallStatus): AgentStatusViewModel | null {
   const record = asRecord(value);
   const state = stateFromToolStatus(status);

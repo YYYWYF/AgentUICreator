@@ -1,4 +1,4 @@
-// 绘制检索片段与相关度；数据、搜索状态和语言文案由外层传入。
+// 知识库检索片段卡片：展示检索中状态、命中片段正文、来源与相关度分数条。
 'use client';
 
 import type { ComponentProps } from 'react';
@@ -24,6 +24,7 @@ export interface RetrievalChunk {
   text: string;
 }
 
+// 检索片段卡片主体：组合片段正文、来源标签与相关度进度条。
 export function RetrievalChunks({
   query,
   chunks,

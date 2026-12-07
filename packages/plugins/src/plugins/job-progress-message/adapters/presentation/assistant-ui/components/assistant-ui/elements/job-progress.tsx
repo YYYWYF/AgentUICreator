@@ -1,4 +1,4 @@
-// 绘制任务进度、当前步骤和取消操作；任务状态由 props 提供。
+// 长任务进度卡片组件：展示标题、总进度条、各阶段名称、耗时及取消按钮。
 'use client';
 
 import type { ComponentProps } from 'react';
@@ -25,6 +25,7 @@ export interface JobStage {
 
 type JobOutcomeStatus = 'success' | 'partial' | 'failed' | 'cancelled';
 
+// 将毫秒耗时格式化为 12s / 2m 5s 等可读时间。
 function formatElapsed(elapsedMs: number) {
   const seconds = Math.max(0, Math.round(Number.isFinite(elapsedMs) ? elapsedMs / 1_000 : 0));
   const minutes = Math.floor(seconds / 60);
@@ -36,6 +37,7 @@ function formatElapsed(elapsedMs: number) {
   };
 }
 
+// 任务进度卡片主体：组合状态图标、进度条、阶段列表、耗时与取消按钮。
 export function JobProgress({
   title,
   stages,

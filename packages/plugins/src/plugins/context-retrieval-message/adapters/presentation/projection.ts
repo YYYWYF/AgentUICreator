@@ -13,7 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Accepts only the wire shape used by CONTEXT_CONTENT; malformed data is omitted. */
+/** 解析 CONTEXT_CONTENT 检索活动数据，格式不匹配时返回 null。 */
 export function projectContextRetrievalData(value: unknown): ContextRetrievalData | null {
   if (!isRecord(value)) {
     return null;

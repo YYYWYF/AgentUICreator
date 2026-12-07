@@ -20,6 +20,7 @@ export interface ConversationToolTimelineProps extends Omit<ComponentProps<'div'
   onExpandedChange?: (expanded: boolean) => void;
   visibleSteps?: number;
 }
+// 时间线入口：连接当前调用分组与时间线展示组件。
 export function InternalConversationToolTimeline({
   expanded,
   defaultExpanded = false,

@@ -91,10 +91,10 @@ export type ToolCallMethods = Readonly<
       Pick<ConversationToolCallProps, 'resumeInterrupt' | 'submitDecision'>
   >
 >;
-/** Complete, independently usable invocation summary: title, status and arguments. */
+/** 可独立摆放的工具头部摘要（含状态图标、标题与参数），用于自定义整卡布局时复用。 */
 export interface ToolCallRenderContext {
   readonly header: ReactNode;
-  /** Default body only: errors, approval and results. Never includes header. */
+  /** 默认卡片正文（错误提示、审批操作、执行结果），不包含头部标题栏。 */
   readonly defaultView: ReactNode;
 }
 export interface ToolDefaultViews {
@@ -151,7 +151,7 @@ type MediaProps<Type extends 'image' | 'audio' | 'video' | 'document'> = Omit<
   'part' | 'url'
 > & {
   readonly part: Exclude<ToolResultPart, { type: 'text' }> & { type: Type };
-  /** Resolved and validated source. Loading/unavailable states use the default view. */
+  /** 已解析并校验可用的媒体地址；加载中或无效时回退到默认展示。 */
   readonly src: string;
 };
 export type ToolImageProps = MediaProps<'image'>;
@@ -203,12 +203,12 @@ export interface ToolApprovalRenderContext {
   readonly acceptsNote: boolean;
   readonly note: string;
   readonly setNote: (note: string) => void;
-  /** Approve the request, or choose an approval option by id. Repeating confirms a pending confirmation. */
+  /** 同意审批，或按选项 id 选择某个同意项；对需二次确认的选项再次调用即可确认提交。 */
   readonly approve: (optionId?: string) => void;
-  /** Reject the request, or choose a rejection option by id. Repeating confirms a pending confirmation. */
+  /** 拒绝审批，或按选项 id 选择某个拒绝项；对需二次确认的选项再次调用即可确认提交。 */
   readonly reject: (optionId?: string) => void;
   readonly actions: readonly ToolApprovalRenderAction[];
-  /** Attach to a div containing custom controls to retain focus handling. */
+  /** 挂到自定义审批外层 div 上，用于保持键盘焦点自动恢复体验。 */
   readonly containerProps: Pick<
     ComponentPropsWithRef<'div'>,
     'ref' | 'tabIndex'

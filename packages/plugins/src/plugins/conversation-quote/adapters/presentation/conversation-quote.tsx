@@ -20,6 +20,7 @@ export interface ConversationQuotePluginProps {
   renderPreview?: () => ReactNode;
   renderToolbar?: () => ReactNode;
 }
+// 引用功能主组件：将选中引用挂载到发送请求数据，并渲染输入框引用预览与划词工具栏（支持 renderPreview / renderToolbar 替换）。
 export function CanonicalConversationQuote({
   renderPreview,
   renderToolbar,
@@ -44,7 +45,7 @@ export function CanonicalConversationQuote({
       if (!quote) {
         previous = undefined;
         const clear = release;
-        // Native send detaches quote before dispatch. Let its runConfig scope settle.
+        // 原生发送前会先清空引用状态，这里延迟到当前微任务后再释放，避免漏传引用数据。
         queueMicrotask(() => {
           clear?.();
         });

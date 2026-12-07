@@ -13,6 +13,7 @@ export interface WebSearchPluginProps extends ConversationToolCallProps, UIPlugi
   renderSearch?: (props: WebSearchProps, tool: ConversationToolCallProps) => ReactNode;
   Fallback?: ComponentType<ConversationToolCallProps>;
 }
+// 网页搜索入口：连接结果、搜索状态与统一语言文案。
 export function CanonicalWebSearch({
   visibleResults,
   className,

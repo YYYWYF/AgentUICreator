@@ -1,4 +1,4 @@
-// 展示子任务条目及状态；此处仅负责显示传入的数据。
+// 子代理任务列表组件：按列表展示子任务条目与当前状态，数据由外层传入。
 'use client';
 
 import type { ComponentProps } from 'react';

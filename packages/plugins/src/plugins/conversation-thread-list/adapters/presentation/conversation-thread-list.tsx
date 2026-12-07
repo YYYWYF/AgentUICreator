@@ -13,12 +13,15 @@ import {
   useConversationNavigation,
 } from '../../../../public.js';
 import { PolicyThreadList, type PolicyThreadListProps } from './PolicyThreadList.js';
+// 历史会话列表配置项：搜索、日期分组、分页加载、条目菜单与顶部操作区。
 export interface ConversationThreadListPluginProps
   extends Omit<ComponentProps<'aside'>, 'children'>,
     Pick<PolicyThreadListProps, 'options' | 'loadMoreMode' | 'itemProps' | 'components' | 'groupBy' | 'groups' | 'sortCompare'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
+  /** 列表顶部的自定义操作区（例如“新建会话”按钮）。 */
   headerActions?: ReactNode;
+  /** 自定义或包裹默认列表；回调参数 defaultList 是已渲染好的默认列表。 */
   renderList?: (defaultList: ReactNode) => ReactNode;
   snapshot?: {
     activeConversationId?: string | undefined;
@@ -34,6 +37,7 @@ export interface ConversationThreadListPluginProps
   theme?: string;
   runStatus?: string;
 }
+// 历史列表主组件：渲染列表本体，以及列表/详情加载失败时的错误提示和重试按钮。
 export function CanonicalConversationThreadList({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,
@@ -86,9 +90,11 @@ export function CanonicalConversationThreadList({
       data-color-scheme={getAgentUIThemeColorScheme(theme)}
       data-ui-plugin='conversation-thread-list'
     >
+      {/* 1. 顶部操作区与历史列表主体 */}
       {headerActions && <div className='conversation-thread-list-header-actions'>{headerActions}</div>}
       {renderList ? renderList(defaultList) : defaultList}
 
+      {/* 2. 列表接口加载失败时的错误提示与重试按钮 */}
       {snapshot.listStatus === 'error' ? (
         <div className='conversation-thread-list-error' role='alert'>
           <strong>{labels.loadFailed}</strong>
@@ -106,6 +112,7 @@ export function CanonicalConversationThreadList({
         </div>
       ) : null}
 
+      {/* 3. 单条历史详情加载失败时的错误提示与重试按钮 */}
       {snapshot.detailStatus === 'error' ? (
         <div className='conversation-thread-list-error' data-slot='agent-ui-thread-detail-error' role='alert'>
           <strong>{labels.historyFailed}</strong>
@@ -142,7 +149,10 @@ export interface ConversationThreadListRailActionProps {
   tooltipProps?: Omit<ComponentProps<typeof AgentUITooltip>, 'children'>;
   tooltipContentProps?: Omit<ComponentProps<typeof AgentUITooltipContent>, 'children'>;
 }
-/** @deprecated Use the default new-conversation action in the navigation-menu Plugin. */
+/**
+ * 侧栏收起时的快捷“新建会话”图标按钮。
+ * @deprecated 请改用 navigation-menu 插件默认提供的新建会话操作。
+ */
 export function CanonicalConversationThreadListRailAction({
   enabled = true,
   icon,

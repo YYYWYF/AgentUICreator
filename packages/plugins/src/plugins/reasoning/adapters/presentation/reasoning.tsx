@@ -21,6 +21,7 @@ export interface ConversationCanonicalReasoningGroupProps
   contentProps?: Omit<ComponentProps<typeof InternalReasoningContent>, 'children'>;
   textProps?: Omit<ComponentProps<typeof InternalReasoningText>, 'children'>;
 }
+// 思考展示入口：接入当前思考分组，并透传折叠组件属性。
 export function ConversationCanonicalReasoningGroup({
   group,
   children,

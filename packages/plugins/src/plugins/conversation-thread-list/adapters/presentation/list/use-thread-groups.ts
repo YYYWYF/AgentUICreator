@@ -30,8 +30,7 @@ export const subscribeToNextDay = (onDayChange: () => void) => {
 
 export const getStartOfToday = () => startOfLocalDay(new Date());
 
-// A server render and hydration see no day start, so a prerender never reads
-// the clock; a client-only mount groups on its first render.
+// SSR 渲染阶段不读取本地时间，避免服务端与浏览器结果不一致；客户端挂载后再按日期分组。
 export const getServerStartOfToday = () => undefined;
 
 export const useStartOfToday = () =>
@@ -40,14 +39,11 @@ export const useStartOfToday = () =>
 export type ThreadListGroup = { id: string; label: string; indices: number[] };
 
 /**
- * Filters the thread list by title and groups last activity into Today,
- * Yesterday and Earlier, preserving server/page order within each dated group.
- * Undated conversations, including local new threads, lead the Today group.
- * `groups` is null when no thread carries a date
- * or while the local day start is unknown during server render and hydration,
- * in which case `filteredIndices` keeps the runtime order.
- * Optional callbacks replace grouping and/or within-group sorting; configured
- * headings never suppress undeclared groups or alter canonical item indices.
+ * 历史会话的搜索筛选、日期分组与排序逻辑：
+ * - 按标题关键词筛选，默认按最后活动时间分为今天、昨天、更早；
+ * - 无日期的新会话排在“今天”最前面；
+ * - 未提供日期或 SSR 尚未获取到本地时间时，groups 为 null，保持原始顺序；
+ * - 支持通过 groupBy / groups / sortCompare 覆盖分组与组内排序。
  */
 export const useThreadListGroups = (searchQuery = '', { groupBy, groups: configuredGroups, sortCompare }: ConversationThreadListOptions = {}) => {
   const messages = useLocale('threadList');

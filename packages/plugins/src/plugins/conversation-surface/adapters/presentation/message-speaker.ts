@@ -5,7 +5,7 @@ export interface MessageSpeaker {
   readonly avatarUrl?: string;
 }
 
-/** Derive identity without changing metadata; preserve null as the fallback reset marker. */
+/** 在不修改元数据的前提下读取身份；保留 null，表示恢复默认身份。 */
 export function parseMessageSpeaker(
   value: unknown,
   previous?: MessageSpeaker | null,

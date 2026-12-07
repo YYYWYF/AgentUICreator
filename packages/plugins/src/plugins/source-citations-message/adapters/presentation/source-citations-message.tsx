@@ -10,12 +10,13 @@ import {
 } from '../../../../public.js';
 import { projectSourceCitationsResult } from './projection.js';
 export interface SourceCitationsMessageProps extends ConversationToolCallProps, UIPluginElementProps {
-  /** Full, discriminated source props preserve URL/document type safety. */
+  /** 完整透传来源属性（按链接或文档类型自动提示对应字段）。 */
   sourceProps?: (source: ConversationSourcePart, index: number) => ConversationSourcePart;
   renderSource?: (source: ConversationSourcePart, index: number, tool: ConversationToolCallProps) => ReactNode;
   renderSources?: (sources: readonly ConversationSourcePart[], tool: ConversationToolCallProps) => ReactNode;
   Fallback?: ComponentType<ConversationToolCallProps>;
 }
+// 来源引用消息组件：解析工具结果（见 projection.ts）后渲染来源列表。
 export function CanonicalSourceCitationsMessage({
   className,
   style,

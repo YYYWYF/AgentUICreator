@@ -25,18 +25,25 @@ export interface ConversationSurfaceAdapterProps {
   composer?: ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
 }
+// 会话主区域配置项：欢迎页、推荐问题、输入框与消息头像名称等展示配置。
 export interface ConversationSurfacePluginProps extends Omit<ComponentProps<'div'>, 'children'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
   Adapter?: ComponentType<ConversationSurfaceAdapterProps>;
+  /** 标记哪些消息子区域（思考过程、工具时间线等）已由独立插件接管。 */
   rendererSlots?: ConversationSurfaceAdapterProps['rendererSlots'];
   snapshot?: { mode?: string; detailStatus?: string };
   autoFocus?: boolean;
+  /** 空会话时显示的默认欢迎页；如果配置了对应插槽插件会被插槽替换。 */
   welcome?: ReactNode;
+  /** 空会话时显示的推荐问题区。 */
   suggestions?: ReactNode;
+  /** 底部输入框区域。 */
   composer?: ReactNode;
+  /** 助手消息的头像与昵称配置；传 false 可隐藏身份栏。 */
   messageIdentity?: false | MessageIdentityOptions;
 }
+// 会话主区域入口：将欢迎页、建议区、消息流、工具展示与输入框组装在一起。
 export function CanonicalConversationSurfacePlugin({
   renderSlot = (_name, fallback) => fallback,
   renderScopedSlot = (_name, _scope, fallback) => fallback,

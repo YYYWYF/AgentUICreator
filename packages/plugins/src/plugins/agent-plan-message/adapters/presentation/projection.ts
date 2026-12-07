@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Projects only a complete, explicit Agent Plan activity payload. */
+/** 解析执行计划活动数据的标题与步骤字段，结构不完整时返回 null。 */
 export function projectAgentPlanActivity(value: unknown): AgentPlanActivity | null {
   if (!isRecord(value) || !Array.isArray(value.steps)) {
     return null;

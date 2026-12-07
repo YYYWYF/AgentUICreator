@@ -3,6 +3,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { Button, Input, useLocale } from '../../../../public.js';
 import type { AuthSessionSnapshot } from './auth-contract.js';
+// 登录门禁可配置项：可自定义标题、表单属性、账号/密码输入框及提交按钮属性。
 export interface AuthGatePluginProps extends Omit<ComponentProps<'div'>, 'children' | 'title'> {
   title?: ReactNode;
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
@@ -14,6 +15,7 @@ export interface AuthGatePluginProps extends Omit<ComponentProps<'div'>, 'childr
   passwordInputProps?: Omit<ComponentProps<typeof Input>, 'children' | 'value' | 'defaultValue'>;
   submitButtonProps?: Omit<ComponentProps<typeof Button>, 'children'>;
 }
+// 登录界面主组件：恢复会话阶段显示检查提示，未登录时展示账号密码表单。
 export function CanonicalAuthGatePlugin({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,

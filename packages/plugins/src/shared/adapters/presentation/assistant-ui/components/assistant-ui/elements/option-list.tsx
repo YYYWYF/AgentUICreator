@@ -23,28 +23,21 @@ export interface OptionListOption {
 
 export interface OptionListProps extends Omit<ComponentProps<'div'>, 'children' | 'defaultValue' | 'onChange'> {
   options: readonly OptionListOption[];
-  /** One option answers the question, or several do. */
+  /** 选择方式：单选或多选。 */
   selectionMode?: 'single' | 'multiple' | undefined;
-  /**
-   * Options the list starts selected: checked in a multiple selection, and
-   * marked as the current answer in a single one.
-   */
+  /** 初始选中项：多选时作为勾选项，单选时标记为当前答案。 */
   defaultValue?: readonly string[] | undefined;
-  /** The fewest options a multiple selection confirms with. */
+  /** 多选提交时要求的最少选项数。 */
   minSelections?: number | undefined;
-  /** The most options a multiple selection may hold. */
+  /** 多选允许选择的最多选项数。 */
   maxSelections?: number | undefined;
   /**
-   * Commits the answer: a single selection commits on pick, a multiple one on
-   * the confirm button. Without it the list only displays its options. A
-   * rejected promise reopens the list, because the answer never landed.
+   * 提交答案：单选在选中时提交，多选通过确认按钮提交。
+   * 未传入回调时只展示选项；提交失败会重新开放选择，因为答案尚未提交成功。
    */
   onConfirm?: ((ids: string[]) => void | Promise<void>) | undefined;
   confirmLabel?: string | undefined;
-  /**
-   * The committed answer. Once set, the list is a receipt of just these
-   * options and takes no further input.
-   */
+  /** 已经提交的答案；设置后仅展示这些选项作为回执，不再接受输入。 */
   choice?: readonly string[] | undefined;
 }
 
@@ -66,6 +59,7 @@ function OptionText({ option }: { option: OptionListOption }) {
   );
 }
 
+// 选项交互入口：管理单选、多选、提交限制与已提交回执。
 export function OptionList({
   options,
   selectionMode = 'single',

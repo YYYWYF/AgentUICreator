@@ -8,11 +8,11 @@ import { ThreadRename } from './thread-item-rename.js';
 import { ThreadItemMenu } from './thread-item-menu.js';
 
 export interface ConversationThreadListArchiveOptionConfig {
-  /** Show the archived conversations section. Defaults to false. */
+  /** 是否显示归档会话列表；默认不显示。 */
   list?: boolean | undefined;
-  /** Show the archive action in regular thread menus. Defaults to true. */
+  /** 普通会话菜单中是否显示归档操作；默认显示。 */
   archive?: boolean | undefined;
-  /** Show the unarchive action in archived thread menus. Defaults to true. */
+  /** 归档会话菜单中是否显示取消归档操作；默认显示。 */
   unarchive?: boolean | undefined;
 }
 
@@ -74,7 +74,7 @@ export const ThreadListItemOptionsContext = /* @__PURE__ */ createContext<Resolv
 
 export interface ConversationThreadListItemProps {
   onNavigate?: (() => void) | undefined;
-  /** Built-in item menu switches (rename, archive, delete). Defaults to all enabled, or inherits from list options. */
+  /** 条目菜单开关：重命名、归档和删除默认全部开启，也可继承列表配置。 */
   options?: ConversationThreadListItemOptions | undefined;
 }
 
@@ -91,7 +91,7 @@ export function ConversationThreadListItemComposition(props: ConversationThreadL
   );
 }
 
-/** Presentation only: all actions and navigation remain assistant-ui-owned. */
+// 单条历史会话项：包含标题、运行中状态图标、行内重命名输入框与右侧操作菜单。
 function ConfiguredThreadListItem({
   actions,
   onNavigate,

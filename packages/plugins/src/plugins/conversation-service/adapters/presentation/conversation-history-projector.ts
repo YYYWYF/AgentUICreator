@@ -14,9 +14,7 @@ function normalizeHistoryMessage(message: unknown): unknown {
   ) return message;
 
   const content = message.content.trimStart();
-  // Only interpret the model's leading envelope. Tags in user messages, code
-  // examples, ordinary prose and already structured content are literal data.
-  // 只拆分模型消息开头的思考标签，正文或用户输入中的标签保持原样。
+  // 只拆分模型回答开头的 <think>...</think> 思考标签；用户消息、代码示例或正文中间出现的标签保持原样。
   if (!content.startsWith("<think>")) return message;
 
   const end = content.indexOf("</think>", "<think>".length);
@@ -31,7 +29,7 @@ function normalizeHistoryMessage(message: unknown): unknown {
   };
 }
 
-/** Normalize persisted backend/model quirks before the official Runtime converter. */
+/** 将后端返回的历史记录转换成界面可渲染的消息列表；如果后端历史格式有特殊字段，在这里预处理。 */
 export function projectConversationDetail(
   detail: ConversationDetail,
 ): ConversationMessage[] {

@@ -2,6 +2,7 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { BotIcon as Bot } from '../../../../plugin-support.js';
 import { useLocale, useLocaleCode } from '../../../../public.js';
+// 品牌区可配置项：可自定义应用名称、副标题描述、图标与点击行为。
 export interface AgentIdentityPluginProps extends Omit<ComponentProps<'div'>, 'children' | 'title'> {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
@@ -12,6 +13,7 @@ export interface AgentIdentityPluginProps extends Omit<ComponentProps<'div'>, 'c
   classNames?: Partial<Record<'name' | 'description', string>>;
   styles?: Partial<Record<'name' | 'description', CSSProperties>>;
 }
+// 品牌标识组件：在侧栏顶部或头部展示应用 Logo、名称与描述。
 export function CanonicalAgentIdentityPlugin({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,

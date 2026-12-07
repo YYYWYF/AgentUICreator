@@ -9,6 +9,7 @@ import {
   ThumbsUpIcon,
   TooltipIconButton,
 } from '../../../../plugin-support.js';
+// “点赞 / 点踩”评价按钮组：会话开启反馈能力后显示，支持分别配置两个按钮的属性与图标。
 export const CanonicalResponseFeedbackActions: FC<{
   likeButtonProps?: Partial<Omit<ComponentProps<typeof TooltipIconButton>, 'tooltip' | 'children'>> & {
     icon?: ReactNode;

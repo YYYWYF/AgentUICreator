@@ -11,6 +11,7 @@
   flex-direction: column;
 }
 
+/* 顶部右上角操作区（如新建会话、打开工作台等按钮） */
 .conversation-surface-header-actions {
   position: absolute;
   inset-block-start: 0.75rem;
@@ -28,8 +29,7 @@
   display: none;
 }
 
-/* Compact assistant and embedded surfaces use a compact, top-aligned empty state and a
- * bottom-anchored Composer. These are product styles, outside vendor code. */
+/* 紧凑形态（悬浮助手面板 / 嵌入式形态）：空状态靠上，输入框固定在底部 */
 .conversation-surface-plugin:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) {
   border-top: 1px solid var(--border);
 }
@@ -39,18 +39,17 @@
   padding-inline: 16px;
 }
 
-/* Empty compact surfaces keep the welcome above the bottom composer. */
+/* 紧凑形态空会话时，让欢迎区撑满上方空间，输入框贴底 */
 .conversation-surface-plugin:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .aui-thread-root[data-empty="true"] > [data-slot="aui_thread-viewport"] {
   flex: 1;
 }
 
-/* Assistant and embedded are the same conversation presentation. Keep their
- * turn spacing here so theme defaults cannot make either surface looser. */
+/* 紧凑形态（助手面板 / 嵌入式）的对话轮次间距 */
 .conversation-surface-plugin[data-ui-plugin="conversation-surface"]:where(:is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) *) .agent-ui-conversation [data-slot="aui_message-group"][data-agent-ui-message-spacing="turn"] {
   --agent-ui-message-gap: 1rem;
 }
 
-/* Platform keeps turn and assistant continuation spacing at 12px. */
+/* 平台（独立全屏）形态的对话轮次间距及助手连续消息间距 */
 .conversation-surface-plugin[data-ui-plugin="conversation-surface"]:where(.agent-ui-platform-shell *) .agent-ui-conversation [data-slot="aui_message-group"][data-agent-ui-message-spacing="turn"] {
   --agent-ui-message-gap: 12px;
 }
@@ -112,7 +111,7 @@
   }
 }
 
-/* Keep the platform welcome group airy without affecting active conversations. */
+/* 只增大平台欢迎区的留白，不影响已有消息的会话。 */
 .agent-ui-platform-shell .conversation-empty-state-welcome .aui-thread-welcome-root {
   margin-bottom: 2rem;
 }

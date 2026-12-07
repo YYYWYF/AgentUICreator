@@ -26,6 +26,7 @@ function sourceTitle(source: string, labels: { contextKnowledgeBase: string; con
   return source;
 }
 
+// 上下文检索入口：将协议数据转换为可查看的检索内容。
 export function CanonicalContextRetrievalMessage({
   data,
   title: customTitle,

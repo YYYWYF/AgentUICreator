@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 export interface LocaleProviderPluginProps {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
 }
+// 无界面入口：语言服务的创建与注册在插件定义文件中完成。
 export function CanonicalLocaleProviderPlugin(_props: LocaleProviderPluginProps) {
   return null;
 }

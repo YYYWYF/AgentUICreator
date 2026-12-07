@@ -36,7 +36,7 @@ export function getDataUrlSize(data: string): number {
     return getBase64PayloadSize(payload);
   }
 
-  // Each percent escape is one byte, including octets that are not valid UTF-8.
+  // 每个百分号转义代表一个字节，包括不构成有效 UTF-8 的字节。
   return new TextEncoder().encode(payload.replace(/%[\da-f]{2}/gi, '_')).byteLength;
 }
 

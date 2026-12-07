@@ -6,6 +6,7 @@ import { thinkingPresentation, type ThinkingPresentationPolicy } from './policy.
 export interface ConversationThinkingIndicatorProps
   extends ThinkingPresentationPolicy,
     Partial<ComponentProps<typeof ThinkingIndicator>> {}
+// “思考中”提示组件：结合 policy.ts 的判定结果渲染状态文案与动画。
 export function InternalConversationThinkingIndicator({
   reasoningVisible,
   timelineVisible,

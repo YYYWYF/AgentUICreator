@@ -467,8 +467,17 @@ export async function prepareProductAdapters(vendorDirectory = defaultVendorRoot
     installed = await formatProjectCode(cleanProductAdapter(installed, filename));
     for (const module of splitMediaAdapter(filename, installed)) {
       // 将中文阅读说明纳入生成结果，避免同步上游时丢失。
-      const comment = adapterComments[module.localPath];
-      const source = await formatProjectCode(comment ? `// ${comment}\n${module.source}` : module.source);
+      const recipe = adapterComments[module.localPath];
+      const comment = typeof recipe === "string" ? recipe : recipe?.summary;
+      let annotated = module.source;
+      // 将段落说明和属性说明一起保留；上游锚点变化时先审阅，避免注释指向错误功能。
+      for (const { before, after, expectedCount } of typeof recipe === "string" ? [] : recipe?.replacements ?? []) {
+        if (annotated.split(before).length - 1 !== expectedCount) {
+          throw new Error(`Product adapter comment anchor changed: ${module.localPath}: ${JSON.stringify(before)}`);
+        }
+        annotated = annotated.split(before).join(after);
+      }
+      const source = await formatProjectCode(comment ? `// ${comment}\n${annotated}` : annotated);
       files.push({ localPath: module.localPath, upstreamInstalledSha256: hash(clean), installedSha256: hash(source), source });
     }
   }

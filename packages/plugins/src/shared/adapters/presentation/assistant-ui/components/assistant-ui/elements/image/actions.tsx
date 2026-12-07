@@ -11,10 +11,7 @@ import { copyImagePart } from './copy.js';
 
 export type ImageActionsProps = {
   part: ImageMessagePart;
-  /**
-   * Wire to your own generation call to show a regenerate button. The button
-   * renders only when this is set and the part carries a `prompt`.
-   */
+  /** 接入项目自己的生成回调后显示重新生成按钮；图片数据还必须包含 prompt。 */
   onRegenerate?: () => void | Promise<void>;
   className?: string;
 };
@@ -45,6 +42,7 @@ export function RegenerateButton({ onRegenerate }: { onRegenerate: () => void | 
   );
 }
 
+// 图片操作区：排列下载、复制与可选的重新生成按钮。
 export function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
   const localeMessages = useLocale();
   return (

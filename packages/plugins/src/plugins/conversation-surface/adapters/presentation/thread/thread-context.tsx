@@ -10,11 +10,10 @@ import { AssistantMessage } from './assistant-message.js';
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
 /**
- * Optional component overrides for the thread. `AssistantMessage` and
- * `Welcome` replace whole sections; the remaining slots override assistant
- * message groups, tool calls, or its footer. Tool UIs registered by name
- * (toolkit `render`, `useAssistantDataUI`) take precedence over
- * `ToolFallback`.
+ * 会话内可按块替换的组件集合：
+ * - AssistantMessage / Welcome：替换整块区域；
+ * - 其余字段：分别替换思考过程、工具调用、任务组、回复页脚等局部模块。
+ * 注：按工具名单独注册的 UI（如 toolkit render / useAssistantDataUI）优先级高于 ToolFallback。
  */
 export type ThreadComponents = {
   TransientMessages?: ComponentType<ConversationTransientMessagesRenderScope> | undefined;
@@ -35,7 +34,7 @@ export type ThreadComponents = {
 export type ThreadProps = {
   components?: ThreadComponents | undefined;
   autoFocus?: boolean | undefined;
-  /** Product-owned composition seam; null means the host intentionally has no Composer. */
+  /** 自定义底部输入框；传 null 表示明确不显示输入框。 */
   composer?: ReactNode | null | undefined;
 };
 

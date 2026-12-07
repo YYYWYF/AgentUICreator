@@ -34,6 +34,7 @@ export type ToolGroupRootProps = Omit<React.ComponentProps<typeof Collapsible>, 
     defaultOpen?: boolean;
   };
 
+// 工具组容器：统一提供折叠状态、动画及样式。
 function ToolGroupRoot({
   className,
   variant,
@@ -82,6 +83,7 @@ function ToolGroupRoot({
   );
 }
 
+// 工具组标题：组合状态、数量和展开按钮。
 function ToolGroupTrigger({
   count,
   active = false,
@@ -138,6 +140,7 @@ function ToolGroupTrigger({
   );
 }
 
+// 工具组正文：承载展开后的工具列表与折叠动画。
 function ToolGroupContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {
   return (
     <CollapsibleContent
@@ -197,10 +200,9 @@ const ToolGroupImpl: FC<PropsWithChildren<{ startIndex: number; endIndex: number
 };
 
 /**
- * @deprecated This wrapper targets the legacy `components.ToolGroup` prop
- * on `<MessagePrimitive.Parts>`. Use `<MessagePrimitive.GroupedParts>` with
- * a `groupBy` returning `"group-tool"` and compose `ToolGroupRoot` /
- * `ToolGroupTrigger` / `ToolGroupContent` directly. See `thread.tsx`.
+ * @deprecated 此包装用于旧的 MessagePrimitive.Parts.components.ToolGroup。
+ * 请改用 MessagePrimitive.GroupedParts，让 groupBy 返回 "group-tool"，
+ * 并直接组合 ToolGroupRoot、ToolGroupTrigger 和 ToolGroupContent；可参考 thread.tsx。
  */
 const ToolGroup = memo(ToolGroupImpl) as unknown as ToolGroupComponent;
 

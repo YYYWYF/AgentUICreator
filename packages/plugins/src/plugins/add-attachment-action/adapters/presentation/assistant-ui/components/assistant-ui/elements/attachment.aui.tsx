@@ -1,4 +1,4 @@
-// 展示输入框或消息中的附件，组合预览、上传状态和移除操作。
+// 附件卡片组件：展示输入框草稿附件和已发送消息中的附件，支持图片预览、上传状态与移除按钮。
 'use client';
 
 import { useLocale, formatPresentationMessage } from '../../../../../../locale.js';
@@ -22,6 +22,7 @@ type AttachmentPreviewProps = {
   name: string;
 };
 
+// 点击图片附件后的大图预览：包含加载中占位和加载失败提示。
 const AttachmentPreview: FC<AttachmentPreviewProps> = ({ src, name }) => {
   const localeMessages = useLocale();
   const [imageState, setImageState] = useState<{ src: string; status: 'loaded' | 'error' }>();
@@ -112,8 +113,8 @@ const AttachmentUI: FC = () => {
       } as Record<string, string>
     )[attachmentType] ?? attachmentType;
 
-  // An attachment on a submission is still being prepared, whether or not the
-  // adapter reports progress while it uploads.
+  // 正在提交中的附件仍处于准备阶段，即使上传接口未上报实时进度，
+  // 也继续显示加载状态直到准备完成。
   const uploadState = useAuiState((s) =>
     s.attachment.status.type === 'incomplete' && s.attachment.status.reason === 'error'
       ? 'error'
@@ -198,6 +199,7 @@ const AttachmentUI: FC = () => {
   );
 };
 
+// 附件右上角的移除（×）按钮。
 const AttachmentRemove: FC<{ name: string }> = ({ name }) => {
   const localeMessages = useLocale();
   return (
@@ -215,6 +217,7 @@ const AttachmentRemove: FC<{ name: string }> = ({ name }) => {
   );
 };
 
+// 已发送用户消息中的附件列表。
 export const UserMessageAttachments: FC = () => {
   return (
     <div className='aui-user-message-attachments-end col-span-full col-start-1 row-start-1 flex w-full flex-row justify-end gap-2 empty:hidden'>
@@ -223,6 +226,7 @@ export const UserMessageAttachments: FC = () => {
   );
 };
 
+// 输入框内的待发送草稿附件列表。
 export const ComposerAttachments: FC = () => {
   return (
     <div className='aui-composer-attachments flex w-full flex-row items-center gap-2 overflow-x-auto empty:hidden'>

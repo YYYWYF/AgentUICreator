@@ -5,6 +5,7 @@ export type ConversationLexicalComposerInputProps = ComponentProps<typeof Conver
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
 };
+// 富文本输入入口：透传公开输入属性，复用当前会话与组合输入处理。
 export function CanonicalConversationLexicalComposerInput({
   renderSlot: _,
   renderScopedSlot: __,

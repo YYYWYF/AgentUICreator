@@ -95,7 +95,7 @@ function parseResultRecord(value: unknown): Record<string, unknown> | null {
   return isRecord(value) ? value : null;
 }
 
-/** Reads terminal job facts only from the explicit Tool Result payload. */
+/** 从工具返回结果中提取任务完成、失败或取消等最终状态。 */
 export function projectRunCiJobResult(value: unknown): RunCiJobResultView {
   const result = parseResultRecord(value);
   if (result === null) {

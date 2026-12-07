@@ -19,14 +19,19 @@ export type NavigationMenuItem = NavigationMenuItemBase & (
   | { readonly type: 'view'; readonly viewId: string }
   | { readonly type: 'action'; readonly onSelect: () => void | Promise<void> }
 );
+// 导航菜单可配置项：可自定义菜单项列表（或用函数在默认“新建会话”基础上增删）、新建会话回调，以及展示形态。
 export interface NavigationMenuProps extends Omit<ComponentProps<'nav'>, 'children' | 'content'>, Partial<UIPluginComponentProps> {
   service?: StackNavigationService | undefined;
   stackId?: string | undefined;
+  /** 菜单项列表；支持传入数组直接替换，或传函数 (defaults) => [...] 在默认项基础上增删重排。 */
   items?: readonly NavigationMenuItem[] | ((defaults: readonly NavigationMenuItem[]) => readonly NavigationMenuItem[]) | undefined;
+  /** 点击默认“新建会话”按钮时触发的回调。 */
   onNewConversation?: (() => void | Promise<void>) | undefined;
+  /** 展示形态：sidebar（侧栏图标+文字菜单）或 toolbar（紧凑纯图标工具栏）。 */
   presentation?: 'sidebar' | 'toolbar' | undefined;
 }
 const EMPTY: StackNavigationSnapshot = { stacks: {} };
+// 导航菜单主组件：type="view" 的项切换视图，type="action" 的项执行异步回调并自动处理禁用与错误提示。
 export function NavigationMenu({
   service, stackId = 'main', items, onNewConversation, presentation = 'sidebar',
   className, renderSlot: _renderSlot,
@@ -64,6 +69,7 @@ export function NavigationMenu({
     {failed && <span className='navigation-menu-error' role='alert'>{messages.actionFailed}</span>}
   </nav>;
 }
+// 菜单项按钮渲染：toolbar 形态只渲染带悬浮提示的图标按钮，sidebar 形态渲染图标+文字行。
 function MenuEntries({ items, toolbar, active, unavailable, select }: {
   items: readonly NavigationMenuItem[];
   toolbar: boolean;

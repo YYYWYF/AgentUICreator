@@ -7,8 +7,9 @@ import { parseMessageSpeaker, type MessageSpeaker } from './message-speaker.js';
 export type { MessageSpeaker } from './message-speaker.js';
 
 export interface MessageIdentityOptions {
-  /** Default identity when a speaker is absent or explicitly reset with null. */
+  /** 消息未携带发言者信息（或显式设为 null）时使用的默认头像与名称。 */
   readonly fallback?: MessageSpeaker;
+  /** 完全自定义头像与名称区域的渲染方式。 */
   readonly render?: (props: { speaker: MessageSpeaker; messageId: string }) => ReactNode;
 }
 
@@ -23,6 +24,7 @@ function SpeakerAvatar({ url }: { url?: string }) {
   </span>;
 }
 
+// 助手消息头部的头像与名称展示，相邻同发言者消息自动折叠重复头部。
 export function AssistantMessageIdentity() {
   const options = useContext(MessageIdentityContext);
   const speaker = useConversation(state => state.message.speaker);

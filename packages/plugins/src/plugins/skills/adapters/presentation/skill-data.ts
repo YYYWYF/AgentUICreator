@@ -24,7 +24,7 @@ export function readConversationSkillData(value: unknown): ConversationSkillData
     : null;
 }
 
-/** Identify the capability by provenance, independently of instance names. */
+/** 通过来源信息识别能力，不依赖插件实例名称。 */
 export function readSubmittedSkill(
   data: Readonly<Record<string, ComposerData>>,
   sources: Readonly<Record<string, ComposerDataSource>>,
@@ -38,7 +38,7 @@ export function readSubmittedSkill(
   return null;
 }
 
-/** Public message persistence belongs to the skill capability, not Composer. */
+/** 消息中技能数据的持久化由技能能力负责。 */
 export const skillsMessageDataAdapter: ComposerMessageDataAdapter = {
   metadataKeys: ['skill'],
   fromMetadata(metadata): Readonly<Record<string, ComposerData>> {

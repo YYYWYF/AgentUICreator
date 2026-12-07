@@ -5,9 +5,9 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-/** Project-owned default. Change this mapping to match the business API. */
+/** 发送前请求参数组装：将已选技能写入 forwardedProps.ctx.skill。 */
 export const requestAdapter: ComposerRequestAdapter = ({ request, pluginData, sources }) => {
-  // 按来源插件查找技能数据，避免把其他插件的输入误当成技能。
+  // 按来源插件查找已选技能，避免把其他插件提交的数据误当成技能。
   const owner = Object.keys(pluginData).find(owner => sources[owner]?.pluginId === 'skills');
   const value = record(owner === undefined ? undefined : pluginData[owner]);
   if (typeof value.id !== 'string' || !value.id.trim() || typeof value.label !== 'string' || !value.label.trim())

@@ -4,6 +4,7 @@ import type { ComposerData } from '@za38.03/agent-ui-plugins/composer-support';
 import { Fragment, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { ConversationParts, SuggestionActions } from '../../../../plugin-support.js';
 import { ConversationSuggestion, ConversationSuggestionTrigger } from '../../../../public.js';
+// 单条推荐问题配置：title/label 用于界面展示，prompt 是点击后发送的内容，data 可附带业务参数。
 export interface ConversationSuggestionItem {
   title?: string;
   label?: string;
@@ -19,6 +20,7 @@ export interface ConversationCanonicalSuggestionsProps extends Omit<ComponentPro
   styles?: Partial<Record<'title' | 'description', CSSProperties>>;
   renderSuggestion?: (item: ConversationSuggestionItem, defaultView: ReactNode) => ReactNode;
 }
+// 推荐问题列表组件：渲染可点击的建议胶囊并接入输入框发送流程（支持 renderSuggestion 替换单条渲染）。
 export function ConversationCanonicalSuggestions({
   items,
   sendOnSelect = true,

@@ -9,7 +9,7 @@ import { createDirectiveText as createDirectiveTextBase, type CreateDirectiveTex
 
 export type { CreateDirectiveTextOptions, DirectiveTextFormatter, DirectiveTextSegment } from './directive-text';
 
-/** Creates a `Text` message part component that parses directive syntax and renders inline chips. */
+/** 创建文本消息片段组件，将指令语法解析为行内标签。 */
 export function createDirectiveText(
   formatter: DirectiveFormatter,
   options?: CreateDirectiveTextOptions,
@@ -17,5 +17,5 @@ export function createDirectiveText(
   return createDirectiveTextBase(formatter, options);
 }
 
-/** `Text` message part component that renders directive syntax as inline chips. */
+/** 将指令语法显示为行内标签的文本消息片段组件。 */
 export const DirectiveText: TextMessagePartComponent = memo(createDirectiveTextBase(defaultDirectiveFormatter));

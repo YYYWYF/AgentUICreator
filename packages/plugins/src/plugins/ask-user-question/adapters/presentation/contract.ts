@@ -70,6 +70,7 @@ export const askUserQuestionParameters = {
   },
 } as const;
 
+// 校验后端传入的问题参数（题数、题型、选项数及最小/最大选择数）。
 export function parseHumanQuestionRequest(value: unknown): HumanQuestionRequest | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value) || Object.keys(value).join(',') !== 'steps') {
     return undefined;
@@ -122,6 +123,7 @@ export function parseHumanQuestionRequest(value: unknown): HumanQuestionRequest 
   return raw as HumanQuestionRequest;
 }
 
+// 校验并还原已提交的答案结果，用于历史回看展示。
 export function parseHumanQuestionResult(
   value: unknown,
   request: HumanQuestionRequest,

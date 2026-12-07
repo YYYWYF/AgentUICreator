@@ -1,4 +1,4 @@
-// 展示引用来源的图标、标题和链接；来源信息取自当前消息。
+// 引用来源列表组件：展示每条引用来源的网站图标、标题与外链。
 'use client';
 
 import { forwardRef, memo, useCallback, useState, type ComponentProps } from 'react';
@@ -40,6 +40,7 @@ const sourceVariants = cva(
 
 const defaultFaviconUrl = (domain: string) => `https://icons.duckduckgo.com/ip3/${domain}.ico`;
 
+// 来源网站图标：优先加载站点 favicon，失败时显示默认图标。
 const SourceIcon = forwardRef<
   HTMLSpanElement,
   ComponentProps<'span'> & {
@@ -53,7 +54,7 @@ const SourceIcon = forwardRef<
   const hasError = src === undefined || errorSrc === src;
   const imageRef = useCallback(
     (el: HTMLImageElement | null) => {
-      // A server-rendered image that fails before hydration never fires onError.
+      // 服务端渲染的站点图标如果在浏览器接管前已加载失败，不会再触发 onError，需手动检查。
       if (el?.complete && el.naturalWidth === 0) setErrorSrc(src);
       if (typeof ref === 'function') return ref(el);
       if (ref) ref.current = el;
@@ -113,6 +114,7 @@ function DocumentSourceIcon({ className, ...props }: ComponentProps<'span'>) {
 
 export type SourceProps = ComponentProps<'a'> & VariantProps<typeof sourceVariants>;
 
+// 单条引用来源标签：组合图标、标题与外链跳转属性。
 function Source({ className, variant, size, target = '_blank', rel = 'noopener noreferrer', ...props }: SourceProps) {
   return (
     <a
@@ -168,6 +170,7 @@ const SourcesImpl: SourceMessagePartComponent = (part) => {
   return null;
 };
 
+// 引用来源列表入口：渲染当前消息携带的全部来源。
 const Sources = memo(SourcesImpl) as unknown as SourceMessagePartComponent & {
   Root: typeof Source;
   Icon: typeof SourceIcon;

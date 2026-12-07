@@ -6,13 +6,18 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Button, Skeleton, useLocale } from '../../../../../public.js';
 
 export type ThreadListLoadMoreMode = 'manual' | 'scroll';
+// 滚动保护状态：防止用户折叠分组时误触发触底自动加载。
 export interface ThreadListScrollGuard {
   paused: boolean;
   readyForScroll: boolean;
   scrollTop: number;
 }
 
-/** 自动加载只观察历史列表自己的滚动容器，继续复用 Runtime 分页。 */
+/**
+ * 历史列表底部分页加载组件：
+ * - mode="manual"：通过按钮手动加载下一页；
+ * - mode="scroll"：在列表滚动容器内监听触底，自动触发加载下一页。
+ */
 export function ThreadListPagination({ error, mode = 'manual', scrollRoot, scrollGuard }: {
   error?: string | undefined;
   mode?: ThreadListLoadMoreMode | undefined;
@@ -83,7 +88,7 @@ export function ThreadListPagination({ error, mode = 'manual', scrollRoot, scrol
       if (event.defaultPrevented || event.shiftKey || !['ArrowDown', 'PageDown', 'End', ' '].includes(event.key)) return;
       const element = event.target instanceof Element ? event.target : null;
       if (element?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      // Space on a button activates it (including folding), rather than scrolling.
+      // 按钮上的空格键用于触发操作（包括折叠），不应同时滚动列表。
       if (event.key === ' ' && element?.closest('button, a, [role="button"]')) return;
       prepareDownScroll(true);
     };

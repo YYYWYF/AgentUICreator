@@ -42,7 +42,7 @@
 .agent-ui-root .agent-ui-assistant-shell .auth-account-trigger,
 .agent-ui-root .agent-ui-assistant-shell .auth-account-trigger .auth-account-avatar { border-radius: 50%; }
 .agent-ui-root .agent-ui-assistant-shell .auth-account-trigger { border: 0; background: transparent; box-shadow: none; }
-/* Layout owns the entry width; narrow header Slots show only the avatar. */
+/* 入口宽度由布局决定；较窄的顶部插槽只显示头像。 */
 @container auth-account (max-width: 64px) {
   .agent-ui-root .auth-account-trigger .auth-account-details, .agent-ui-root .auth-account-trigger .auth-account-chevron { display: none; }
   .agent-ui-root .auth-account-trigger { justify-content: center; padding: 4px; min-height: 40px; border-radius: 12px; }

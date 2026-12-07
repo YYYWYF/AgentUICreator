@@ -1,4 +1,4 @@
-// 绘制网页搜索结果、搜索状态和来源链接；数据与语言文案由外层传入。
+// 网页搜索结果卡片：展示搜索中提示、命中网页链接与摘要，数据与文案由外层传入。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';
@@ -30,6 +30,7 @@ function webSearchHref(value: unknown): string | undefined {
   }
 }
 
+// 网页搜索结果卡片主体：组合搜索状态提示、来源链接与摘要条目。
 export function WebSearch({
   query,
   results,

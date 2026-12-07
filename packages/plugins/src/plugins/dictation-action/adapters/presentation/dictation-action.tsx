@@ -17,6 +17,7 @@ export type ConversationComposerStopDictationProps = Omit<
   ComponentProps<typeof TooltipIconButton>,
   'tooltip' | 'children'
 > & { icon?: ReactNode };
+// “开始语音输入”按钮：仅在底层开启听写能力且未在录音时显示。
 export function ConversationComposerDictate({ icon, ...props }: ConversationComposerDictateProps = {}) {
   const messages = useLocale('composer');
   return (
@@ -39,6 +40,7 @@ export function ConversationComposerDictate({ icon, ...props }: ConversationComp
     </AuiIf>
   );
 }
+// “停止语音输入”按钮：录音进行中替代麦克风按钮，停止后保留已识别文本。
 export function ConversationComposerStopDictation({ icon, ...props }: ConversationComposerStopDictationProps = {}) {
   const messages = useLocale('composer');
   return (

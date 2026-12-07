@@ -3,6 +3,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import type { DataMessageUIRenderProps } from '../../../../public.js';
 import { projectChartMessage, type ChartMessageData, type ChartMessageItem } from './projection.js';
 export type { ChartMessageData, ChartMessageItem } from './projection.js';
+// 图表消息可配置项：可自定义数值格式化（formatValue）、单条柱状项（renderItem）或替换整张图表（renderChart，例如换成 ECharts）。
 export interface ChartMessageProps
   extends DataMessageUIRenderProps<unknown>,
     Omit<ComponentProps<'figure'>, 'children' | 'title'> {
@@ -12,6 +13,7 @@ export interface ChartMessageProps
   renderItem?: (item: ChartMessageItem, index: number, data: ChartMessageData) => ReactNode;
   renderChart?: (data: ChartMessageData) => ReactNode;
 }
+// 图表消息组件：默认渲染横向条形图（数据解析见同目录 projection.ts）。
 export function CanonicalChartMessage({
   data,
   classNames,

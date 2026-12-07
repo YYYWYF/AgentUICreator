@@ -1,4 +1,4 @@
-// 绘制 Agent 的状态图标和提示文字；状态数据由调用方传入。
+// 任务状态提示条外观：绘制状态圆点与提示文案，状态数据由外层传入。
 'use client';
 
 import type { ComponentProps, ReactNode } from 'react';

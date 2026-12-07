@@ -24,6 +24,7 @@ export interface ToolResultContentProps {
 }
 const emptyParts: readonly ToolResultPart[] = [];
 
+// 结构化结果解析：自动识别工具返回的文本/图片/音频/视频/文件片段，并应用 components 自定义渲染器。
 export function useToolResultPresentation(
   { result, resolveFile, components }: ToolResultContentProps,
   recognizeParts = true,
@@ -103,6 +104,7 @@ export function useToolResultPresentation(
     );
   return { context, view };
 }
+// 工具结果展示入口：直接渲染解析后的文本或多媒体结果列表。
 export function ToolResultContent(props: ToolResultContentProps) {
   return useToolResultPresentation(props).view;
 }

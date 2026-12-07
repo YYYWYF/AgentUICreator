@@ -16,18 +16,18 @@ import { cn } from '../../../../../vendor-generated/assistant-ui/lib/utils.js';
 type IconComponent = FC<{ className?: string; 'data-slot'?: string }>;
 
 type DirectiveBehaviorProps = {
-  /** Formatter used to serialize the selected item into composer text. */
+  /** 将选中条目转换为输入框中的指令文字。 */
   formatter?: DirectiveFormatter | undefined;
-  /** Called after the directive text has been inserted into the composer. */
+  /** 指令文字插入输入框后触发。 */
   onInserted?: ((item: TriggerItem) => void) | undefined;
 };
 
 type ActionBehaviorProps = {
-  /** Formatter used to serialize the audit-trail chip (when `removeOnExecute` is false). */
+  /** removeOnExecute 为 false 时，将操作记录转换为保留在输入框中的标签。 */
   formatter?: DirectiveFormatter | undefined;
-  /** Invoked with the selected item at the moment of selection. */
+  /** 选择条目时立即触发，并传入该条目。 */
   onExecute: (item: TriggerItem) => void;
-  /** If `true`, strip the trigger text from the composer after executing. @default false */
+  /** 为 true 时，执行后移除输入框中的触发文字。@default false */
   removeOnExecute?: boolean | undefined;
 };
 
@@ -35,33 +35,30 @@ type ComposerTriggerPopoverBaseProps = Omit<
   ComponentPropsWithoutRef<typeof ComposerPrimitive.TriggerPopover>,
   'children'
 > & {
-  /**
-   * Maps icon keys to components. Items look up via `item.metadata?.icon`
-   * (string); categories look up via their `id`.
-   */
+  /** 图标名称与组件的对应表；条目按 item.metadata?.icon 查找，分类按 id 查找。 */
   children?: ReactNode;
   iconMap?: Record<string, IconComponent>;
-  /** Fallback icon when no entry in `iconMap` matches. */
+  /** iconMap 没有匹配项时使用的默认图标。 */
   fallbackIcon?: IconComponent;
-  /** Label shown on the back button. @default "Back" */
+  /** 返回按钮文案；默认使用统一语言层的返回文案。 */
   backLabel?: string;
-  /** Label shown when no categories are available. @default "No items available" */
+  /** 没有可用分类时显示的文案。 */
   emptyCategoriesLabel?: string;
-  /** Label shown when no items match. @default "No matching items" */
+  /** 没有匹配条目时显示的文案。 */
   emptyItemsLabel?: string;
-  /** Label shown while an async adapter is resolving items. @default "Loading…" */
+  /** 异步读取条目时显示的加载文案。 */
   loadingLabel?: string;
 };
 
 type ComposerTriggerPopoverProps = ComposerTriggerPopoverBaseProps &
   (
     | {
-        /** Insert-directive behavior. */
+        /** 指令模式：选择后向输入框插入标签。 */
         directive: DirectiveBehaviorProps;
         action?: never;
       }
     | {
-        /** Action behavior. */
+        /** 操作模式：选择后执行回调。 */
         action: ActionBehaviorProps;
         directive?: never;
       }
@@ -82,6 +79,7 @@ type CategoriesProps = {
   emptyLabel: string;
 };
 
+// 一级分类菜单列表：渲染分类图标与名称。
 const Categories: FC<CategoriesProps> = ({ iconMap, fallbackIcon, emptyLabel }) => (
   <ComposerPrimitive.TriggerPopoverCategories>
     {(categories) => (
@@ -131,6 +129,7 @@ type ItemsProps = {
   isLoading: boolean;
 };
 
+// 候选项列表：渲染可选项图标、标题、描述、加载中与空状态。
 const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, loadingLabel, isLoading }) => {
   const messages = useLocale('triggers');
   return (
@@ -192,8 +191,8 @@ const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, l
 };
 
 /**
- * Pre-built popover UI for a trigger-driven picker (mentions, slash commands, etc).
- * Pass exactly one of `directive` (inserts a chip) or `action` (fires a handler).
+ * 输入触发浮层主组件（如 @ 提及、/ 斜杠命令）：管理分类切换、条目选择及插入/执行动作。
+ * directive（插入标签）和 action（执行回调）必须二选一。
  */
 const ComposerTriggerPopoverImpl: FC<ComposerTriggerPopoverProps> = ({
   iconMap,

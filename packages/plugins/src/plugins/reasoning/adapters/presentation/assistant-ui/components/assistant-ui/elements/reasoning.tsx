@@ -37,19 +37,17 @@ export type ReasoningRootProps = Omit<React.ComponentProps<typeof Collapsible>, 
     onOpenChange?: (open: boolean) => void;
     defaultOpen?: boolean;
     /**
-     * Whether the reasoning is currently streaming. While `true` the
-     * disclosure is held open with a bottom-pinned live preview; when
-     * streaming ends it returns to `defaultOpen`, and the first manual
-     * toggle takes over the open/close state permanently. The live preview
-     * keeps following the newest tokens while the disclosure is open during
-     * streaming, even after a manual toggle, and pauses while the reader is
-     * scrolled up.
+     * 是否正在流式输出思考内容。为 true 时自动展开，并在底部预览最新内容；
+     * 流式结束后恢复 defaultOpen，首次手动切换后由用户控制展开状态。
+     * 流式输出且面板展开时，即使手动切换过也继续跟随最新内容；
+     * 用户向上阅读时暂停自动跟随。
      */
     streaming?: boolean;
-    /** Called right before the disclosure animates, on toggle and on streaming transitions. */
+    /** 展开切换或流式状态切换触发动画前调用。 */
     onAnimationStart?: () => void;
   };
 
+// 展开状态：协调默认展开、流式预览与用户手动切换。
 const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, 'ref'>>(function ReasoningRoot(
   {
     className,
@@ -75,8 +73,8 @@ const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, 'ref'>
   useIsomorphicLayoutEffect(() => {
     if (prevStreamingRef.current === streaming) return;
     prevStreamingRef.current = streaming;
-    // A streaming transition only animates the panel when the resting state
-    // is collapsed; with `defaultOpen` the disclosure stays open across it.
+    // 只有默认收起的面板才在流式状态变化时播放展开动画；
+    // 设置 defaultOpen 后，面板在状态切换期间始终保持展开。
     if (!isControlled && userOpen === null && !initialOpen) {
       onAnimationStart?.();
     }
@@ -152,6 +150,7 @@ function ReasoningFade({
   );
 }
 
+// 思考标题栏：组合触发按钮、状态提示和展开图标。
 function ReasoningTrigger({
   active,
   duration,
@@ -198,6 +197,7 @@ function ReasoningTrigger({
   );
 }
 
+// 思考正文容器：处理折叠动画、滚动和流式内容跟随。
 function ReasoningContent({ className, children, ...props }: React.ComponentProps<typeof CollapsibleContent>) {
   const isPreview = useContext(ReasoningPreviewContext);
 
@@ -245,9 +245,9 @@ function ReasoningText({ className, children, ...props }: React.ComponentProps<'
       if (!pinned) return;
       scrollEl.scrollTop = scrollEl.scrollHeight;
     };
-    // A pin's own scroll event can arrive after new content grew the scroll
-    // height and read as "not at bottom"; only an upward move at unchanged
-    // scroll height is user intent.
+    // 自动贴底产生的滚动事件可能在新内容增加高度后才到达，
+    // 此时不能误判为用户离开底部；只有滚动高度不变时向上滚动，
+    // 才视为用户主动向上阅读。
     const onScroll = () => {
       if (isAtBottom()) {
         pinned = true;

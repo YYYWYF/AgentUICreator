@@ -52,12 +52,17 @@ export type {
   ToolApprovalStyles,
 } from './approval/approval-model.js';
 
+// 工具卡片展示配置：支持整卡替换（renderToolCall）、局部组件覆盖（components）及展开状态控制。
 export interface ToolCardPresentationProps
   extends UIPluginElementProps,
     ToolFallbackApprovalAppearance {
+  /** 完全自定义工具卡片布局；参数提供已拼好的 header 和 defaultView。 */
   renderToolCall?: ((view: ToolCallRenderContext) => ReactNode) | undefined;
+  /** 按区块局部替换默认组件（如 Header、Args、Approval、Result、Error、ApprovalCard）。 */
   components?: ToolResultComponents | undefined;
+  /** 受控展开状态；传入后由外部控制卡片展开或收起。 */
   expanded?: boolean;
+  /** 非受控模式下的初始展开状态。 */
   defaultExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   buttonProps?: Omit<
@@ -89,6 +94,7 @@ type FallbackProps = ToolCallCardProps & {
   resultOnly?: boolean;
 };
 
+// 工具卡片主实现：串联折叠状态、审批交互、结果解析，并按配置交给默认或自定义渲染器。
 const ToolFallbackImpl: FC<FallbackProps> = ({
   toolCallId,
   toolName,
@@ -173,6 +179,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
       ? {}
       : { decisionRequest: decisionRequest ?? commandRecord?.request }),
   };
+  // 自动展开/收起规则：需要用户操作/审批时自动展开；执行完成且无需审批时自动收起。
   const [open, setOpen] = useState(defaultExpanded ?? isRequiresAction);
   const isComplete = status.type === 'complete' && !isPreliminary;
   const [prevComplete, setPrevComplete] = useState(isComplete);
@@ -206,7 +213,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
       triggerRef.current?.focus({ preventScroll: true });
   }, [approval, isRequiresAction, status.type]);
 
-  // Controllers run independently of which default nodes the renderer mounts.
+  // 审批状态与操作逻辑：即使外部完全自定义了审批 UI，这里的逻辑也会继续生效。
   const approvalPresentation = useToolApproval({
     tool,
     addResult,
@@ -278,6 +285,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
     result: output.context,
     error,
   };
+  // 局部模块替换：若外部通过 components 传入了自定义子组件，则优先渲染自定义组件。
   const Header = components?.Header;
   const Args = components?.Args;
   const Approval = components?.Approval;
@@ -343,7 +351,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
     ) : (
       defaultError
     );
-  // This summary can be mounted by itself, outside the default disclosure tree.
+  // 独立可用的卡片头部摘要（包含标题栏与可折叠的参数区），可供自定义渲染器单独摆放。
   const header = (
     <ToolFallbackRoot open={expanded ?? open} onOpenChange={onOpenChange}>
       {title}
@@ -375,6 +383,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
     'aria-describedby': ariaDescription,
     onClick,
   };
+  // 默认折叠卡片：普通结果放在折叠内容内；结构化结果（图片/文件/文本块）直接展示在卡片下方。
   const card = (
     <ToolFallbackRoot
       {...(!structured ? appearance : {})}
@@ -400,6 +409,7 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
       {children}
     </div>
   );
+  // 最终渲染分流：仅结果模式 → 自定义审批卡片 → 自定义整卡渲染 → 默认工具卡片。
   if (resultOnly) return <div {...appearance}>{views.result}</div>;
   const ApprovalCard = components?.ApprovalCard;
   if (ApprovalCard && owner.approval) {
@@ -461,6 +471,7 @@ export {
   ToolFallbackRoot,
   ToolFallbackTrigger,
 };
+// 工具卡片对外入口：挂载命令审批记录并附带子组件（ToolCallCard.Root / Trigger / Content / Args / Result / Error / Approval）。
 export const ToolCallCard: FC<
   ToolCallCardProps & { structuredResults?: boolean; resultOnly?: boolean }
 > &

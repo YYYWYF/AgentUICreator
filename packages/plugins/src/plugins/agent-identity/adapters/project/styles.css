@@ -1,8 +1,7 @@
 /*! Agent 名称与头像的局部样式；调整外观可从这里入手。 */
 .agent-identity-plugin { box-sizing: border-box; display: flex; align-items: center; height: 100%; min-height: 0; min-width: 0; padding: 8px calc(12px + var(--agent-ui-assistant-inset, 0px)); }
 .agent-identity-content { display: flex; align-items: center; min-height: 36px; min-width: 0; width: 100%; padding: 0; gap: 8px; cursor: default; }
-/* The default platform title track is 52px, shared with the 32px drawer
- * toggle at a 10px inset. Keep the brand centered inside that track. */
+/* 平台标题栏默认高 52px，与内缩 10px 的 32px 抽屉按钮共用一行；品牌在这一行内居中。 */
 .agent-identity-plugin:where(.agent-ui-platform-shell *) { background: var(--sidebar); }
 .agent-identity-plugin:where(:is(.app-ui-layout-drawer[data-layout-drawer-mode], .app-ui-layout-collapsible-panel) *) { padding-inline: 16px 48px; }
 .agent-identity-plugin:where(.app-ui-layout-collapsible-panel[data-layout-panel-state="compact"] *) { display: none; }

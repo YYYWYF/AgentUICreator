@@ -44,9 +44,8 @@ function QuoteBlockText({ className, ...props }: ComponentProps<'p'>) {
 }
 
 /**
- * Renders quoted text in user messages.
- *
- * Pass this to `MessagePrimitive.Parts` as the `Quote` renderer.
+ * 在用户消息中显示引用文字。
+ * 传给 MessagePrimitive.Parts，作为 Quote 渲染器使用。
  *
  * @example
  * ```tsx
@@ -114,9 +113,8 @@ function SelectionToolbarQuote({
 }
 
 /**
- * Floating toolbar that appears when text is selected in a message.
- *
- * Render anywhere inside `ThreadPrimitive.Root` (or any `AssistantRuntimeProvider` scope).
+ * 选中消息文字后显示的浮动工具栏。
+ * 放在 ThreadPrimitive.Root 或任意 AssistantRuntimeProvider 作用域内。
  *
  * @example
  * ```tsx
@@ -208,9 +206,7 @@ function ComposerQuotePreviewDismiss({
 }
 
 /**
- * Quote preview inside the composer. Only renders when a quote is set.
- *
- * Place inside `ComposerPrimitive.Root`.
+ * 输入框内的引用预览，仅在存在引用时显示；放在 ComposerPrimitive.Root 内。
  *
  * @example
  * ```tsx

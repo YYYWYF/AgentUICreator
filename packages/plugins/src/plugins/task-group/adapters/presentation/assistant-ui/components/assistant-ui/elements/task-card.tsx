@@ -1,4 +1,4 @@
-// 绘制单个任务卡片及展开内容；任务数据由调用方提供。
+// 单个任务卡片展示组件：组合状态图标、折叠标题栏、操作区、内部对话记录与结果区。
 'use client';
 
 import { useLocale } from '../../../../../../locale.js';
@@ -12,6 +12,7 @@ export type TaskCardState = 'working' | 'waiting' | 'done' | 'failed' | 'cancell
 
 const isRenderable = (node: ReactNode) => node !== undefined && node !== null && node !== false && node !== true;
 
+// 任务状态图标（完成 / 失败 / 取消 / 进行中 / 等待中）。
 export function TaskStateIcon({ state, className }: { state: TaskCardState; className?: string }) {
   if (state === 'done') {
     return <CheckIcon aria-hidden className={cn('size-3.5 shrink-0 text-emerald-500', className)} />;
@@ -39,6 +40,7 @@ export function TaskStateIcon({ state, className }: { state: TaskCardState; clas
   );
 }
 
+// 任务卡片主体：包含顶部可折叠状态栏、操作区、展开后的对话详情与底部结果区。
 export function TaskCard({
   label,
   meta,

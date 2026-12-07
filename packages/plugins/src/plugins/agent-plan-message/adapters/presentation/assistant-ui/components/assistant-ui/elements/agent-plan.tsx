@@ -1,4 +1,4 @@
-// 展示计划中的步骤及完成状态；可通过 props 调整标题、步骤与样式。
+// 执行计划卡片组件：展示计划标题、步骤列表与完成状态，可通过 props 定制外观。
 'use client';
 
 import type { ComponentProps } from 'react';
@@ -17,6 +17,7 @@ export type AgentPlanStep = {
   description?: string | undefined;
 };
 
+// 计划卡片主体：组合计划标题、步骤序号与完成状态图标。
 export function AgentPlan({
   steps,
   activeIndex,

@@ -12,7 +12,7 @@ import {
 } from '../../services/conversations';
 import { ConversationDataSourcePlugin } from './index';
 
-// Build-time convention shared by Vite, Webpack/CRA and Rsbuild.
+// 采用 Vite、Webpack/CRA 和 Rsbuild 共用的构建时约定。
 declare const process: { env: { NODE_ENV?: string } };
 const development = process.env.NODE_ENV === 'development';
 

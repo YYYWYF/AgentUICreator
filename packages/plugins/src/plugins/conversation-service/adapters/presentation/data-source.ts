@@ -17,19 +17,26 @@ export interface ConversationListPage {
   nextCursor: string | null;
 }
 
+// 历史会话数据源接口：由项目 services/conversations/data-source.ts 实现具体后端读写。
 export interface ConversationDataSource {
+  /** 保存重命名后的会话标题（可选）。 */
   rename?(
     id: string,
     title: string,
     options?: ConversationDataSourceOptions,
   ): Promise<void>;
+  /** 归档会话（可选）。 */
   archive?(id: string, options?: ConversationDataSourceOptions): Promise<void>;
+  /** 取消归档（可选）。 */
   unarchive?(
     id: string,
     options?: ConversationDataSourceOptions,
   ): Promise<void>;
+  /** 删除指定历史会话。 */
   delete(id: string, options?: ConversationDataSourceOptions): Promise<void>;
+  /** 获取会话列表：可直接返回数组，或返回 { conversations, nextCursor } 开启分页。 */
   list(options?: ConversationListOptions): Promise<ConversationSummary[] | ConversationListPage>;
+  /** 获取单条会话的详情和完整历史消息。 */
   get(
     id: string,
     options?: ConversationDataSourceOptions,
@@ -38,6 +45,7 @@ export interface ConversationDataSource {
 
 const unavailableMessage = "Conversation API endpoint is not configured.";
 
+// 未配置后端地址时的兜底数据源：调用任意读写都会明确报错提示。
 export function createUnavailableConversationDataSource(): ConversationDataSource {
   return {
     list: async () => Promise.reject(new Error(unavailableMessage)),
@@ -46,6 +54,7 @@ export function createUnavailableConversationDataSource(): ConversationDataSourc
   };
 }
 
+// 空数据源：用于尚未接入历史接口的应用，列表返回空数组。
 export function createEmptyConversationDataSource(): ConversationDataSource {
   return {
     list: async () => [],

@@ -12,7 +12,7 @@ export function optionAction(option: ToolApprovalOption): ApprovalAction | undef
   return isAllowKind(option.kind) ? 'approve' : isKnownKind(option.kind) ? 'reject' : undefined;
 }
 
-/** One styling owner for command decisions, native options and binary approvals. */
+/** 命令决策、原生选项和同意/拒绝审批共用同一套样式入口。 */
 export function ApprovalActionButton({
   action,
   approvalClassNames,

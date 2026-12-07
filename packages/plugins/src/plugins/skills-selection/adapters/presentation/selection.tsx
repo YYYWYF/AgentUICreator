@@ -10,6 +10,7 @@ export interface ConversationSkillSelectionProps extends Omit<ComponentProps<'di
   disabled?: boolean;
 }
 
+// 已选技能入口：展示当前选择，并提供清除操作。
 export function ConversationSkillSelection({
   selectedSkill,
   onRemove,

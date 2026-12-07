@@ -1,8 +1,9 @@
 // 仅供显式启用的登录演示；保存展示资料，使用独立 storageKey 隔离宿主实例。
 import type { AuthAdapter, AuthUser } from './session';
-/** Explicit demo only. Stores display data, never a token/password. Pass a
- * distinct storage key per Host instance, or omit storage for isolated memory.
- * Demo credentials: any nonempty account and password "demo".
+/**
+ * 仅供显式启用的演示使用：只保存展示数据，不保存令牌或密码。
+ * 每个宿主实例应使用独立的存储键；不传存储时仅使用隔离的内存。
+ * 演示账号可为任意非空值，密码为 "demo"。
  */
 export function createDemoAuthAdapter(options: {
   demo: true;

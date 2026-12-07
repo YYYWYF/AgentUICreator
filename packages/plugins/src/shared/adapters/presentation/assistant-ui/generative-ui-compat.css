@@ -1,5 +1,5 @@
 /*! 生成式内容的兼容样式，仅作用于 Agent UI 所属内容，避免影响宿主页面。 */
-/* Product fallbacks for the unmodified assistant-ui Generative UI stylesheet. */
+/* 为保持原样的 assistant-ui 生成式界面样式提供产品侧兼容补充。 */
 @supports not (color: color-mix(in srgb, black, white)) {
   .agent-ui-conversation [data-aui="caption"] {
     color: var(--muted-foreground);

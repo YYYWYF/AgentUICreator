@@ -11,6 +11,7 @@ export interface AgentStatusMessageProps extends ConversationToolCallProps, UIPl
   renderStatus?: (props: ComponentProps<typeof AgentStatus>, tool: ConversationToolCallProps) => ReactNode;
   Fallback?: ComponentType<ConversationToolCallProps>;
 }
+// 任务状态消息组件：将工具调用参数与状态映射到状态提示条（字段解析见 projection.ts）。
 export function CanonicalAgentStatusMessage({
   className,
   style,

@@ -1,5 +1,5 @@
 // 识别工具结果中的文本和媒体内容，供不同结果组件选择展示方式。
-/** Presentation-only recognition; AG-UI decoding and message storage remain upstream. */
+/** 识别工具返回中的结构化内容片段（文本 / 图片 / 音频 / 视频 / 文件）。 */
 export type ToolResultSource =
   | { type: 'url'; value: string; mimeType?: string }
   | { type: 'data'; value: string; mimeType: string }

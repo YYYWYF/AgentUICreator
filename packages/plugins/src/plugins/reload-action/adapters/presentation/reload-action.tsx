@@ -11,6 +11,7 @@ export type CanonicalResponseReloadActionProps = Omit<
   ComponentProps<typeof TooltipIconButton>,
   'tooltip' | 'children'
 > & { icon?: ReactNode };
+// “重新生成”按钮：重新请求当前回复，不可重试时自动禁用。
 export const CanonicalResponseReloadAction: FC<CanonicalResponseReloadActionProps> = ({
   icon,
   onClick,

@@ -15,6 +15,7 @@ import { AssistantMessage } from './assistant-message.js';
 import { CanonicalUserEditComposer } from './message-edit-composer.js';
 import { UserMessage } from './user-message.js';
 
+// 会话主布局：组合可滚动消息区、欢迎页/历史骨架屏与底部输入框区域。
 export const ThreadRoot: FC<{
   isEmpty: boolean;
   composer: ReactNode | null;
@@ -26,12 +27,10 @@ export const ThreadRoot: FC<{
     FollowupSuggestions = ThreadFollowupSuggestions,
   } = useContext(ThreadComponentsContext);
   const transientMessages = useTransientMessages((messages) => messages);
-  // Anchors need message identity/order, not the growing contents. Keep the
-  // outer viewport/composer from rendering again for every streamed token.
+  // 临时消息锚点只需要消息 ID 和顺序，不订阅正文变化，避免流式输出时外层容器反复重渲染。
   const messageIdsKey = useAuiState((s) => JSON.stringify(s.thread.messages.map((message) => message.id)));
   const messageIds = useMemo(() => JSON.parse(messageIdsKey) as string[], [messageIdsKey]);
-  // A scoped renderer can leave an empty Plugin boundary even when it returns
-  // null. Mount only populated anchors so those boundaries cannot double gaps.
+  // 只在确实有临时消息的位置挂载锚点，避免空容器产生多余间距。
   const transientAnchors = new Set(
     transientMessages.map((message) => resolveTransientMessageAnchor(message, messageIds)),
   );
@@ -45,6 +44,7 @@ export const ThreadRoot: FC<{
           'aui-root aui-thread-root bg-background @container flex h-full min-h-0 flex-col overflow-hidden',
           isEmpty && 'justify-center',
         )}
+        // 会话内容区最大宽度与输入框默认视觉变量。
         style={{
           ['--thread-max-width' as string]: '44rem',
           ['--composer-bg' as string]: 'var(--color-card)',
@@ -53,6 +53,7 @@ export const ThreadRoot: FC<{
         }}
       >
         <ThreadPrimitive.ViewportProvider>
+          {/* 1. 中间可滚动消息区 */}
           <ThreadPrimitive.Viewport
             turnAnchor='bottom'
             data-slot='aui_thread-viewport'
@@ -68,13 +69,16 @@ export const ThreadRoot: FC<{
                 isEmpty && 'justify-center',
               )}
             >
+              {/* 新会话欢迎页 */}
               <AuiIf condition={(state) => isEmpty && isNewChatView(state)}>
                 <Welcome />
               </AuiIf>
+              {/* 切换历史会话时显示的加载骨架屏 */}
               <AuiIf condition={isHistoryLoadingView}>
                 <ThreadHistorySkeleton />
               </AuiIf>
 
+              {/* 消息列表与轮次间距 */}
               <div
                 data-agent-ui-owned=''
                 data-slot='aui_message-group'
@@ -95,9 +99,8 @@ export const ThreadRoot: FC<{
               </div>
             </div>
           </ThreadPrimitive.Viewport>
-          {/* This footer does not overlap the viewport, so it must not register
-              a ViewportFooter inset. The shared provider forwards scroll actions
-              and bottom state between the sibling footer and canonical viewport. */}
+          {/* 2. 底部固定区（回到底部按钮、追问建议、输入框、初始推荐问题）；
+              与上方滚动区上下排布不重叠，因此不使用浮层页脚定位。 */}
           <div
             data-slot='agent-ui-thread-footer'
             className='aui-thread-viewport-footer bg-background relative mx-auto flex w-full max-w-(--thread-max-width) shrink-0 flex-col gap-4 overflow-visible px-4 pb-4 md:pb-6'
@@ -115,6 +118,7 @@ export const ThreadRoot: FC<{
   );
 };
 
+// 单条消息分发：根据角色与编辑状态决定渲染“用户消息”、“编辑框”还是“助手消息”。
 export const ThreadMessage: FC = () => {
   const {
     AssistantMessage: AssistantMessageComponent = AssistantMessage,

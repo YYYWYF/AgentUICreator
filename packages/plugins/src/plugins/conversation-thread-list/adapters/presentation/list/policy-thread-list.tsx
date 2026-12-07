@@ -24,13 +24,13 @@ export type ConversationThreadListSearchOption =
   | Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' | 'defaultValue'>>;
 
 export interface ConversationThreadListFeatureOptions {
-  /** Search box visibility and optional input props. Defaults to true. */
+  /** 搜索框开关及可选输入属性；默认显示。 */
   search?: ConversationThreadListSearchOption | undefined;
-  /** Archive/unarchive actions default to enabled; the archive section is opt-in. */
+  /** 归档与取消归档操作默认开启；归档列表需要显式开启。 */
   archive?: ConversationThreadListArchiveOption | undefined;
-  /** Rename menu action. Defaults to true. */
+  /** 重命名菜单开关；默认开启。 */
   rename?: boolean | undefined;
-  /** Delete menu action. Defaults to true. */
+  /** 删除菜单开关；默认开启。 */
   delete?: boolean | undefined;
 }
 
@@ -38,6 +38,7 @@ export type ConversationThreadListControlOptions =
   | boolean
   | ConversationThreadListFeatureOptions;
 
+// 解析列表功能开关（搜索框、归档区、重命名/删除菜单），把简写 boolean 展开成明确配置。
 function resolveThreadListOptions(options?: ConversationThreadListControlOptions): {
   showSearch: boolean;
   searchProps: Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' | 'defaultValue'>> | undefined;
@@ -78,9 +79,9 @@ function resolveThreadListOptions(options?: ConversationThreadListControlOptions
 }
 
 export interface PolicyThreadListProps extends Omit<ComponentProps<typeof ConversationThreadListRoot>, 'children'>, ConversationThreadListOptions {
-  /** Search and item actions default to enabled; the archive section is opt-in. false disables all. */
+  /** 功能开关：默认开启搜索与条目菜单，归档区需显式开启；传 false 全部关闭。 */
   options?: ConversationThreadListControlOptions | undefined;
-  /** How the next history page is requested. Defaults to manual button clicks. */
+  /** 分页加载方式：manual 点击按钮加载（默认），或滚动到底自动加载。 */
   loadMoreMode?: ThreadListLoadMoreMode | undefined;
   itemProps?: ConversationThreadListItemConfig | undefined;
   components?: { ThreadListItem?: ComponentType } | undefined;
@@ -88,6 +89,7 @@ export interface PolicyThreadListProps extends Omit<ComponentProps<typeof Conver
   isLoading?: boolean | undefined;
 }
 
+// 带策略的历史列表：组装顶部搜索框、按日期分组的会话列表、分页加载及可选归档区。
 export function PolicyThreadList({
   options,
   loadMoreMode = 'manual',

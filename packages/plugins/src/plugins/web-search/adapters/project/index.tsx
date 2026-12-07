@@ -1,6 +1,6 @@
 // 网页搜索的项目入口：优先在这里调整 props 或子组件，业务配置保留在项目中。
 import { CanonicalWebSearch, type WebSearchPluginProps } from '@za38.03/agent-ui-plugins';
-/** Compatibility entry; shared Runtime and presentation have one owner. */
+/** 兼容入口；复用统一维护的运行时和展示实现。 */
 export function WebSearchToolUI(props: WebSearchPluginProps) {
   return <CanonicalWebSearch {...props} />;
 }

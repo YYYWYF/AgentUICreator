@@ -22,7 +22,7 @@ import {
 
 export type ReasoningRootProps = Omit<BaseReasoningRootProps, 'onAnimationStart'>;
 
-/** `ReasoningRoot` with the thread viewport scroll locked during disclosure animations. */
+/** 展开或折叠动画期间锁定会话视口滚动的 ReasoningRoot。 */
 const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, 'ref'>>(function ReasoningRoot(
   { streaming, ...props },
   ref,
@@ -97,11 +97,10 @@ Reasoning.Text = ReasoningText;
 Reasoning.Fade = ReasoningFade;
 
 /**
- * @deprecated This wrapper targets the legacy `components.ReasoningGroup`
- * prop on `<MessagePrimitive.Parts>`. Use `<MessagePrimitive.GroupedParts>`
- * with a `groupBy` returning `"group-reasoning"` and compose `ReasoningRoot`
- * / `ReasoningTrigger` / `ReasoningContent` / `ReasoningText` directly.
- * See `thread.aui.tsx` for an example.
+ * @deprecated 此包装用于旧的 MessagePrimitive.Parts.components.ReasoningGroup。
+ * 请改用 MessagePrimitive.GroupedParts，让 groupBy 返回 "group-reasoning"，
+ * 并直接组合 ReasoningRoot、ReasoningTrigger、ReasoningContent 和 ReasoningText。
+ * 可参考 thread.aui.tsx。
  */
 const ReasoningGroup = memo(ReasoningGroupImpl);
 ReasoningGroup.displayName = 'ReasoningGroup';

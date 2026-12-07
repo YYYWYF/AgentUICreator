@@ -2,7 +2,7 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { useLocaleSnapshot } from '../../../../plugin-support.js';
 import { NativeSelect, NativeSelectOption, useLocale, type AgentUILocaleCode } from '../../../../public.js';
-// The application supplies its existing locale service; no private context is created.
+// 接收应用现有的语言服务，复用同一份语言上下文。
 interface AgentUILocaleService {
   getSnapshot(): { locale: AgentUILocaleCode };
   subscribe(listener: () => void): () => void;
@@ -21,6 +21,7 @@ export interface LocaleSwitchPluginProps extends Omit<ComponentProps<'section'>,
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
 }
 
+// 语言切换入口：读取应用已有语言服务，并提交用户选择。
 export function CanonicalLocaleSwitchPlugin({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,

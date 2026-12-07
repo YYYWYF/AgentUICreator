@@ -16,6 +16,7 @@ export interface ConversationCanonicalToolGroupProps
   buttonProps?: Partial<Omit<ComponentProps<typeof InternalToolGroupTrigger>, 'active' | 'count' | 'children'>>;
   contentProps?: Omit<ComponentProps<typeof InternalToolGroupContent>, 'children'>;
 }
+// 工具组入口：连接当前工具分组，透传折叠、图标及外观属性。
 export function ConversationCanonicalToolGroup({
   group,
   children,

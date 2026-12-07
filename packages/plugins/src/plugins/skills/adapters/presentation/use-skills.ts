@@ -22,8 +22,7 @@ function useSkillSelectionController() {
         const stopState = composer.subscribe(() => {
           const state = composer.getState();
           const hasRunConfig = Object.keys(state.runConfig).length > 0;
-          // Native reset clears configuration even when text was already empty,
-          // in which case upstream emits no textChange event.
+          // 输入框清空重置时即使原本没文字也会清掉已选配置，此时不会触发 textChange，需通过 runConfig 变化感知。
           const reset = hadRunConfig && !hasRunConfig && state.isEmpty && !state.submission;
           hadRunConfig = hasRunConfig;
           if (reset) listener('reset');
@@ -39,7 +38,7 @@ function useSkillSelectionController() {
   }, [aui]);
   useLayoutEffect(() => {
     if (lifecycle) service?.connect(lifecycle);
-    // Service setup owns the connection's cleanup, independently of either UI.
+    // 连接的清理生命周期由技能服务 setup 统一托管，避免单个界面卸载时误断开连接。
   }, [lifecycle, service]);
   return useMemo(() => {
     let snapshot: ConversationSkillsSnapshot | undefined;

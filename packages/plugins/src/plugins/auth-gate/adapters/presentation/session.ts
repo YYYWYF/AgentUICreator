@@ -7,7 +7,7 @@ import type {
   UIApplicationGateSnapshot,
 } from './auth-contract.js';
 
-/** A single state source; cached projections are stable until a transition. */
+/** 认证会话状态管理：统一处理登录态恢复、登录、退出登录与账号切换通知（状态未变时复用快照）。 */
 export function createAuthSession(adapter: AuthAdapter): AuthSessionService {
   let snapshot: AuthSessionSnapshot = { status: 'checking', user: null, busy: false, error: null };
   let gate: UIApplicationGateSnapshot = { status: 'checking' };
@@ -55,8 +55,7 @@ export function createAuthSession(adapter: AuthAdapter): AuthSessionService {
     };
   };
   const unsubscribe = adapter.subscribe?.((user) => {
-    // Profile updates preserve the same identity; identity changes first revoke
-    // readiness synchronously so the old Workspace and caches are disposed.
+    // 同一账号仅更新头像/昵称时保持当前会话；若切换了不同账号，先同步清空就绪状态以释放旧账号缓存。
     ++generation;
     if (snapshot.user && user && snapshot.user.userId !== user.userId) {
       setUser(null);
@@ -118,7 +117,7 @@ export function createAuthSession(adapter: AuthAdapter): AuthSessionService {
         return;
       }
       const current = ++generation;
-      // Revoke locally before awaiting the network, even if remote logout fails.
+      // 先立即清掉本地登录状态再请求后端退出接口，即使网络退出失败也不会恢复旧登录态。
       publish({ status: 'anonymous', user: null, busy: true, error: null });
       try {
         await adapter.signOut();

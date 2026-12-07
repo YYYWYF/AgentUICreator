@@ -22,6 +22,7 @@ export interface ThemeSwitchPluginProps extends Omit<ComponentProps<'section'>, 
   selectProps?: Omit<ComponentProps<typeof NativeSelect>, 'children' | 'value' | 'defaultValue' | 'disabled'>;
   options?: readonly AgentUITheme[];
 }
+// 主题切换入口：读取当前主题并调用应用已有主题服务切换。
 export function CanonicalThemeSwitchPlugin({
   renderSlot: _renderSlot,
   renderScopedSlot: _renderScopedSlot,

@@ -42,6 +42,7 @@ function useSidebar() {
   return context;
 }
 
+// 侧栏状态入口：连接受控状态、移动端开关和切换回调。
 function SidebarProvider({
   defaultOpen = true,
   isMobile = false,
@@ -113,6 +114,7 @@ function SidebarProvider({
   );
 }
 
+// 侧栏布局：选择桌面与移动端容器，以及折叠后的展示方式。
 function Sidebar({
   side = 'left',
   variant = 'sidebar',
@@ -467,6 +469,7 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
+// 侧栏菜单按钮：集中配置选中状态、图标、提示及大小。
 function SidebarMenuButton({
   render,
   isActive = false,

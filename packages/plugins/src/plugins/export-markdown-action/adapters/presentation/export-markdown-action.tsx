@@ -17,6 +17,7 @@ export type ResponseExportMarkdownActionProps =
       presentation: 'menu';
       icon?: ReactNode;
     });
+// “导出 Markdown”按钮/菜单项：将当前完整回复下载为 .md 文件（默认按时间戳命名）。
 export const CanonicalResponseExportMarkdownAction: FC<ResponseExportMarkdownActionProps> = (props) => {
   const localeMessages = useLocale();
   const text = useAssistantResponseRuntime(snapshot => snapshot.text);

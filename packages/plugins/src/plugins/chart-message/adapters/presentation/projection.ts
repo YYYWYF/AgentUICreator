@@ -7,7 +7,7 @@ export interface ChartMessageData {
   title: string;
   items: readonly ChartMessageItem[];
 }
-/** Data messages are external input; malformed charts render no invented values. */
+/** 解析图表消息数据并校验数值字段，格式异常时返回 null。 */
 export function projectChartMessage(value: unknown): ChartMessageData | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
