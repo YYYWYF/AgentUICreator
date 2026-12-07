@@ -1,6 +1,7 @@
 import { Middleware, type AbstractAgent, type RunAgentInput } from '@ag-ui/client';
 import type { AssistantRuntime, ThreadMessage } from '@assistant-ui/react';
 import type { ConversationInputController } from '../plugin-api/input-controller.js';
+import { isA2uiActionContinuation } from './conversation-a2ui-actions.js';
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -25,7 +26,8 @@ class ConversationOutgoingMessages extends Middleware {
   override run(input: RunAgentInput, next: AbstractAgent): ReturnType<AbstractAgent['run']> {
     const last = input.messages.at(-1);
     let start = input.messages.length;
-    if (last?.role === 'user') start -= 1;
+    if (isA2uiActionContinuation(input.forwardedProps)) start = input.messages.length;
+    else if (last?.role === 'user') start -= 1;
     else if (last?.role === 'tool') {
       while (start > 0 && input.messages[start - 1]?.role === 'tool') start -= 1;
     }

@@ -4,6 +4,7 @@ import type { AppUIRuntimeModel } from "../../framework/contracts/app-ui-runtime
 import type { PluginCompositionCatalog } from "../../framework/contracts/app-ui-composition.js";
 import { sha256Text } from "../diagnostics/app-ui-model-hash.js";
 import type { PluginRegistry } from "../plugins/PluginRegistry.js";
+import { resolvePluginConversationToolkit } from "../plugins/plugin-conversation-toolkit.js";
 import type { PluginCapabilityCatalog } from "./PluginCapabilityCatalog.js";
 import { buildRuntimeComposition } from "./RuntimeCompositionBuilder.js";
 
@@ -177,6 +178,21 @@ class TransactionalRuntimeCompositionStore<TState = unknown>
         this.#pendingTransactionId = undefined;
       }
 
+      const previous = this.#published;
+      const previousCandidate = this.#publishedCandidate;
+      if (previous && previousCandidate &&
+          previousCandidate.appUIModelSource === candidate.appUIModelSource &&
+          previousCandidate.revisionDescriptorSource === candidate.revisionDescriptorSource &&
+          previousCandidate.capabilityCatalog === candidate.capabilityCatalog &&
+          previousCandidate.capabilityCatalogRevision === candidate.capabilityCatalogRevision) {
+        // Tool renderers are presentation. Fresh Host callbacks do not replace plugin services or the conversation.
+        candidateRevision = previous.revision;
+        const conversationToolkit = resolvePluginConversationToolkit(previous.runtimeModel,
+          previous.activeRegistry, candidate.baseConversationToolkit);
+        this.#publish({ ...previous, conversationToolkit }, candidate);
+        return;
+      }
+
       const built = await buildRuntimeComposition(candidate);
       if (generation !== this.#generation) return;
       appUIModelHash = descriptorMatches ? descriptor.appUIModelHash : built.appUIModelHash;
@@ -199,16 +215,7 @@ class TransactionalRuntimeCompositionStore<TState = unknown>
         runtimeModel: built.runtimeModel,
       };
       if (generation !== this.#generation) return;
-      this.#published = published;
-      this.#publishedCandidate = candidate;
-      this.#listeners.forEach((listener) => listener());
-      this.#setDiagnostic({
-        revision: candidateRevision,
-        appUIModelHash,
-        capabilityCatalogRevision: candidate.capabilityCatalogRevision,
-        occurredAt: published.publishedAt,
-        status: "resolved",
-      });
+      this.#publish(published, candidate);
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#setDiagnostic({
@@ -220,6 +227,19 @@ class TransactionalRuntimeCompositionStore<TState = unknown>
         errorMessage: errorMessage(error),
       });
     }
+  }
+
+  #publish(published: RuntimeCompositionSnapshot<TState>, candidate: RuntimeCompositionCandidate<TState>): void {
+    this.#published = published;
+    this.#publishedCandidate = candidate;
+    this.#listeners.forEach((listener) => listener());
+    this.#setDiagnostic({
+      revision: published.revision,
+      appUIModelHash: published.appUIModelHash,
+      capabilityCatalogRevision: published.capabilityCatalogRevision,
+      occurredAt: published.publishedAt,
+      status: "resolved",
+    });
   }
 
   #setDiagnostic(diagnostic: CandidateCompositionDiagnostic): void {

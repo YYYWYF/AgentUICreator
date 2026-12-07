@@ -45,7 +45,7 @@ for (const { entry, item } of published) {
     await cp(itemResourceSource(itemRoot, file.source), target);
   }
 }
-console.log(`Prepared ${published.length} publishable resources; A2UI and development fixtures excluded.`);
+console.log(`Prepared ${published.length} publishable resources; legacy A2UI integration and development fixtures excluded.`);
 
 // Source snapshots and catalog ship in the same tarball as their runtime entries.
 // Historical release archives are not bundled in the public tarball.
@@ -148,8 +148,8 @@ for (const delivery of deliveries) {
   for (const { target, origin, content } of takeover.files) await add(target, origin, content);
   const api = `@za38.03/agent-ui-plugins/${delivery.supportEntry}`;
   plugin.takeover = { schemaVersion: 1, files: entries, sharedApi: api, requiredDependencies: takeover.requiredDependencies,
-    sharedDependencies: ["react", "@za38.03/agent-ui-core", "@za38.03/agent-ui-renderer", "@za38.03/agent-ui-runtime", api, "@za38.03/agent-ui-plugins/styles-base.css"],
-    compatibility: { [delivery.support]: 1 },
+    sharedDependencies: ["react", "@za38.03/agent-ui-core", "@za38.03/agent-ui-renderer", "@za38.03/agent-ui-runtime", api, "@za38.03/agent-ui-plugins/styles-base.css", ...(delivery.takeoverSharedDependencies ?? [])],
+    compatibility: { [delivery.support]: 1, ...delivery.takeoverCompatibility },
   };
 }
 const catalogPath = path.join(packageRoot, "dist/catalog.json");

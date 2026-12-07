@@ -119,6 +119,11 @@ export async function handleCreatorMockRequest(
       const project = resolveProject?.();
       if (scenario?.resources?.length) {
         const compatibility = await projectCompatibility(project, true);
+        if (compatibility.issue?.code === "CREATOR_OPERATOR_RESTART_REQUIRED") {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ code: compatibility.issue.code, error: "Creator 的项目控制服务已过期，请重新启动 Creator 后重试。" }));
+          return;
+        }
         if (compatibility.status !== "checked" || scenario.resources.some(resourceId => !compatibility.requirements.some(item => item.id === resourceId && item.status === "ready"))) throw new Error("请先安装所需的 Agent UI 资源，再运行场景。");
       }
       if (project?.id !== resolveProject?.()?.id || project?.projectRoot !== resolveProject?.()?.projectRoot) throw new Error("项目已切换，请刷新后重试。");

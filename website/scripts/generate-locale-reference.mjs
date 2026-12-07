@@ -22,7 +22,7 @@ const unpublishedFields = new Set([
 const groups = [
   ['会话、欢迎内容与历史记录', ['agentIdentity', 'conversation', 'starterSuggestions', 'threadList', 'conversationQuote', 'quote', 'conversationFeedback', 'copyAction', 'transientMessages']],
   ['输入、附件与语音服务', ['composer', 'conversationTriggers', 'triggers', 'attachments', 'serviceAdapters', 'skills']],
-  ['工具、任务与人工确认', ['toolPresentation', 'toolTimeline', 'toolResult', 'tasks', 'humanQuestion', 'questionOptions', 'frontendTools']],
+  ['工具、任务与人工确认', ['a2ui', 'toolPresentation', 'toolTimeline', 'toolResult', 'tasks', 'humanQuestion', 'questionOptions', 'frontendTools']],
   ['搜索与检索', ['searchTools', 'search']],
   ['图片、音视频与文件', ['images', 'media', 'files']],
   ['主题、语言与通用控件', ['theme', 'accessibility', 'layout', 'common']],

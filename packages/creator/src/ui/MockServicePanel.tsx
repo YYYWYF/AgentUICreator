@@ -12,6 +12,8 @@ import type { MockDemoCompatibility } from "../mock/demo-compatibility.js";
 import { useCreatorRefresh } from "./creatorRefresh.js";
 
 function getDemoTitles(localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES): Record<string, string> { return {
+  "a2ui-interactive-order": localeMessages.mock.a2uiInteractiveOrder,
+  "a2ui-form-controls": localeMessages.mock.a2uiFormControls,
   "web-search": localeMessages.mock.searchTheWebWithTools,
   "retrieval-chunks": localeMessages.mock.retrievePassagesWithTools,
   "source-citations": localeMessages.mock.showSourceCitationsInAnswers,
@@ -55,6 +57,8 @@ function getDemoTitles(localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_M
 // Curated teaching focus, not an inventory of every event emitted by a demo.
 // Capability labels cover examples whose focus has no dedicated AG-UI event.
 function getDemoFocusTags(localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES): Record<string, readonly string[]> { return {
+  "a2ui-interactive-order": ["ACTIVITY_SNAPSHOT", "A2UI"],
+  "a2ui-form-controls": ["ACTIVITY_SNAPSHOT", "A2UI"],
   "simple-chat": ["TEXT_MESSAGE_*"],
   "message-speaker": ["CUSTOM", "metadata.speaker", "REASONING_*", "TEXT_MESSAGE_*"],
   "multi-message-response": ["TEXT_MESSAGE_*", localeMessages.mock.multipleMessages],
@@ -98,7 +102,7 @@ function getDemoGroups(localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_M
   { title: localeMessages.mock.reasoningAndTools, ids: ["tool-timeline-thinking", "thinking-placeholder", "reasoning-chat", "reasoning-tool-success", "tool-result-stream", "parallel-tools", "tool-error", "frontend-tool-open-dialog", "web-search", "retrieval-chunks"] },
   { title: localeMessages.mock.questionsAndApprovals, ids: ["ask-user-question", "frontend-tool-fill-form", "approval-legacy", "approval-resume"] },
   { title: localeMessages.mock.stateAndExecutionPlans, ids: ["agent-state-sync", "agent-plan", "agent-status"] },
-  { title: localeMessages.mock.structuredResultsAndInteractiveUI, ids: ["tool-result-content-array", "file-output", "source-citations", "data-message-chart", "context-retrieval"] },
+  { title: localeMessages.mock.structuredResultsAndInteractiveUI, ids: ["a2ui-interactive-order", "a2ui-form-controls", "tool-result-content-array", "file-output", "source-citations", "data-message-chart", "context-retrieval"] },
   { title: localeMessages.mock.subagentCollaboration, ids: ["nested-subagent-conversation", "nested-subagent-task-group", "nested-subagent-recursive", "nested-subagent-error"] },
   { title: localeMessages.mock.runOperatorAndRecovery, ids: ["concurrent-conversations", "cancel-before-first-output"] },
 ] as const; }
@@ -117,8 +121,14 @@ async function mockRequest(route = "", body?: unknown, signal?: AbortSignal, loc
   if (!response.headers.get("content-type")?.includes("application/json")) {
     throw new Error(localeMessages.mock.creatorDoesNotProvideTheMockControlAPI);
   }
-  const value = await response.json();
-  if (!response.ok) throw new Error(value.error ?? formatLocaleMessage(localeMessages.mock.mockRequestFailed, response.status));
+  const value: unknown = await response.json();
+  if (!response.ok) {
+    if (typeof value === "object" && value !== null) {
+      if ("code" in value && value.code === "CREATOR_OPERATOR_RESTART_REQUIRED") throw new Error(localeMessages.mock.operatorRestartRequired);
+      if ("error" in value && typeof value.error === "string") throw new Error(value.error);
+    }
+    throw new Error(formatLocaleMessage(localeMessages.mock.mockRequestFailed, response.status));
+  }
   return value as CreatorMockState;
 }
 
@@ -129,6 +139,9 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
   const [state, setState] = useState<CreatorMockState | null>(null);
   const [busy, setBusy] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [scenarioSelection, setScenarioSelection] = useState<
+    { id: string; status: "pending" } | { id: string; status: "error"; message: string } | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [copiedEndpoint, setCopiedEndpoint] = useState<string | null>(null);
@@ -218,6 +231,7 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
     compatibilityVersion.current += 1;
     setCompatibility(null);
     setInstallation(null);
+    setScenarioSelection(null);
     async function refresh() {
       if (inFlight.current) return;
       const current = compatibilityVersion.current;
@@ -264,11 +278,13 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
     return () => { controller.abort(); };
   }, [projectId, retry]);
 
-  async function act(route: string, body: unknown, message: string) {
+  async function act(route: string, body: unknown, feedback: string | { scenarioId: string }) {
     if (inFlight.current) return;
     inFlight.current = true;
     version.current += 1;
-    setSelecting(route === "/select");
+    const scenarioId = typeof feedback === "string" ? undefined : feedback.scenarioId;
+    setSelecting(route === "/select" && scenarioId === undefined);
+    setScenarioSelection(scenarioId === undefined ? null : { id: scenarioId, status: "pending" });
     setBusy(true); setError(null); setNotice("");
     try {
       const next = await mockRequest(route, body, undefined, localeMessages);
@@ -278,17 +294,20 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
         const check = await fetch(`${next.endpoint}/scenarios`);
         if (!check.ok) throw new Error(formatLocaleMessage(localeMessages.mock.mockServiceStartedButConnectionCheckFailed, check.status));
       }
-      setNotice(message);
+      if (typeof feedback === "string") setNotice(feedback);
+      else setScenarioSelection(null);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : localeMessages.mock.mockOperationFailed);
+      const failureMessage = failure instanceof Error ? failure.message : localeMessages.mock.mockOperationFailed;
+      if (scenarioId === undefined) setError(failureMessage);
+      else setScenarioSelection({ id: scenarioId, status: "error", message: failureMessage });
     } finally { inFlight.current = false; setBusy(false); setSelecting(false); }
   }
 
-  function selectScenario(scenario: { id: string; title: string; resources?: readonly string[] | undefined }) {
+  function selectScenario(scenarioId: string) {
     if (busy || !state) return;
     // The service checks readiness using its project-scoped cache. A stale or
     // pending panel inspection must never swallow the user's selection.
-    void act("/select", { scenarioId: scenario.id, speed: state.speed }, formatLocaleMessage(localeMessages.mock.selectedForTheNextRequest, titleFor(scenario)));
+    void act("/select", { scenarioId, speed: state.speed }, { scenarioId });
   }
 
   async function copyAddress() {
@@ -302,7 +321,7 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
 
   const localSelected = state?.selection?.type === "recording";
   const selectedRecording = localSelected ? state?.recordings?.find(item => item.id === state.selection.id) : undefined;
-  const availableScenarios = state?.scenarios.filter(scenario => !scenario.id.startsWith("a2ui-") && !scenario.capabilities?.includes("a2ui")) ?? [];
+  const availableScenarios = state?.scenarios ?? [];
   const selected = availableScenarios.find((scenario) => scenario.id === state?.scenarioId);
   const descriptions: Readonly<Record<string, string>> = localeMessages.mockDescriptions;
   const descriptionFor = (scenario: { id: string; description?: string | undefined }) => descriptions[scenario.id] ?? scenario.description;
@@ -378,22 +397,28 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
           <h3>{localeMessages.mock.builtInDemo}</h3>
           <p>{localeMessages.mock.tagsIdentifyEachDemoSEventsAndCapabilities}</p>
           <div className="creator-mock-scenarios">
-            {scenarios.map((scenario, index) => <Fragment key={scenario.id}>
+            {scenarios.map((scenario, index) => {
+              const isSelected = !localSelected && scenario.id === state.scenarioId;
+              const feedback = scenarioSelection?.id === scenario.id ? scenarioSelection : null;
+              return <Fragment key={scenario.id}>
               {index === 0 || groupIndexFor(scenario.id, localeMessages) !== groupIndexFor(scenarios[index - 1]!.id, localeMessages)
                 ? <h4 className="creator-mock-group-heading">{groupTitleFor(scenario.id, localeMessages)}</h4> : null}
-              <div className="creator-mock-scenario" data-selected={!localSelected && scenario.id === state?.scenarioId}
+              <div className="creator-mock-scenario" data-selected={isSelected}
                 onClick={event => {
                   if ((event.target as Element).closest("label, input, button, details, a")) return;
-                  selectScenario(scenario);
+                  selectScenario(scenario.id);
                 }}>
               <label className="creator-mock-scenario-choice">
-              <input type="radio" name="creator-mock-scenario" checked={!localSelected && scenario.id === state?.scenarioId} disabled={busy} onChange={() => {}} onClick={() => selectScenario(scenario)} />
+              <input type="radio" name="creator-mock-scenario" checked={isSelected} disabled={busy} onChange={() => {}} onClick={() => selectScenario(scenario.id)} />
               <span><strong>{titleFor(scenario)}</strong>{descriptionFor(scenario) ? <span>{descriptionFor(scenario)}</span> : null}
               </span></label>
               {getDemoFocusTags(localeMessages)[scenario.id]?.length ? <div className="creator-mock-focus-tags" role="group" aria-label={localeMessages.mock.featuredEventsAndCapabilities}>
                 {getDemoFocusTags(localeMessages)[scenario.id]!.map(tag => <Badge key={tag} variant="secondary"
                   data-event-tag={/^(TEXT_MESSAGE_|REASONING_|TOOL_CALL_|RUN_|STATE_|ACTIVITY_|SUBAGENT_|CUSTOM\b)/.test(tag)}>{tag}</Badge>)}
               </div> : null}
+              {feedback?.status === "error" ? <div className="creator-mock-selection-status" data-status="error" role="alert">{localizeCreatorPresentation(feedback.message, localeMessages)}</div> : null}
+              {feedback?.status === "pending" ? <div className="creator-mock-selection-status" role="status">{localeMessages.mock.switchingMockSource}</div> : null}
+              {isSelected && feedback === null ? <div className="creator-mock-selection-status" data-status="success" role="status">{state.status === "running" ? localeMessages.mock.selectedDemoSendMessage : localeMessages.mock.selectedDemoStartService}</div> : null}
               {scenario.resources?.length && ((compatibility?.status === "checked" && requirementsFor(scenario.id).length > 0) || (busy && installation?.scenarioId === scenario.id && installation.status === "installing")) ? <div className="creator-mock-scenario-footer">
                 {scenario.resources.includes("ask-user-question") ? <p className="creator-mock-resource-guidance">{localeMessages.mock.enableQuestionPluginInCreator}</p> : <div className="creator-mock-resource-actions">
                   <Button size="sm" variant="outline" type="button"
@@ -415,7 +440,8 @@ export function MockServicePanel({ projectId, projectPath }: { projectId?: strin
               {installation?.scenarioId === scenario.id ? <div className="creator-mock-install-status" data-status={installation.status} role={installation.status === "error" ? "alert" : "status"}>{localizeCreatorPresentation(installation.message, localeMessages)}</div> : null}
               {requirementsFor(scenario.id).some(requirement => !requirement.installable && requirement.status !== "conflict") ? <div className="creator-mock-install-status">{localeMessages.mock.thisCreatorHostDoesNotSupportOneClick}</div> : null}
               </div>
-            </Fragment>)}
+            </Fragment>;
+            })}
           </div>
           {scenarios.length === 0 ? <p>{localeMessages.mock.noMatchingDemos}</p> : null}
         </section>

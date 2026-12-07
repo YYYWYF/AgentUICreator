@@ -50,3 +50,28 @@ it("supports manual JSON edits without a descriptor and existing raw-source desc
   }) });
   await vi.waitFor(() => expect(store.getSnapshot()?.transactionId).toBe("legacy"));
 });
+
+it("refreshes only the toolkit when its registrations change", async () => {
+  const store = createRuntimeCompositionStore();
+  const entry = { type: "backend", display: "standalone", render: () => null } as const;
+  const manifest = { id: "tool", name: "Tool", description: "Tool UI", version: "1.0.0", capabilities: ["headless"] };
+  const catalog = createPluginCapabilityCatalog([{
+    manifest, provides: [], inject: [], optionalInject: [],
+    loadDefinition: async () => ({ manifest, toolkit: { existing: entry }, Component: () => null }),
+  }]);
+  const candidate = { appUIModelSource: JSON.stringify({ root: { type: "stack", children: [] }, applicationPlugins: [{ pluginId: "tool" }] }),
+    capabilityCatalog: catalog, capabilityCatalogRevision: revision };
+  store.stageCandidate(candidate);
+  await vi.waitFor(() => expect(store.getCandidateDiagnostic()).toMatchObject({ status: "resolved" }));
+  const previous = store.getSnapshot();
+  const present = { type: "backend", display: "standalone", render: () => null } as const;
+  store.stageCandidate({ ...candidate, baseConversationToolkit: { present } });
+  await vi.waitFor(() => expect(store.getSnapshot()?.conversationToolkit.present).toBe(present));
+  const current = store.getSnapshot();
+  expect(current?.runtimeModel).toBe(previous?.runtimeModel);
+  expect(current?.activeRegistry).toBe(previous?.activeRegistry);
+  expect(current?.publishedAt).toBe(previous?.publishedAt);
+  store.stageCandidate({ ...candidate, baseConversationToolkit: { existing: entry } });
+  await vi.waitFor(() => expect(store.getCandidateDiagnostic()?.errorMessage).toBe("Duplicate Tool UI registration: existing"));
+  expect(store.getSnapshot()).toBe(current);
+});

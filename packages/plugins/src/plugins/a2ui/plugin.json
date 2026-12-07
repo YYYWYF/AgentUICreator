@@ -1,0 +1,17 @@
+{
+  "id": "a2ui",
+  "name": "A2UI",
+  "description": "Display A2UI surfaces and submit conversation actions with project-owned React components.",
+  "version": "0.0.1",
+  "capabilities": [
+    "headless",
+    "a2ui-surface-renderer"
+  ],
+  "authoring": {
+    "intents": [
+      "display A2UI surfaces",
+      "register custom A2UI components",
+      "interact with A2UI forms and actions"
+    ]
+  }
+}

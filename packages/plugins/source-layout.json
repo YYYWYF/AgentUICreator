@@ -1967,6 +1967,42 @@
       "source": "src/plugins/navigation-menu/CHANGELOG.json",
       "kind": "project",
       "pluginId": "navigation-menu"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/files/plugins/a2ui/definition.ts",
+      "source": "src/plugins/a2ui/adapters/project/definition.ts",
+      "kind": "project",
+      "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/files/plugins/a2ui/index.tsx",
+      "source": "src/plugins/a2ui/adapters/project/index.tsx",
+      "kind": "project",
+      "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/files/plugins/a2ui/manifest.json",
+      "source": "src/plugins/a2ui/plugin.json",
+      "kind": "project",
+      "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/files/plugins/a2ui/style.css",
+      "source": "src/plugins/a2ui/adapters/project/style.css",
+      "kind": "project",
+      "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/files/plugins/a2ui/style.css.d.ts",
+      "source": "src/plugins/a2ui/adapters/project/style.css.d.ts",
+      "kind": "project",
+      "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/a2ui/changelog.json",
+      "source": "src/plugins/a2ui/CHANGELOG.json",
+      "kind": "changelog",
+      "pluginId": "a2ui"
     }
   ]
 }

@@ -1,0 +1,104 @@
+@import '@za38.03/agent-ui-plugins/generative-ui.css';
+
+.agent-ui-a2ui {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.agent-ui-a2ui-control {
+  display: contents;
+}
+
+:where(.agent-ui-a2ui) :where([data-aui]) {
+  box-sizing: revert-layer;
+  margin: revert-layer;
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  font: revert-layer;
+  color: revert-layer;
+  background: revert-layer;
+  list-style: revert-layer;
+}
+
+.agent-ui-a2ui > [data-aui="root"] > [data-aui="card"]:not([data-aui-surface]) {
+  min-inline-size: 0;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.18));
+  border-radius: var(--radius, 0.625rem);
+  background-color: var(--card, Canvas);
+  color: var(--card-foreground, CanvasText);
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-a2ui > [data-aui="root"] > [data-aui="card"]:not([data-aui-surface]) {
+    border-color: var(--border, color-mix(in srgb, currentColor 18%, transparent));
+  }
+}
+
+.agent-ui-a2ui > [data-aui="root"] > [data-aui="card"]:not([data-aui-surface], [data-aui-padding]) {
+  padding: 1rem;
+}
+
+.agent-ui-a2ui [data-aui="row"]:has(> .agent-ui-a2ui-control > [data-aui="button"]) {
+  flex-wrap: wrap;
+}
+
+.agent-ui-a2ui [data-aui="button"]:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.agent-ui-a2ui [data-aui="tabs-list"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius, 0.625rem);
+  background: var(--muted, rgba(0, 0, 0, 0.06));
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .agent-ui-a2ui [data-aui="tabs-list"] {
+    background: var(--muted, color-mix(in srgb, CanvasText 6%, Canvas));
+  }
+}
+
+.agent-ui-a2ui [data-aui="tabs-tab"] {
+  appearance: none;
+  flex: 1 1 auto;
+  min-block-size: 2.125rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius, 0.625rem) - 0.1875rem);
+  background: transparent;
+  color: var(--muted-foreground, currentColor);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.agent-ui-a2ui [data-aui="tabs-tab"]:enabled {
+  cursor: pointer;
+}
+
+.agent-ui-a2ui [data-aui="tabs-tab"][aria-selected="true"] {
+  border-color: var(--border, transparent);
+  background: var(--card, Canvas);
+  color: var(--primary, currentColor);
+  font-weight: 600;
+}
+
+.agent-ui-a2ui [data-aui="tabs-tab"]:hover:not(:disabled) {
+  color: var(--primary, currentColor);
+}
+
+.agent-ui-a2ui [data-aui="tabs-tab"]:focus-visible {
+  outline: 2px solid var(--ring, currentColor);
+  outline-offset: 2px;
+}
+
+.agent-ui-a2ui [data-aui="tabs-panel"] {
+  padding: 0.875rem 0.125rem 0.125rem;
+  overflow-wrap: anywhere;
+}

@@ -148,6 +148,9 @@
     },
     "navigation-menu": {
       "version": "0.0.1"
+    },
+    "a2ui": {
+      "version": "0.0.1"
     }
   }
 }

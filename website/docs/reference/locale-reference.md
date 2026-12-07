@@ -14,7 +14,7 @@ title: "文案字段参考"
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、487 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 40 个命名空间、495 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -59,6 +59,7 @@ title: "文案字段参考"
 | `threadList.delete` | <code>"删除"</code> | <code>"Delete"</code> |
 | `threadList.loading` | <code>"正在加载会话列表"</code> | <code>"Loading threads"</code> |
 | `threadList.empty` | <code>"没有找到会话"</code> | <code>"No threads found"</code> |
+| `threadList.noConversations` | <code>"暂无会话"</code> | <code>"No conversations yet"</code> |
 | `threadList.loadFailed` | <code>"加载会话失败"</code> | <code>"Could not load conversations"</code> |
 | `threadList.historyFailed` | <code>"历史会话加载失败"</code> | <code>"Could not load conversation history"</code> |
 | `threadList.newThread` | <code>"新建会话"</code> | <code>"New Thread"</code> |
@@ -175,11 +176,15 @@ title: "文案字段参考"
 
 | 字段路径 | 默认中文（zh-CN） | 默认英文（en-US） |
 | --- | --- | --- |
+| `a2ui.readOnly` | <code>"此卡片为只读展示。"</code> | <code>"This card is read-only."</code> |
+| `a2ui.mixedInputs` | <code>"此卡片同时包含自定义组件和输入控件，当前版本以只读方式展示。"</code> | <code>"This card combines custom components and inputs. It is read-only in this version."</code> |
+| `a2ui.actionFailed` | <code>"操作发送失败，请重试。"</code> | <code>"The action could not be sent. Try again."</code> |
 | `toolPresentation.replyQueued` | <code>"回复已排队，尚未发送"</code> | <code>"Reply queued, not sent yet"</code> |
 | `toolPresentation.alternativeAnswerPlaceholder` | <code>"或输入回答"</code> | <code>"Or type an answer"</code> |
 | `toolPresentation.request` | <code>"请求："</code> | <code>"Request:"</code> |
 | `toolPresentation.running` | <code>"正在调用工具"</code> | <code>"Running tool"</code> |
 | `toolPresentation.waiting` | <code>"等待工具操作"</code> | <code>"Waiting on tool"</code> |
+| `toolPresentation.missingResult` | <code>"未获得执行结果"</code> | <code>"No result received"</code> |
 | `toolPresentation.cancelled` | <code>"工具调用已取消"</code> | <code>"Cancelled tool"</code> |
 | `toolPresentation.failed` | <code>"工具调用失败"</code> | <code>"Failed tool"</code> |
 | `toolPresentation.used` | <code>"已调用工具"</code> | <code>"Used tool"</code> |
@@ -235,6 +240,8 @@ title: "文案字段参考"
 | `tasks.waitingState` | <code>"等待输入"</code> | <code>"Waiting for input"</code> |
 | `tasks.failedState` | <code>"失败"</code> | <code>"Failed"</code> |
 | `tasks.childFailed` | <code>"子任务失败，展开查看详情"</code> | <code>"Subagent failed. Expand for details."</code> |
+| `tasks.missingResult` | <code>"未获取到执行结果，任务可能已中断。"</code> | <code>"No result was received. The task may have been interrupted."</code> |
+| `tasks.missingResultState` | <code>"结果缺失"</code> | <code>"Result unavailable"</code> |
 | `tasks.doneState` | <code>"已完成"</code> | <code>"Done"</code> |
 | `tasks.cancelledState` | <code>"已取消"</code> | <code>"Cancelled"</code> |
 | `tasks.runningOne` | <code>"&#123;total&#125; 项任务中有 &#123;running&#125; 项正在运行"</code> | <code>"&#123;running&#125; of &#123;total&#125; task running"</code> |
@@ -251,6 +258,7 @@ title: "文案字段参考"
 | `humanQuestion.submitting` | <code>"正在提交选择…"</code> | <code>"Submitting selection…"</code> |
 | `humanQuestion.answered` | <code>"已选择"</code> | <code>"Selected"</code> |
 | `humanQuestion.noneSelected` | <code>"未选择"</code> | <code>"No selection"</code> |
+| `humanQuestion.skipped` | <code>"已跳过"</code> | <code>"Skipped"</code> |
 | `humanQuestion.unavailable` | <code>"此问题暂时无法回答"</code> | <code>"This question cannot be answered right now"</code> |
 | `questionOptions.confirm` | <code>"确认"</code> | <code>"Confirm"</code> |
 | `questionOptions.noneSelected` | <code>"未选择"</code> | <code>"Nothing selected"</code> |

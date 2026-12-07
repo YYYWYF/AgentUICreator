@@ -200,5 +200,13 @@ for (const plugin of catalog.plugins.filter(plugin => plugin.takeover)) {
   plugin.takeover.runtimeFiles = await Promise.all([...runtimeFiles].sort().map(async file => ({ path: file, sha256: createHash("sha256").update(await readFile(path.join(root, "dist", ...file.split("/")))).digest("hex") })));
 
 }
-catalog.sharedApis = Object.fromEntries(deliveries.map(delivery => [delivery.support, 1]));
+const sharedApis = new Map();
+for (const plugin of catalog.plugins) {
+  for (const [api, version] of Object.entries(plugin.takeover.compatibility)) {
+    const previous = sharedApis.get(api);
+    if (previous !== undefined && previous !== version) throw new Error(`Conflicting shared Plugin API versions: ${api}`);
+    sharedApis.set(api, version);
+  }
+}
+catalog.sharedApis = Object.fromEntries(sharedApis);
 await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + "\n");

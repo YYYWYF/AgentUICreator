@@ -1,3 +1,5 @@
+import { a2uiFormControlsScenario } from "./a2ui-form-controls.js";
+import { a2uiInteractiveOrderScenario } from "./a2ui-interactive-order.js";
 import { toolTimelineThinkingScenario, thinkingPlaceholderScenario } from "./tool-timeline-thinking.js";
 import { composerMentionContextScenario } from "./composer-mention-context.js";
 import { webSearchScenario } from "./web-search.js";
@@ -42,6 +44,7 @@ import { toolResultStreamScenario } from './tool-result-stream.js';
 import type { MockScenario } from "../scenario.js";
 
 export {
+  a2uiFormControlsScenario, a2uiInteractiveOrderScenario,
   toolTimelineThinkingScenario, thinkingPlaceholderScenario,
   composerMentionContextScenario,
   webSearchScenario,
@@ -109,6 +112,7 @@ export const backendReferenceMockScenarios: MockScenario[] = [
 ];
 
 export const frontendPresentationMockScenarios: MockScenario[] = [
+  a2uiFormControlsScenario, a2uiInteractiveOrderScenario,
   toolTimelineThinkingScenario, thinkingPlaceholderScenario,
   cancelBeforeFirstOutputScenario,
   fileOutputScenario,

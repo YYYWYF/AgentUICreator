@@ -51,8 +51,10 @@ import type { WorkbenchPanelPlugin as Plugin48 } from "../dist/workbench-panel/i
 import type { WorkbenchPanelActionsPlugin as Plugin49 } from "../dist/workbench-panel-actions/index.js";
 
 import type { NavigationMenuPlugin as Plugin51 } from "../dist/navigation-menu/index.js";
+import type { A2uiPlugin as Plugin52 } from "../dist/a2ui/index.js";
 
 type PublicProps = {
+  "a2ui": ComponentProps<typeof Plugin52>;
   "navigation-menu": ComponentProps<typeof Plugin51>;
   "composer": ComponentProps<typeof Plugin0>;
   "copy-action": ComponentProps<typeof Plugin1>;
@@ -142,5 +144,5 @@ type UnexpectedNestedChildren = { [K in keyof NestedProps]: "children" extends k
 it("audits every catalog Plugin and excludes generic children from application options", () => {
   expectTypeOf<UnexpectedChildren>().toEqualTypeOf<never>();
   expectTypeOf<UnexpectedNestedChildren>().toEqualTypeOf<never>();
-  expect(deliveries.map(item => item.id).sort()).toEqual(["add-attachment-action", "agent-identity", "agent-plan-message", "agent-status-message", "ask-user-question", "auth-account", "auth-gate", "chart-message", "composer", "context-retrieval-message", "conversation-command-source", "conversation-data-source", "conversation-quote", "conversation-service", "conversation-suggestions", "conversation-surface", "conversation-thread-list", "copy-action", "dictation-action", "export-markdown-action", "feedback-actions", "generated-file-message", "job-progress-message", "lexical-composer-input", "lexical-edit-composer", "locale-provider", "locale-switch", "mention-trigger", "navigation-menu", "reasoning", "reload-action", "response-footer", "retrieval-chunks", "skills", "skills-selection", "slash-command-trigger", "source-citations-message", "submit-action", "task-group", "theme-provider", "theme-switch", "thinking-indicator", "tool-group", "tool-result", "tool-timeline", "transient-assistant-messages", "web-search", "workbench-panel", "workbench-panel-actions"]);
+  expect(deliveries.map(item => item.id).sort()).toEqual(["a2ui", "add-attachment-action", "agent-identity", "agent-plan-message", "agent-status-message", "ask-user-question", "auth-account", "auth-gate", "chart-message", "composer", "context-retrieval-message", "conversation-command-source", "conversation-data-source", "conversation-quote", "conversation-service", "conversation-suggestions", "conversation-surface", "conversation-thread-list", "copy-action", "dictation-action", "export-markdown-action", "feedback-actions", "generated-file-message", "job-progress-message", "lexical-composer-input", "lexical-edit-composer", "locale-provider", "locale-switch", "mention-trigger", "navigation-menu", "reasoning", "reload-action", "response-footer", "retrieval-chunks", "skills", "skills-selection", "slash-command-trigger", "source-citations-message", "submit-action", "task-group", "theme-provider", "theme-switch", "thinking-indicator", "tool-group", "tool-result", "tool-timeline", "transient-assistant-messages", "web-search", "workbench-panel", "workbench-panel-actions"]);
 });

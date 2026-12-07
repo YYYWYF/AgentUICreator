@@ -1,0 +1,283 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { handleUIOperatorRequest, installOfficialAgentUIResource, planPluginSourceSync } from "@za38.03/agent-ui-creator/project/dev";
+import { createConnectionHostFixture } from "./support/agent-connection-host.js";
+
+type A2uiRun = {
+  threadId: string;
+  runId: string;
+  forwardedProps?: { a2uiAction?: { userAction?: { name: string; context?: unknown } } };
+};
+
+async function send(input: Locator, button: Locator, message: string) {
+  await input.fill(message);
+  await button.click();
+}
+
+test("official A2UI demos confirm an order, save edited values and keep the old receipt readable", async ({ page }) => {
+  const preview = await createConnectionHostFixture({
+    prepareHost: async root => { await installOfficialAgentUIResource(root, "a2ui"); },
+  });
+  const runs: A2uiRun[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url() === `${preview.hostOrigin}__agent-ui/mock`) {
+      runs.push(request.postDataJSON() as A2uiRun);
+    }
+  });
+  try {
+    let failFirstSave = true;
+    await page.route(`${preview.hostOrigin}__agent-ui/mock`, async route => {
+      const request = route.request();
+      if (request.method() === "POST" && failFirstSave &&
+          (request.postDataJSON() as A2uiRun).forwardedProps?.a2uiAction?.userAction?.name === "save_trip") {
+        failFirstSave = false;
+        await route.fulfill({ status: 500, body: "Temporary mock failure" });
+      } else await route.fallback();
+    });
+    await page.route(`${preview.creatorOrigin}__agent-ui/creator/workspace`, route => route.fulfill({ json: {
+      status: "ready", workspace: { id: preview.workspaceId, name: "A2UI demo", displayPath: preview.hostRoot },
+      project: { mode: "platform", sourceRoot: "src/agent-ui" }, runtime: { status: "ready" },
+    } }));
+    await page.goto(preview.creatorOrigin);
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button", { name: "连接 Agent", exact: true }).click();
+    await page.getByRole("button", { name: "使用示例 Agent", exact: true }).click();
+    await expect(page.getByText("当前使用：示例 Agent（Mock）", { exact: false })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "返回对话", exact: true }).click();
+    const host = page.frameLocator('iframe[title="Host Application"]');
+    const input = host.locator(".aui-composer-root").getByRole("textbox");
+    const sendButton = host.locator(".aui-composer-send");
+    const select = async (scenarioId: string) => {
+      const response = await page.request.post(`${preview.creatorOrigin}__agent-ui/creator/mock/select`, {
+        data: { scenarioId, speed: 0 },
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+    };
+
+    await select("a2ui-interactive-order");
+    await send(input, sendButton, "查看订单");
+    const confirm = host.getByRole("button", { name: "确认", exact: true });
+    await confirm.click();
+    await expect(host.getByText("订单已确认 ✓", { exact: true })).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    expect(runs[1]?.threadId).toBe(runs[0]?.threadId);
+    expect(runs[1]?.forwardedProps?.a2uiAction?.userAction?.name).toBe("confirm_order");
+
+    await select("a2ui-form-controls");
+    await send(input, sendButton, "填写行程");
+    await host.getByRole("textbox", { name: "姓名", exact: true }).fill("回归旅客");
+    const departure = host.getByLabel("出发日期", { exact: true });
+    await departure.fill("2027-01-18");
+    await departure.press("Tab");
+    await host.getByRole("radio", { name: "个人", exact: true }).check();
+    await host.getByRole("radio", { name: "首尔", exact: true }).check();
+    await host.getByRole("checkbox", { name: "机场接送", exact: true }).uncheck();
+    const save = host.getByRole("button", { name: "保存", exact: true });
+    await save.click();
+    await expect.poll(() => failFirstSave).toBe(false);
+    await expect(save).toBeEnabled();
+    await expect(host.getByRole("textbox", { name: "姓名", exact: true })).toHaveValue("回归旅客");
+    await save.click();
+    const receipt = host.locator('[data-aui="card"]').filter({ hasText: "行程偏好已保存" });
+    const raw = receipt.getByRole("tab", { name: "查看原始提交数据" });
+    await expect(receipt.getByRole("tabpanel")).toContainText("个人出行 · 首尔");
+    await expect(receipt.locator("code")).toBeHidden();
+    await raw.click();
+    const context = runs[4]?.forwardedProps?.a2uiAction?.userAction?.context;
+    expect(runs[3]?.forwardedProps?.a2uiAction?.userAction?.context).toEqual(context);
+    expect(context).toEqual({ preferences: {
+      name: "回归旅客", tripType: "personal", destination: "seoul", departure: "2027-01-18", transfer: false,
+    } });
+    expect(JSON.parse(await receipt.locator("code").innerText())).toEqual(context);
+    await receipt.getByRole("tab", { name: "保存摘要" }).click();
+
+    await select("simple-chat");
+    await send(input, sendButton, "继续聊天");
+    await expect(host.getByText("你好，这是一个纯文本流式回复。", { exact: true })).toBeVisible();
+    await expect(save).toBeDisabled();
+    await raw.click();
+    await expect(receipt.locator("code")).toBeVisible();
+    expect(JSON.parse(await receipt.locator("code").innerText())).toEqual(context);
+    expect(runs).toHaveLength(6);
+    expect(errors).toEqual([]);
+  } finally { await preview.close(); }
+});
+
+const customOperations = [
+  { version: "v0.9", createSurface: { surfaceId: "review" } },
+  { version: "v0.9", updateComponents: { surfaceId: "review", components: [
+    { id: "root", component: "Card", title: "Custom A2UI review", child: "badge" },
+    { id: "badge", component: "OrderBadge", status: "paid", action: { name: "acknowledge" } },
+  ] } },
+];
+
+const receiptOperations = [
+  { version: "v0.9", createSurface: { surfaceId: "saved-trip" } },
+  { version: "v0.9", updateComponents: { surfaceId: "saved-trip", components: [
+    { id: "root", component: "Card", title: "Saved trip receipt", children: ["local-section", "old-save"] },
+    { id: "local-section", component: "LocalSection", child: "tabs" },
+    { id: "tabs", component: "Tabs", tabs: [{ title: "Summary", child: "summary" }, { title: "Raw data", child: "raw" }] },
+    { id: "summary", component: "Text", text: "Saved trip to Seoul" },
+    { id: "raw", component: "Column", children: ["badge", "json"] },
+    { id: "badge", component: "OrderBadge", status: "paid" },
+    { id: "json", component: "Text", text: '```json\n{"destination":"seoul"}\n```' },
+    { id: "old-save", component: "Button", label: "Old save", action: "save_trip" },
+  ] } },
+];
+
+const reviewFollowUpOperations = [
+  { version: "v0.9", createSurface: { surfaceId: "review-follow-up" } },
+  { version: "v0.9", updateComponents: { surfaceId: "review-follow-up", components: [
+    { id: "root", component: "Card", child: "button" },
+    { id: "button", component: "Button", label: "Review later", action: "review_later" },
+  ] } },
+];
+
+const withdrawnOperations = [
+  { version: "v0.9", createSurface: { surfaceId: "withdrawn" } },
+  { version: "v0.9", updateComponents: { surfaceId: "withdrawn", components: [
+    { id: "root", component: "Button", label: "Withdrawn action", action: "withdrawn" },
+  ] } },
+];
+
+for (const ownership of ["npm", "project source"] as const) {
+  test(`${ownership}: custom A2UI and Host present coexist, and restored cards stay read-only`, async ({ page }) => {
+    const preview = await createConnectionHostFixture({
+      projectChecks: ownership === "project source",
+      sourceDependencies: ownership === "project source",
+      prepareHost: async root => {
+        await installOfficialAgentUIResource(root, "a2ui");
+        const wrapper = path.join(root, "src/agent-ui/plugins/a2ui/index.tsx");
+        const generatedWrapper = await readFile(wrapper, "utf8");
+        expect(generatedWrapper).toContain("A2uiPlugin as Implementation");
+        expect(generatedWrapper).not.toContain("./style.css");
+        await writeFile(wrapper, `import { useState, type ComponentProps, type ReactNode } from "react";
+          import { A2uiPlugin as Implementation, a2uiSchema, defineA2uiComponent } from "@za38.03/agent-ui-plugins/a2ui";
+          const components = { OrderBadge: defineA2uiComponent({
+            description: "Order status",
+            properties: a2uiSchema.strictObject({ status: a2uiSchema.enum(["paid", "pending"]) }),
+            render: ({ status }, { submit }) => <><input aria-label="Badge note" disabled={!submit} /><button onClick={submit} disabled={!submit}>{status}</button></>,
+          }), LocalSection: defineA2uiComponent({ description: "Local card controls", properties: a2uiSchema.strictObject({}),
+            render: ({ children }) => <LocalSection>{children}</LocalSection>,
+          }) };
+          function LocalSection({ children }: { children?: ReactNode }) {
+            const [open, setOpen] = useState(false);
+            return <section><button type="button" onClick={() => setOpen(value => !value)}>Local details</button>{open && <p>Local details opened</p>}{children}</section>;
+          }
+          export function A2uiPlugin(props: ComponentProps<typeof Implementation>) { return <Implementation {...props} components={components} />; }
+        `);
+        if (ownership === "project source") {
+          // Explicitly exercise takeover in the disposable test project.
+          const plan = await handleUIOperatorRequest({ operation: "plan_plugin_source_takeover", input: { pluginId: "a2ui" } }, root);
+          expect(plan, JSON.stringify(plan)).toMatchObject({ ok: true, result: { recommendations: [] } });
+          const planHash = (plan as { result: { planHash: string } }).result.planHash;
+          const applied = await handleUIOperatorRequest({ operation: "takeover_plugin_source", input: { pluginId: "a2ui", planHash } }, root);
+          expect(applied, JSON.stringify(applied)).toMatchObject({ ok: true, result: { ownership: "project_source" } });
+          expect(await readFile(wrapper, "utf8")).toContain('from "./source/index"');
+          const inspected = await handleUIOperatorRequest({ operation: "inspect_ui_project", input: {} }, root);
+          expect(inspected, JSON.stringify(inspected)).toMatchObject({ ok: true });
+          expect(JSON.stringify(inspected)).not.toContain("SOURCE_OWNED_PLUGIN_INCOMPATIBLE");
+          expect((await planPluginSourceSync(root, { pluginId: "a2ui" })).recommendations).toEqual([]);
+        }
+        await writeFile(path.join(root, "src/main.tsx"), `import { useState } from "react";
+          import { createRoot } from "react-dom/client";
+          import { Agent } from "./agent-ui";
+          import "./host.css";
+          const list = [
+            { id: "saved-review", title: "Saved A2UI review" },
+            { id: "saved-receipt", title: "Saved A2UI receipt" },
+          ];
+          const conversationDataSource = {
+            list: async () => list,
+            get: async (id: string) => {
+              const item = list.find(item => item.id === id);
+              if (!item) throw Error("Unknown conversation");
+              const toolCallId = id === "saved-review" ? "a2ui:review" : "a2ui:saved-trip";
+              const operations = id === "saved-review" ? ${JSON.stringify(customOperations)} : ${JSON.stringify(receiptOperations)};
+              return { ...item, history: { format: "langchain" as const, messages: [
+                { type: "ai", id: "saved-card", content: "", tool_calls: [{ id: toolCallId, name: "present", args: {} }] },
+                { type: "tool", id: "saved-artifact", name: "present", tool_call_id: toolCallId, content: "", artifact: { a2ui: operations } },
+              ] } };
+            },
+            delete: async () => {},
+          };
+          function App() {
+            const [revision, setRevision] = useState(0);
+            const toolkit = { present: { type: "backend", render: () => <p>Host present stays installed {revision}</p> } } as const;
+            return <><button onClick={() => setRevision(value => value + 1)}>Rebuild toolkit</button>
+              <Agent endpoint="/a2ui-test" toolkit={toolkit} conversationDataSource={conversationDataSource} /></>;
+          }
+          createRoot(document.getElementById("root")!).render(<App />);
+        `);
+      },
+    });
+    const runs: A2uiRun[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    try {
+      await page.route(`${preview.hostOrigin}a2ui-test`, async route => {
+        const input = route.request().postDataJSON() as A2uiRun;
+        runs.push(input);
+        const identity = { threadId: input.threadId, runId: input.runId };
+        const events = input.forwardedProps?.a2uiAction ? [
+          { type: "TEXT_MESSAGE_START", messageId: "reply", role: "assistant" },
+          { type: "TEXT_MESSAGE_CONTENT", messageId: "reply", delta: "Acknowledged" },
+          { type: "TEXT_MESSAGE_END", messageId: "reply" },
+        ] : [
+          { type: "TEXT_MESSAGE_START", messageId: "answer", role: "assistant" },
+          { type: "TEXT_MESSAGE_CONTENT", messageId: "answer", delta: "Review these cards" },
+          { type: "TEXT_MESSAGE_END", messageId: "answer" },
+          { type: "TOOL_CALL_START", toolCallId: "host-card", toolCallName: "present", parentMessageId: "answer" },
+          { type: "TOOL_CALL_ARGS", toolCallId: "host-card", delta: "{}" },
+          { type: "TOOL_CALL_END", toolCallId: "host-card" },
+          { type: "TOOL_CALL_RESULT", toolCallId: "host-card", messageId: "result", role: "tool", content: "Host card ready" },
+          { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "live-a2ui", replace: true, content: { a2ui_operations: customOperations } },
+          { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "second-a2ui", replace: true, content: { a2ui_operations: reviewFollowUpOperations } },
+          { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "withdrawn-a2ui", replace: true, content: { a2ui_operations: withdrawnOperations } },
+          { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "withdrawn-a2ui", replace: true, content: { a2ui_operations: [] } },
+          { type: "TEXT_MESSAGE_START", messageId: "recap", role: "assistant" },
+          { type: "TEXT_MESSAGE_CONTENT", messageId: "recap", delta: "End of review" },
+          { type: "TEXT_MESSAGE_END", messageId: "recap" },
+        ];
+        const stream = [{ type: "RUN_STARTED", ...identity }, ...events, { type: "RUN_FINISHED", ...identity }];
+        await route.fulfill({ contentType: "text/event-stream", body: stream.map(event => `data: ${JSON.stringify(event)}\n\n`).join("") });
+      });
+      await page.goto(preview.hostOrigin);
+      await send(page.locator(".aui-composer-root").getByRole("textbox"), page.locator(".aui-composer-send"), "Show both");
+      await expect(page.getByText("End of review", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Review later" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Withdrawn action" })).toHaveCount(0);
+      const hostGroup = page.getByRole("button", { name: /1 次工具调用/ });
+      if (!await page.getByText("Host present stays installed").isVisible()) await hostGroup.click();
+      await expect(page.getByText("Host present stays installed")).toBeVisible();
+      await page.getByRole("textbox", { name: "Badge note" }).fill("Unsaved note");
+      await page.getByRole("button", { name: "Rebuild toolkit" }).click();
+      await expect(page.getByText("Host present stays installed 1")).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Badge note" })).toHaveValue("Unsaved note");
+      await page.getByRole("button", { name: "paid", exact: true }).dblclick();
+      await expect(page.getByText("Acknowledged")).toBeVisible();
+      expect(runs[1]?.forwardedProps?.a2uiAction?.userAction?.name).toBe("acknowledge");
+
+      await page.reload();
+      await page.getByText("Saved A2UI review", { exact: true }).click();
+      await expect(page.getByText("Custom A2UI review")).toBeVisible();
+      await expect(page.getByRole("button", { name: "paid", exact: true })).toBeDisabled();
+      await expect(page.getByRole("textbox", { name: "Badge note" })).toBeDisabled();
+      await page.getByText("Saved A2UI receipt", { exact: true }).click();
+      const receipt = page.locator('[data-aui="card"]').filter({ hasText: "Saved trip receipt" });
+      await expect(receipt.getByRole("tabpanel")).toHaveText("Saved trip to Seoul");
+      await expect(receipt.getByRole("button", { name: "Old save" })).toBeDisabled();
+      await receipt.getByRole("button", { name: "Local details", exact: true }).click();
+      await expect(receipt.getByText("Local details opened", { exact: true })).toBeVisible();
+      await receipt.getByRole("tab", { name: "Summary" }).press("ArrowRight");
+      await expect(receipt.getByRole("tab", { name: "Raw data" })).toHaveAttribute("aria-selected", "true");
+      await expect(receipt.getByRole("tabpanel").locator("code")).toHaveText('{"destination":"seoul"}');
+      await expect(receipt.getByRole("textbox", { name: "Badge note" })).toBeDisabled();
+      expect(runs).toHaveLength(2);
+      expect(errors).toEqual([]);
+    } finally { await preview.close(); }
+  });
+}

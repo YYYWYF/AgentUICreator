@@ -1,6 +1,7 @@
 import { Middleware, type AbstractAgent, type RunAgentInput } from "@ag-ui/client";
 import type { AgentUISendOptions } from "../host/threads.js";
 import { snapshotAgentUIContext, type AgentUIContext } from "@za38.03/agent-ui-core";
+import { isA2uiActionContinuation } from "./conversation-a2ui-actions.js";
 
 const endpointKey = "__agentUIRequestEndpoint";
 const ctxKey = "__agentUIRequestCtx";
@@ -50,7 +51,7 @@ export class ConversationRequestRouting extends Middleware {
     const requested = config?.[endpointKey];
     const requestedCtx = config?.[ctxKey] as AgentUIContext | undefined;
     const userId = [...input.messages].reverse().find(message => message.role === "user")?.id;
-    const continuation = "resume" in input || props?.command !== undefined || input.messages.at(-1)?.role === "tool";
+    const continuation = isA2uiActionContinuation(input.forwardedProps) || "resume" in input || props?.command !== undefined || input.messages.at(-1)?.role === "tool";
     const turnCtx = requestedCtx !== undefined ? snapshotAgentUIContext(requestedCtx)
       : userId !== undefined && this.contexts.has(userId) ? this.contexts.get(userId)
       : continuation ? this.currentCtx : undefined;
