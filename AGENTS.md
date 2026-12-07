@@ -100,6 +100,7 @@ Multiple frontend Agent instances reuse assistant-ui's canonical Thread/Runtime 
 - 项目自有 TypeScript 代码禁止使用 `any`，包括显式类型、隐式 `any`、`as any`、泛型参数和声明文件；使用准确类型，未知输入用 `unknown` 并收窄。仅保持原样的 vendor/upstream 第三方源码豁免，项目自有 adapters、应用层、模板、脚本和测试不豁免；不得为消除第三方 `any` 修改 vendor 源码。
 - Keep the maintained example Hosts (`examples/creator-host-sandbox`, `examples/creator-assistant-host`, and `examples/creator-embedded-host`) derived from the canonical Bootstrap presets and Plugin application templates. Run exploratory Creator/customization tests in a separate project, never in these maintained examples. Change an example only for an explicitly requested example change or a reviewed template synchronization.
 - New user-visible or screen-reader UI copy in Agent UI Plugins must use the Agent UI locale layer. Add a namespace when the UI domain needs one; use an existing namespace instead of hard-coding its presentation copy. Protocol IDs, service IDs, capability names, slots, event names, tool names, error codes, and test identifiers are not presentation copy.
+- Service reads through Hooks or `setup({ services }).get()` do not require dependency declarations. Use `inject` only for Services required before Plugin activation/setup. `optionalInject` is ignored: do not parse, validate, order activation by it, or add it for service reads. Service registration still requires `provides`.
 - Prefer the smallest correct change.
 - Run relevant validation/typecheck after meaningful changes.
 - Do not redesign unrelated architecture.

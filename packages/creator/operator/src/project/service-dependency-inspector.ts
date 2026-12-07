@@ -28,7 +28,7 @@ import type {
   UIServiceDependencyInspection,
 } from "./types";
 
-type ServiceProperty = "provides" | "inject" | "optionalInject";
+type ServiceProperty = "provides" | "inject";
 
 // Runtime owns these public contracts. Project providers and consumers import
 // the npm seams directly; they do not need a duplicate services/** declaration.
@@ -179,7 +179,10 @@ export function analyzePluginServiceDeclarations(
     openProjects: existsSync(configFilePath) ? [configFilePath] : [],
     openFiles: [...definitionPaths, ...sharedServiceFiles],
   });
-  const plugins: PluginServiceDeclaration[] = officialAssets.map(asset => ({ pluginId: asset.pluginId, ...officialPackagePlugin(asset.pluginId)!.services }));
+  const plugins: PluginServiceDeclaration[] = officialAssets.map(asset => {
+    const { provides, inject } = officialPackagePlugin(asset.pluginId)!.services;
+    return { pluginId: asset.pluginId, provides, inject, optionalInject: [] };
+  });
   const issues: ProjectIssue[] = [];
   const seamPaths = new Map<string, Set<string>>();
 
@@ -250,20 +253,8 @@ export function analyzePluginServiceDeclarations(
           seamPaths,
           issues,
         );
-      const optionalInject = parseServiceProperty(
-          projectRoot,
-          managedSourceRoot,
-          project,
-          definition,
-          asset.pluginId,
-          "optionalInject",
-          seamPaths,
-          issues,
-        );
       const pairs: Array<readonly [ServiceProperty, string[], ServiceProperty, string[]]> = [
         ["provides", provides, "inject", inject],
-        ["provides", provides, "optionalInject", optionalInject],
-        ["inject", inject, "optionalInject", optionalInject],
       ];
       for (const [leftName, left, rightName, right] of pairs) {
         const overlap = left.find((name) => right.includes(name));
@@ -280,7 +271,7 @@ export function analyzePluginServiceDeclarations(
         pluginId: asset.pluginId,
         provides,
         inject,
-        optionalInject,
+        optionalInject: [],
       });
     });
   } finally {
@@ -400,7 +391,6 @@ export function inspectUIServiceDependenciesFromDeclarations(
   for (const plugin of declarations.plugins) {
     plugin.provides.forEach((name) => serviceNames.add(name));
     plugin.inject.forEach((name) => serviceNames.add(name));
-    plugin.optionalInject.forEach((name) => serviceNames.add(name));
   }
   const issues = [...declarations.issues];
   const services = [...serviceNames].sort().map((name) => {
@@ -416,7 +406,7 @@ export function inspectUIServiceDependenciesFromDeclarations(
       });
     const providers = participants("provides");
     const requiredConsumers = participants("inject");
-    const optionalConsumers = participants("optionalInject");
+    const optionalConsumers: InspectedServicePlugin[] = [];
     const activeProviderInstances = providers.flatMap((provider) =>
       provider.instances
         .filter((instance) => instance.activeCandidate)
@@ -554,7 +544,7 @@ export function findOrphanedServiceProvidersAfterRemoval(
     .filter(({ plugin }) => removedInstanceIds.has(plugin.id))
     .flatMap(({ plugin }) => {
       const entry = byId.get(plugin.pluginId)!;
-      return [...entry.inject, ...entry.optionalInject];
+      return entry.inject;
     }));
   const remaining = locations.filter(({ plugin }) => !removedInstanceIds.has(plugin.id));
   return remaining.flatMap(({ plugin, target }) => {
@@ -569,7 +559,7 @@ export function findOrphanedServiceProvidersAfterRemoval(
         entry.provides.length === 0 || !entry.provides.some((service) => affectedServices.has(service))) return [];
     const hasConsumer = remaining.some(({ plugin: consumer }) => {
       const consumerEntry = byId.get(consumer.pluginId)!;
-      return entry.provides.some((service) => consumerEntry.inject.includes(service) || consumerEntry.optionalInject.includes(service));
+      return entry.provides.some((service) => consumerEntry.inject.includes(service));
     });
     return hasConsumer ? [] : [{
       providerInstanceId: plugin.id,

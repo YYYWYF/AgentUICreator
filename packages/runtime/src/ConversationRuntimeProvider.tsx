@@ -62,7 +62,7 @@ import type {
 import { createConversationRemoteThreadListAdapter } from "./threads/conversation-remote-thread-list-adapter.js";
 import { createConversationFrontendToolPort } from "./tools/types.js";
 import { createAssistantUiFrontendToolkit } from "./tools/assistant-ui-frontend-tool-adapter.js";
-import type { ConversationRunContextGetter, ConversationStarterSuggestion } from "./conversation-types.js";
+import type { ConversationRunContextGetter, ConversationStarterSuggestion, ConversationTitleGenerator } from "./conversation-types.js";
 import type { AgentUIContext } from "@za38.03/agent-ui-core";
 import { useThreadRegistrar } from "./host/AgentUIProvider.js";
 import { ConversationRequestRouting } from "./compatibility/conversation-request-routing.js";
@@ -96,6 +96,8 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
   /** Custom AG-UI transport; receives an empty URL when endpoint is omitted, plus merged request configuration. */
   fetch?: HttpAgentConfig["fetch"];
   beforeRequest?: AgentUIBeforeRequest | undefined;
+  /** Initial local title only; omitted or blank results use the first user message's text. Existing titles are preserved. */
+  conversationTitle?: ConversationTitleGenerator | undefined;
   /** Internal Host preview override also applies to workflow requests. */
   requestEndpointOverride?: string | undefined;
   threadBinding: ConversationThreadBinding<TState>;
@@ -162,6 +164,7 @@ export function ConversationRuntimeProvider<TState = unknown>({
   ctx,
   fetch: requestFetch,
   beforeRequest,
+  conversationTitle,
   requestEndpointOverride,
   threadBinding,
   frontendTools: providedFrontendTools,
@@ -188,6 +191,8 @@ export function ConversationRuntimeProvider<TState = unknown>({
   useLayoutEffect(() => { fetchRef.current = requestFetch; }, [requestFetch]);
   const beforeRequestRef = useRef(beforeRequest);
   useLayoutEffect(() => { beforeRequestRef.current = beforeRequest; }, [beforeRequest]);
+  const conversationTitleRef = useRef(conversationTitle);
+  useLayoutEffect(() => { conversationTitleRef.current = conversationTitle; }, [conversationTitle]);
   const frontendTools = useFrontendToolSource(providedFrontendTools);
   const toolkit = useFrontendToolkit(providedToolkit);
   // Compare HTTP options by value, but keep custom implementations out of serialization.
@@ -245,7 +250,10 @@ export function ConversationRuntimeProvider<TState = unknown>({
         : { suggestions: staticSuggestions }),
     });
   }, [suggestions, resolvedToolkit]);
-  const persistence = useMemo(() => createConversationRemoteThreadListAdapter(threadBinding, () => beforeRequestRef.current !== undefined), [threadBinding]);
+  const persistence = useMemo(() => createConversationRemoteThreadListAdapter(
+    threadBinding, () => beforeRequestRef.current !== undefined,
+    text => conversationTitleRef.current?.(text),
+  ), [threadBinding]);
   const sessions = useMemo(() => new ConversationThreadSessions<TState>(), [threadBinding]);
   const outerRuntime = useRef<AssistantRuntime | null>(null);
   const runtimeHook = useCallback(function useConversationThreadRuntime() {

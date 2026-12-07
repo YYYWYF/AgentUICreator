@@ -5,7 +5,7 @@ description: 在插件组件中读取命名共享服务，并基于 getSnapshot/
 
 # `usePluginService`
 
-`usePluginService` 用于在插件组件中消费通过 `definition.ts` 声明依赖（`provides` / `inject` / `optionalInject`）的跨插件共享服务，并支持直接订阅实现了 `UIPluginObservableService` 的可观察服务。
+`usePluginService` 用于在插件组件中消费跨插件共享服务；读取服务无需在 `definition.ts` 声明依赖，并支持直接订阅实现了 `UIPluginObservableService` 的可观察服务。
 
 ## 导入与签名
 
@@ -16,7 +16,7 @@ import {
   type UIPluginServiceMap,
 } from '@za38.03/agent-ui-plugins';
 
-// 1. 按服务名读取服务实例（需在 definition.ts 声明 provides / inject / optionalInject）
+// 1. 按服务名读取服务实例（无需依赖声明）
 function usePluginService<K extends keyof UIPluginServiceMap & string>(
   name: K,
 ): UIPluginServiceMap[K] | undefined;
@@ -67,7 +67,7 @@ export function LimitSelector() {
 
 | 规则 | 说明 |
 | --- | --- |
-| **显式声明依赖** | 按名称读取服务前，必须在同目录 `definition.ts` 的 `provides`、`inject` 或 `optionalInject` 中声明该服务名，否则运行时报错。 |
+| **读取与启动依赖** | 按名称读取服务无需声明；缺失时返回 `undefined`。只有必须在插件激活前注册的服务才声明 `inject`。遗留 `optionalInject` 属性直接忽略。 |
 | **稳定 `fallback`** | 第 3 个参数 `fallback` 必须定义在模块顶层（如 `Object.freeze({...})`），不要在渲染函数内每次新建对象。 |
 | **服务隔离** | 每个 `<Agent />` 实例拥有独立的服务容器，在 `setup(context)` 中注册并在清理函数中释放，避免多助手串状态。 |
 | **同步变更** | 服务变更时必须生成新的 snapshot 引用并通知所有 `subscribe` 监听器，不要原地修改旧快照。 |

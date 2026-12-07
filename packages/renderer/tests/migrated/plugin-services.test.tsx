@@ -218,7 +218,7 @@ describe("PluginServiceRuntime", () => {
     expect(runtime.getActivation("consumer-main")?.status).toBe("active");
   });
 
-  it("soft-orders an available optional Provider before Consumer setup", () => {
+  it("ignores optionalInject when ordering Provider and Consumer setup", () => {
     let observed: unknown;
     const provider = createDefinition("provider", {
       provides: ["test.optional"],
@@ -240,7 +240,7 @@ describe("PluginServiceRuntime", () => {
       runtimeActions,
     );
 
-    expect(observed).toEqual({ available: true });
+    expect(observed).toBeUndefined();
     expect(runtime.getActivation("consumer-main")?.status).toBe("active");
   });
 
@@ -328,7 +328,7 @@ describe("PluginServiceRuntime", () => {
     expect(runtime.getActivation("second")?.status).toBe("active");
   });
 
-  it("fails setup that reads an undeclared Service", () => {
+  it("allows setup to read an undeclared Service", () => {
     const consumer = createDefinition("consumer", {
       setup: ({ services }) => {
         services.get("test.secret");
@@ -342,14 +342,10 @@ describe("PluginServiceRuntime", () => {
       runtimeActions,
     );
 
-    expect(runtime.getActivation("consumer-main")).toEqual({
-      status: "failed",
-      errorMessage:
-        'Plugin "consumer" instance "consumer-main" accessed undeclared service "test.secret"',
-    });
+    expect(runtime.getActivation("consumer-main")?.status).toBe("active");
   });
 
-  it("enforces component declarations but leaves application lookup unrestricted", () => {
+  it("allows component and application lookup without declarations", () => {
     const runtime = new PluginServiceRuntime();
     function Probe() {
       usePluginService("test.secret");
@@ -372,9 +368,7 @@ describe("PluginServiceRuntime", () => {
           </PluginServiceConsumerContext.Provider>
         </PluginServiceRuntimeContext.Provider>,
       ),
-    ).toThrow(
-      'Plugin "consumer" instance "consumer-main" accessed undeclared service "test.secret"',
-    );
+    ).not.toThrow();
 
     expect(() =>
       createInsideAct(

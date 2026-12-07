@@ -26,7 +26,7 @@ import { type AgentUser } from "./host-user.js";
 
 
 export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
-  "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter" | "request" | "fetch" | "ctx" | "beforeRequest"> {
+  "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter" | "request" | "fetch" | "ctx" | "beforeRequest" | "conversationTitle"> {
   appEventSchemas?: AppEventSchemas | undefined;
   locales?: Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>> | undefined;
   /** Initial language for uncontrolled internal switching. */
@@ -62,7 +62,7 @@ export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
   initialThreadId?: string | undefined;
 }
 
-function AgentSession({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, observability, onError, runResumeProvider, initialThreadId }: AgentProps = {}) {
+function AgentSession({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId }: AgentProps = {}) {
   const application = useAgentIdentity();
   const { presentation, defaultLocale, locales, appFrontendTools, appUIModelSource, revisionDescriptorSource, pluginCapabilityCatalog, capabilityCatalogRevision, baseConversationToolkit, compositionStore: agentCompositionStore, getConversationStarterSuggestions, development } = useProject();
   const [presentationLocale, setPresentationLocale] = useState<AgentUILocaleCode>(locale ?? defaultLocale);
@@ -119,12 +119,12 @@ function AgentSession({ frontendTools, getRunContext, transientMessages, theme, 
   return (
     <ApplicationSessionBoundary composition={composition} frontendTools={frontendToolRuntime} observability={observability} locale={locale ?? presentationLocale} theme={theme} onThemeChange={onThemeChange}
       renderGate={(content, phase) => <><AgentUIConnectionState status={phase === "error" ? "error" : phase === "blocked" ? "blocked" : "initializing"} /><AgentSurfacePortal>{content}</AgentSurfacePortal></>}>
-    <AuthenticatedConversation {...{ frontendTools: combinedFrontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale: handleLocaleChange, suggestions, frontendToolRuntime, composition, toolkit }} />
+    <AuthenticatedConversation {...{ frontendTools: combinedFrontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale: handleLocaleChange, suggestions, frontendToolRuntime, composition, toolkit }} />
     </ApplicationSessionBoundary>
   );
 }
 
-function AuthenticatedConversation({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, endpoint, request, fetch, ctx, beforeRequest, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale, suggestions, frontendToolRuntime, composition, toolkit }: { [K in keyof AgentProps]: AgentProps[K] | undefined } & {
+function AuthenticatedConversation({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale, suggestions, frontendToolRuntime, composition, toolkit }: { [K in keyof AgentProps]: AgentProps[K] | undefined } & {
   presentationLocale: AgentUILocaleCode;
   setPresentationLocale: (locale: AgentUILocaleCode) => void;
   suggestions: ReturnType<AgentUIProjectOptions["getConversationStarterSuggestions"]>;
@@ -144,6 +144,7 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
       fetch={fetch}
       ctx={ctx}
       beforeRequest={beforeRequest}
+      conversationTitle={conversationTitle}
       requestEndpointOverride={preview?.runtimeEndpoint}
       {...conversationServices}
       onError={onError}

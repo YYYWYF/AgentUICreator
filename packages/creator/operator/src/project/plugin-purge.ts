@@ -108,7 +108,7 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
     const removedServices = new Set(declarations.plugins.filter(entry => removedPluginIds.has(entry.pluginId)).flatMap(entry => entry.provides));
     if (remaining.some(({ plugin }) => {
       const declaration = declarations.plugins.find(entry => entry.pluginId === plugin.pluginId);
-      return !declaration || [...declaration.inject, ...declaration.optionalInject].some(service => removedServices.has(service));
+      return !declaration || declaration.inject.some(service => removedServices.has(service));
     })) fail("A retained required or optional consumer still uses a purged Provider.");
     const { lock } = await readAgentUISourceLock(root, ctx.config);
     const managedItems = new Set<string>();

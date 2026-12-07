@@ -109,8 +109,9 @@ function RuntimeFixture({
 }
 
 describe("runtime-assistant-ui thread-list binding", () => {
-  it("keeps the initial draft out of history until its first submission, before the response finishes", async () => {
+  it.each([false, true])("keeps the initial draft out of history until its first submission, before the response finishes (custom title: %s)", async (customTitle) => {
     const binding = createEphemeralConversationThreadBinding();
+    const conversationTitle = vi.fn((text: string) => `Title: ${text}`);
     let runtime!: AssistantRuntime;
     let renderer: ReactTestRenderer | undefined;
     let finishRun: (() => void) | undefined;
@@ -127,7 +128,8 @@ describe("runtime-assistant-ui thread-list binding", () => {
     });
     try {
       await act(async () => {
-        renderer = create(<ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={binding} fetch={fetch}>
+        renderer = create(<ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={binding} fetch={fetch}
+          conversationTitle={customTitle ? conversationTitle : undefined}>
           <RuntimeCapture onRuntime={next => { runtime = next; }} />
         </ConversationRuntimeProvider>);
       });
@@ -141,7 +143,9 @@ describe("runtime-assistant-ui thread-list binding", () => {
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
       });
       expect(runtime.threads.getState().threadIds).toEqual([runtime.threads.getState().mainThreadId]);
-      expect(runtime.threads.mainItem.getState()).toMatchObject({ status: "regular", title: "First request" });
+      expect(runtime.threads.mainItem.getState()).toMatchObject({ status: "regular", title: customTitle ? "Title: First request" : "First request" });
+      if (customTitle) expect(conversationTitle).toHaveBeenCalledExactlyOnceWith("First request");
+      else expect(conversationTitle).not.toHaveBeenCalled();
       expect(runtime.thread.getState().isRunning).toBe(true);
       await act(async () => { finishRun?.(); });
     } finally {
@@ -296,6 +300,45 @@ describe("conversation default titles", () => {
     } finally { reader.releaseLock(); }
   }
 
+  it("uses a custom initial title once without changing messages or persisting a rename", async () => {
+    const { binding } = createBinding();
+    const conversationTitle = vi.fn((text: string) => text.replace(/\s+/g, " ").slice(0, 10));
+    const renameThread = vi.fn(async () => {});
+    binding.renameThread = renameThread;
+    const { adapter } = createConversationRemoteThreadListAdapter(binding, undefined, conversationTitle);
+    const { remoteId } = await adapter.initialize("local");
+    const first = { ...threadMessage("first"), content: [
+      { type: "text" as const, text: "  First line" },
+      { type: "text" as const, text: "Second line  " },
+    ] };
+    expect(await readTitle(await adapter.generateTitle(remoteId, [first]))).toBe("First line");
+    expect(conversationTitle).toHaveBeenCalledExactlyOnceWith("First line\nSecond line");
+    expect(await readTitle(await adapter.generateTitle(remoteId, [threadMessage("edited")]))).toBe("First line");
+    expect(conversationTitle).toHaveBeenCalledTimes(1);
+    expect(first.content.map(part => part.text)).toEqual(["  First line", "Second line  "]);
+    expect((await adapter.list()).threads.find(item => item.remoteId === remoteId)?.title).toBe("First line");
+    expect(renameThread).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "", " \n "])("falls back to the first message when the callback returns %j", async (result) => {
+    const { binding } = createBinding();
+    const { adapter } = createConversationRemoteThreadListAdapter(binding, undefined, () => result);
+    expect(await readTitle(await adapter.generateTitle("live", [threadMessage("First request")]))).toBe("First request");
+  });
+
+  it("preserves backend and manually renamed titles without calling the callback", async () => {
+    const { binding } = createBinding();
+    binding.getThreadListSnapshot = () => ({ threads: [{ id: "live", status: "regular", title: "Backend title" }], archivedThreads: [] });
+    binding.renameThread = async () => {};
+    const conversationTitle = vi.fn(() => "Custom title");
+    const { adapter } = createConversationRemoteThreadListAdapter(binding, undefined, conversationTitle);
+    expect(await readTitle(await adapter.generateTitle("live", [threadMessage("first")]))).toBe("Backend title");
+    const { remoteId } = await adapter.initialize("local");
+    await adapter.rename(remoteId, "Manual title");
+    expect(await readTitle(await adapter.generateTitle(remoteId, [threadMessage("first")]))).toBe("Manual title");
+    expect(conversationTitle).not.toHaveBeenCalled();
+  });
+
   it("uses the first user's text, retains all text parts, and does not retitle on follow-ups", async () => {
     const { binding } = createBinding();
     const { adapter } = createConversationRemoteThreadListAdapter(binding);
@@ -323,21 +366,25 @@ describe("conversation default titles", () => {
 
   it("leaves a textless first user message untitled instead of using a later message", async () => {
     const { binding } = createBinding();
-    const { adapter } = createConversationRemoteThreadListAdapter(binding);
+    const conversationTitle = vi.fn(() => "Custom title");
+    const { adapter } = createConversationRemoteThreadListAdapter(binding, undefined, conversationTitle);
     expect(await readTitle(await adapter.generateTitle("live", [
       { ...threadMessage("attachment-only"), content: [] }, threadMessage("later"),
     ]))).toBe("");
     expect(await readTitle(await adapter.generateTitle("history", []))).toBe("");
+    expect(conversationTitle).not.toHaveBeenCalled();
   });
 
   it("does not restore a deleted thread when title generation runs late", async () => {
     const { binding } = createBinding();
     binding.deleteThread = async () => {};
-    const { adapter } = createConversationRemoteThreadListAdapter(binding);
+    const conversationTitle = vi.fn(() => "Custom title");
+    const { adapter } = createConversationRemoteThreadListAdapter(binding, undefined, conversationTitle);
     const { remoteId } = await adapter.initialize("local");
     await adapter.delete(remoteId);
     expect(await readTitle(await adapter.generateTitle(remoteId, [threadMessage("late")]))).toBe("");
     expect((await adapter.list()).threads.some(item => item.remoteId === remoteId)).toBe(false);
+    expect(conversationTitle).not.toHaveBeenCalled();
   });
 });
 

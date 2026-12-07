@@ -108,7 +108,6 @@ export function PluginInstanceRenderer<TState = unknown>({
           instanceId: instance.id,
           provides: definition.provides ?? [],
           inject: definition.inject ?? [],
-          optionalInject: definition.optionalInject ?? [],
         }}
       >
         <PluginInstanceProvider

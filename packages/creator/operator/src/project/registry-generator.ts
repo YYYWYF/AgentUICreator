@@ -96,16 +96,14 @@ function catalogRevision(
   declarationsByPluginId: ReadonlyMap<string, {
     provides: string[];
     inject: string[];
-    optionalInject: string[];
   }>,
 ): string {
   const catalog = assets.map((asset) => ({
     directory: asset.directory,
     manifest: asset.manifest,
-    serviceContract: declarationsByPluginId.get(asset.pluginId) ?? {
-      provides: [],
-      inject: [],
-      optionalInject: [],
+    serviceContract: {
+      provides: declarationsByPluginId.get(asset.pluginId)?.provides ?? [],
+      inject: declarationsByPluginId.get(asset.pluginId)?.inject ?? [],
     },
   }));
   return createHash("sha256").update(JSON.stringify(catalog)).digest("hex");
@@ -118,7 +116,6 @@ async function capabilityCatalogSource(
   declarationsByPluginId: ReadonlyMap<string, {
     provides: string[];
     inject: string[];
-    optionalInject: string[];
   }>,
 ): Promise<string> {
   const entries = assets.flatMap((asset) => {
@@ -130,7 +127,6 @@ async function capabilityCatalogSource(
     `    manifest: ${JSON.stringify(asset.manifest)},`,
     `    provides: ${JSON.stringify(declaration?.provides ?? [])},`,
     `    inject: ${JSON.stringify(declaration?.inject ?? [])},`,
-    `    optionalInject: ${JSON.stringify(declaration?.optionalInject ?? [])},`,
     ...(enabledPluginIds.has(asset.pluginId) ? [
       "    loadDefinition: () =>",
       `      import("${asset.runtimeImport ?? `./${asset.directory}/definition`}").then(`,
@@ -140,7 +136,7 @@ async function capabilityCatalogSource(
       "    // Legacy Runtime validates disabled definitions too; no implementation import.",
       "    loadDefinition: async function (): Promise<UIPluginDefinition> {",
       "      return {",
-      "        manifest: this.manifest, provides: this.provides, inject: this.inject, optionalInject: this.optionalInject,",
+      "        manifest: this.manifest, provides: this.provides, inject: this.inject,",
       "        Component: excludedPluginImplementation, setup: excludedPluginImplementation,",
       ...(asset.manifest.data?.messageUI === true ? [
         `        dataMessageUIs: ${JSON.stringify(asset.dataMessageUINames ?? [])}.map(name => ({ name, render: excludedPluginImplementation })),`,

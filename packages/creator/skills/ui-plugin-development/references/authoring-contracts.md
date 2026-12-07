@@ -60,7 +60,7 @@ guessing a Provider from Plugin names or source proximity.
 Plugin needs capability X
 -> inspect_ui_services
 -> existing Service?
-   -> yes: classify core requirement as inject, enhancement as optionalInject
+   -> yes: declare inject only if the Service must exist before activation; otherwise read it directly with fallback
    -> no: is a cross-boundary shared Service actually necessary?
       -> no: keep the behavior private to the Plugin
       -> yes: resolve the natural Owner, exact Consumers and dependency modes
@@ -70,8 +70,8 @@ Plugin needs capability X
               -> validate, then Runtime verify only in static_and_runtime mode
 ```
 
-- `inject` is only for a capability without which the Plugin's core behavior cannot work.
-- `optionalInject` is for an enhancement with a complete fallback when the Service is unavailable.
+- `inject` declares Services that must be registered before Plugin activation/setup; it is not a read permission.
+- `optionalInject` is ignored. Do not add it, parse or validate existing values, or use it for startup ordering.
 - Omit unrelated optional Services; a missing dependency alone is not a reason to add shared behavior.
 - A new Plugin does not declare `provides` merely because another Plugin might use its behavior later.
 - Project Service code is editable for the current task. Optional Service
@@ -100,7 +100,7 @@ Plugin needs capability X
 5. Create `index.tsx` with a named React component. When an existing project component implements the requested UI, this may be a thin adapter importing it; do not recreate that UI for Plugin self-containment. Accept `UIPluginComponentProps` only when it needs `renderSlot`; read Agent and instance data through Runtime Context hooks in the adapter and narrow unknown state safely.
 6. Create `definition.ts` that validates the manifest and exports a `UIPluginDefinition`.
    Import the component with `from "./index"` when it lives in the required `index.tsx`. Do not also create `index.ts` as a barrel: TypeScript resolves `./index` to that file first and can make the component import circular. Do not add a `.tsx` extension to the import; the Host TypeScript configuration does not enable that syntax.
-   Declare every service a built-in hook consumes. `useLocale` needs `AGENT_UI_LOCALE_SERVICE`; `useTheme` needs `AGENT_UI_THEME_SERVICE`, each in `inject` or `optionalInject` as appropriate. Theme CSS tokens alone do not need the theme hook.
+   Built-in Hooks such as `useLocale` and `useTheme` can be used without service dependency declarations. Declare `inject` only when the Service must be registered before activation/setup.
 7. Add styles using the generated project's existing styling approach; do not introduce a UI library or dependency without project support.
    Import a Plugin stylesheet once. For ordinary action buttons, use the
    project's inspected public Button facade when one exists.
@@ -129,7 +129,7 @@ Use `manifest.application.gate` when entry to the Workspace must be denied until
 - The definition declares the Gate Service in `provides`, and `setup()` synchronously provides it with an initial `checking`, `blocked`, `ready`, or `error` snapshot. Async session recovery begins only after the observable Service is available.
 - A Gate plugin node is `enabled: true` in `applicationPlugins`. A Gate manifest must not declare child Slots.
 - Gate hard dependencies use `inject`. Every Provider in that dependency closure must be an application-scoped `headless` Plugin or another Application Gate. `optionalInject` never expands the startup dependency closure.
-- The Gate component may read its own provided Gate Service with `usePluginService()`. This self-read permission applies to Components only; `setup({ services }).get()` still reads only `inject` and `optionalInject` dependencies.
+- The Gate component may read its own provided Gate Service with `usePluginService()`. Both Components and `setup({ services }).get()` may read Services without dependency declarations.
 - Multiple Gates all must become `ready`. Priority selects which non-ready Gate surface is currently displayed; it does not weaken the all-ready rule.
 - Gate state is frontend Application lifecycle state. Never add AG-UI custom events or modify Agent protocol semantics to control it.
 
@@ -159,14 +159,14 @@ For a runtime entity renderer, declare `mode: "renderer"`, `cardinality: "one"`,
   Provider Plugins or Runtime Core actions:
   - `provides` means this Plugin owns and declares one or more capabilities for the current activation lifecycle.
   - `inject` means this Plugin requires a hard capability dependency before activation.
-  - `optionalInject` means this Plugin can use an enhancement but remains complete and active without it.
+  - `optionalInject` has no effect; do not require it for service reads or add it to new consumers.
   - `usePluginService()` is runtime capability lookup for component access; `setup({ services })` remains the non-React activation API.
 - Provider rules are strict: if `setup` calls `services.provide`, the Plugin **must** declare the same Service Name in `UIPluginDefinition.provides`.
 - For a hard capability dependency, import its stable Service seam from `/services/*` and declare `inject` on `UIPluginDefinition`; do not import concrete Provider Plugin source.
 - Provider implementations must be exposed only through `setup({ services })` + `services.provide(...)`, and the same Service Name must be declared in `provides`.
-- Optional dependency behavior must declare `optionalInject`, call `usePluginService(...)`, and tolerate `undefined` with a complete fallback.
-- `setup({ services }).get(X)` requires X to appear in `inject` or `optionalInject`. A component `usePluginService(X)` may also read a Service declared by its own definition in `provides`; Application-owned lookup remains unrestricted.
-- `provides`, `inject`, and `optionalInject` are pairwise disjoint.
+- Optional consumers call `usePluginService(...)` or `services.get(...)` directly and tolerate `undefined` with a complete fallback; no `optionalInject` declaration is required.
+- `setup({ services }).get(X)` and component `usePluginService(X)` allow reads without declarations, including self-provided Services.
+- `provides` and `inject` are disjoint. Ignore leftover `optionalInject` properties rather than validating them or retaining their behavior.
 - When multiple Plugins share a capability, reuse an existing seam name/type from `/services/*` and never invent a synonym service contract.
 - Prefer `UIPluginObservableService` only when other Plugins need sustained observation of service-owned state.
 - `UIPluginObservableService` requires `getSnapshot()` + `subscribe()`; otherwise prefer a structural interface with explicit methods.

@@ -49,7 +49,7 @@ import type {
 } from "./threads/types.js";
 import type { ConversationToolkit, ConversationTransientMessageService } from "./plugin-api/index.js";
 import type { ReactNode } from "react";
-import type { ConversationRunContextGetter, ConversationStarterSuggestion } from "./conversation-types.js";
+import type { ConversationRunContextGetter, ConversationStarterSuggestion, ConversationTitleGenerator } from "./conversation-types.js";
 export type { AgentUIBeforeRequest, AgentUIRequestInput, AgentUIRequestPatch } from "./before-request.js";
 import type { AgentUIBeforeRequest } from "./before-request.js";
 
@@ -80,6 +80,8 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
   fetch?: HttpAgentConfig["fetch"];
   /** Optional asynchronous preparation of each AG-UI request. */
   beforeRequest?: AgentUIBeforeRequest | undefined;
+  /** Initial local title only; omitted or blank results use the first user message's text. Existing titles are preserved. */
+  conversationTitle?: ConversationTitleGenerator | undefined;
   threadBinding: ConversationThreadBinding<TState>;
   frontendTools?: AgentFrontendToolSource | undefined;
   toolkit?: ConversationToolkit | undefined;
@@ -178,6 +180,7 @@ export function createEphemeralConversationThreadBinding(initialThreadId?: strin
 }
 
 export type {
+  ConversationTitleGenerator,
   ConversationRunContextGetter,
   ConversationStarterSuggestion,
 } from "./conversation-types.js";

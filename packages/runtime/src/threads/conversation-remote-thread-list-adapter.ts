@@ -1,11 +1,16 @@
 import type { RemoteThreadListAdapter } from "@assistant-ui/react";
 import type { ConversationThreadBinding, ConversationThreadListItem } from "./types.js";
+import type { ConversationTitleGenerator } from "../conversation-types.js";
 
 type RemoteThreadMetadata = Awaited<ReturnType<RemoteThreadListAdapter["fetch"]>>;
 type TitleStreamChunk = Awaited<ReturnType<RemoteThreadListAdapter["generateTitle"]>> extends ReadableStream<infer Chunk> ? Chunk : never;
 
 /** Persistence and identity only; assistant-ui owns the runtime cache and lifecycle. */
-export function createConversationRemoteThreadListAdapter<TState>(binding: ConversationThreadBinding<TState>, deferIdentity: () => boolean = () => false) {
+export function createConversationRemoteThreadListAdapter<TState>(
+  binding: ConversationThreadBinding<TState>,
+  deferIdentity: () => boolean = () => false,
+  conversationTitle?: ConversationTitleGenerator,
+) {
   const identities = new Map<string, string>();
   // assistant-ui retains its local routing identity while the first request
   // assigns the backend identity. All persistence calls translate at this seam.
@@ -178,10 +183,17 @@ export function createConversationRemoteThreadListAdapter<TState>(binding: Conve
       const current = item === undefined ? initialized.get(remoteId) : metadata(item);
       // Keep existing titles; only the first user message supplies the default.
       const firstUserMessage = messages.find(message => message.role === "user");
-      const title = current?.title?.trim() ? current.title : firstUserMessage?.content
-        .filter(part => part.type === "text")
-        .map(part => part.text)
-        .join("\n").trim();
+      let title = current?.title?.trim() ? current.title : undefined;
+      if (title === undefined && !deletedIds.has(remoteId)) {
+        const firstMessageText = firstUserMessage?.content
+          .filter(part => part.type === "text")
+          .map(part => part.text)
+          .join("\n").trim();
+        if (firstMessageText) {
+          const customTitle = conversationTitle?.(firstMessageText);
+          title = customTitle?.trim() ? customTitle : firstMessageText;
+        }
+      }
       const visibleTitle = deletedIds.has(remoteId) ? undefined : title;
       if (visibleTitle) {
         initialized.set(remoteId, {

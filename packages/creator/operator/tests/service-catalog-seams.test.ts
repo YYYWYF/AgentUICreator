@@ -14,7 +14,7 @@ const assets: PluginAsset[] = ["provider", "consumer"].map(pluginId => ({
 }));
 const declarations = { plugins: [
   { pluginId: "provider", provides: ["test.shared"], inject: [], optionalInject: [] },
-  { pluginId: "consumer", provides: [], inject: [], optionalInject: ["test.shared"] },
+  { pluginId: "consumer", provides: [], inject: ["test.shared"], optionalInject: [] },
 ], issues: [], seamPaths: new Map<string, Set<string>>() };
 
 const roots: string[] = [];
@@ -22,7 +22,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, {
 const conversationAssets: PluginAsset[] = ["conversation-data-source", "conversation-service", "conversation-thread-list"].map(pluginId => ({
   ...assets[0]!, pluginId, manifest: { ...assets[0]!.manifest, id: pluginId },
 }));
-async function sharedContracts(source: string, projectApplications = false) {
+async function sharedContracts(source: string, projectApplications = false, legacyOverlap = false) {
   const root = await mkdtemp(path.join(tmpdir(), "shared contracts 工程 ")); roots.push(root);
   const managed = path.join(root, "src/ui");
   await mkdir(path.join(managed, "services"), { recursive: true });
@@ -40,7 +40,7 @@ async function sharedContracts(source: string, projectApplications = false) {
       await mkdir(path.dirname(path.join(root, asset.definitionPath)), { recursive: true });
       await writeFile(path.join(root, asset.definitionPath), `
 import { AGENT_UI_CONVERSATION_SERVICE as SERVICE, AGENT_UI_CONVERSATION_DATA_SOURCE_SERVICE as DATA_SOURCE } from '../../services/conversations';
-export default { manifest: { id: ${JSON.stringify(asset.pluginId)} }, provides: ${provides}, inject: ${inject}, optionalInject: [], Component: () => null };
+export default { manifest: { id: ${JSON.stringify(asset.pluginId)} }, provides: ${provides}, inject: ${inject}, optionalInject: ${legacyOverlap ? (asset.pluginId === "conversation-service" ? "[SERVICE, DATA_SOURCE]" : asset.pluginId === "conversation-data-source" ? "[DATA_SOURCE]" : "[SERVICE]") : "[]"}, Component: () => null };
 `);
     }
   }
@@ -48,6 +48,13 @@ export default { manifest: { id: ${JSON.stringify(asset.pluginId)} }, provides: 
   const model = parseAppUIModel({ root: { type: "slot", plugins: selectedAssets.map(asset => ({ pluginId: asset.pluginId })) } });
   return { analysis, inspection: inspectUIServiceDependenciesFromDeclarations(model, selectedAssets, analysis) };
 }
+
+it("ignores leftover optional declarations during project analysis", async () => {
+  const { analysis } = await sharedContracts("export * from '@za38.03/agent-ui-plugins/conversation-service';", true, true);
+  expect(analysis.issues).toEqual([]);
+  expect(analysis.plugins.find(plugin => plugin.pluginId === 'conversation-service')?.optionalInject)
+    .toEqual([]);
+});
 
 it("recognizes shared npm re-exports for project-owned applications without catalog-only definitions", async () => {
   const { analysis, inspection } = await sharedContracts("export * from '@za38.03/agent-ui-plugins/conversation-service';", true);
@@ -76,6 +83,15 @@ it.each([
   const { analysis, inspection } = await sharedContracts(source);
   expect(analysis.seamPaths.size).toBe(0);
   expect(inspection.issues.filter(issue => issue.code === "shared-service-seam-location")).toHaveLength(2);
+});
+
+it("does not interpret optionalInject as a service dependency", () => {
+  const model = parseAppUIModel({ root: { type: "slot", plugins: assets.map(asset => ({ pluginId: asset.pluginId })) } });
+  const leftovers = { ...declarations, plugins: declarations.plugins.map(plugin => ({ ...plugin, inject: [], optionalInject: ["test.shared", "test.missing"] })) };
+  const inspection = inspectUIServiceDependenciesFromDeclarations(model, assets, leftovers);
+  expect(inspection.issues).toEqual([]);
+  expect(inspection.services.find(service => service.name === "test.shared")?.optionalConsumers).toEqual([]);
+  expect(inspection.services.find(service => service.name === "test.missing")).toBeUndefined();
 });
 
 it("does not require local service declarations for unused npm catalog references", () => {

@@ -32,7 +32,7 @@ import {
 | `setup` | `(context: UIPluginSetupContext) => void \| (() => void)` | 可选，**同步**生命周期；实例启用期间注册服务或订阅事件，同步返回清理函数。 |
 | `provides` | `readonly string[]` | 声明该实例提供的命名服务列表（需使用字面量数组/常量）。 |
 | `inject` | `readonly string[]` | 声明必需依赖的服务；缺失时实例无法启用。 |
-| `optionalInject` | `readonly string[]` | 声明可选依赖的服务；缺失时不阻塞启用。 |
+| `optionalInject` | `readonly string[]` | 已停用，遗留属性直接忽略；不再校验或参与启动排序，读取服务无需声明。 |
 | `toolkit` | `ConversationToolkit` | 为后端具名工具注册自定义卡片 UI（只负责展示，不替后端执行）。 |
 | `dataMessageUIs` | `readonly DataMessageUIDefinition<never>[]` | 为 AG-UI `CUSTOM` 具名数据消息注册消息卡片渲染器。 |
 | `RailAction` | `ComponentType<UIPluginComponentProps>` | 可选，提供侧栏收起态快捷按钮。 |

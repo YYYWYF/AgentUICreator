@@ -23,7 +23,8 @@ export interface PluginServiceConsumerScope {
   instanceId: string;
   provides: readonly string[];
   inject: readonly string[];
-  optionalInject: readonly string[];
+  /** @deprecated Ignored. */
+  optionalInject?: readonly string[] | undefined;
 }
 
 export const PluginServiceConsumerContext =
@@ -84,7 +85,6 @@ export function usePluginService(
   fallback?: unknown,
 ): unknown {
   const runtime = useOptionalPluginServiceRuntime();
-  const consumer = useContext(PluginServiceConsumerContext);
   const name = typeof target === "string" ? target : undefined;
   const subscribe = useCallback((listener: () => void) =>
     name === undefined ? () => {} : runtime?.subscribe(listener) ?? (() => {}), [runtime, name]);
@@ -101,17 +101,6 @@ export function usePluginService(
     return selector((observable === undefined ? fallback : observable.getSnapshot()) as never);
   }, selector !== undefined);
   if (name !== undefined && runtime === null) throw new Error("PluginServiceProvider is missing");
-  if (
-    name !== undefined &&
-    consumer !== null &&
-    !consumer.provides.includes(name) &&
-    !consumer.inject.includes(name) &&
-    !consumer.optionalInject.includes(name)
-  ) {
-    throw new Error(
-      `Plugin "${consumer.pluginId}" instance "${consumer.instanceId}" accessed undeclared service "${name}"`,
-    );
-  }
   return selected;
 }
 

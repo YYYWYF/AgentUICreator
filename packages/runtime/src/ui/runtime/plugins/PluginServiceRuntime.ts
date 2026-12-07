@@ -335,21 +335,12 @@ export class PluginServiceRuntime {
     };
     this.#activationStages.set(instance.id, stage);
     const declaredProvides = [...(definition.provides ?? [])];
-    const declaredConsumes = new Set([
-      ...(definition.inject ?? []),
-      ...(definition.optionalInject ?? []),
-    ]);
     const providedByThisInstance = new Set<string>();
     this.#activePlugins.push(record);
 
     const registrar: UIPluginServiceRegistrar = {
       get: <T = unknown>(name: string): T | undefined => {
         assertServiceName(name);
-        if (!declaredConsumes.has(name)) {
-          throw new Error(
-            `Plugin "${definition.manifest.id}" instance "${instance.id}" accessed undeclared service "${name}"`,
-          );
-        }
         return this.get<T>(name);
       },
       provide: <T>(name: string, value: T): (() => void) => {
@@ -630,8 +621,7 @@ export class PluginServiceRuntime {
       left.toolkit === right.toolkit &&
       JSON.stringify(left.manifest) === JSON.stringify(right.manifest) &&
       JSON.stringify(left.provides ?? []) === JSON.stringify(right.provides ?? []) &&
-      JSON.stringify(left.inject ?? []) === JSON.stringify(right.inject ?? []) &&
-      JSON.stringify(left.optionalInject ?? []) === JSON.stringify(right.optionalInject ?? []);
+      JSON.stringify(left.inject ?? []) === JSON.stringify(right.inject ?? []);
   }
 
   #activateCandidates(
@@ -649,16 +639,7 @@ export class PluginServiceRuntime {
         (candidate.definition.inject ?? []).every((name) => this.#hasService(name)),
       );
       if (hardReady.length === 0) break;
-      const preferred = hardReady.filter(([, candidate]) =>
-        (candidate.definition.optionalInject ?? []).every(
-          (name) =>
-            this.#hasService(name) ||
-            ![...pending.values()].some((other) =>
-              (other.definition.provides ?? []).includes(name),
-            ),
-        ),
-      );
-      const selected = preferred[0] ?? hardReady[0];
+      const selected = hardReady[0];
       if (selected === undefined) break;
       const [instanceId, candidate] = selected;
       pending.delete(instanceId);
@@ -735,7 +716,6 @@ export class PluginServiceRuntime {
         definitionId,
         provides: definition.provides ?? [],
         inject: definition.inject ?? [],
-        optionalInject: definition.optionalInject ?? [],
         gate: definition.manifest.application?.gate,
         capabilities: definition.manifest.capabilities ?? [],
       };

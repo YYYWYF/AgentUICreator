@@ -280,7 +280,7 @@ export interface UIPluginDefinition<TState = unknown> {
   provides?: readonly string[] | undefined;
   /** Named services that must exist before this plugin instance becomes active. */
   inject?: readonly string[] | undefined;
-  /** Named enhancement services that never gate plugin activation. */
+  /** @deprecated Ignored. Services can be read without declarations; use inject for activation dependencies. */
   optionalInject?: readonly string[] | undefined;
   /** Instance-lifetime setup. Services provided here are removed on deactivation. */
   setup?: ((context: UIPluginSetupContext) => UIPluginSetupCleanup) | undefined;

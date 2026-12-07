@@ -1,7 +1,6 @@
 import {
   parseUIPluginInject,
   parseUIPluginManifest,
-  parseUIPluginOptionalInject,
   parseUIPluginProvides,
   type UIPluginDefinition,
   type UIPluginManifest,
@@ -11,7 +10,8 @@ export interface PluginCapabilityEntry<TState = unknown> {
   manifest: UIPluginManifest;
   provides: readonly string[];
   inject: readonly string[];
-  optionalInject: readonly string[];
+  /** @deprecated Ignored. Services can be read without declarations. */
+  optionalInject?: readonly string[] | undefined;
   /** Kept callable for existing project adapters and Runtime implementations. */
   loadDefinition(): Promise<UIPluginDefinition<TState>>;
   implementationExcluded?: boolean;
@@ -50,7 +50,6 @@ class StaticPluginCapabilityCatalog<TState = unknown>
         }),
         provides: parseUIPluginProvides(entry.provides),
         inject: parseUIPluginInject(entry.inject),
-        optionalInject: parseUIPluginOptionalInject(entry.optionalInject),
       };
       entriesById.set(manifest.id, normalized);
       return normalized;
