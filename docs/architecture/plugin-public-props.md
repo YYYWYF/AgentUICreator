@@ -18,7 +18,7 @@
 
 | 插件 | 核对结果 |
 | --- | --- |
-| `composer` | 直接 rows、maxLength、submitMode、className、style、onSubmit；保留 inputProps、dropzoneProps 和组合节点。 |
+| `composer` | 直接 rows、maxLength、submitMode、className、style、onSubmit；保留 inputProps、dropzoneProps 和组合节点；attachments 替换待发送附件区域，省略保留默认展示，null 隐藏。 |
 | `copy-action` | 直接接受公开按钮属性和 icon；完成反馈由复制状态提供，提示文案由统一 locale 提供。 |
 | `reload-action` | 直接接受公开按钮属性和 icon；提示文案由统一 locale 提供，保留重试生命周期。 |
 | `feedback-actions` | 两个独立按钮：likeButtonProps、dislikeButtonProps；保留本地化标签和评价 Runtime。 |

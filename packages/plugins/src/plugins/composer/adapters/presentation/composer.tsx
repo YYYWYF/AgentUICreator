@@ -61,6 +61,8 @@ export interface CanonicalComposerProps extends Omit<ConversationComposerRootPro
     'rows' | 'maxLength' | 'submitMode' | 'autoFocus' | 'children' | 'value' | 'defaultValue'
   >;
   dropzoneProps?: Omit<ConversationComposerDropzoneProps, 'children'>;
+  /** Replaces the draft attachment area; undefined keeps the default, null hides it. */
+  attachments?: ReactNode;
   autoFocus?: boolean | undefined;
   placeholder: string;
   inputAriaLabel: string;
@@ -79,6 +81,7 @@ export const CanonicalComposer: FC<CanonicalComposerProps> = ({
   submitMode,
   inputProps,
   dropzoneProps,
+  attachments,
   autoFocus,
   placeholder,
   inputAriaLabel,
@@ -123,7 +126,7 @@ export const CanonicalComposer: FC<CanonicalComposerProps> = ({
             data-slot='aui_composer-shell'
             className='border-border/60 data-[dragging=true]:border-ring focus-within:border-border dark:border-muted-foreground/15 dark:focus-within:border-muted-foreground/30 flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-accent data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]'
           >
-            <ComposerAttachments />
+            {attachments === undefined ? <ComposerAttachments /> : attachments}
             <ComposerAttachmentError />
             <div data-agent-ui-owned='' data-slot='aui_composer-before-input' className='empty:hidden'>
               {beforeInput}
