@@ -34,7 +34,7 @@ const toolkit = {
 <Agent endpoint="/api/agent" toolkit={toolkit} />;
 ```
 
-`render` 默认替换整张工具卡片。如果只想替换结果区域、保留默认标题/参数/审批外壳，复用 `ConversationToolResult`：
+`render` 默认替换整张工具卡片。其接收的 `ConversationToolCallProps` 自动包含 `toolCallId`、`toolName`、`args`、`status`、`result`（含流式中间结果与 `isPreliminary`）、`isError`，以及在消息渲染作用域内附带的 `messageId` 和 `partIndex`（所属消息 `content` 中从 0 开始的位置，不受视觉分组影响）。如果只想替换结果区域、保留默认标题/参数/审批外壳，复用 `ConversationToolResult`：
 
 ```tsx
 import { ConversationToolResult, type ConversationToolCallProps, type ToolResultProps } from '@za38.03/agent-ui-plugins';

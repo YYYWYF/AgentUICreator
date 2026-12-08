@@ -25,13 +25,15 @@ export const ConversationToolOutputContext = createContext<ConversationToolResul
 const noUpdates = () => () => {};
 const zero = () => 0;
 
-export function useStreamedToolResult<T extends Pick<ConversationToolCallProps, 'toolCallId' | 'result' | 'isPreliminary'>>(props: T): T {
+export function useStreamedToolResult<T extends Pick<ConversationToolCallProps, 'toolCallId' | 'result' | 'isPreliminary'>>(props: T): T & Pick<ConversationToolCallProps, 'messageId' | 'partIndex'> {
   const source = useContext(ConversationToolOutputContext);
-  const message = useAuiState(state => source ? state.optional.message : undefined);
+  const message = useAuiState(state => state.optional.message);
   useSyncExternalStore(source?.subscribe ?? noUpdates, source?.getRevision ?? zero, source?.getRevision ?? zero);
-  if (!source || !message || props.result !== undefined) return props;
+  const partIndex = message?.content.findIndex(part => part.type === 'tool-call' && part.toolCallId === props.toolCallId) ?? -1;
+  const located = message && partIndex >= 0 ? { ...props, messageId: message.id, partIndex } : props;
+  if (!source || !message || props.result !== undefined) return located;
   const projected = source.readMessage(message);
-  const part = projected.content.find(part => part.type === 'tool-call' && part.toolCallId === props.toolCallId);
+  const part = projected.content[partIndex];
   return part?.type === 'tool-call' && part.isPreliminary
-    ? { ...props, result: part.result, isPreliminary: true } : props;
+    ? { ...located, result: part.result, isPreliminary: true } : located;
 }

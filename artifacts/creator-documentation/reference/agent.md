@@ -40,6 +40,7 @@ export function AssistantPage() {
 | `ctx`                                    | `AgentUIContext`                                                         | 每次请求默认附带的业务 JSON，后端从 `forwardedProps.ctx` 读取。                            |
 | `getRunContext`                          | `ConversationRunContextGetter`                                           | 每次请求前同步读取页面摘要，放入 `RunAgentInput.context`。                                |
 | `initialThreadId`                        | `string`                                                                 | 初始化时直接打开的已有会话 ID（需配合历史会话服务）。                                             |
+| `conversationTitle`                      | `(firstMessageText: string) => string \| undefined`                      | 同步生成新会话的初始本地标题；未配置或返回空白、`undefined` 时使用第一条用户消息的文字，已有标题保持不变。              |
 | `locale` / `defaultLocale`               | `'zh-CN' \| 'en-US'`                                                     | 受控或默认语言，默认 `'zh-CN'`；配合 `onLocaleChange` 实现受控切换。                         |
 | `locales`                                | `Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>>`             | 覆盖官方内置文案（如欢迎语、占位提示）。                                                     |
 | `theme` / `onThemeChange`                | `'light' \| 'dark' \| 'violet'`                                          | 受控主题与切换回调；不传时默认 `'violet'` 并允许内置切换。                                      |
@@ -91,6 +92,17 @@ export function SideAssistant({ open }: { open: boolean }) {
   );
 }
 ```
+
+### 3. 自定义新会话标题
+
+```tsx
+<Agent
+  endpoint="/api/agent"
+  conversationTitle={text => text.replace(/\s+/g, ' ').trim().slice(0, 20)}
+/>
+```
+
+回调接收第一条用户消息的文字（多个文字段以换行连接，并去掉首尾空白），仅用于首次生成本地标题，不修改消息或自动保存到后端。后续消息不会重新起标题；第一条消息没有文字时保持默认未命名状态。
 
 ## 相关链接
 

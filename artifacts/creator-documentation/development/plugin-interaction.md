@@ -4,15 +4,16 @@
 
 ## 1. 常用能力入口 \{#按需求找入口}
 
-| 场景                        | 推荐入口                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 读取当前消息、共享 `state`、运行或审批状态 | [`useAgentRuntime`](/reference/use-agent-runtime.md) / [`useConversation`](/reference/use-conversation.md) |
-| 向输入框写入文本、引用或附件            | [`useComposer`](/plugins/composer.md#hook)：`setText()`、`setQuote()`、`addAttachment(file)`                  |
-| 多个插件共同向本次请求附带参数           | 各自调用 `useComposer().setData()`，由 Composer 的 `requestAdapter` 统一映射                                          |
-| 向 `/` 菜单动态注册命令            | [命令注册器](/plugins/conversation-command-source.md#服务)：`register(command)`                                    |
-| 从卡片打开右侧多内容侧栏              | [工作台侧栏服务](/plugins/workbench-panel.md#服务方法与状态)：`open(id)`                                                  |
-| 读取历史消息而不切换当前会话            | 见下文[独立读取历史](#读取历史不切换聊天)                                                                                    |
-| 在对话流中展示临时前端提示             | 见下文[显示临时通知](#临时通知)                                                                                         |
+| 场景                                    | 推荐入口                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 读取当前会话、消息与内容块状态，或读取共享 `state`、运行与审批状态 | [`useConversation`](/reference/use-conversation.md) / [`useAgentRuntime`](/reference/use-agent-runtime.md) |
+| 对单条消息执行编辑、重新生成、切分支、评价，或订阅前端运行时事件      | [`useConversation` / `useConversationEvent`](/reference/use-conversation.md)                               |
+| 向输入框写入文本、引用或附件                        | [`useComposer`](/plugins/composer.md#hook)：`setText()`、`setQuote()`、`addAttachment(file)`                  |
+| 多个插件共同向本次请求附带参数                       | 各自调用 `useComposer().setData()`，由 Composer 的 `requestAdapter` 统一映射                                          |
+| 向 `/` 菜单动态注册命令                        | [命令注册器](/plugins/conversation-command-source.md#服务)：`register(command)`                                    |
+| 从卡片打开右侧多内容侧栏                          | [工作台侧栏服务](/plugins/workbench-panel.md#服务方法与状态)：`open(id)`                                                  |
+| 读取历史消息而不切换当前会话                        | 见下文[独立读取历史](#读取历史不切换聊天)                                                                                    |
+| 在对话流中展示临时前端提示                         | 见下文[显示临时通知](#临时通知)                                                                                         |
 
 ## 2. 从官方结果卡片取数
 

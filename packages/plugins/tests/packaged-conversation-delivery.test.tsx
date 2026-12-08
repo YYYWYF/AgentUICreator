@@ -153,7 +153,7 @@ it.each(modes)("$name list forwards props, retains selection/search policies, an
   const blocked=[...el.host.querySelectorAll<HTMLElement>('[data-slot="aui_thread-list-item-trigger"]')].find(button=>button.textContent?.includes("Blocked history"))!;expect(blocked.closest('[aria-disabled="true"]')?.hasAttribute("inert")).toBe(true);
   expect(el.host.querySelector('[aria-label="custom search"]')).not.toBeNull();expect(el.host.querySelector('[data-slot="aui_thread-list-new"]')).toBeNull();
   await el.render(<List options={{search:{value:"Second",onValueChange:vi.fn()}}}/>);expect(el.host.textContent).toContain("Second history");expect(el.host.textContent).not.toContain("First history");
-  await el.render(<List components={{ThreadListItem:()=> <span>Custom row</span>}}/>);expect(el.host.textContent).toContain("Custom row");
+  await el.render(<List renderItem={(_item, defaultNode)=> <div data-custom-row>{defaultNode}</div>}/>);expect(el.host.querySelector('[data-custom-row]')).not.toBeNull();
 });
 it.each(modes)("$name list can disable search or all options without filtering or adding a new-thread button",async({List})=>{
   const el=await mount(<List options={{search:{value:"Second"}}}/>);
@@ -172,15 +172,14 @@ it.each(modes)("$name list can disable search or all options without filtering o
   expect(el.host.querySelector('input')).not.toBeNull();
   expect(el.host.textContent).not.toContain("First history");
 });
-it("initialized platform application renders the AppUIModel header action Slot above search", async () => {
+it("initialized platform application forwards onSelect and selects chat view", async () => {
   const ApplicationList = await assistantListApplication("platform");
-  const renderSlot = vi.fn((name: string, fallback?: ReactNode) => name === "headerActions" ? <button data-header-action>Custom action</button> : fallback);
-  const el = await mount(<ApplicationList renderSlot={renderSlot} />);
-  const button = el.host.querySelector("[data-header-action]")!;
-  expect(renderSlot).toHaveBeenCalledWith("headerActions", null);
-  expect(button.compareDocumentPosition(el.host.querySelector("input")!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  await el.render(<ApplicationList headerActions={<span data-custom-action>Custom action</span>} />);
-  expect(el.host.querySelector("[data-custom-action]")?.textContent).toBe("Custom action");
+  const onSelect = vi.fn();
+  const el = await mount(<ApplicationList onSelect={onSelect} />);
+  await until(() => el.host.textContent!.includes("Second history"));
+  const other = [...el.host.querySelectorAll<HTMLButtonElement>('[data-slot="aui_thread-list-item-trigger"]')].find(button => button.textContent?.includes("Second history"))!;
+  await act(async () => other.click());
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "other", title: "Second history" }));
 });
 it.each(modes)("$name menu default action creates a canonical thread with no Stack and no history Plugin",async({Menu})=>{
   const el=await mount(<Menu presentation="toolbar"/>,"zh-CN");
@@ -193,8 +192,8 @@ it.each(modes)("$name menu default action creates a canonical thread with no Sta
   await until(()=>el.runtime.threads.getState().mainThreadId!=="history");
 });
 it.each(modes)("$name list retains service refresh and failed history retry including disabled admission",async({List})=>{
-  const refresh=vi.fn(async()=>{});const props:ComponentProps<typeof List>={serviceAvailable:true,onRefresh:refresh,snapshot:{listStatus:"error",detailStatus:"error",listError:"Network list",detailError:"Network history",detailErrorConversationId:"other",activeConversationId:"history"},renderList:()=> <span>Custom body</span>};
-  const el=await mount(<List {...props}/>);expect(el.host.querySelectorAll('[role="alert"]')).toHaveLength(2);expect(el.host.textContent).toContain("Network list");expect(el.host.textContent).toContain("Custom body");
+  const refresh=vi.fn(async()=>{});const props:ComponentProps<typeof List>={serviceAvailable:true,onRefresh:refresh,snapshot:{listStatus:"error",detailStatus:"error",listError:"Network list",detailError:"Network history",detailErrorConversationId:"other",activeConversationId:"history"},empty:<span>Custom empty</span>};
+  const el=await mount(<List {...props}/>);expect(el.host.querySelectorAll('[role="alert"]')).toHaveLength(2);expect(el.host.textContent).toContain("Network list");
   const retries=el.host.querySelectorAll<HTMLButtonElement>('[role="alert"] button');await act(async()=>retries[0]!.click());expect(refresh).toHaveBeenCalledOnce();await act(async()=>retries[1]!.click());await until(()=>el.runtime.threads.getState().mainThreadId==="other");
   const before=el.load.mock.calls.length;await el.render(<List {...props} snapshot={{...props.snapshot,activeConversationId:"other"}}/>);await act(async()=>el.host.querySelectorAll<HTMLButtonElement>('[role="alert"] button')[1]!.click());await until(()=>el.load.mock.calls.length>before);
   await el.render(<List {...props} serviceAvailable={false}/>);for(const button of el.host.querySelectorAll<HTMLButtonElement>('[role="alert"] button'))expect(button.disabled).toBe(true);

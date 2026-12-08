@@ -95,7 +95,7 @@ import { ComposerTextareaInput as InternalComposerTextareaInput } from "./intern
 import type { AgentUITheme } from "./theme/theme-contract.js";
 export { AGENT_UI_THEME_PRESETS, AGENT_UI_DEFAULT_THEME, getAgentUIThemeColorScheme, isAgentUITheme } from "./theme/theme-contract.js";
 export type { AgentUITheme, AgentUIColorScheme } from "./theme/theme-contract.js";
-import { InternalConversationToolkitProvider } from "./internal/conversation-toolkit-provider.js";
+import { InternalConversationToolkitProvider, withConversationToolContext } from "./internal/conversation-toolkit-provider.js";
 import {
   ConversationOptionList as InternalConversationOptionList,
   ConversationQuestionFlow as InternalConversationQuestionFlow,
@@ -162,12 +162,16 @@ import {
   type ConversationThreadListItemOptions,
   type ConversationThreadListArchiveOption,
   type ConversationThreadListArchiveOptionConfig,
+  type ConversationThreadListRenameOption,
+  type ConversationThreadListRenameOptionConfig,
 } from "./internal/conversation-thread-list-item.js";
 export type {
   ConversationThreadListItemProps,
   ConversationThreadListItemOptions,
   ConversationThreadListArchiveOption,
   ConversationThreadListArchiveOptionConfig,
+  ConversationThreadListRenameOption,
+  ConversationThreadListRenameOptionConfig,
 };
 import {
   CanonicalUserEditComposer as InternalCanonicalUserEditComposer,
@@ -213,6 +217,7 @@ import {
   ThreadPrimitive,
   defineToolkit,
   useAuiState as useInternalConversationState,
+  useAuiEvent as useInternalConversationEvent,
   useAui,
   type ThreadMessage,
 } from "@assistant-ui/react";
@@ -296,23 +301,45 @@ export const DataMessageUIRegistration: ComponentType<{ definition: DataMessageU
 
 export interface ConversationState {
   readonly thread: ConversationThreadSnapshot;
-  readonly message: {
-    readonly isCopied: boolean;
-    readonly speaker: MessageSpeaker | null | undefined;
-    readonly metadata: { readonly custom: Readonly<Record<string, unknown>>; readonly [key: string]: unknown };
-    readonly [key: string]: unknown;
-  };
-  readonly threads: {
-    readonly isLoading: boolean;
-    readonly threadIds: readonly string[];
-    readonly archivedThreadIds: readonly string[];
-    readonly threadItems: readonly Record<string, unknown>[];
-  };
-  readonly threadListItem: {
-    readonly status?: "new" | "regular" | "archived" | "deleted";
-    readonly isRunning?: boolean;
-    readonly custom?: Record<string, unknown> | undefined;
-  };
+  readonly message: ConversationMessageState;
+  readonly part: ConversationPartState;
+  readonly threads: ConversationThreadListState;
+  readonly threadListItem: ConversationThreadListItemState;
+  readonly optional: ConversationOptionalState;
+}
+
+/** Missing rendering scopes return undefined; errors from an available scope still propagate. */
+export interface ConversationOptionalState {
+  readonly thread: ConversationThreadSnapshot | undefined;
+  readonly message: ConversationMessageState | undefined;
+  readonly part: ConversationPartState | undefined;
+  readonly threads: ConversationThreadListState | undefined;
+  readonly threadListItem: ConversationThreadListItemState | undefined;
+}
+
+export interface ConversationThreadListItemState extends Readonly<Record<string, unknown>> {
+  readonly id: string;
+  readonly remoteId: string | undefined;
+  readonly externalId: string | undefined;
+  readonly title?: string | undefined;
+  readonly lastMessageAt?: Date | undefined;
+  readonly status?: 'new' | 'regular' | 'archived' | 'deleted';
+  readonly isRunning?: boolean;
+  readonly custom?: Record<string, unknown> | undefined;
+}
+
+export interface ConversationThreadListState {
+  readonly mainThreadId: string;
+  readonly newThreadId: string | null;
+  readonly isLoading: boolean;
+  readonly isLoadingMore: boolean;
+  readonly hasMore: boolean;
+  readonly canUnarchive: boolean;
+  readonly loadError: unknown;
+  readonly switchError: { readonly threadId: string; readonly error: unknown } | undefined;
+  readonly threadIds: readonly string[];
+  readonly archivedThreadIds: readonly string[];
+  readonly threadItems: readonly ConversationThreadListItemState[];
 }
 
 export function ConversationIf({
@@ -349,11 +376,13 @@ export function ConversationThreadBase({
   autoFocus,
   composer,
 }: Readonly<ConversationThreadProps>) {
+  const ToolFallback = components?.ToolFallback;
+  const resolvedFallback = useMemo(() => ToolFallback ? withConversationToolContext(ToolFallback) : undefined, [ToolFallback]);
   return (
     <InternalConversationThread
       {...(components === undefined
         ? {}
-        : { components: components as unknown as InternalThreadComponents })}
+        : { components: { ...components, ToolFallback: resolvedFallback } as unknown as InternalThreadComponents })}
       {...(autoFocus === undefined ? {} : { autoFocus })}
       composer={composer}
     />
@@ -711,9 +740,30 @@ export interface ConversationThreadListGroup {
 export interface ConversationThreadListEntry {
   readonly id: string;
   readonly title?: string | undefined;
+  readonly status?: 'regular' | 'archived' | 'new' | 'deleted' | undefined;
   readonly lastMessageAt?: Date | undefined;
   readonly custom?: Readonly<Record<string, unknown>> | undefined;
+  readonly isActive?: boolean | undefined;
+  readonly isRunning?: boolean | undefined;
 }
+
+export interface ConversationThreadListMenuItem {
+  readonly key: string;
+  readonly label: ReactNode;
+  readonly icon?: ReactNode;
+  readonly danger?: boolean | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly onClick?: ((item: ConversationThreadListEntry) => void | Promise<void>) | undefined;
+}
+
+export type ConversationThreadListMenu = (
+  defaultItems: readonly ConversationThreadListMenuItem[],
+  item: ConversationThreadListEntry,
+) => readonly ConversationThreadListMenuItem[];
+
+export type ConversationThreadListEmpty =
+  | ReactNode
+  | ((context: { readonly isSearching: boolean }) => ReactNode);
 
 export interface ConversationThreadListOptions {
   /** Omitted: keep Today / Yesterday / Earlier. Called for regular rows only. */
@@ -960,20 +1010,243 @@ export function useConversationActions(): ConversationActions {
   }, [runtime]);
 }
 
+/** Message lifecycle as observed from the existing conversation runtime. */
+export type ConversationMessageStatus =
+  | { readonly type: 'running' }
+  | { readonly type: 'requires-action'; readonly reason: 'tool-calls' | 'interrupt' }
+  | { readonly type: 'complete'; readonly reason: 'stop' | 'unknown' }
+  | {
+      readonly type: 'incomplete';
+      readonly reason: 'cancelled' | 'tool-calls' | 'length' | 'content-filter' | 'other' | 'error';
+      readonly error?: unknown;
+    };
+
+/** Readonly content data. Application payloads and additional extension fields require narrowing. */
+export type ConversationMessageContentPart = Readonly<Record<string, unknown>> & (
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'reasoning'; readonly text: string }
+  | { readonly type: 'image'; readonly image: string; readonly filename?: string }
+  | {
+      readonly type: 'file';
+      readonly data: string;
+      readonly mimeType: string;
+      readonly filename?: string;
+      readonly sourceType?: 'url' | 'id';
+    }
+  | { readonly type: 'source'; readonly sourceType: 'url'; readonly id: string; readonly url: string; readonly title?: string }
+  | {
+      readonly type: 'source';
+      readonly sourceType: 'document';
+      readonly id: string;
+      readonly title: string;
+      readonly mediaType: string;
+      readonly filename?: string;
+      readonly url?: undefined;
+    }
+  | { readonly type: 'data'; readonly name: string; readonly data: unknown }
+  | {
+      readonly type: 'tool-call';
+      readonly toolCallId: string;
+      readonly toolName: string;
+      readonly args: unknown;
+      readonly argsText: string;
+      readonly result?: unknown;
+      readonly isError?: boolean | undefined;
+      readonly isPreliminary?: boolean | undefined;
+      readonly messages?: readonly ConversationMessage[];
+    }
+  | { readonly type: 'audio'; readonly audio: { readonly data: string; readonly format: 'mp3' | 'wav' } }
+  | { readonly type: 'generative-ui'; readonly spec: { readonly root: unknown } }
+);
+
+export type ConversationPartStatus =
+  | { readonly type: 'running' | 'complete' }
+  | { readonly type: 'requires-action'; readonly reason: 'tool-calls' | 'interrupt' }
+  | {
+      readonly type: 'incomplete';
+      readonly reason: 'cancelled' | 'tool-calls' | 'length' | 'content-filter' | 'other' | 'error';
+      readonly error?: unknown;
+    };
+
+/** Current rendered content, with location only when it belongs to the current message. */
+export type ConversationPartState = ConversationMessageContentPart & {
+  readonly status: ConversationPartStatus;
+  readonly messageId: string | undefined;
+  /** Zero-based position in message.content, never a group-relative position. */
+  readonly index: number | undefined;
+};
+
+/** A content part with its canonical status and confirmed location in a message. */
+export type ConversationMessagePartState = ConversationPartState & {
+  readonly messageId: string;
+  readonly index: number;
+};
+
 /** Readonly application view; the canonical Runtime message remains unchanged. */
 export interface ConversationMessageView extends ConversationMessage {
+  readonly createdAt: Date;
+  readonly content: readonly ConversationMessageContentPart[];
+  /** User and system messages may have no generation status. */
+  readonly status?: ConversationMessageStatus;
+  readonly metadata: { readonly custom: Readonly<Record<string, unknown>>; readonly [key: string]: unknown };
+  /** The run that created this answer; historical records must supply metadata.custom.runId. */
+  readonly runId: string | undefined;
   readonly speaker: MessageSpeaker | null | undefined;
 }
 
+/** Available only inside a message renderer; position and UI flags belong to that message. */
+export interface ConversationMessageState extends ConversationMessageView {
+  readonly parts: readonly ConversationMessagePartState[];
+  readonly parentId: string | null;
+  readonly index: number;
+  readonly isLast: boolean;
+  readonly branchNumber: number;
+  readonly branchCount: number;
+  readonly isCopied: boolean;
+  readonly isHovering: boolean;
+  readonly composer: ConversationMessageEditState;
+}
+
+/** The existing message edit draft, separate from the thread's new-message draft. */
+export interface ConversationMessageEditState {
+  readonly isEditing: boolean;
+  readonly text: string;
+  readonly canSend: boolean;
+  readonly isEmpty: boolean;
+}
+
+export interface ConversationMessageReloadOptions {
+  readonly runConfig?: { readonly custom?: Record<string, unknown> };
+}
+
+export type ConversationMessageBranchTarget =
+  | { readonly position: 'previous' | 'next'; readonly branchId?: never }
+  | { readonly branchId: string; readonly position?: never };
+
+export interface ConversationMessageFeedback {
+  readonly type: 'positive' | 'negative';
+  readonly comment?: string;
+}
+
+/** Message operations reject when their original conversation scope has changed. */
+export interface ConversationMessageController {
+  getSnapshot(): ConversationMessageState;
+  beginEdit(): void;
+  setEditText(text: string): void;
+  /** Dispatch the existing edit composer; observe run state for the outcome. */
+  saveEdit(): void;
+  cancelEdit(): void;
+  /** Dispatch regeneration of this assistant message, not its entire response group. */
+  reload(options?: ConversationMessageReloadOptions): void;
+  switchToBranch(target: ConversationMessageBranchTarget): void;
+  submitFeedback(feedback: ConversationMessageFeedback): void;
+}
+
+export interface ConversationThreadCapabilities {
+  readonly switchToBranch: boolean;
+  readonly switchBranchDuringRun: boolean;
+  readonly edit: boolean;
+  readonly reload: boolean;
+  readonly refetchThread: boolean;
+  readonly delete: boolean;
+  readonly cancel: boolean;
+  readonly speech: boolean;
+  readonly dictation: boolean;
+  readonly voice: boolean;
+  readonly attachments: boolean;
+  readonly feedback: boolean;
+  readonly queue: boolean;
+  readonly answerToolCall: boolean;
+}
+
+const conversationCapabilityKeys = [
+  'switchToBranch', 'switchBranchDuringRun', 'edit', 'reload', 'refetchThread', 'delete', 'cancel',
+  'speech', 'dictation', 'voice', 'attachments', 'feedback', 'queue', 'answerToolCall',
+] as const satisfies readonly (keyof ConversationThreadCapabilities)[];
+
+export interface ConversationThreadSuggestion {
+  readonly title?: string;
+  readonly label?: string;
+  readonly prompt: string;
+}
+
 export interface ConversationThreadSnapshot {
+  /** Identity of this rendered thread, which may differ from threads.mainThreadId. */
+  readonly threadId?: string | undefined;
   messages: readonly ConversationMessageView[];
   state?: unknown;
   isRunning: boolean;
+  isEmpty: boolean;
+  isLoading: boolean;
+  isDisabled: boolean;
+  isSendDisabled: boolean;
+  hasEarlier: boolean;
+  isLoadingEarlier: boolean;
+  canResume?: boolean | undefined;
+  capabilities: ConversationThreadCapabilities;
+  suggestions: readonly ConversationThreadSuggestion[];
+}
+
+interface ConversationThreadEvent { readonly threadId: string }
+interface ConversationMessageEvent extends ConversationThreadEvent { readonly messageId: string }
+interface ConversationComposerEvent extends ConversationThreadEvent { readonly messageId?: string }
+
+/** Frontend runtime events; application business events use their existing schema-based API. */
+export interface ConversationEventMap {
+  'thread.runStart': ConversationThreadEvent;
+  /** A run ended, including cancellation and failure. Inspect state to determine the outcome. */
+  'thread.runEnd': ConversationThreadEvent;
+  'thread.cancelRun': ConversationThreadEvent;
+  'thread.initialize': ConversationThreadEvent;
+  'thread.voiceStarted': ConversationThreadEvent;
+  'thread.modelContextUpdate': ConversationThreadEvent;
+  'thread.historyWriteError': ConversationThreadEvent & {
+    readonly operation: 'append' | 'update' | 'delete'; readonly messageIds: readonly string[]; readonly message: string;
+  };
+  'thread.toolApprovalAnswered': ConversationMessageEvent & {
+    readonly toolCallId: string; readonly toolName: string; readonly approved: boolean;
+  };
+  'message.reload': ConversationMessageEvent;
+  'message.branchSwitched': ConversationMessageEvent;
+  'message.copied': ConversationMessageEvent;
+  'message.speak': ConversationMessageEvent;
+  'message.error': ConversationMessageEvent & { readonly reason: 'error' };
+  'composer.send': ConversationComposerEvent & {
+    readonly chars: number; readonly attachments: number; readonly suggestion?: boolean;
+  };
+  'composer.attachmentAdd': ConversationComposerEvent & { readonly contentType?: string };
+  'composer.attachmentAddError': ConversationComposerEvent & {
+    readonly attachmentId?: string; readonly reason: 'no-adapter' | 'not-accepted' | 'adapter-error';
+    readonly message: string; readonly contentType?: string;
+  };
+  'composer.cancel': ConversationThreadEvent;
+  'composer.textChange': ConversationComposerEvent & {
+    readonly text: string; readonly origin: 'user' | 'recall' | 'send' | 'return' | 'reset' | 'external';
+  };
+  'threads.selectionChanged': ConversationThreadEvent & { readonly previousThreadId: string };
+}
+
+export interface ConversationEventOptions {
+  /** Default: the event's source in the current rendering context. All: the runtime's root event scope. */
+  readonly scope?: 'current' | 'all';
+}
+
+function conversationEventSelector<K extends keyof ConversationEventMap>(event: K, options?: ConversationEventOptions) {
+  return options?.scope === 'all' ? { scope: '*' as const, event } : event;
+}
+
+/** Automatically releases the subscription on unmount and invokes the latest listener closure. */
+export function useConversationEvent<K extends keyof ConversationEventMap>(
+  event: K, listener: (payload: ConversationEventMap[K]) => void, options?: ConversationEventOptions,
+): void {
+  useInternalConversationEvent(conversationEventSelector(event, options), listener);
 }
 
 export interface ConversationThreadController {
   getSnapshot(): ConversationThreadSnapshot;
   subscribe(listener: () => void): () => void;
+  /** Omit the id only inside a message renderer. Returned handles keep their original target. */
+  message(messageId?: string): ConversationMessageController;
 }
 
 function subscribeToNoConversationUpdates(): () => void {
@@ -999,14 +1272,26 @@ export function useConversation<T>(
     let projectedMessages: readonly ConversationMessageView[] | undefined;
     let metadataRevision = -1;
     let toolResultRevision = -1;
-    type ProjectedMessage = ConversationMessageMetadataTarget & Pick<ConversationMessageView, 'speaker'>;
+    type ProjectedMessage = ConversationMessageMetadataTarget & Pick<ConversationMessageView, 'speaker' | 'runId'>;
     const projected = new WeakMap<ConversationMessageMetadataTarget, { custom: Readonly<Record<string, unknown>> | undefined; content: ThreadMessage['content']; value: ProjectedMessage }>();
     const speakers = new WeakMap<object, Map<string, ConversationMessageView['speaker']>>();
-    const projectMessage = <TMessage extends ThreadMessage>(message: TMessage): TMessage & Pick<ConversationMessageView, 'speaker'> => {
+    let partSnapshot: {
+      source: ReturnType<typeof runtime.part.getState>;
+      content: ThreadMessage['content'][number] | undefined;
+      value: ConversationPartState;
+    } | undefined;
+    const readThreadId = (): string | undefined => {
+      const thread = runtime.thread;
+      const native = thread.__internal_getRuntime?.();
+      if (native) return native.getState().threadId;
+      return thread.source === 'threads' && thread.query.type === 'main'
+        ? runtime.optional.threads?.getState().mainThreadId : undefined;
+    };
+    const projectMessage = <TMessage extends ThreadMessage>(message: TMessage): TMessage & Pick<ConversationMessageView, 'speaker' | 'runId'> => {
       const custom = metadataSource?.read(message) ?? message.metadata?.custom;
       const presented = toolResults?.readMessage(message) ?? message;
       const cached = projected.get(message);
-      if (cached && cached.custom === custom && cached.content === presented.content) return cached.value as TMessage & Pick<ConversationMessageView, 'speaker'>;
+      if (cached && cached.custom === custom && cached.content === presented.content) return cached.value as TMessage & Pick<ConversationMessageView, 'speaker' | 'runId'>;
       const identity = message.createdAt instanceof Date ? message.createdAt : message;
       let messageSpeakers = speakers.get(identity);
       if (!messageSpeakers) { messageSpeakers = new Map(); speakers.set(identity, messageSpeakers); }
@@ -1014,17 +1299,46 @@ export function useConversation<T>(
       messageSpeakers.set(message.id, speaker);
       const value = { ...presented,
         ...(custom !== undefined && custom !== message.metadata?.custom ? { metadata: { ...message.metadata, custom } } : {}),
+        runId: typeof custom?.runId === 'string' && custom.runId.trim() ? custom.runId : undefined,
         speaker,
       };
       projected.set(message, { custom, content: presented.content, value });
       return value;
     };
+    type NativeMessageState = ReturnType<typeof runtime.message.getState>;
+    const messageStates = new WeakMap<object, ConversationMessageState>();
+    const messageParts = new WeakMap<NativeMessageState['parts'], {
+      content: ThreadMessage['content']; messageId: string; value: readonly ConversationMessagePartState[];
+    }>();
+    const projectMessageState = (message: NativeMessageState): ConversationMessageState => {
+      const presented = projectMessage(message);
+      const cached = messageStates.get(presented);
+      if (cached) return cached;
+      const value: ConversationMessageState = {
+        ...presented,
+        get parts() {
+          const cached = messageParts.get(message.parts);
+          if (cached?.content === presented.content && cached.messageId === message.id) return cached.value;
+          const parts = message.parts.map((source, index): ConversationMessagePartState => {
+            const content = presented.content[index];
+            const part = source.type === 'tool-call' && content?.type === 'tool-call'
+              ? { ...source, ...content } : source;
+            return { ...part, status: source.status, messageId: message.id, index };
+          });
+          messageParts.set(message.parts, { content: presented.content, messageId: message.id, value: parts });
+          return parts;
+        },
+      };
+      messageStates.set(presented, value);
+      return value;
+    };
     const getSnapshot = (): ConversationThreadSnapshot => {
       const current = runtime.thread.getState();
+      const threadId = readThreadId();
       const revision = metadataSource?.getRevision() ?? 0;
       const outputRevision = toolResults?.getRevision() ?? 0;
       if (sourceMessages !== current.messages || metadataRevision !== revision || toolResultRevision !== outputRevision) {
-        const next = current.messages.map(projectMessage) as unknown as readonly ConversationMessageView[];
+        const next: readonly ConversationMessageView[] = current.messages.map(projectMessage);
         if (!projectedMessages || projectedMessages.length !== next.length || next.some((message, index) => message !== projectedMessages?.[index])) {
           projectedMessages = next;
         }
@@ -1033,22 +1347,60 @@ export function useConversation<T>(
         toolResultRevision = outputRevision;
       }
       const messages = projectedMessages!;
-      if (snapshot === undefined || snapshot.messages !== messages ||
-        !Object.is(snapshot.state, current.state) || snapshot.isRunning !== current.isRunning) {
+      const previousCapabilities = snapshot?.capabilities;
+      const capabilities = previousCapabilities && conversationCapabilityKeys.every(key => previousCapabilities[key] === current.capabilities[key])
+        ? previousCapabilities : { ...current.capabilities };
+      if (snapshot === undefined || snapshot.threadId !== threadId || snapshot.messages !== messages ||
+        !Object.is(snapshot.state, current.state) || snapshot.isRunning !== current.isRunning ||
+        snapshot.isEmpty !== current.isEmpty || snapshot.isLoading !== current.isLoading ||
+        snapshot.isDisabled !== current.isDisabled || snapshot.isSendDisabled !== current.isSendDisabled ||
+        snapshot.hasEarlier !== current.hasEarlier || snapshot.isLoadingEarlier !== current.isLoadingEarlier ||
+        snapshot.canResume !== current.canResume || snapshot.capabilities !== capabilities || snapshot.suggestions !== current.suggestions) {
         snapshot = {
+          ...(threadId === undefined ? {} : { threadId }),
           messages,
           ...(current.state === undefined ? {} : { state: current.state }),
           isRunning: current.isRunning,
+          isEmpty: current.isEmpty, isLoading: current.isLoading,
+          isDisabled: current.isDisabled, isSendDisabled: current.isSendDisabled,
+          hasEarlier: current.hasEarlier, isLoadingEarlier: current.isLoadingEarlier,
+          ...(current.canResume === undefined ? {} : { canResume: current.canResume }),
+          capabilities, suggestions: current.suggestions,
         };
       }
       return snapshot;
     };
+    const optional: ConversationOptionalState = {
+      get thread() { return runtime.optional.thread ? getSnapshot() : undefined; },
+      get message() { return runtime.optional.message ? state.message : undefined; },
+      get part() { return runtime.optional.part ? state.part : undefined; },
+      get threads() { return runtime.optional.threads?.getState(); },
+      get threadListItem() { return runtime.optional.threadListItem?.getState(); },
+    };
     const state: ConversationState = {
+      optional,
       get thread() {
         return getSnapshot();
       },
       get message() {
-        return projectMessage(runtime.message.getState());
+        return projectMessageState(runtime.message.getState());
+      },
+      get part() {
+        const source = runtime.part.getState();
+        const message = runtime.optional.message?.getState();
+        const position = message?.parts.indexOf(source) ?? -1;
+        const index = position >= 0 ? position : undefined;
+        const messageId = index === undefined ? undefined : message?.id;
+        const content = index === undefined || !message ? undefined : projectMessage(message).content[index];
+        if (partSnapshot?.source === source && partSnapshot.content === content &&
+          partSnapshot.value.messageId === messageId && partSnapshot.value.index === index) {
+          return partSnapshot.value;
+        }
+        const presented = source.type === 'tool-call' && content?.type === 'tool-call'
+          ? { ...source, ...content } : source;
+        const value: ConversationPartState = { ...presented, status: source.status, messageId, index };
+        partSnapshot = { source, content, value };
+        return value;
       },
       get threads() {
         return runtime.threads.getState();
@@ -1063,12 +1415,47 @@ export function useConversation<T>(
       const stopToolResults = toolResults?.subscribe(listener);
       return () => { stopRuntime(); stopMetadata?.(); stopToolResults?.(); };
     };
-    return { controller: { getSnapshot, subscribe }, state };
+    const messageControllers = new Map<string, ConversationMessageController>();
+    const message = (messageId?: string): ConversationMessageController => {
+      let id: string;
+      if (messageId === undefined) {
+        const current = runtime.message.getState();
+        const belongs = runtime.thread.getState().messages.some(item => item.id === current.id
+          && item.createdAt === current.createdAt && item.content === current.content);
+        if (!belongs) throw new Error('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+        id = current.id;
+      } else {
+        id = messageId;
+      }
+      const owner = readThreadId();
+      if (owner === undefined) throw new Error('CONVERSATION_MESSAGE_SCOPE_UNAVAILABLE');
+      const key = JSON.stringify([owner, id]);
+      const cached = messageControllers.get(key);
+      if (cached) return cached;
+      const owned = () => {
+        if (readThreadId() !== owner) throw new Error('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+        return runtime.thread.message({ id });
+      };
+      owned();
+      const value: ConversationMessageController = {
+        getSnapshot: () => projectMessageState(owned().getState()),
+        beginEdit: () => owned().composer().beginEdit(),
+        setEditText: text => owned().composer().setText(text),
+        saveEdit: () => owned().composer().send(),
+        cancelEdit: () => owned().composer().cancel(),
+        reload: options => owned().reload(options),
+        switchToBranch: target => owned().switchToBranch(target),
+        submitFeedback: feedback => owned().submitFeedback(feedback),
+      };
+      messageControllers.set(key, value);
+      return value;
+    };
+    return { controller: { getSnapshot, subscribe, message }, state };
   }, [runtime, metadataSource, toolResults]);
   const read = () => {
     if (selector === undefined) return controller;
     const selected = selector(state);
-    if (selected === state) throw new Error("CONVERSATION_SELECTOR_MUST_SELECT_FIELD");
+    if (selected === state || selected === state.optional) throw new Error("CONVERSATION_SELECTOR_MUST_SELECT_FIELD");
     return selected;
   };
   return useSyncExternalStore(
@@ -1430,7 +1817,6 @@ export {
   type ConversationThreadListFeatureOptions,
   type ConversationThreadListSearchOption,
 } from "./plugins/conversation-thread-list/adapters/presentation/PolicyThreadList.js";
-export type { ConversationThreadListItemConfig } from "./plugins/conversation-thread-list/adapters/presentation/list/policy-context.js";
 
 export { CanonicalAgentIdentityPlugin } from "./plugins/agent-identity/adapters/presentation/agent-identity.js";
 export type { AgentIdentityPluginProps } from "./plugins/agent-identity/adapters/presentation/agent-identity.js";

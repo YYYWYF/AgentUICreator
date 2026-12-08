@@ -3,7 +3,8 @@
 import { useLocale } from '../../../../../locale.js';
 import { ThreadListItemPrimitive, useAuiState } from '@assistant-ui/react';
 import { Loader2Icon } from 'lucide-react';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ConversationThreadListEntry, ConversationThreadListMenu } from '../../../../../public.js';
 import { ThreadRename } from './thread-item-rename.js';
 import { ThreadItemMenu } from './thread-item-menu.js';
 
@@ -20,16 +21,26 @@ export type ConversationThreadListArchiveOption =
   | boolean
   | ConversationThreadListArchiveOptionConfig;
 
+export interface ConversationThreadListRenameOptionConfig {
+  /** 透传原生 input.maxLength；省略时不限制输入长度。 */
+  maxLength?: number | undefined;
+}
+
+export type ConversationThreadListRenameOption =
+  | boolean
+  | ConversationThreadListRenameOptionConfig;
+
 export type ConversationThreadListItemOptions =
   | boolean
   | {
       archive?: ConversationThreadListArchiveOption | undefined;
-      rename?: boolean | undefined;
+      rename?: ConversationThreadListRenameOption | undefined;
       delete?: boolean | undefined;
     };
 
 export interface ResolvedThreadItemActions {
   rename: boolean;
+  renameMaxLength?: number | undefined;
   archive: boolean;
   unarchive: boolean;
   delete: boolean;
@@ -63,7 +74,8 @@ export function resolveThreadItemActions(
       ? archiveOption.unarchive ?? true
       : true;
   return {
-    rename: options.rename ?? true,
+    rename: options.rename !== false,
+    renameMaxLength: typeof options.rename === 'object' ? options.rename.maxLength : undefined,
     archive,
     unarchive,
     delete: options.delete ?? true,
@@ -76,6 +88,10 @@ export interface ConversationThreadListItemProps {
   onNavigate?: (() => void) | undefined;
   /** 条目菜单开关：重命名、归档和删除默认全部开启，也可继承列表配置。 */
   options?: ConversationThreadListItemOptions | undefined;
+  /** 自定义条目操作菜单：接收内置默认菜单项和当前会话信息，返回最终菜单项列表。 */
+  menu?: ConversationThreadListMenu | undefined;
+  /** 自定义行内标题区域（保留点击切换、运行态图标、行内重命名与操作菜单）。 */
+  renderTitle?: ((item: ConversationThreadListEntry, defaultTitle: ReactNode) => ReactNode) | undefined;
 }
 
 export function ConversationThreadListItemComposition(props: ConversationThreadListItemProps) {
@@ -86,6 +102,8 @@ export function ConversationThreadListItemComposition(props: ConversationThreadL
   return (
     <ConfiguredThreadListItem
       actions={actions}
+      menu={props.menu}
+      renderTitle={props.renderTitle}
       onNavigate={props.onNavigate}
     />
   );
@@ -94,12 +112,31 @@ export function ConversationThreadListItemComposition(props: ConversationThreadL
 // 单条历史会话项：包含标题、运行中状态图标、行内重命名输入框与右侧操作菜单。
 function ConfiguredThreadListItem({
   actions,
+  menu,
+  renderTitle,
   onNavigate,
 }: {
   onNavigate?: (() => void) | undefined;
   actions: ResolvedThreadItemActions;
+  menu?: ConversationThreadListMenu | undefined;
+  renderTitle?: ((item: ConversationThreadListEntry, defaultTitle: ReactNode) => ReactNode) | undefined;
 }) {
+  const id = useAuiState((s) => s.threadListItem.id);
+  const title = useAuiState((s) => s.threadListItem.title);
+  const status = useAuiState((s) => s.threadListItem.status);
+  const lastMessageAt = useAuiState((s) => s.threadListItem.lastMessageAt);
+  const custom = useAuiState((s) => s.threadListItem.custom);
+  const isActive = useAuiState((s) => s.threads.mainThreadId === s.threadListItem.id);
   const isRunning = useAuiState((s) => s.threadListItem.isRunning);
+  const entry = useMemo<ConversationThreadListEntry>(() => ({
+    id,
+    title,
+    status,
+    lastMessageAt,
+    custom,
+    isActive,
+    isRunning,
+  }), [id, title, status, lastMessageAt, custom, isActive, isRunning]);
   const labels = useLocale('threadList');
   const [isRenaming, setIsRenaming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -109,6 +146,11 @@ function ConfiguredThreadListItem({
     restoreFocus.current = false;
     triggerRef.current?.focus();
   }, [isRenaming]);
+  const defaultTitle = (
+    <span data-agent-ui-owned='' data-slot='aui_thread-list-item-title' className='min-w-0 flex-1 truncate'>
+      <ThreadListItemPrimitive.Title fallback={labels.newChat} />
+    </span>
+  );
   return (
     <ThreadListItemPrimitive.Root
       data-agent-ui-owned=''
@@ -118,6 +160,7 @@ function ConfiguredThreadListItem({
       {isRenaming ? (
         <ThreadRename
           label={labels.rename}
+          maxLength={actions.renameMaxLength}
           onDone={(focus) => {
             restoreFocus.current = focus;
             setIsRenaming(false);
@@ -134,9 +177,7 @@ function ConfiguredThreadListItem({
           {isRunning && (
             <Loader2Icon aria-hidden className='text-muted-foreground me-1.5 size-3.5 shrink-0 animate-spin' />
           )}
-          <span data-agent-ui-owned='' data-slot='aui_thread-list-item-title' className='min-w-0 flex-1 truncate'>
-            <ThreadListItemPrimitive.Title fallback={labels.newChat} />
-          </span>
+          {renderTitle ? renderTitle(entry, defaultTitle) : defaultTitle}
           {isRunning && (
             <span data-agent-ui-owned='' className='sr-only'>
               {labels.running}
@@ -144,7 +185,7 @@ function ConfiguredThreadListItem({
           )}
         </ThreadListItemPrimitive.Trigger>
       )}
-      <ThreadItemMenu actions={actions} isRenaming={isRenaming} onRename={() => setIsRenaming(true)} />
+      <ThreadItemMenu actions={actions} menu={menu} entry={entry} isRenaming={isRenaming} onRename={() => setIsRenaming(true)} />
     </ThreadListItemPrimitive.Root>
   );
 }

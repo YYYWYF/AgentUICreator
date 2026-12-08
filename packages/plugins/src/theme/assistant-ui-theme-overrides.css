@@ -185,7 +185,7 @@
   background-color: var(--agent-brand);
 }
 
-:is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="reasoning-root"] {
+:is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="reasoning-root"]:not([data-variant="ghost"]) {
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -209,7 +209,7 @@
   overflow-wrap: anywhere;
 }
 
-:is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="reasoning-root"][data-agent-state="running"] {
+:is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="reasoning-root"][data-agent-state="running"]:not([data-variant="ghost"]) {
   background-color: var(--card);
   border-color: var(--border);
 }

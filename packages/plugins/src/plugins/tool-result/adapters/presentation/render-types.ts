@@ -18,6 +18,8 @@ export type ToolCallInput = Readonly<
   Pick<
     ConversationToolCallProps,
     | 'type'
+    | 'messageId'
+    | 'partIndex'
     | 'toolCallId'
     | 'toolName'
     | 'args'
@@ -54,6 +56,8 @@ export type ToolCallInput = Readonly<
 export type ToolCallData = Readonly<
   Pick<
     ConversationToolCallProps,
+    | 'messageId'
+    | 'partIndex'
     | 'toolCallId'
     | 'toolName'
     | 'args'

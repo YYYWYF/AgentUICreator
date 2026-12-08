@@ -15,7 +15,7 @@ description: Agent UI 公开组件、业务页面 Hooks 与插件 Hooks 完整�
 | --- | --- | --- |
 | `./agent-ui`（项目生成目录） | 业务页面 | [`<Agent />`](./agent) |
 | `@za38.03/agent-ui-runtime` | 业务页面 / 插件 | [`<AgentUIProvider />`](./agent-ui-provider)、[`useAgent`](./use-agent)、[`useOptionalAgent`](./use-agent)、[`useAgents`](./use-agents)、[`useAgentIdentity`](./use-agents)、[`useAgentEvent`](./use-agent-events)、[`useAgentAppEvent`](./use-agent-events)、[`useHostUser`](./use-agent-events)、[`useAgentRuntime`](./use-agent-runtime) |
-| `@za38.03/agent-ui-plugins` | 插件内部 | [`useConversation`](./use-conversation)、[`useComposer`](./use-composer)、[`useResponse`](./use-response)、[`usePluginActions`](./use-plugin-actions)、[`usePluginInstance`](./use-plugin-actions)、[`usePluginService`](./use-plugin-service)、[`usePluginEvents`](./use-plugin-events)、[`useLocale` / `useLocaleCode`](./use-locale) |
+| `@za38.03/agent-ui-plugins` | 插件内部 | [`useConversation`](./use-conversation)、[`useConversationEvent`](./use-conversation#订阅前端运行时事件)、[`useComposer`](./use-composer)、[`useResponse`](./use-response)、[`usePluginActions`](./use-plugin-actions)、[`usePluginInstance`](./use-plugin-actions)、[`usePluginService`](./use-plugin-service)、[`usePluginEvents`](./use-plugin-events)、[`useLocale` / `useLocaleCode`](./use-locale) |
 | `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义 | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest` |
 | `@za38.03/agent-ui-plugins/<插件ID>` | 插件薄入口（按需打包） | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer` |
 | `@za38.03/agent-ui-web-component` | Vue / 原生 HTML 页面 | [`<agent-ui>`](./web-component)、`AgentUIConfig`、`AgentUIElement`、`AgentUIEventDetails` |
@@ -44,7 +44,7 @@ description: Agent UI 公开组件、业务页面 Hooks 与插件 Hooks 完整�
 
 | Hook | 解决什么问题 |
 | --- | --- |
-| [`useConversation`](./use-conversation) | 读取当前会话消息列表、发言者 `speaker`、是否运行中，以及会话列表项状态。 |
+| [`useConversation` / `useConversationEvent`](./use-conversation) | 读取会话、消息、内容块与列表项状态（支持安全可选读取），执行单条消息操作，以及订阅前端运行时事件。 |
 | [`useComposer`](./use-composer) | 读写输入框草稿、附件、引用、结构化 `pluginData`，并触发发送或取消。 |
 | [`useResponse`](./use-response) | 在回复操作栏（`response-footer`）中读取整次回答合并文本、分支信息与重新生成能力。 |
 | [`useAgentRuntime`](./use-agent-runtime) | 读取 AG-UI 共享 `state`、当前运行状态、执行记录与待处理审批 `interrupts`。 |

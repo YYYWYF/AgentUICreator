@@ -12,7 +12,7 @@ import {
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react";
 import equal from "fast-deep-equal/es6/index.js";
-import { createContext, useContext, useState, useRef, type ComponentType } from "react";
+import { createContext, useDeferredValue, useContext, useEffect, useState, useRef, type ComponentType } from "react";
 import { TaskCard as TaskCardShell } from "./adapters-generated/assistant-ui/components/assistant-ui/elements/task-card.js";
 import { isTaskPart, type TaskPart } from "./adapters-generated/assistant-ui/components/assistant-ui/elements/task-card.aui.js";
 import {
@@ -29,6 +29,9 @@ import { TaskDisclosureScopeContext, useTaskDisclosure } from "./task-disclosure
 
 import { useConversationToolRenderer } from "./tool-renderer-context.js";
 import { hasToolResultParts } from "../plugins/tool-result/adapters/presentation/result/content.js";
+import {
+  ReasoningRoot, ReasoningTrigger, ReasoningContent, ReasoningText,
+} from "./adapters-generated/assistant-ui/components/assistant-ui/elements/reasoning.aui.js";
 
 type TranscriptComponents = {
   Text: TextMessagePartComponent;
@@ -55,6 +58,19 @@ const NestedTool: ToolCallMessagePartComponent = ({ approval, interrupt, ...rest
   return isTaskPart(part) ? <TaskCardComposition part={part} /> : <Renderer {...part} />;
 };
 
+const NestedReasoning: ReasoningMessagePartComponent = (part) => {
+  const components = useContext(TranscriptContext)!;
+  const streaming = useAuiState(s => s.part.status.type === "running");
+  return (
+    <ReasoningRoot variant="ghost" className="mb-0" streaming={streaming}>
+      <ReasoningTrigger active={streaming} />
+      <ReasoningContent aria-busy={streaming}>
+        <ReasoningText><components.Reasoning {...part} /></ReasoningText>
+      </ReasoningContent>
+    </ReasoningRoot>
+  );
+};
+
 function NestedMessage() {
   const components = useContext(TranscriptContext)!;
   const role = useAuiState((s) => s.message.role);
@@ -70,7 +86,7 @@ function NestedMessage() {
         <span data-agent-ui-owned="" className={cn(mono, "text-foreground/35")}>{roleLabels[role]}</span>
         <MessagePrimitive.Parts components={{
           Text: components.Text,
-          Reasoning: components.Reasoning,
+          Reasoning: NestedReasoning,
           tools: { Fallback: NestedTool },
         }} />
         <components.Error />
@@ -87,10 +103,32 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
   // changed content, status and metadata still flow through immediately.
   const messagesRef = useRef(part.messages);
   if (!equal(messagesRef.current, part.messages)) messagesRef.current = part.messages;
+  // Each readonly thread publishes its snapshot in an effect. Let React render
+  // transcript changes in the background so recursive providers do not cascade
+  // synchronous store updates through their ancestor message renderers. Task
+  // status and disclosure above this boundary still update immediately.
+  const transcriptMessages = useDeferredValue(messagesRef.current);
 
   const childFailed = part.messages?.some(message => message.role === "assistant" &&
     message.status.type === "incomplete" && message.status.reason === "error") === true;
   const disclosure = useTaskDisclosure(part.toolCallId);
+  const active = part.status.type === "running" || part.status.type === "requires-action";
+  const wasActive = useRef(false);
+  const changeDisclosure = useRef(disclosure.onOpenChange);
+  changeDisclosure.current = disclosure.onOpenChange;
+  useEffect(() => {
+    if (wasActive.current === active) return;
+    wasActive.current = active;
+    disclosure.onOpenChange?.(active);
+  }, [active, disclosure.onOpenChange]);
+  useEffect(() => () => {
+    // Final message IDs can remount a live card before its completion update.
+    // Do not carry the automatically opened state into that completed card.
+    if (wasActive.current) {
+      wasActive.current = false;
+      changeDisclosure.current?.(false);
+    }
+  }, []);
   const elapsed = useTaskElapsed(part.timing,
     part.status.type === "running" || part.status.type === "requires-action");
   const showError = part.status.type === "incomplete" && part.status.error != null;
@@ -125,9 +163,9 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
       open={disclosure.open}
       onOpenChange={disclosure.onOpenChange}
     >
-      {part.messages?.length ? (
+      {transcriptMessages?.length ? (
         <TaskDisclosureScopeContext.Provider value={disclosure.scope}>
-          <ReadonlyThreadProvider messages={messagesRef.current!}>
+          <ReadonlyThreadProvider messages={transcriptMessages}>
             <ThreadPrimitive.Messages>{() => <NestedMessage />}</ThreadPrimitive.Messages>
           </ReadonlyThreadProvider>
         </TaskDisclosureScopeContext.Provider>

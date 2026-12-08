@@ -22,6 +22,7 @@ function fixture(initial: ThreadMessage[] = []) {
   store.start();
   return { store, get stopped() { return stopped; },
     async begin(id = 'run-1') { input = { ...input, runId: id }; await observer.onRunInitialized?.(params()); },
+    prepareRunId(id: string) { input.runId = id; },
     async event(event: AGUIEvent, runId = input.runId) { await observer.onEvent?.({ ...params(), input: { ...input, runId }, event }); },
     async finish() { await observer.onRunFinalized?.(params()); },
     publish(messages: ThreadMessage[], isRunning = true) { state = { messages, isRunning }; for (const listener of listeners) listener(); },
@@ -39,6 +40,45 @@ it('binds pending metadata to the native message via its server id alias and exp
   const nested = { ...current, metadata: { ...current.metadata, custom: { own: 'nested' } } };
   expect(f.store.read(nested)).toEqual({ own: 'nested' });
   f.store.stop(); expect(f.stopped).toBe(true);
+});
+
+it('retains each answer runId across later rounds and uses the prepared request identity', async () => {
+  const f = fixture();
+  const first = message('first');
+  await f.begin('provisional');
+  f.publish([first]);
+  expect(f.store.read(first)).not.toHaveProperty('runId');
+  f.prepareRunId('business-run-1');
+  await f.event({ type: EventType.TEXT_MESSAGE_START, role: 'assistant', messageId: 'first' });
+  expect(f.store.read(first).runId).toBe('business-run-1');
+  const completed: ThreadMessage = { ...first, status: { type: 'complete', reason: 'stop' } };
+  f.publish([completed], false); await f.finish();
+  await f.begin('run-2');
+  const second = message('second');
+  f.publish([completed, second]);
+  await f.event({ type: EventType.TEXT_MESSAGE_START, role: 'assistant', messageId: 'second' });
+  expect(f.store.read(completed).runId).toBe('business-run-1');
+  expect(f.store.read(second).runId).toBe('run-2');
+  expect(first.metadata.custom).not.toHaveProperty('runId');
+  const waiting: ThreadMessage = { ...second, status: { type: 'requires-action', reason: 'tool-calls' } };
+  f.publish([completed, waiting]); await f.finish(); await f.begin('tool-continuation');
+  await f.event({ type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'second', delta: 'continued' });
+  expect(f.store.read(waiting).runId).toBe('run-2');
+  f.store.stop();
+});
+
+it('preserves saved runIds and leaves history without run evidence unassigned', async () => {
+  const saved: ThreadMessage = { ...message('saved', { runId: 'saved-run' }), status: { type: 'complete', reason: 'stop' } };
+  const missing: ThreadMessage = { ...message('missing'), status: { type: 'complete', reason: 'stop' } };
+  const f = fixture([saved, missing]);
+  await f.begin();
+  await f.event({ type: EventType.RUN_STARTED, threadId: 'thread', runId: 'run-1' });
+  expect(f.store.read(saved).runId).toBe('saved-run');
+  expect(f.store.read(missing)).not.toHaveProperty('runId');
+  await f.event({ type: EventType.MESSAGES_SNAPSHOT, messages: [{ id: 'restored', role: 'assistant', content: 'History' }] });
+  const restored = message('restored'); f.publish([saved, missing, restored]);
+  expect(f.store.read(restored)).not.toHaveProperty('runId');
+  f.store.stop();
 });
 
 it('ignores old-run, finalized, cancelled and subagent events', async () => {

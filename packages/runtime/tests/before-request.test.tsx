@@ -139,12 +139,15 @@ describe("beforeRequest", () => {
     const f = await fixture({ beforeRequest: hook }, { failFetch: true });
     try {
       await expect(f.send()).rejects.toThrow("TRANSPORT_FAILED");
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[0]!.runId);
       await f.send("retry");
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[1]!.runId);
       expect(allocate).toHaveBeenCalledOnce();
       expect(f.requests.every(input => input.threadId === "allocated")).toBe(true);
       await f.update({ beforeRequest: () => ({ threadId: "different" }) });
       await expect(f.send("invalid change")).rejects.toThrow("AGENT_UI_THREAD_ID_ALREADY_BOUND");
       expect(f.requests).toHaveLength(2);
+      expect(f.host.getSnapshot().runtime?.run.id).toBeUndefined();
     } finally { await f.close(); }
   });
 
@@ -162,7 +165,7 @@ describe("beforeRequest", () => {
   });
 
   it("cancels asynchronous preparation without late binding or HTTP", async () => {
-    const pending = deferred<{ threadId: string }>();
+    const pending = deferred<{ threadId: string; runId: string }>();
     let signal: AbortSignal | undefined;
     const f = await fixture({ beforeRequest: (_input, options) => { signal = options.signal; return pending.promise; } });
     try {
@@ -170,12 +173,14 @@ describe("beforeRequest", () => {
       let sending!: Promise<void>;
       await act(async () => { sending = f.host.sendMessage("pending"); void sending.catch(() => {}); });
       await until(() => signal !== undefined);
+      expect(f.host.getSnapshot().runtime?.run.id).toBeUndefined();
       await act(async () => f.host.abortRun());
       expect(signal?.aborted).toBe(true);
-      await act(async () => pending.resolve({ threadId: "late" }));
+      await act(async () => pending.resolve({ threadId: "late", runId: "late-run" }));
       await sending;
       expect(f.requests).toHaveLength(0);
       expect(f.host.getSnapshot().runtime?.conversation.id).toBe(draftId);
+      expect(f.host.getSnapshot().runtime?.run.id).toBeUndefined();
       await f.update({ beforeRequest: () => ({ threadId: "active" }) });
       await f.send("after cancellation");
       expect(f.requests[0]!.threadId).toBe("active");
@@ -194,7 +199,9 @@ describe("beforeRequest", () => {
     try {
       await f.send("tool");
       await until(() => f.requests.length === 2 && f.host.getSnapshot().runtime?.run.status === "awaiting-input");
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[1]!.runId);
       await f.run(() => f.host.resumeInterrupts([{ interruptId: "confirm", status: "resolved" }]));
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[2]!.runId);
       expect(seen).toEqual([undefined, "tools-thread", "tools-thread"]);
       expect(f.requests.every(input => input.threadId === "tools-thread")).toBe(true);
       expect(f.requests[2]!.resume).toMatchObject([{ interruptId: "confirm" }]);
@@ -207,11 +214,15 @@ describe("beforeRequest", () => {
     try {
       await f.send("first");
       await f.run(() => f.host.createThread());
+      expect(f.host.getSnapshot().runtime?.run.id).toBeUndefined();
       await f.send("second");
       await f.run(() => f.host.thread("thread-1").sendMessage("background"));
       expect(f.requests.map(input => input.threadId)).toEqual(["thread-1", "thread-2", "thread-1"]);
       expect(f.host.getSnapshot().runtime?.conversation.id).toBe("thread-2");
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[1]!.runId);
+      expect(f.host.thread("thread-1").getSnapshot().run.id).toBe(f.requests[2]!.runId);
       await f.run(() => f.host.openThread("thread-1"));
+      expect(f.host.getSnapshot().runtime?.run.id).toBe(f.requests[2]!.runId);
       expect(f.host.getSnapshot().runtime?.messages.filter(message => message.role === "user")).toHaveLength(2);
     } finally { await f.close(); }
   });

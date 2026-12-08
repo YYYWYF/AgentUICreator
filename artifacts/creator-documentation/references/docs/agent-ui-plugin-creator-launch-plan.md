@@ -42,8 +42,8 @@ Creator 通过 `inspect_ui_project` 获取当前 authoring refs、hash 和目录
 跨 Plugin 共享能力使用 Service；单个 Plugin 内的私有 UI 状态使用组件状态。Service Contract 是稳定能力接口，不是具体 Provider 的源码引用。
 
 - Provider 在 definition 声明 `provides`，在同步 `setup({ services })` 中注册能力并返回清理函数。
-- 核心运行依赖声明 `inject`；有完整 fallback 的增强依赖声明 `optionalInject`。
-- `provides`、`inject`、`optionalInject` 两两互斥。组件可读取自身提供的服务；setup.get 只读取声明的依赖。
+- 激活前必须注册的服务声明 `inject`；普通 Hook 和服务读取无需依赖声明，服务缺失时由消费方处理。
+- `provides` 与 `inject` 互斥。组件和 setup.get 均可直接读取服务。`optionalInject` 已停用；遗留属性直接忽略，不再解析、校验或参与启动排序。
 - Consumer 使用 `usePluginService`；持续观察状态时使用 `usePluginService` 和稳定的 getSnapshot/subscribe 合同。
 - Provider 停用、替换或移除时清理 Service；硬依赖 Consumer 随服务可用性失效和重新激活，不能持有已卸载 Provider。
 - 同名服务重复提供确定性失败，依赖顺序不取决于 AppUIModel 对象顺序。

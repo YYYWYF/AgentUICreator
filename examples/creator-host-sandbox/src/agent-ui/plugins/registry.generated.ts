@@ -320,16 +320,6 @@ export const pluginCapabilityCatalog = createPluginCapabilityCatalog([
         defaultPlacement: { type: 'relative', relation: 'before', anchorPluginId: 'conversation-surface' },
         recommendedSize: { width: '280px' },
       },
-      slots: {
-        children: {
-          headerActions: {
-            description: 'Optional conversation navigation actions displayed above search and history.',
-            cardinality: 'many',
-            optional: true,
-            accepts: { anyOfCapabilities: ['conversation-create'] },
-          },
-        },
-      },
     },
     provides: [],
     inject: ['agent-ui.conversations'],

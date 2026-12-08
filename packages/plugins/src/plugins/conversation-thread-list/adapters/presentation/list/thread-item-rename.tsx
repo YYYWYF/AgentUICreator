@@ -4,18 +4,24 @@ import { useAui, useAuiState } from '@assistant-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { Input } from '../../../../../internal/adapters-generated/assistant-ui/components/ui/input.js';
 
-export function ThreadRename({ label, onDone }: { label: string; onDone: (restoreFocus: boolean) => void }) {
+export function ThreadRename({ label, maxLength, onDone }: {
+  label: string;
+  maxLength?: number | undefined;
+  onDone: (restoreFocus: boolean) => void;
+}) {
   const aui = useAui();
   const title = useAuiState((s) => s.threadListItem.title) ?? '';
   const [value, setValue] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
+  const restoreFocus = useRef(false);
   useEffect(() => {
     inputRef.current?.select();
   }, []);
-  const commit = (focus: boolean) => {
+  const commit = () => {
     if (settled.current) return;
     settled.current = true;
+    const focus = restoreFocus.current;
     const next = value.trim();
     if (!next || next === title) {
       onDone(focus);
@@ -25,10 +31,7 @@ export function ThreadRename({ label, onDone }: { label: string; onDone: (restor
       .then(() => aui.threadListItem.rename(next))
       .then(
         () => onDone(focus),
-        () => {
-          settled.current = false;
-          if (focus) inputRef.current?.focus();
-        },
+        () => onDone(focus),
       );
   };
   return (
@@ -38,13 +41,15 @@ export function ThreadRename({ label, onDone }: { label: string; onDone: (restor
       data-slot='agent-ui-thread-rename-input'
       aria-label={label}
       value={value}
+      maxLength={maxLength}
       className='h-7 min-w-0 flex-1 ps-2.5 pe-9 text-sm'
       onChange={(event) => setValue(event.target.value)}
-      onBlur={() => commit(false)}
+      onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault();
-          commit(true);
+          restoreFocus.current = true;
+          event.currentTarget.blur();
         }
         if (event.key === 'Escape' && !settled.current) {
           event.preventDefault();

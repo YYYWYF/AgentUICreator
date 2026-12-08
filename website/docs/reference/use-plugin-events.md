@@ -90,4 +90,4 @@ setup(context) {
 ## 相关链接
 
 - [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events) · [`UIPluginDefinition` 与 `setup`](./plugin-definition#setup-上下文)
-- [`useAgentAppEvent`](./use-agent-events)（业务页面对应 Hook）
+- [`useAgentAppEvent`](./use-agent-events)（业务页面订阅后端业务事件） · [`useConversationEvent`](./use-conversation#订阅前端运行时事件)（插件内部订阅前端运行时事件）

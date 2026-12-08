@@ -8,8 +8,10 @@ import {
   useConversation,
   type ConversationMessage,
   type ConversationMessageView,
+  type ConversationMessageStatus,
   type MessageSpeaker,
   type ConversationState,
+  type ConversationThreadCapabilities,
   type ConversationThreadController,
   type ConversationThreadSnapshot} from "../src/index.js";
 
@@ -34,12 +36,29 @@ function message(id: string): ConversationMessage & { readonly createdAt: Date; 
 
 function store() {
   type NativeThread = Omit<ConversationThreadSnapshot, 'messages'> & { messages: readonly ConversationMessage[] };
-  let thread: NativeThread = { messages: [message("first")], isRunning: false };
+  const capabilities: ConversationThreadCapabilities = {
+    switchToBranch: true, switchBranchDuringRun: false, edit: true, reload: true, refetchThread: false,
+    delete: false, cancel: true, speech: false, dictation: false, voice: false, attachments: false,
+    feedback: false, queue: false, answerToolCall: true,
+  };
+  let thread: NativeThread = {
+    messages: [message("first")], isRunning: false, isEmpty: false, isLoading: false,
+    isDisabled: false, isSendDisabled: false, hasEarlier: false, isLoadingEarlier: false,
+    capabilities, suggestions: [],
+  };
   let threads: ConversationState["threads"] = {
     isLoading: false, threadIds: ["A"], archivedThreadIds: [], threadItems: [],
+    mainThreadId: 'A', newThreadId: null, isLoadingMore: false, hasMore: false,
+    canUnarchive: true, loadError: undefined, switchError: undefined,
   };
-  let item: ConversationState["threadListItem"] = { status: "regular", custom: { agentUiDisabled: false } };
-  let currentMessage = { ...message('first'), isCopied: false };
+  let item: ConversationState["threadListItem"] = {
+    id: 'A', remoteId: undefined, externalId: undefined, status: "regular", custom: { agentUiDisabled: false },
+  };
+  let currentMessage = {
+    ...message('first'), isCopied: false, isHovering: false,
+    parentId: null as string | null, index: 0, isLast: true, branchNumber: 1, branchCount: 1,
+    status: undefined as ConversationMessageStatus | undefined,
+  };
   const listeners = new Set<() => void>();
   const client = {
     thread: { getState: vi.fn(() => thread) },
@@ -56,11 +75,80 @@ function store() {
     client, listeners, notify,
     setThread(next: Partial<NativeThread>) { thread = { ...thread, ...next }; notify(); },
     setLoading(isLoading: boolean) { threads = { ...threads, isLoading }; notify(); },
+    setThreads(next: Partial<typeof threads>) { threads = { ...threads, ...next }; notify(); },
     setDisabled(disabled: boolean) { item = { ...item, custom: { agentUiDisabled: disabled } }; notify(); },
     setCopied(isCopied: boolean) { currentMessage = { ...currentMessage, isCopied }; notify(); },
-    setMessage(next: typeof currentMessage) { currentMessage = next; notify(); },
+    setMessage(next: Pick<typeof currentMessage, 'id' | 'role' | 'content' | 'createdAt' | 'metadata' | 'isCopied'> & Partial<typeof currentMessage>) {
+      currentMessage = { ...currentMessage, ...next }; notify();
+    },
   };
 }
+
+it('projects loading, policy, capabilities and suggestions without rerendering unrelated selectors', async () => {
+  const source = store();
+  useAuiMock.mockReturnValue(source.client);
+  let handle!: ConversationThreadController;
+  const renders = { loading: 0, edit: 0, suggestions: 0, messages: 0 };
+  let loading = false;
+  let edit = true;
+  function Consumer() { handle = useConversation(); return null; }
+  function Loading() { loading = useConversation(s => s.thread.isLoading); renders.loading++; return null; }
+  function Edit() { edit = useConversation(s => s.thread.capabilities.edit); renders.edit++; return null; }
+  function Suggestions() { useConversation(s => s.thread.suggestions); renders.suggestions++; return null; }
+  function Messages() { useConversation(s => s.thread.messages); renders.messages++; return null; }
+  mount();
+  await act(async () => root!.render(<><Consumer /><Loading /><Edit /><Suggestions /><Messages /></>));
+  const before = { ...renders };
+  const initial = handle.getSnapshot();
+  await act(async () => source.setThread({ isLoading: true, isDisabled: true, isSendDisabled: true,
+    hasEarlier: true, isLoadingEarlier: true, canResume: true }));
+  expect(loading).toBe(true);
+  expect(renders).toEqual({ ...before, loading: before.loading + 1 });
+  expect(handle.getSnapshot()).toMatchObject({ isDisabled: true, isSendDisabled: true, hasEarlier: true, isLoadingEarlier: true, canResume: true });
+  expect(handle.getSnapshot().capabilities).toBe(initial.capabilities);
+  await act(async () => source.setThread({ capabilities: { ...initial.capabilities, edit: false } }));
+  expect(edit).toBe(false);
+  expect(renders.edit).toBe(before.edit + 1);
+  const suggestions = [{ title: 'Next step', prompt: 'Continue' }];
+  await act(async () => source.setThread({ suggestions }));
+  expect(handle.getSnapshot().suggestions).toBe(suggestions);
+  expect(renders.suggestions).toBe(before.suggestions + 1);
+  expect(renders.messages).toBe(before.messages);
+  const stable = handle.getSnapshot();
+  await act(async () => source.notify());
+  expect(handle.getSnapshot()).toBe(stable);
+});
+
+it('types thread-list pagination and load errors while preserving their original values', async () => {
+  const source = store(); useAuiMock.mockReturnValue(source.client);
+  let selected!: ConversationState['threads'];
+  function Consumer() { selected = useConversation(s => s.threads); return null; }
+  mount(); await act(async () => root!.render(<Consumer />));
+  const error = new Error('load failed');
+  await act(async () => source.setThreads({ isLoadingMore: true, hasMore: true, loadError: error,
+    switchError: { threadId: 'B', error }, threadItems: [{ id: 'B', remoteId: 'remote', externalId: undefined, title: 'Saved', status: 'regular', isRunning: true }] }));
+  expect(selected.loadError).toBe(error);
+  expect(selected.switchError).toEqual({ threadId: 'B', error });
+  expect(selected.threadItems[0]).toMatchObject({ id: 'B', title: 'Saved', isRunning: true });
+  expect(selected.isLoadingMore && selected.hasMore).toBe(true);
+});
+
+it('keeps capability snapshots stable until a native capability value changes', async () => {
+  const source = store(); useAuiMock.mockReturnValue(source.client);
+  let selected!: ConversationThreadCapabilities;
+  let conversation!: ConversationThreadController;
+  function Consumer() { conversation = useConversation(); selected = useConversation(s => s.thread.capabilities); return null; }
+  mount(); await act(async () => root!.render(<Consumer />));
+  const original = selected;
+  const native = { ...original };
+  await act(async () => source.setThread({ capabilities: native }));
+  expect(selected).toBe(original);
+  const snapshot = conversation.getSnapshot();
+  await act(async () => { Object.assign(native, { edit: false }); source.notify(); });
+  expect(original.edit).toBe(true);
+  expect(selected.edit).toBe(false);
+  expect(conversation.getSnapshot()).not.toBe(snapshot);
+});
 
 function mount() {
   const host = document.createElement("div");
@@ -68,6 +156,106 @@ function mount() {
   root = createRoot(host);
   return host;
 }
+
+it('propagates errors from an available optional scope instead of treating it as missing', async () => {
+  const source = store();
+  const failure = new Error('available scope failed');
+  source.client.message.getState.mockImplementation(() => { throw failure; });
+  useAuiMock.mockReturnValue({ ...source.client, optional: { message: source.client.message } });
+  function Consumer() { useConversation(s => s.optional.message?.id); return null; }
+  const output = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    mount();
+    await expect(act(async () => root!.render(<Consumer />))).rejects.toBe(failure);
+  } finally { output.mockRestore(); }
+});
+
+it('rejects selecting the optional view itself rather than a concrete field', async () => {
+  const source = store(); useAuiMock.mockReturnValue({ ...source.client, optional: {} });
+  function Consumer() { useConversation(s => s.optional); return null; }
+  const output = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    mount();
+    await expect(act(async () => root!.render(<Consumer />))).rejects.toThrow('CONVERSATION_SELECTOR_MUST_SELECT_FIELD');
+  } finally { output.mockRestore(); }
+});
+
+it('keeps the rendered thread identity separate from the selected thread and refreshes identity-only changes', async () => {
+  const source = store(); source.setThreads({ mainThreadId: 'selected-B' });
+  let currentId = 'rendered-A';
+  const thread = { ...source.client.thread, __internal_getRuntime: () => ({ getState: () => ({ threadId: currentId }) }) };
+  useAuiMock.mockReturnValue({ ...source.client, thread, optional: { thread, threads: source.client.threads } });
+  let scoped: string | undefined;
+  let selected: string | undefined;
+  let handle!: ConversationThreadController;
+  function Consumer() {
+    handle = useConversation();
+    scoped = useConversation(s => s.optional.thread?.threadId);
+    selected = useConversation(s => s.optional.threads?.mainThreadId);
+    return null;
+  }
+  mount(); await act(async () => root!.render(<Consumer />));
+  expect(scoped).toBe('rendered-A'); expect(selected).toBe('selected-B');
+  const previous = handle.getSnapshot();
+  await act(async () => { currentId = 'rendered-C'; source.notify(); });
+  expect(scoped).toBe('rendered-C'); expect(selected).toBe('selected-B');
+  expect(handle.getSnapshot()).not.toBe(previous);
+});
+
+it('reads message identity and lifecycle through product selectors across streaming and message changes', async () => {
+  const source = store();
+  const first = {
+    ...message('answer'), content: [{ type: 'text', text: 'hello' }],
+    status: { type: 'running' as const }, isCopied: false, parentId: 'question', index: 1,
+  };
+  source.setMessage(first);
+  source.setThread({ messages: [first] });
+  useAuiMock.mockReturnValue(source.client);
+  function Consumer() {
+    const id = useConversation(state => state.message.id);
+    const role = useConversation(state => state.message.role);
+    const content = useConversation(state => state.message.content);
+    const status = useConversation(state => state.message.status);
+    const index = useConversation(state => state.message.index);
+    const parentId = useConversation(state => state.message.parentId);
+    const text = content.flatMap(part => part.type === 'text' ? [part.text] : []).join('');
+    return <span>{[id, role, index, parentId, status?.type ?? 'none', text].join('|')}</span>;
+  }
+  const host = mount();
+  await act(async () => root!.render(<Consumer />));
+  expect(host.textContent).toBe('answer|assistant|1|question|running|hello');
+  await act(async () => source.setMessage({
+    ...first, content: [{ type: 'text', text: 'hello world' }], status: { type: 'complete', reason: 'stop' },
+  }));
+  expect(host.textContent).toBe('answer|assistant|1|question|complete|hello world');
+  await act(async () => source.setMessage({
+    ...message('next-question'), role: 'user', isCopied: false, status: undefined, index: 2, parentId: 'answer',
+  }));
+  expect(host.textContent).toBe('next-question|user|2|answer|none|next-question');
+  expect(first.content).toEqual([{ type: 'text', text: 'hello' }]);
+});
+
+it.each([false, true])('does not invent a message location for an unbound part (message scope=%s)', async hasMessage => {
+  const source = store();
+  const part = { type: 'text' as const, text: 'standalone', status: { type: 'complete' as const } };
+  useAuiMock.mockReturnValue({
+    ...source.client,
+    part: { getState: () => part },
+    optional: hasMessage ? { message: { getState: () => ({ ...message('unrelated'), parts: [] }) } } : {},
+  });
+  let renders = 0;
+  function Consumer() {
+    const current = useConversation(state => state.part);
+    renders++;
+    expect(current).toMatchObject({ messageId: undefined, index: undefined, type: 'text', text: 'standalone' });
+    return null;
+  }
+  mount();
+  await act(async () => root!.render(<Consumer />));
+  expect(renders).toBe(1);
+  await act(async () => source.notify());
+  expect(renders).toBe(1);
+});
 
 it('unifies live metadata in message selectors, thread selectors and imperative snapshots without mutating native messages', async () => {
   const source = store();

@@ -3,7 +3,7 @@ import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { useAui, type AssistantRuntime } from "@assistant-ui/react";
-import { AgentUIRoot, AgentUILocaleProvider, type ConversationThreadListOptions } from "@za38.03/agent-ui-plugins";
+import { AgentUIRoot, AgentUILocaleProvider, ConversationThreadListItem, type ConversationThreadListOptions } from "@za38.03/agent-ui-plugins";
 import { ConversationRuntimeProvider } from "@za38.03/agent-ui-runtime";
 import { CanonicalConversationThreadList } from "../src/plugins/conversation-thread-list/adapters/presentation/conversation-thread-list.js";
 import { createConversationService } from "../src/plugins/conversation-service/adapters/presentation/service.js";
@@ -233,7 +233,7 @@ it('customizes natural-day buckets, headings and order without changing runtime 
     if (time >= start(29)) return '30days';
     return 'earlier';
   });
-  const navigate = vi.fn();
+  const onSelect = vi.fn();
   const records: ConversationSummary[] = [
     { id: 'old', title: 'Old', updatedAt: daysAgo(30) },
     { id: 'month', title: 'Month', updatedAt: daysAgo(29) },
@@ -253,7 +253,7 @@ it('customizes natural-day buckets, headings and order without changing runtime 
       { id: 'empty', label: 'Empty' },
     ],
     options: { rename: false, archive: { list: true, archive: false, unarchive: false }, delete: false },
-    itemProps: { onNavigate: navigate },
+    onSelect,
   });
   expect(f.labels()).toEqual(['Today', 'Week', 'Month', 'Earlier']);
   expect(titlesIn(f.host)).toEqual(['Today row', 'Missing', 'Invalid', 'Disabled', 'Week', 'Month', 'Day seven', 'Old', 'Archived']);
@@ -266,7 +266,8 @@ it('customizes natural-day buckets, headings and order without changing runtime 
     .find(node => node.textContent === 'Month')!;
   await act(async () => { target.click(); });
   await until(() => f.runtime.threads.mainItem.getState().remoteId === 'month');
-  expect(navigate).toHaveBeenCalledOnce();
+  expect(onSelect).toHaveBeenCalledOnce();
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'month', title: 'Month' }));
   // The new rules did not replace the native search or archive section.
   const search = f.host.querySelector<HTMLInputElement>('[data-slot="aui_thread-list-search"] input')!;
   await act(async () => {
@@ -314,15 +315,15 @@ it('supports business groups without dates and appends undeclared groups without
   expect(titlesIn(f.host)).toEqual(['Z work', 'A work', 'Other first']);
 });
 
-it('sorts an undated ungrouped list while preserving an existing renderList wrapper', async () => {
+it('sorts an undated ungrouped list', async () => {
   const f = await fixture([
-    { id: 'z', title: 'Z' }, { id: 'a', title: 'A' },
+    { id: 'z', title: 'Z' },
+    { id: 'a', title: 'A' },
   ], 'en-US', {
     sortCompare: (a, b) => (a.title ?? '').localeCompare(b.title ?? ''),
-    renderList: defaultList => <div data-project-list>{defaultList}</div>,
   });
   expect(f.labels()).toEqual([]);
-  expect(titlesIn(f.host.querySelector('[data-project-list]')!)).toEqual(['A', 'Z']);
+  expect(titlesIn(f.host)).toEqual(['A', 'Z']);
 });
 
 it('recomputes custom date grouping when the local day changes', async () => {
@@ -403,4 +404,126 @@ it('controls search, archive section and item menus through unified options', as
   expect(document.querySelector('[data-slot="agent-ui-thread-action-archive"]')).toBeNull();
   expect(document.querySelector('[data-slot="agent-ui-thread-action-delete"]')).toBeNull();
   expect(document.querySelector('[data-slot="agent-ui-thread-action-rename"]')).not.toBeNull();
+});
+
+it.each([
+  { options: undefined, maxLength: null },
+  { options: { rename: true }, maxLength: null },
+  { options: { rename: {} }, maxLength: null },
+  { options: { rename: { maxLength: 50 } }, maxLength: '50' },
+  { options: { rename: { maxLength: 0 } }, maxLength: '0' },
+])('forwards list rename limits to the native input: %j', async ({ options, maxLength }) => {
+  const title = 'Existing conversation title';
+  const f = await fixture([{ id: 'regular', title }], 'en-US', { options });
+  const more = f.host.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    more.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    more.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-rename"]'));
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-rename"]')!.click();
+  });
+  const input = f.host.querySelector<HTMLInputElement>('[data-slot="agent-ui-thread-rename-input"]')!;
+  expect(input.getAttribute('maxlength')).toBe(maxLength);
+  expect(input.value).toBe(title);
+});
+
+it('allows an individual row to override the list rename limit', async () => {
+  const f = await fixture([{ id: 'regular', title: 'Existing conversation title' }], 'en-US', {
+    options: { rename: { maxLength: 50 } },
+    renderItem: () => <ConversationThreadListItem options={{ rename: { maxLength: 10 } }} />,
+  });
+  const more = f.host.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    more.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    more.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-rename"]'));
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-rename"]')!.click();
+  });
+  expect(f.host.querySelector<HTMLInputElement>('[data-slot="agent-ui-thread-rename-input"]')!.maxLength).toBe(10);
+});
+
+it('extends, reorders and filters row menu items via menu(defaultItems, item)', async () => {
+  const onPin = vi.fn();
+  const f = await fixture([
+    { id: 'first', title: 'First row', updatedAt: daysAgo(0), group: 'vip' },
+    { id: 'locked', title: 'Locked row', updatedAt: daysAgo(0), group: 'locked' },
+  ], 'en-US', {
+    menu: (defaultItems, item) => {
+      if (item.custom?.group === 'locked') return [];
+      const pin = {
+        key: 'pin',
+        label: 'Pin conversation',
+        icon: <span data-pin-icon>*</span>,
+        onClick: onPin,
+      };
+      // Place custom action ahead of built-in delete, and keep built-in rename/archive intact.
+      const rest = defaultItems.filter((entry) => entry.key !== 'delete');
+      const del = defaultItems.find((entry) => entry.key === 'delete');
+      return del ? [pin, ...rest, del] : [pin, ...rest];
+    },
+  });
+  const rows = [...f.host.querySelectorAll('[data-slot="aui_thread-list-item"]')];
+  expect(rows[0]!.querySelector('[data-slot="agent-ui-thread-action-more"]')).not.toBeNull();
+  expect(rows[1]!.querySelector('[data-slot="agent-ui-thread-action-more"]')).toBeNull();
+  const trigger = rows[0]!.querySelector<HTMLButtonElement>('[data-slot="agent-ui-thread-action-more"]')!;
+  await act(async () => {
+    trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    trigger.click();
+  });
+  await until(() => !!document.querySelector('[data-slot="agent-ui-thread-action-pin"]'));
+  const menuSlots = [...document.querySelectorAll('[data-slot="agent-ui-thread-action-menu"] [data-slot]')]
+    .map((node) => node.getAttribute('data-slot'));
+  expect(menuSlots).toEqual([
+    'agent-ui-thread-action-pin',
+    'agent-ui-thread-action-rename',
+    'agent-ui-thread-action-archive',
+    'agent-ui-thread-action-delete',
+  ]);
+  await act(async () => {
+    document.querySelector<HTMLElement>('[data-slot="agent-ui-thread-action-pin"]')!.click();
+  });
+  expect(onPin).toHaveBeenCalledOnce();
+  expect(onPin).toHaveBeenCalledWith(expect.objectContaining({ id: 'first', title: 'First row', status: 'regular' }));
+});
+
+it('supports renderTitle, renderItem and custom empty state', async () => {
+  const f = await fixture([
+    { id: 'a', title: 'Alpha', updatedAt: daysAgo(0), group: 'star' },
+  ], 'en-US', {
+    renderTitle: (item, defaultTitle) => (
+      <span data-custom-title={item.id}>
+        {item.custom?.group === 'star' ? '★ ' : null}
+        {defaultTitle}
+      </span>
+    ),
+    renderItem: (item, defaultNode) => (
+      <div data-custom-row={item.id}>{defaultNode}</div>
+    ),
+    empty: ({ isSearching }) => (
+      <span data-custom-empty={isSearching ? 'search' : 'list'}>
+        {isSearching ? 'No matches' : 'Start chatting'}
+      </span>
+    ),
+  });
+  expect(f.host.querySelector('[data-custom-row="a"]')).not.toBeNull();
+  expect(f.host.querySelector('[data-custom-title="a"]')?.textContent).toBe('★ Alpha');
+  const search = f.host.querySelector<HTMLInputElement>('[data-slot="aui_thread-list-search"] input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'nope');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(f.host.querySelector('[data-custom-empty="search"]')?.textContent).toBe('No matches');
+
+  const emptyList = await fixture([], 'en-US', {
+    empty: ({ isSearching }) => (
+      <span data-custom-empty={isSearching ? 'search' : 'list'}>
+        {isSearching ? 'No matches' : 'Start chatting'}
+      </span>
+    ),
+  });
+  expect(emptyList.host.querySelector('[data-custom-empty="list"]')?.textContent).toBe('Start chatting');
 });

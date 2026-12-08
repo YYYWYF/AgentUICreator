@@ -58,7 +58,7 @@
     "items": [
       {
         "type": "custom-link",
-        "label": "useConversation",
+        "label": "useConversation / useConversationEvent",
         "link": "/reference/use-conversation"
       },
       {

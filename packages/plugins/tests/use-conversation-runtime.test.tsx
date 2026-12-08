@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { HttpAgent, type RunAgentInput } from "@ag-ui/client";
-import { useAui, type AssistantRuntime } from "@assistant-ui/react";
+import { ThreadListPrimitive, ThreadPrimitive, useAui, type AssistantRuntime } from "@assistant-ui/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
@@ -73,6 +73,7 @@ it("shares canonical streaming messages and follows Thread navigation without re
     </ConversationRuntimeProvider>,
   ));
   await until(() => !!native && !native.thread.getState().isLoading && host.textContent === "History A");
+  const originalMessage = conversation.message('history-A');
   const before = { ...renders };
   await act(async () => { native.thread.append("Question"); });
   await until(() => host.textContent?.includes("Hello") === true);
@@ -93,4 +94,76 @@ it("shares canonical streaming messages and follows Thread navigation without re
   await act(async () => { await native.threads.switchToThread("B"); });
   await until(() => host.textContent === "History B");
   expect(conversation.getSnapshot().messages[0]?.id).toBe("history-B");
+  expect(() => originalMessage.getSnapshot()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => originalMessage.beginEdit()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(native.thread.getMessageById('history-B').composer.getState().isEditing).toBe(false);
+});
+
+it('rejects old message handles after navigation even when both threads contain the same message ID', async () => {
+  let native!: AssistantRuntime;
+  let conversation!: ConversationThreadController;
+  let active = 'A';
+  const scoped = new Map<string, ConversationThreadController>();
+  const listScopes = new Map<string, { itemId: string; rendered: string | undefined; selected: string | undefined }>();
+  const binding: ConversationThreadBinding = {
+    getThreadId: () => active,
+    activateThread(id) { active = id; },
+    subscribe: () => () => {},
+    createNewThread: async () => 'new',
+    getThreadListSnapshot: () => ({ threads: [{ id: 'A', status: 'regular' }, { id: 'B', status: 'regular' }], archivedThreads: [] }),
+    loadThread: async id => ({ messages: [{ id: 'shared', role: 'user', content: [{ type: 'text', text: `Question ${id}` }],
+      createdAt: new Date(0), metadata: { custom: {} }, attachments: [],
+    }] }),
+  };
+  function Capture() { native = useAui().threads.__internal_getAssistantRuntime!(); conversation = useConversation(); return null; }
+  function Message() {
+    const content = useConversation(state => state.message.content);
+    const controller = useConversation();
+    const text = content.find(part => part.type === 'text');
+    if (text?.type === 'text') scoped.set(text.text, controller);
+    return null;
+  }
+  function ListItem() {
+    const item = useConversation(s => s.optional.threadListItem);
+    const rendered = useConversation(s => s.optional.thread?.threadId);
+    const selected = useConversation(s => s.optional.threads?.mainThreadId);
+    if (item) listScopes.set(item.remoteId ?? item.id, { itemId: item.id, rendered, selected });
+    return null;
+  }
+  const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  await act(async () => root!.render(<ConversationRuntimeProvider endpoint='http://example.test/agent' threadBinding={binding}
+    fetch={async () => { throw new Error('This test must not generate a response'); }}><Capture />
+    <ThreadPrimitive.Messages components={{ UserMessage: Message, AssistantMessage: Message }} />
+    <ThreadListPrimitive.Items components={{ ThreadListItem: ListItem }} />
+  </ConversationRuntimeProvider>));
+  await until(() => !!native && !native.thread.getState().isLoading && native.thread.getState().messages.length === 1);
+  const previous = conversation.message('shared');
+  const previousScope = scoped.get('Question A')!;
+  const selectedA = native.threads.getState().mainThreadId;
+  expect(listScopes.get('B')).toMatchObject({ rendered: selectedA, selected: selectedA });
+  expect(listScopes.get('B')?.itemId).not.toBe(selectedA);
+  await act(async () => { await native.threads.switchToThread('B'); });
+  await until(() => !native.thread.getState().isLoading && native.thread.getState().messages[0]?.content
+    .some(part => part.type === 'text' && part.text === 'Question B') === true);
+  expect(() => previous.beginEdit()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previousScope.message()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.setEditText('wrong thread')).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.saveEdit()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.cancelEdit()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.reload()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.switchToBranch({ position: 'next' })).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  expect(() => previous.submitFeedback({ type: 'negative' })).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  const current = conversation.message('shared');
+  expect(current).not.toBe(previous);
+  await act(async () => current.beginEdit());
+  expect(current.getSnapshot().composer).toMatchObject({ isEditing: true, text: 'Question B' });
+  await act(async () => current.cancelEdit());
+  await act(async () => { await native.threads.switchToThread('A'); });
+  await until(() => !native.thread.getState().isLoading && native.thread.getState().messages[0]?.content
+    .some(part => part.type === 'text' && part.text === 'Question A') === true);
+  await act(async () => previous.beginEdit());
+  await act(async () => previous.setEditText('editing A again'));
+  expect(previous.getSnapshot().composer.text).toBe('editing A again');
+  expect(() => current.beginEdit()).toThrow('CONVERSATION_MESSAGE_SCOPE_CHANGED');
+  await act(async () => previous.cancelEdit());
 });

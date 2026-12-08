@@ -1,7 +1,7 @@
 // 根据分组与排序设置组织历史会话，保留每条会话的原始身份。
 'use client';
 
-import { useCallback, useContext, useRef, useState, type FC, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type FC, type ReactNode } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import {
   Collapsible,
@@ -12,9 +12,10 @@ import {
   Skeleton,
   useLocale,
   useConversationThreadListGroups,
+  type ConversationThreadListEmpty,
   type ConversationThreadListOptions,
 } from '../../../../../public.js';
-import { ThreadListOptionsContext, PolicyThreadListItem } from './policy-context.js';
+import { PolicyThreadListItem } from './policy-context.js';
 import { ThreadListPagination, type ThreadListLoadMoreMode, type ThreadListScrollGuard } from './thread-list-pagination.js';
 
 export const PolicyThreadListSkeleton: FC = () => {
@@ -36,16 +37,22 @@ export const PolicyThreadListSkeleton: FC = () => {
   );
 };
 
-export const PolicyThreadListItemGroups: FC<{ searchQuery?: string; onGroupToggle?: (() => void) | undefined } & ConversationThreadListOptions> = ({ searchQuery = '', onGroupToggle, ...options }) => {
+export const PolicyThreadListItemGroups: FC<{
+  searchQuery?: string;
+  onGroupToggle?: (() => void) | undefined;
+  empty?: ConversationThreadListEmpty | undefined;
+} & ConversationThreadListOptions> = ({ searchQuery = '', onGroupToggle, empty, ...options }) => {
   const messages = useLocale('threadList');
-  const { components } = useContext(ThreadListOptionsContext);
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const { threadIds, filteredIndices, groups } = useConversationThreadListGroups(searchQuery, options);
 
   if (filteredIndices.length === 0) {
+    const isSearching = searchQuery.trim().length > 0;
     return (
       <div data-slot='aui_thread-list-empty' data-empty-list={threadIds.length === 0 || undefined} className='text-muted-foreground px-2.5 py-4 text-sm'>
-        {threadIds.length === 0 ? (
+        {empty !== undefined ? (
+          typeof empty === 'function' ? empty({ isSearching }) : empty
+        ) : threadIds.length === 0 ? (
           <span data-slot='aui_thread-list-empty-title'>{messages.noConversations}</span>
         ) : messages.empty}
       </div>
@@ -57,7 +64,7 @@ export const PolicyThreadListItemGroups: FC<{ searchQuery?: string; onGroupToggl
       <ConversationThreadListItemByIndex
         key={threadIds[index]}
         index={index}
-        components={{ ThreadListItem: components?.ThreadListItem ?? PolicyThreadListItem }}
+        components={{ ThreadListItem: PolicyThreadListItem }}
       />
     ));
   }
@@ -85,7 +92,7 @@ export const PolicyThreadListItemGroups: FC<{ searchQuery?: string; onGroupToggl
           <ConversationThreadListItemByIndex
             key={threadIds[index]}
             index={index}
-            components={{ ThreadListItem: components?.ThreadListItem ?? PolicyThreadListItem }}
+            components={{ ThreadListItem: PolicyThreadListItem }}
           />
         ))}
       </CollapsibleContent>
@@ -98,8 +105,9 @@ export const PolicyThreadListItems: FC<{
   loadMoreError?: string | undefined;
   isLoading?: boolean | undefined;
   loadMoreMode?: ThreadListLoadMoreMode | undefined;
+  empty?: ConversationThreadListEmpty | undefined;
   children?: ReactNode;
-} & ConversationThreadListOptions> = ({ searchQuery = '', loadMoreError, isLoading = false, loadMoreMode = 'manual', children, ...options }) => {
+} & ConversationThreadListOptions> = ({ searchQuery = '', loadMoreError, isLoading = false, loadMoreMode = 'manual', empty, children, ...options }) => {
   const scrollRoot = useRef<HTMLDivElement>(null);
   const scrollGuard = useRef<ThreadListScrollGuard>({ paused: false, readyForScroll: false, scrollTop: 0 });
   const onGroupToggle = useCallback(() => {
@@ -113,7 +121,7 @@ export const PolicyThreadListItems: FC<{
         <PolicyThreadListSkeleton />
       </ConversationIf>
       <ConversationIf condition={(s) => !isLoading && !s.threads.isLoading}>
-        <PolicyThreadListItemGroups searchQuery={searchQuery} onGroupToggle={onGroupToggle} {...options} />
+        <PolicyThreadListItemGroups searchQuery={searchQuery} onGroupToggle={onGroupToggle} empty={empty} {...options} />
       </ConversationIf>
       {children}
       <ThreadListPagination error={loadMoreError} mode={loadMoreMode} scrollRoot={scrollRoot} scrollGuard={scrollGuard} />

@@ -163,14 +163,14 @@ setup(context) {
 },
 ```
 
-**3. 在消费方 `definition.ts` 声明 `optionalInject: [COMPOSER_POLICY]`，在组件中订阅：**
+**3. 在消费方组件中直接订阅，无需声明 `optionalInject`：**
 
 ```tsx
 const service = usePluginService<ComposerPolicyService>(COMPOSER_POLICY);
 const policy = usePluginService(service, s => s, DEFAULT_POLICY);
 ```
 
-修改 `definition.ts` 中的 `provides`、`inject` 或 `optionalInject` 后，需执行注册表同步（`node scripts/sync-agent-ui.mjs` 或 Creator `/sync`）。
+修改 `definition.ts` 中的 `provides` 或 `inject` 后，需执行注册表同步（`node scripts/sync-agent-ui.mjs` 或 Creator `/sync`）。
 
 ## 5. 源码接管边界
 

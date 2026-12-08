@@ -35,6 +35,7 @@ interface Options {
   getBeforeRequest(): AgentUIBeforeRequest | undefined;
   getThreadId(): string | undefined;
   bindThreadId(id: string): void;
+  onRunId?: ((id: string | undefined) => void) | undefined;
 }
 
 const installed = new WeakSet<AbstractAgent>();
@@ -45,13 +46,19 @@ export function installConversationBeforeRequest(agent: AbstractAgent, options: 
   installed.add(agent);
   let activeInput: RunAgentInput | undefined;
   agent.subscribe({
-    onRunInitialized: ({ input }) => { activeInput = input; },
+    onRunInitialized: ({ input }) => {
+      activeInput = input;
+      options.onRunId?.(undefined);
+    },
     onRunFinalized: ({ input }) => { if (activeInput === input) activeInput = undefined; },
   });
   agent.use(new class extends Middleware {
     override run(input: RunAgentInput, next: AbstractAgent): ReturnType<AbstractAgent["run"]> {
       const hook = options.getBeforeRequest();
-      if (!hook && options.getThreadId() !== undefined) return next.run(input);
+      if (!hook && options.getThreadId() !== undefined) {
+        options.onRunId?.(input.runId);
+        return next.run(input);
+      }
       const original = activeInput;
       return new Observable(subscriber => {
         const controller = new AbortController();
@@ -83,6 +90,7 @@ export function installConversationBeforeRequest(agent: AbstractAgent, options: 
           agent.threadId = threadId;
           // Upstream subscribers retain the original input object for this run.
           if (original) { original.threadId = threadId; original.runId = runId; }
+          options.onRunId?.(runId);
           const subscription = next.run(prepared).subscribe(subscriber);
           stop = () => subscription.unsubscribe();
         };

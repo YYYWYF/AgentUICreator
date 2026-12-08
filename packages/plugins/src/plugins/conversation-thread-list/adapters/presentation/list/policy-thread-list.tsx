@@ -1,14 +1,17 @@
 // 组合带分组、搜索及归档策略的会话列表。
 'use client';
 
-import { useState, type ComponentProps, type ComponentType } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ConversationThreadListRoot,
   ConversationThreadListSearch,
   useLocale,
+  type ConversationThreadListEmpty,
+  type ConversationThreadListEntry,
+  type ConversationThreadListMenu,
   type ConversationThreadListOptions,
 } from '../../../../../public.js';
-import { ThreadListOptionsContext, type ConversationThreadListItemConfig } from './policy-context.js';
+import { ThreadListOptionsContext } from './policy-context.js';
 import { PolicyThreadListItems } from './policy-groups.js';
 import { ArchivedThreadList } from './archived-threads.js';
 import type { ThreadListLoadMoreMode } from './thread-list-pagination.js';
@@ -16,6 +19,7 @@ import {
   ThreadListItemOptionsContext,
   resolveThreadItemActions,
   type ConversationThreadListArchiveOption,
+  type ConversationThreadListRenameOption,
   type ResolvedThreadItemActions,
 } from './thread-item.js';
 
@@ -28,8 +32,8 @@ export interface ConversationThreadListFeatureOptions {
   search?: ConversationThreadListSearchOption | undefined;
   /** 归档与取消归档操作默认开启；归档列表需要显式开启。 */
   archive?: ConversationThreadListArchiveOption | undefined;
-  /** 重命名菜单开关；默认开启。 */
-  rename?: boolean | undefined;
+  /** 重命名菜单开关及输入长度限制；默认开启且不限制长度。 */
+  rename?: ConversationThreadListRenameOption | undefined;
   /** 删除菜单开关；默认开启。 */
   delete?: boolean | undefined;
 }
@@ -78,13 +82,21 @@ function resolveThreadListOptions(options?: ConversationThreadListControlOptions
   };
 }
 
-export interface PolicyThreadListProps extends Omit<ComponentProps<typeof ConversationThreadListRoot>, 'children'>, ConversationThreadListOptions {
+export interface PolicyThreadListProps extends Omit<ComponentProps<typeof ConversationThreadListRoot>, 'children' | 'onSelect'>, ConversationThreadListOptions {
   /** 功能开关：默认开启搜索与条目菜单，归档区需显式开启；传 false 全部关闭。 */
   options?: ConversationThreadListControlOptions | undefined;
   /** 分页加载方式：manual 点击按钮加载（默认），或滚动到底自动加载。 */
   loadMoreMode?: ThreadListLoadMoreMode | undefined;
-  itemProps?: ConversationThreadListItemConfig | undefined;
-  components?: { ThreadListItem?: ComponentType } | undefined;
+  /** 自定义单条会话的“更多”操作菜单：接收内置默认菜单项与当前会话信息，返回最终展示的菜单项列表。 */
+  menu?: ConversationThreadListMenu | undefined;
+  /** 自定义行内标题区域（保留点击切换、运行态图标、行内重命名与操作菜单）。 */
+  renderTitle?: ((item: ConversationThreadListEntry, defaultTitle: ReactNode) => ReactNode) | undefined;
+  /** 包裹或替换整条会话行；参数依次为当前会话摘要与默认渲染节点。 */
+  renderItem?: ((item: ConversationThreadListEntry, defaultNode: ReactNode) => ReactNode) | undefined;
+  /** 点击选中某条会话后的回调（默认侧栏自动收起仍会保留）。 */
+  onSelect?: ((item: ConversationThreadListEntry) => void) | undefined;
+  /** 自定义无会话或搜索无结果时的空状态内容。 */
+  empty?: ConversationThreadListEmpty | undefined;
   loadMoreError?: string | undefined;
   isLoading?: boolean | undefined;
 }
@@ -93,8 +105,11 @@ export interface PolicyThreadListProps extends Omit<ComponentProps<typeof Conver
 export function PolicyThreadList({
   options,
   loadMoreMode = 'manual',
-  itemProps,
-  components,
+  menu,
+  renderTitle,
+  renderItem,
+  onSelect,
+  empty,
   loadMoreError,
   isLoading,
   groupBy,
@@ -108,7 +123,7 @@ export function PolicyThreadList({
 
   return (
     <ThreadListItemOptionsContext.Provider value={actions}>
-      <ThreadListOptionsContext.Provider value={{ itemProps, components }}>
+      <ThreadListOptionsContext.Provider value={{ onSelect, renderItem, renderTitle, menu }}>
         <ConversationThreadListRoot {...elementProps}>
           {showSearch && (
             <ConversationThreadListSearch
@@ -123,7 +138,7 @@ export function PolicyThreadList({
             />
           )}
           <PolicyThreadListItems searchQuery={showSearch ? (searchProps?.value ?? search) : ''} loadMoreError={loadMoreError} isLoading={isLoading}
-            loadMoreMode={loadMoreMode} groupBy={groupBy} groups={groups} sortCompare={sortCompare}>
+            loadMoreMode={loadMoreMode} empty={empty} groupBy={groupBy} groups={groups} sortCompare={sortCompare}>
             {showArchived && (
               <ArchivedThreadList searchQuery={showSearch ? (searchProps?.value ?? search) : ''} sortCompare={sortCompare} />
             )}

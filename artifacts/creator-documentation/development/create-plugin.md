@@ -144,7 +144,7 @@ export const ticketActionsPlugin: UIPluginDefinition = {
 
 ### 3. 在提供方或消费方组件中读写
 
-消费方需在自身的 `definition.ts` 中声明依赖：`inject: [TICKET_SELECTION_SERVICE]`（强依赖）或 `optionalInject: [TICKET_SELECTION_SERVICE]`（可选依赖），并重新同步注册表。
+消费方可以直接读取服务，无需声明 `optionalInject`。只有服务必须在插件激活前注册时，才在 `definition.ts` 声明 `inject: [TICKET_SELECTION_SERVICE]`，并重新同步注册表。
 
 ```tsx
 import { usePluginService } from '@za38.03/agent-ui-plugins';

@@ -25,7 +25,7 @@
 - [创建自定义插件](/development/create-plugin.md): 需要新增可独立启停并可配置到任意插槽的业务模块时，按以下步骤创建自定义插件（以下路径均相对于 src/agent-ui/）。 若仅需调整官方插件的样式、Props 或替换其 UI，可直接编辑 plugins/<id>/index.tsx，无需新建插件（见定制官方插件、启用与替换插件）。
 - [源码接管与更新参考](/development/source-takeover.md): 修改文件、组件和本地实现的连贯步骤，统一见手动修改插件：样式与业务逻辑。本页用于核对接管后的维护范围。
 - [业务服务接入总览](/development/service-integration.md): 各项业务服务的接入入口、鉴权方式与能力边界说明。
-- [接入历史会话服务](/development/history-backend.md): 聊天记录由业务后端持久化，前端通过 src/agent-ui/services/conversations/data-source.ts 读取列表、加载详情并执行删除/重命名/归档。
+- [接入历史会话服务](/development/history-backend.md): 接入历史会话后，界面可展示历史列表、点击回看聊天记录，并支持删除、重命名与归档。编辑 src/agent-ui/services/conversations/data-source.ts 对接业务接口，或通过 <Agent conversationDataSource={...} /> 按实例传入数据源即可；聊天记录由后端在对话时保存，前端只负责读取与管理。
 - [展示消息发言者的名称与头像](/development/message-speaker.md): 在同一会话中展示不同专家的身份，接入实时 AG-UI 事件与历史消息，并通过 useConversation 读取。
 - [附件上传服务](/development/attachment-upload.md): 未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 <Agent attachments={...} /> 配置即可。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
 - [语音转写服务（开发中）](/development/speech-to-text.md): 业务语音转写服务接入开发中，暂不提供接口配置、请求与响应协议或适配器教程。 当前可用的是语音按钮的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。
@@ -103,7 +103,7 @@
 - [useAgent / useOptionalAgent](/reference/use-agent.md): 在业务页面组件中控制 Agent 会话（发消息、停止、新建、切会话、审批）并按需订阅运行状态的 React Hook。
 - [useAgents / useAgentIdentity](/reference/use-agents.md): 在多助手页面中按 agentId 定位目标 Host、跨助手创建或打开会话，以及读取当前助手身份的 React Hooks。
 - [useAgentEvent / useAgentAppEvent / useHostUser](/reference/use-agent-events.md): 在业务页面中监听 Agent 生命周期事件、后端下发的业务事件以及读取宿主展示用户信息的 React Hooks。
-- [useConversation](/reference/use-conversation.md): 在插件内部读取当前会话消息列表、发言者 speaker、运行状态与会话列表项信息的 React Hook。
+- [useConversation / useConversationEvent](/reference/use-conversation.md): 在插件内部读取会话、消息与内容块状态（含安全可选读取），执行单条消息操作，以及订阅前端运行时事件的 React Hooks。
 - [useComposer](/reference/use-composer.md): 在插件内部读写输入框草稿、附件、消息引用、结构化 pluginData，并触发发送或停止生成的 React Hook。
 - [useResponse](/reference/use-response.md): 在回复操作栏（response-footer）内读取整次回答合并文本、分支信息以及触发重新生成与切换分支的 React Hook。
 - [useAgentRuntime](/reference/use-agent-runtime.md): 在插件内部读取 AG-UI 共享 state、当前运行状态、执行记录与待处理审批 interrupts 的 React Hook。

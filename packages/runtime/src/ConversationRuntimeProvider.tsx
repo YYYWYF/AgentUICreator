@@ -295,6 +295,7 @@ export function ConversationRuntimeProvider<TState = unknown>({
         getBeforeRequest: () => beforeRequestRef.current,
         getThreadId: () => persistence.requestThreadId(owner.localId),
         bindThreadId: id => persistence.bindThreadId(owner.localId, id),
+        onRunId: id => bridgeRef.current?.recordRunId(id),
       });
       return guard;
     }, [agent]);

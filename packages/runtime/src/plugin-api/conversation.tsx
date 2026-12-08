@@ -97,6 +97,10 @@ export interface ConversationCommandDecisionBinding {
 
 export interface ConversationToolCallProps {
   type?: "tool-call" | undefined;
+  /** Owning message, when rendered inside its existing conversation scope. */
+  messageId?: string | undefined;
+  /** Zero-based position in that message's content, not in a visual group. */
+  partIndex?: number | undefined;
   toolCallId: string;
   toolName: string;
   args: unknown;

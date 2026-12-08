@@ -114,6 +114,17 @@ function TicketPage({ children }: { children: ReactNode }) {
 
 以下片段均在 `<AgentUIProvider>` 内部通过 `const agent = useAgent()` 调用。完整方法列表见 [`useAgent` 参考](/reference/use-agent.md)。
 
+### 修改共享状态或填入草稿
+
+```tsx
+const agent = useAgent<{ ticketId?: string }>();
+agent.setState(previous => ({ ...previous, ticketId: 'T100' }));
+agent.composer.setText('请分析当前工单');
+// 此时尚未发送；提交时调用 await agent.sendComposer()
+```
+
+共享状态随下一次请求发送，输入框草稿可继续由用户编辑。附件、引用、听写和重置方法见 [`useAgent` 参考](/reference/use-agent.md#修改共享-state-与输入框)。插件组件内使用 [`useComposer`](/reference/use-composer.md) 操作同一份草稿，无需额外包裹组件。
+
 ### 停止运行 \{#停止运行}
 
 ```tsx

@@ -11,7 +11,8 @@ description: 从插件读取会话、结果卡片和共享数据，跨插件通�
 
 | 场景 | 推荐入口 |
 | --- | --- |
-| 读取当前消息、共享 `state`、运行或审批状态 | [`useAgentRuntime`](/reference/use-agent-runtime) / [`useConversation`](/reference/use-conversation) |
+| 读取当前会话、消息与内容块状态，或读取共享 `state`、运行与审批状态 | [`useConversation`](/reference/use-conversation) / [`useAgentRuntime`](/reference/use-agent-runtime) |
+| 对单条消息执行编辑、重新生成、切分支、评价，或订阅前端运行时事件 | [`useConversation` / `useConversationEvent`](/reference/use-conversation) |
 | 向输入框写入文本、引用或附件 | [`useComposer`](/plugins/composer#hook)：`setText()`、`setQuote()`、`addAttachment(file)` |
 | 多个插件共同向本次请求附带参数 | 各自调用 `useComposer().setData()`，由 Composer 的 `requestAdapter` 统一映射 |
 | 向 `/` 菜单动态注册命令 | [命令注册器](/plugins/conversation-command-source#服务)：`register(command)` |

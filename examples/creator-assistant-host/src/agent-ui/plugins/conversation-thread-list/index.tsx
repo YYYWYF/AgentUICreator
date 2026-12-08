@@ -1,3 +1,4 @@
+// 助手形态的历史弹层：从宿主读取会话和主题，再传给列表组件。
 import {
   AgentUIPopover,
   AgentUIPopoverContent,
@@ -6,7 +7,6 @@ import {
   CanonicalConversationThreadListRailAction as RailImplementation,
   useLocale,
 } from '@za38.03/agent-ui-plugins';
-import { useAgentRuntime } from '@za38.03/agent-ui-runtime';
 import { useTheme } from '@za38.03/agent-ui-runtime/ui';
 import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
@@ -17,7 +17,6 @@ export function ConversationThreadListPlugin(props: ComponentProps<typeof Canoni
   const { serviceAvailable, refresh } = useConversations();
   const snapshot = useConversations(state => state);
   const theme = useTheme();
-  const runStatus = useAgentRuntime(snapshot => snapshot.run.status);
   const messages = useLocale('threadList');
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -67,14 +66,10 @@ export function ConversationThreadListPlugin(props: ComponentProps<typeof Canoni
           <h2>{messages.historyTitle}</h2>
           <CanonicalConversationThreadList
             {...props}
-            headerActions={
-              props.renderSlot ? props.renderSlot('headerActions', props.headerActions ?? null) : props.headerActions
-            }
             snapshot={snapshot}
             serviceAvailable={serviceAvailable}
             onRefresh={refresh}
             theme={theme}
-            runStatus={runStatus}
           />
         </AgentUIPopoverContent>
       </AgentUIPopover>

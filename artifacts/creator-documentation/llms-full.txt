@@ -2100,14 +2100,14 @@ setup(context) {
 },
 ```
 
-**3. 在消费方 `definition.ts` 声明 `optionalInject: [COMPOSER_POLICY]`，在组件中订阅：**
+**3. 在消费方组件中直接订阅，无需声明 `optionalInject`：**
 
 ```tsx
 const service = usePluginService<ComposerPolicyService>(COMPOSER_POLICY);
 const policy = usePluginService(service, s => s, DEFAULT_POLICY);
 ```
 
-修改 `definition.ts` 中的 `provides`、`inject` 或 `optionalInject` 后，需执行注册表同步（`node scripts/sync-agent-ui.mjs` 或 Creator `/sync`）。
+修改 `definition.ts` 中的 `provides` 或 `inject` 后，需执行注册表同步（`node scripts/sync-agent-ui.mjs` 或 Creator `/sync`）。
 
 ## 5. 源码接管边界
 
@@ -2418,7 +2418,7 @@ export const ticketActionsPlugin: UIPluginDefinition = {
 
 ### 3. 在提供方或消费方组件中读写
 
-消费方需在自身的 `definition.ts` 中声明依赖：`inject: [TICKET_SELECTION_SERVICE]`（强依赖）或 `optionalInject: [TICKET_SELECTION_SERVICE]`（可选依赖），并重新同步注册表。
+消费方可以直接读取服务，无需声明 `optionalInject`。只有服务必须在插件激活前注册时，才在 `definition.ts` 声明 `inject: [TICKET_SELECTION_SERVICE]`，并重新同步注册表。
 
 ```tsx
 import { usePluginService } from '@za38.03/agent-ui-plugins';
@@ -2583,7 +2583,7 @@ url: /development/history-backend.md
 
 # 接入历史会话服务
 
-聊天记录由业务后端持久化，前端通过 **`src/agent-ui/services/conversations/data-source.ts`** 读取列表、加载详情并执行删除/重命名/归档。
+接入历史会话后，界面可展示历史列表、点击回看聊天记录，并支持删除、重命名与归档。编辑 **`src/agent-ui/services/conversations/data-source.ts`** 对接业务接口，或通过 **`<Agent conversationDataSource={...} />`** 按实例传入数据源即可；聊天记录由后端在对话时保存，前端只负责读取与管理。
 
 <figure className="plugin-preview">
 
@@ -2592,131 +2592,176 @@ url: /development/history-backend.md
 <figcaption>右侧列表由 list() 加载，点击后由 get(id) 加载对应会话消息。</figcaption>
 </figure>
 
-## 方式一：修改生成的 `data-source.ts`
+## 1. 数据格式 \{#数据格式参考}
 
-打开 `src/agent-ui/services/conversations/data-source.ts`，按以下两步将默认实现适配为业务后端接口。
+<span id="方法需要返回什么"></span>
 
-### 1. 配置基础地址与鉴权 \{#地址与鉴权配置}
+数据源实现 3 个必选方法（`list` / `get` / `delete`）和 3 个可选方法（`rename` / `archive` / `unarchive`），TypeScript 类型可从 `@za38.03/agent-ui-plugins/conversation-service` 导入。
+
+**`list({ cursor?, signal? })` 返回格式**（不分页时可直接返回 `conversations` 数组；分页时最后一页 `nextCursor` 返回 `null`）：
+
+```json
+{
+  "conversations": [
+    {
+      "id": "thread-123",
+      "title": "订单查询",
+      "updatedAt": "2026-11-16T08:00:00Z",
+      "status": "regular"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+- `id`、`title` 必填且不可为空白；`updatedAt`（ISO 时间，用于默认按天分组）、`status`（`'regular' | 'archived'`）、`group`（业务分组标识）、`disabled`（禁止选中）均可选。
+
+**`get(id, { signal? })` 返回格式**（消息采用 LangChain 格式）：
+
+```json
+{
+  "id": "thread-123",
+  "title": "订单查询",
+  "history": {
+    "format": "langchain",
+    "messages": [
+      { "id": "user-1", "type": "human", "content": "订单到了吗？" },
+      { "id": "ai-1", "type": "ai", "content": "<think>查询物流中</think>订单正在配送。" }
+    ]
+  }
+}
+```
+
+- 助手正文开头的 `<think>...</think>` 会自动拆成推理块；工具调用通过 `tool_calls` + `type: "tool"` 消息恢复；含附件或 `@`/`/` 标签的历史见[附件历史回显](/development/attachment-upload.md#刷新后的历史回显)和[引用与结构化数据](/development/composer-sources.md#插件提供数据composer-组装请求)。
+- 可选返回 `agentState` 字段，切入该会话时同步恢复 AG-UI 状态快照。
+
+**管理方法**：`delete(id, { signal? })` 必选，`rename(id, title, { signal? })`、`archive(id, { signal? })`、`unarchive(id, { signal? })` 可选——成功不返回值，失败直接抛错。
+
+## 2. 接入业务接口 \{#使用自己的业务函数}
+
+<span id="使用自己的-axios-或-sdk"></span>
+
+复用项目已有的 Axios、SDK 或业务 API 时，在 `data-source.ts` 的 `createConversationDataSource()` 中直接调用，并把返回值转换成上面的格式。例如，将工厂方法改为：
 
 ```ts
-export const conversationConnection = {
+// src/agent-ui/services/conversations/data-source.ts
+// 保留本文件的 conversationConnection 和 ConversationDataSourceDependencies 声明。
+import type { ConversationDataSource } from '@za38.03/agent-ui-plugins/conversation-service';
+import { api } from '@/services/api';
+
+interface HistoryListResponse {
+  items: { sessionId: string; name: string; updatedAt: string }[];
+  nextCursor?: string | null;
+}
+interface HistoryDetailResponse {
+  sessionId: string;
+  name: string;
+  records: { id: string; speaker: 'user' | 'assistant'; text: string }[];
+}
+
+export function createConversationDataSource({
+  endpoint,
+}: ConversationDataSourceDependencies): ConversationDataSource {
+  return {
+    async list({ cursor, signal } = {}) {
+      const { data } = await api.get<HistoryListResponse>('/chat/list', {
+        baseURL: endpoint, params: { cursor }, signal,
+      });
+      return {
+        conversations: data.items.map(item => ({
+          id: item.sessionId,
+          title: item.name,
+          updatedAt: item.updatedAt,
+        })),
+        nextCursor: data.nextCursor ?? null,
+      };
+    },
+
+    async get(id, { signal } = {}) {
+      const { data } = await api.post<HistoryDetailResponse>(
+        '/chat/detail', { sessionId: id }, { baseURL: endpoint, signal },
+      );
+      return {
+        id: data.sessionId,
+        title: data.name,
+        history: {
+          format: 'langchain',
+          messages: data.records.map(r => ({
+            id: r.id,
+            type: r.speaker === 'user' ? 'human' : 'ai',
+            content: r.text,
+          })),
+        },
+      };
+    },
+
+    async delete(id, { signal } = {}) {
+      await api.delete(`/chat/${encodeURIComponent(id)}`, { baseURL: endpoint, signal });
+    },
+  };
+}
+```
+
+```tsx
+// 全局共用默认数据源（需在下一节配置 conversationConnection.endpoint）
+<Agent endpoint="/api/agent" />
+
+// 按实例指定不同历史源（如多个助手分别对接不同地址）
+const researchHistory = createConversationDataSource({ endpoint: '/api/research' });
+<Agent endpoint="/api/research/agent" conversationDataSource={researchHistory} />
+```
+
+- 未传 `conversationDataSource` 时，项目自动调用工厂并使用下一节配置的 `conversationConnection.endpoint`（未配置时使用空数据源）。
+- 传入 `conversationDataSource` 会直接覆盖当前 `<Agent />` 的默认数据源；Vue / HTML 工程见[服务适配位置](/development/service-integration.md#vue--html-服务适配位置)。
+- 默认 fetch 实现使用工厂收到的 `fetch` 传输，保留开发预览代理。改用自己的 Axios / SDK 时，也需要接入项目的预览传输或配置对应的开发代理，并继续传递 `signal`。
+
+## 3. 配置默认数据源 \{#地址与鉴权配置}
+
+如果后端直接按文末默认 HTTP 协议实现，只需在 `src/agent-ui/services/conversations/data-source.ts` 中配置地址与鉴权：
+
+```ts
+export const conversationConnection: {
+  endpoint?: string;
+  credentials: RequestCredentials;
+  headers: () => HeadersInit;
+} = {
   endpoint: '/api',
-  credentials: 'include' as RequestCredentials,
+  credentials: 'include',
   headers: () => ({
     Authorization: `Bearer ${getToken()}`,
   }),
 };
 ```
 
-`headers` 每次请求都会调用。`<Agent endpoint="..." />` 配的是实时对话地址，历史地址在这里单独设置。
+- `headers` 每次请求都会调用，适合读取会刷新的 Token。
+- `endpoint` 为历史服务基础地址（与 `<Agent endpoint />` 的实时对话地址独立），默认为 `undefined`——未配置时会静默使用空数据源，列表始终为空。
+- <span id="修改-url参数和响应转换"></span>如需在 `data-source.ts` 中改写单个接口的 URL、参数或业务码，直接修改 `createConversationDataSource()` 中对应方法即可；追加请求头请用 `new Headers(conversationConnection.headers())`。
 
-### 2. 按接口修改 `list` / `get` / 管理方法 \{#修改-url参数和响应转换}
+## 4. 列表配置与常用选项
 
-建议先适配 `list()` 与 `get(id)` 完成展示验证，再按需调整 `delete`、`rename`、`archive` 与 `unarchive`。
-
-**示例：把详情接口改成 `POST /business/chat/detail` 并映射字段：**
-
-```ts
-// 在 createConversationDataSource() 返回的对象中替换 get 方法
-async get(id, { signal } = {}) {
-  const response = await request('/business/chat/detail', {
-    method: 'POST',
-    credentials: conversationConnection.credentials,
-    headers: { 'Content-Type': 'application/json', ...conversationConnection.headers() },
-    signal,
-    body: JSON.stringify({ sessionId: id }),
-  });
-  await assertResponseOk(response);
-  const { code, data } = await response.json();
-  if (code !== 0) throw new Error('HISTORY_DETAIL_FAILED');
-
-  return {
-    id: data.sessionId,
-    title: data.name,
-    history: {
-      format: 'langchain',
-      messages: data.records.map(r => ({
-        id: r.id,
-        type: r.speaker === 'user' ? 'human' : 'ai',
-        content: r.text,
-      })),
-    },
-  };
-},
-```
-
-## 方式二：复用已有的业务函数、Axios 或 SDK \{#使用自己的业务函数}
-
-<span id="使用自己的-axios-或-sdk"></span>
-
-同样在 `data-source.ts` 中导入项目已有客户端，直接替换对应方法（地址与鉴权跟随你的客户端配置）：
-
-```ts
-import { api } from '@/services/api';
-
-async list({ cursor, signal } = {}) {
-  const { data } = await api.get('/chat/list', { params: { cursor }, signal });
-  return {
-    conversations: data.items.map(item => ({
-      id: item.sessionId,
-      title: item.name,
-      updatedAt: item.updatedAt,
-    })),
-    nextCursor: data.nextCursor ?? null,
-  };
-},
-
-async delete(id, { signal } = {}) {
-  await api.delete(`/chat/${encodeURIComponent(id)}`, { signal });
-},
-```
-
-## 方式三：直接在 `<Agent />` 传入完整数据源
-
-如果已有现成的 `ConversationDataSource` 对象，直接在挂载页面传入即可替换默认数据源：
+在 `src/agent-ui/plugins/conversation-thread-list/index.tsx` 中给列表组件传入 `options`（工作台模板中为 `<Implementation>`，悬浮/嵌入式模板中为 `<CanonicalConversationThreadList>`，保留原有属性并写在 `{...props}` 之后）：
 
 ```tsx
-<Agent endpoint="/api/agent" conversationDataSource={businessHistory} />
-```
-
-***
-
-## 常见行为调整
-
-- **进页面直接打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（见[打开已有会话](/development/agent-options.md#打开已有会话)）。
-- **重命名 / 归档 / 取消归档** <span id="重命名归档与取消归档"></span>：在 `data-source.ts` 对应方法中发请求，失败抛错即可；成功后列表接口应返回最新标题与状态。
-- **隐藏不需要的操作按钮**：在 `plugins/conversation-thread-list/index.tsx` 通过 `options` 按需关闭（其余默认开启）：
-
-```tsx
-<CanonicalConversationThreadList
+<Implementation
   {...props}
-  options={{ rename: false, archive: false }}
+  options={{
+    rename: false,           // 隐藏后端未实现的操作菜单
+    archive: { list: true }, // 显示已归档区域（默认隐藏）
+  }}
 />
 ```
 
-- **游标分页**：`list()` 可直接返回数组 `ConversationSummary[]`，或返回 `{ conversations, nextCursor }` 开启“加载更多”（无下一页时 `nextCursor` 为 `null`）。
-- **按时间或业务分组**：`list()` 返回 `updatedAt`（ISO 时间）和可选 `group`，在原列表上传入 `groupBy`、`groups` 和可选 `sortCompare`，见[会话列表插件](/plugins/conversation-thread-list.md#example-2)。未传规则时保持原行为，无需修改已有接口。
-- **刷新后继续观察长任务（开发中）** <span id="刷新后继续观察长任务开发中"></span>：当前刷新页面仅恢复已保存历史，暂不自动重连未结束任务；同页切换/隐藏时的后台运行见[后台 Thread](/development/multiple-agents.md#观察和控制后台-thread)。
+- **进页打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（仅首次挂载生效，见[打开已有会话](/development/agent-options.md#打开已有会话)）。
+- **分组与滚动分页**：传 `groupBy` / `groups` 自定义分组（见[会话列表插件](/plugins/conversation-thread-list.md#example-2)），传 `loadMoreMode="scroll"` 开启触底自动加载。
+- **刷新后不续连长任务（开发中）** <span id="刷新后继续观察长任务开发中"></span>：刷新页面仅恢复已保存历史，暂不自动重连未结束任务；同页切换时的后台运行见[后台 Thread](/development/multiple-agents.md#观察和控制后台-thread)。
 
 ***
 
-## 方法返回格式 \{#数据格式参考}
+## 默认 HTTP 接口参考
 
-<span id="方法需要返回什么"></span>
+使用第 3 节的默认数据源时，前端按以下约定请求后端：
 
-无论哪种接入方式，方法最终都返回下表结构（类型从 `@za38.03/agent-ui-plugins/conversation-service` 导入）：
-
-| 方法                                                                   | 期望返回值                                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `list({ cursor?, signal? })`                                         | `[{ id, title, updatedAt?, status?, group? }]` 或 `{ conversations, nextCursor: string \| null }` |
-| `get(id, { signal? })`                                               | `{ id, title, history: { format: 'langchain', messages }, agentState? }`                         |
-| `delete(id)` / `rename(id, title)` / `archive(id)` / `unarchive(id)` | 成功无返回值，失败抛错                                                                                      |
-
-> 历史消息使用 LangChain 格式：用户为 `type: 'human'`，助手为 `type: 'ai'`。含附件或 `@`/`/` 标签的历史需保留对应结构与原文标记（见[附件历史回显](/development/attachment-upload.md#刷新后的历史回显)、[引用与结构化数据](/development/composer-sources.md#插件提供数据composer-组装请求)）。
-
-## 默认 HTTP 接口报文格式
-
-### 列表：`GET /api/conversations`（分页带 `?cursor=...`）
+**列表**：`GET {endpoint}/conversations`（分页时带 `?cursor=...`）
 
 ```json
 {
@@ -2736,7 +2781,7 @@ async delete(id, { signal } = {}) {
 }
 ```
 
-### 详情：`GET /api/conversations/{id}`
+**详情**：`GET {endpoint}/conversations/{id}`
 
 ```json
 {
@@ -2744,6 +2789,7 @@ async delete(id, { signal } = {}) {
   "errorMsg": null,
   "body": {
     "thread_id": "thread-123",
+    "title": "订单查询",
     "max_message_checkpoint": {
       "channel_values": {
         "messages": [
@@ -2756,14 +2802,18 @@ async delete(id, { signal } = {}) {
 }
 ```
 
-### 默认管理接口
+<span id="重命名归档与取消归档"></span>
 
-| 方法                  | 请求                                       | 请求体                  |
-| ------------------- | ---------------------------------------- | -------------------- |
-| `delete(id)`        | `DELETE /api/conversations/{id}`         | 无                    |
-| `rename(id, title)` | `PATCH /api/conversations/{id}`          | `{ "title": "新名称" }` |
-| `archive(id)`       | `POST /api/conversations/{id}/archive`   | 无                    |
-| `unarchive(id)`     | `POST /api/conversations/{id}/unarchive` | 无                    |
+**管理接口**：
+
+| 方法                  | 请求                                             | 请求体                  |
+| ------------------- | ---------------------------------------------- | -------------------- |
+| `delete(id)`        | `DELETE {endpoint}/conversations/{id}`         | 无                    |
+| `rename(id, title)` | `PATCH {endpoint}/conversations/{id}`          | `{ "title": "新名称" }` |
+| `archive(id)`       | `POST {endpoint}/conversations/{id}/archive`   | 无                    |
+| `unarchive(id)`     | `POST {endpoint}/conversations/{id}/unarchive` | 无                    |
+
+> 默认模板的管理方法仅校验 HTTP 2xx，不解析 `returnCode`。若接口以“HTTP 200 + 业务失败码”报错，请在对应方法中自行解析并抛错；操作成功后列表接口应返回最新标题与状态。
 
 
 
@@ -3505,6 +3555,17 @@ function TicketPage({ children }: { children: ReactNode }) {
 
 以下片段均在 `<AgentUIProvider>` 内部通过 `const agent = useAgent()` 调用。完整方法列表见 [`useAgent` 参考](/reference/use-agent.md)。
 
+### 修改共享状态或填入草稿
+
+```tsx
+const agent = useAgent<{ ticketId?: string }>();
+agent.setState(previous => ({ ...previous, ticketId: 'T100' }));
+agent.composer.setText('请分析当前工单');
+// 此时尚未发送；提交时调用 await agent.sendComposer()
+```
+
+共享状态随下一次请求发送，输入框草稿可继续由用户编辑。附件、引用、听写和重置方法见 [`useAgent` 参考](/reference/use-agent.md#修改共享-state-与输入框)。插件组件内使用 [`useComposer`](/reference/use-composer.md) 操作同一份草稿，无需额外包裹组件。
+
 ### 停止运行 \{#停止运行}
 
 ```tsx
@@ -3848,7 +3909,7 @@ const toolkit = {
 <Agent endpoint="/api/agent" toolkit={toolkit} />;
 ```
 
-`render` 默认替换整张工具卡片。如果只想替换结果区域、保留默认标题/参数/审批外壳，复用 `ConversationToolResult`：
+`render` 默认替换整张工具卡片。其接收的 `ConversationToolCallProps` 自动包含 `toolCallId`、`toolName`、`args`、`status`、`result`（含流式中间结果与 `isPreliminary`）、`isError`，以及在消息渲染作用域内附带的 `messageId` 和 `partIndex`（所属消息 `content` 中从 0 开始的位置，不受视觉分组影响）。如果只想替换结果区域、保留默认标题/参数/审批外壳，复用 `ConversationToolResult`：
 
 ```tsx
 import { ConversationToolResult, type ConversationToolCallProps, type ToolResultProps } from '@za38.03/agent-ui-plugins';
@@ -3960,15 +4021,16 @@ url: /development/plugin-interaction.md
 
 ## 1. 常用能力入口 \{#按需求找入口}
 
-| 场景                        | 推荐入口                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 读取当前消息、共享 `state`、运行或审批状态 | [`useAgentRuntime`](/reference/use-agent-runtime.md) / [`useConversation`](/reference/use-conversation.md) |
-| 向输入框写入文本、引用或附件            | [`useComposer`](/plugins/composer.md#hook)：`setText()`、`setQuote()`、`addAttachment(file)`                  |
-| 多个插件共同向本次请求附带参数           | 各自调用 `useComposer().setData()`，由 Composer 的 `requestAdapter` 统一映射                                          |
-| 向 `/` 菜单动态注册命令            | [命令注册器](/plugins/conversation-command-source.md#服务)：`register(command)`                                    |
-| 从卡片打开右侧多内容侧栏              | [工作台侧栏服务](/plugins/workbench-panel.md#服务方法与状态)：`open(id)`                                                  |
-| 读取历史消息而不切换当前会话            | 见下文[独立读取历史](#读取历史不切换聊天)                                                                                    |
-| 在对话流中展示临时前端提示             | 见下文[显示临时通知](#临时通知)                                                                                         |
+| 场景                                    | 推荐入口                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 读取当前会话、消息与内容块状态，或读取共享 `state`、运行与审批状态 | [`useConversation`](/reference/use-conversation.md) / [`useAgentRuntime`](/reference/use-agent-runtime.md) |
+| 对单条消息执行编辑、重新生成、切分支、评价，或订阅前端运行时事件      | [`useConversation` / `useConversationEvent`](/reference/use-conversation.md)                               |
+| 向输入框写入文本、引用或附件                        | [`useComposer`](/plugins/composer.md#hook)：`setText()`、`setQuote()`、`addAttachment(file)`                  |
+| 多个插件共同向本次请求附带参数                       | 各自调用 `useComposer().setData()`，由 Composer 的 `requestAdapter` 统一映射                                          |
+| 向 `/` 菜单动态注册命令                        | [命令注册器](/plugins/conversation-command-source.md#服务)：`register(command)`                                    |
+| 从卡片打开右侧多内容侧栏                          | [工作台侧栏服务](/plugins/workbench-panel.md#服务方法与状态)：`open(id)`                                                  |
+| 读取历史消息而不切换当前会话                        | 见下文[独立读取历史](#读取历史不切换聊天)                                                                                    |
+| 在对话流中展示临时前端提示                         | 见下文[显示临时通知](#临时通知)                                                                                         |
 
 ## 2. 从官方结果卡片取数
 
@@ -4727,17 +4789,17 @@ url: /plugins/conversation-thread-list.md
 
 ![会话列表界面](/images/plugins/conversation-thread-list.png)
 
-在侧栏搜索、切换和管理历史会话，默认按时间分组，底部可展开已归档会话。
+在侧栏搜索、切换和管理历史会话，默认按时间分组，不显示已归档会话区域。
 
-展示历史会话列表，内置标题搜索、时间分组、分页加载、已归档会话区以及重命名／归档／删除等操作。所在侧栏 Panel 手动收起时，列表隐藏但保持挂载，重新展开后恢复列表位置与搜索条件。
+展示历史会话列表，内置标题搜索、时间分组、分页加载以及重命名／归档／删除等操作。已归档会话区域默认不显示，归档、取消归档能力及接口保留，应用可自行选择展示位置。所在侧栏 Panel 手动收起时，列表隐藏但保持挂载，重新展开后恢复列表位置与搜索条件。
 
 ## 数据来源与显示条件
 
 
 
-- **历史与操作接口**：按[历史服务接入](/development/history-backend.md)配置列表和详情接口；重命名、归档与取消归档通过业务接口执行（缺失或失败时会提示错误），请求约定见[会话管理接口](/development/history-backend.md#重命名归档与取消归档)。已归档记录显示在「已归档会话」区，可在该区域取消归档。
-- **分页与加载更多**：数据源返回分页游标时，仅在用户点击「加载更多」后请求下一页，滚动或收起侧栏不会自动触发。`nextCursor` 为 `null` 时隐藏按钮；加载失败会保留现有列表和游标，点击重试继续请求同一页。
-- **搜索与默认分组**：搜索实时过滤已加载会话（含归档区）。未传自定义规则时，按浏览器本地日期分为「今天 / 昨天 / 更早」，组内保留接口返回顺序，未带有效日期的本地新会话排在「今天」组最前，加载更多的记录自动归入对应日期组。
+- **历史与操作接口**：按[历史服务接入](/development/history-backend.md)配置列表和详情接口；重命名、归档与取消归档通过业务接口执行（缺失或失败时会提示错误），请求约定见[会话管理接口](/development/history-backend.md#重命名归档与取消归档)。默认列表不展示已归档记录，但继续保留这些记录及其操作能力。
+- **分页与加载更多**：默认 `loadMoreMode="manual"`，点击「加载更多」才请求下一页；直接设置组件属性 `loadMoreMode="scroll"` 后，历史会话列表接近底部时会自动加载，不显示「加载更多」按钮，加载期间只显示两行列表占位。折叠／展开分组不会发起分页，需等用户下一次在列表内向下滚动才恢复自动加载；折叠后不足一屏时保持现状，不自动补满。折叠前已经发出的请求仍正常完成。只有下方会话列表滚动，搜索框与上方菜单保持固定。加载中不会重复请求；失败后停止自动加载，点击「重试」继续同一页。数据源返回的 `nextCursor` 为 `null` 或未提供时，不再发起分页请求，并隐藏占位。
+- **搜索与默认分组**：搜索实时过滤已加载的普通会话；应用显式开启归档区时也会过滤该区域。未传自定义规则时，按浏览器本地日期分为「今天 / 昨天 / 更早」，组内保留接口返回顺序，未带有效日期的本地新会话排在「今天」组最前，加载更多的记录自动归入对应日期组。每组默认展开，点击分组标题可独立收起／展开；自定义分组也支持相同操作。
 - **新建会话入口**：新建会话按钮由[功能菜单（navigation-menu）](/plugins/navigation-menu.md)提供，会话列表只负责展示和管理已有会话。
 
 ## 常见定制
@@ -4753,6 +4815,7 @@ url: /plugins/conversation-thread-list.md
 | 想调整什么                         | 配置方式                                                            |
 | ----------------------------- | --------------------------------------------------------------- |
 | 开关搜索框、归档功能或重命名／删除菜单           | `options`（如 `options={{ archive: false }}` 或 `options={false}`） |
+| 切换手动加载或滚动自动加载                 | 直接设置 `loadMoreMode="manual"`（默认）或 `loadMoreMode="scroll"`       |
 | 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                                |
 | 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`                    |
 | 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                               |
@@ -4761,7 +4824,13 @@ url: /plugins/conversation-thread-list.md
 ### 控制搜索、归档和菜单操作 \{#搜索归档和菜单操作}
 
 
-所有内置功能统一通过 `options` 配置：**默认全部开启**，只需按需关闭不需要的项（或直接传 `options={false}` 变成纯展示切换列表）：
+搜索和行操作菜单通过 `options` 配置，默认开启；已归档会话区域默认隐藏，只有显式设置 `archive.list: true` 才显示。也可传 `options={false}` 变成纯展示切换列表。加载方式使用独立组件属性：
+
+```tsx
+<CanonicalConversationThreadList loadMoreMode="scroll" />
+```
+
+省略 `loadMoreMode` 即为手动加载；不需要把它放进 `options`。
 
 ```tsx
 <Implementation
@@ -4998,25 +5067,26 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 #### 常用定制属性
 
-| 属性               | 类型                                                                           | 默认值与用途                                                      |
-| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认全部开启（`true`）；设为 `false` 关闭搜索、归档区和全部行操作菜单，或传局部配置对象按需关闭，见下表 |
-| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新       |
-| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                     |
-| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序         |
-| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                   |
-| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                        |
-| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                     |
-| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                |
+| 属性               | 类型                                                                           | 默认值与用途                                                                          |
+| ---------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认开启搜索及行操作菜单，归档区默认隐藏；设为 `false` 关闭搜索和全部行操作菜单，或传局部配置对象，见下表                       |
+| `loadMoreMode?`  | `'manual' \| 'scroll'`                                                       | 默认 `'manual'`：点击按钮加载；`'scroll'`：列表内触底自动加载，不显示「加载更多」按钮；折叠／展开后等待下一次向下滚动再加载，失败后可重试 |
+| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新                           |
+| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                                         |
+| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序                             |
+| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                                       |
+| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                                            |
+| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                                         |
+| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                                    |
 
 #### `options` 配置项 \{#conversationthreadlistitemactions}
 
-`options` 支持 `boolean` 或局部配置对象，未填写的项默认为 `true`：
+`options` 支持 `boolean` 或局部配置对象。搜索和行操作菜单默认开启，归档区的 `list` 默认关闭：
 
 | 字段         | 类型                                                                                                            | 默认值与用途                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `search?`  | `boolean \| Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 默认 `true`；设为 `false` 隐藏搜索框并取消搜索过滤；传对象可透传搜索框属性（如 `placeholder`、`aria-label`、受控 `value`） |
-| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 默认 `true`；设为 `false` 同时隐藏「已归档会话」区与菜单中的归档／取消归档；传对象可分别控制归档区（`list`）和菜单项                  |
+| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 归档／取消归档菜单默认开启，归档区默认隐藏；设为 `false` 关闭相关菜单及归档区；应用明确需要显示归档区时可设置 `{ list: true }`           |
 | `rename?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「重命名」                                                               |
 | `delete?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「删除」                                                                |
 
@@ -6265,6 +6335,7 @@ const employees = pluginData['employee-mention'];
 | `compact?`         | `boolean`                                                                                                                               | 继承表单组件的紧凑模式开关，默认 `false`                    |
 | `inputProps?`      | `Omit<ConversationComposerInputProps, 'rows' \| 'maxLength' \| 'submitMode' \| 'autoFocus' \| 'children' \| 'value' \| 'defaultValue'>` | 默认输入框的其他属性，见下表                              |
 | `dropzoneProps?`   | `Omit<ConversationComposerDropzoneProps, 'children'>`                                                                                   | 附件拖放区属性，类型来自现有 AttachmentDropzone           |
+| `attachments?`     | `ReactNode`                                                                                                                             | 替换待发送附件的展示区域；省略时使用默认附件列表，传 `null` 隐藏该区域     |
 | `triggers?`        | `ReactNode`                                                                                                                             | 输入框上方的内容                                    |
 | `beforeInput?`     | `ReactNode`                                                                                                                             | 输入框前的内容，例如引用预览                              |
 | `input?`           | `ReactNode`                                                                                                                             | 替换默认 textarea；自定义输入自行接收其属性                  |
@@ -6273,6 +6344,10 @@ const employees = pluginData['employee-mention'];
 | `submitAction?`    | `ReactNode`                                                                                                                             | 提交操作区                                       |
 | `onSubmit?`        | `ConversationComposerRootProps['onSubmit']`                                                                                             | 表单提交回调；保留默认发送与等待回复检查                        |
 | `requestAdapter?`  | `ComposerRequestAdapter`                                                                                                                | 同步定制最终 AG-UI 请求，见请求适配；省略时沿用默认组装             |
+
+通过 `attachments={<ProjectAttachments />}` 传入项目自己的附件区域组件。组件在当前 Composer 内渲染，用 `useComposer(state => state.attachments)` 订阅附件列表，用 `useComposer()` 获取添加、移除文件等操作；它只替换附件展示区域，拖放和上传流程仍沿用当前配置。界面文案使用项目语言层。若只需调整默认区域，可从 `@za38.03/agent-ui-plugins/composer-support` 导入 `ComposerAttachments` 并在外层组合自己的内容。
+
+Composer 的 `attachments` 用来替换附件区域的界面；`<Agent attachments={...} />` 配置上传服务，`<Agent attachmentAdapter={...} />` 接管附件处理流程，后两者见[附件上传](/development/attachment-upload.md)。
 
 `inputProps` 支持输入区的 `minRows`、`maxRows`、`onChange`、`onKeyDown`、`className`、`style` 等属性。`rows`、`maxLength`、`submitMode` 和 `autoFocus` 只在根属性设置，输入值由会话管理；不提供测量缓存与实验接口。另有：
 
@@ -9166,6 +9241,8 @@ export function ConversationToolResultPlugin(props: PluginProps) {
 | 字段                                                                                                       | 内容                                                                                                                                   |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `type`                                                                                                   | 可选的 `'tool-call'` 标记                                                                                                                 |
+| `messageId`                                                                                              | 可选的所属消息 ID，`string`；在消息渲染作用域内自动提供                                                                                                    |
+| `partIndex`                                                                                              | 可选的 0 起始内容位置，`number`；表示该调用在所属消息 `content` 中的位置，不受视觉分组影响                                                                             |
 | `toolCallId`                                                                                             | 当前调用的唯一标识，`string`                                                                                                                   |
 | `toolName`                                                                                               | 工具名称，`string`                                                                                                                        |
 | `args`                                                                                                   | 工具入参，`unknown`，使用前校验业务结构                                                                                                             |
@@ -9905,11 +9982,11 @@ url: /plugins/task-group.md
 
 子消息中的错误、父任务错误和已有结果会保留在卡片中，避免一条结束摘要掩盖子任务的失败。
 
-### 展开查看子任务过程
+### 展开查看子任务过程与结果
 
-有子消息时，点击标题展开对话记录；没有子消息时，标题不提供无内容的展开操作。嵌套任务继续使用任务卡片呈现，普通工具使用现有工具展示。
+有子消息或任务结果时，点击标题展开或收起详情（任务结果随展开状态显示）；两者都没有时，标题不提供无内容的展开操作。嵌套任务继续使用任务卡片呈现，普通工具使用现有工具展示。
 
-展开状态按当前对话中的任务路径区分，父消息更新时不会反复重置用户的阅读选择。这是当前页面会话中的状态，不表示已跨刷新保存。
+任务处于运行中或等待处理时，卡片会自动展开以展示实时输出（期间若用户手动收起，后续更新不会将其强制重新展开）；任务结束后自动收起，用户之后仍可点击标题重新展开查看完整过程与结果。展开状态按当前对话中的任务路径区分，父消息更新时不会反复重置用户的阅读选择。这是当前页面会话中的状态，不表示已跨刷新保存。
 
 ### 区分当前操作与只读记录
 
@@ -12631,14 +12708,14 @@ url: /reference/index.md
 
 写代码不确定该从哪个包导入时，直接按场景查下表：
 
-| 导入路径                                  | 适用位置             | 核心导出                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./agent-ui`（项目生成目录）                  | 业务页面             | [`<Agent />`](/reference/agent.md)                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@za38.03/agent-ui-runtime`           | 业务页面 / 插件        | [`<AgentUIProvider />`](/reference/agent-ui-provider.md)、[`useAgent`](/reference/use-agent.md)、[`useOptionalAgent`](/reference/use-agent.md)、[`useAgents`](/reference/use-agents.md)、[`useAgentIdentity`](/reference/use-agents.md)、[`useAgentEvent`](/reference/use-agent-events.md)、[`useAgentAppEvent`](/reference/use-agent-events.md)、[`useHostUser`](/reference/use-agent-events.md)、[`useAgentRuntime`](/reference/use-agent-runtime.md) |
-| `@za38.03/agent-ui-plugins`           | 插件内部             | [`useConversation`](/reference/use-conversation.md)、[`useComposer`](/reference/use-composer.md)、[`useResponse`](/reference/use-response.md)、[`usePluginActions`](/reference/use-plugin-actions.md)、[`usePluginInstance`](/reference/use-plugin-actions.md)、[`usePluginService`](/reference/use-plugin-service.md)、[`usePluginEvents`](/reference/use-plugin-events.md)、[`useLocale` / `useLocaleCode`](/reference/use-locale.md)                |
-| `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义          | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest`                                                                                                                                                                                                                                                                                                                                               |
-| `@za38.03/agent-ui-plugins/<插件ID>`    | 插件薄入口（按需打包）      | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer`                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@za38.03/agent-ui-web-component`     | Vue / 原生 HTML 页面 | [`<agent-ui>`](/reference/web-component.md)、`AgentUIConfig`、`AgentUIElement`、`AgentUIEventDetails`                                                                                                                                                                                                                                                                                                                                              |
+| 导入路径                                  | 适用位置             | 核心导出                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./agent-ui`（项目生成目录）                  | 业务页面             | [`<Agent />`](/reference/agent.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@za38.03/agent-ui-runtime`           | 业务页面 / 插件        | [`<AgentUIProvider />`](/reference/agent-ui-provider.md)、[`useAgent`](/reference/use-agent.md)、[`useOptionalAgent`](/reference/use-agent.md)、[`useAgents`](/reference/use-agents.md)、[`useAgentIdentity`](/reference/use-agents.md)、[`useAgentEvent`](/reference/use-agent-events.md)、[`useAgentAppEvent`](/reference/use-agent-events.md)、[`useHostUser`](/reference/use-agent-events.md)、[`useAgentRuntime`](/reference/use-agent-runtime.md)                                                     |
+| `@za38.03/agent-ui-plugins`           | 插件内部             | [`useConversation`](/reference/use-conversation.md)、[`useConversationEvent`](/reference/use-conversation.md#订阅前端运行时事件)、[`useComposer`](/reference/use-composer.md)、[`useResponse`](/reference/use-response.md)、[`usePluginActions`](/reference/use-plugin-actions.md)、[`usePluginInstance`](/reference/use-plugin-actions.md)、[`usePluginService`](/reference/use-plugin-service.md)、[`usePluginEvents`](/reference/use-plugin-events.md)、[`useLocale` / `useLocaleCode`](/reference/use-locale.md) |
+| `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义          | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@za38.03/agent-ui-plugins/<插件ID>`    | 插件薄入口（按需打包）      | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@za38.03/agent-ui-web-component`     | Vue / 原生 HTML 页面 | [`<agent-ui>`](/reference/web-component.md)、`AgentUIConfig`、`AgentUIElement`、`AgentUIEventDetails`                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 组件
 
@@ -12664,7 +12741,7 @@ url: /reference/index.md
 
 | Hook                                                                         | 解决什么问题                                              |
 | ---------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`useConversation`](/reference/use-conversation.md)                          | 读取当前会话消息列表、发言者 `speaker`、是否运行中，以及会话列表项状态。           |
+| [`useConversation` / `useConversationEvent`](/reference/use-conversation.md) | 读取会话、消息、内容块与列表项状态（支持安全可选读取），执行单条消息操作，以及订阅前端运行时事件。   |
 | [`useComposer`](/reference/use-composer.md)                                  | 读写输入框草稿、附件、引用、结构化 `pluginData`，并触发发送或取消。            |
 | [`useResponse`](/reference/use-response.md)                                  | 在回复操作栏（`response-footer`）中读取整次回答合并文本、分支信息与重新生成能力。   |
 | [`useAgentRuntime`](/reference/use-agent-runtime.md)                         | 读取 AG-UI 共享 `state`、当前运行状态、执行记录与待处理审批 `interrupts`。 |
@@ -12731,6 +12808,7 @@ export function AssistantPage() {
 | `ctx`                                    | `AgentUIContext`                                                         | 每次请求默认附带的业务 JSON，后端从 `forwardedProps.ctx` 读取。                            |
 | `getRunContext`                          | `ConversationRunContextGetter`                                           | 每次请求前同步读取页面摘要，放入 `RunAgentInput.context`。                                |
 | `initialThreadId`                        | `string`                                                                 | 初始化时直接打开的已有会话 ID（需配合历史会话服务）。                                             |
+| `conversationTitle`                      | `(firstMessageText: string) => string \| undefined`                      | 同步生成新会话的初始本地标题；未配置或返回空白、`undefined` 时使用第一条用户消息的文字，已有标题保持不变。              |
 | `locale` / `defaultLocale`               | `'zh-CN' \| 'en-US'`                                                     | 受控或默认语言，默认 `'zh-CN'`；配合 `onLocaleChange` 实现受控切换。                         |
 | `locales`                                | `Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>>`             | 覆盖官方内置文案（如欢迎语、占位提示）。                                                     |
 | `theme` / `onThemeChange`                | `'light' \| 'dark' \| 'violet'`                                          | 受控主题与切换回调；不传时默认 `'violet'` 并允许内置切换。                                      |
@@ -12782,6 +12860,17 @@ export function SideAssistant({ open }: { open: boolean }) {
   );
 }
 ```
+
+### 3. 自定义新会话标题
+
+```tsx
+<Agent
+  endpoint="/api/agent"
+  conversationTitle={text => text.replace(/\s+/g, ' ').trim().slice(0, 20)}
+/>
+```
+
+回调接收第一条用户消息的文字（多个文字段以换行连接，并去掉首尾空白），仅用于首次生成本地标题，不修改消息或自动保存到后端。后续消息不会重新起标题；第一条消息没有文字时保持默认未命名状态。
 
 ## 相关链接
 
@@ -13054,20 +13143,49 @@ export function QuickAskButton() {
 
 ## 返回值：`AgentUIHost` 核心方法
 
-| 方法 / 字段                                              | 类型 / 参数                                             | 说明                                                                           |
-| ---------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `sendMessage(input, options?)`                       | `string \| AgentUserInput`，可选 `{ endpoint?, ctx? }` | 发送文本或媒体 URL，可按次覆盖工作流地址和 `ctx`。需 `status === 'ready'`。                        |
-| `sendComposer(options?)`                             | 可选 `{ endpoint?, ctx? }`                            | 提交当前输入框草稿、附件和引用。                                                             |
-| `abortRun()`                                         | 无参数，返回 `void`                                       | 停止当前流式生成，保留会话与面板。                                                            |
-| `startNewConversation()`                             | 返回 `Promise<void>`                                  | 创建并切换到新会话。                                                                   |
-| `createThread()`                                     | 返回 `Promise<string>`                                | 显式新建并切换会话，返回新 `threadId`（原挂载 Thread 可继续在后台运行）。                               |
-| `openThread(threadId)`                               | `string` → `Promise<void>`                          | 按历史会话服务打开已有会话。                                                               |
-| `resumeInterrupts(responses)`                        | `AgentInterruptResponse[]` → `Promise<void>`        | 提交审批决定或补充信息以恢复暂停的运行。                                                         |
-| `getSnapshot()`                                      | 返回 `AgentUIHostSnapshot<TState>`                    | 读取 `{ status: 'initializing' \| 'ready' \| 'blocked' \| 'error', runtime }`。 |
-| `getThreads()` / `thread(id)`                        | 返回已挂载 Thread 快照 / 句柄                                | 观察或操作当前已挂载的后台 Thread（不是全量后端历史列表）。                                            |
-| `on(event, listener)` / `onAppEvent(name, listener)` | 返回取消订阅函数                                            | 命令式订阅生命周期事件或业务事件。                                                            |
+| 方法 / 字段                                              | 类型 / 参数                                                | 说明                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `sendMessage(input, options?)`                       | `string \| AgentUserInput`，可选 `{ endpoint?, ctx? }`    | 发送文本或媒体 URL，可按次覆盖工作流地址和 `ctx`。需 `status === 'ready'`。                        |
+| `sendComposer(options?)`                             | 可选 `{ endpoint?, ctx? }`                               | 提交当前输入框草稿、附件和引用。                                                             |
+| `setState(valueOrUpdater)`                           | `TState` 或 `(previous: TState \| undefined) => TState` | 替换当前会话共享 state；传函数时读取最新值。修改本身不发送请求。                                          |
+| `composer`                                           | `AgentComposerController`                              | 读写当前会话的输入框草稿，方法见下文。                                                          |
+| `abortRun()`                                         | 无参数，返回 `void`                                          | 停止当前流式生成，保留会话与面板。                                                            |
+| `startNewConversation()`                             | 返回 `Promise<void>`                                     | 创建并切换到新会话。                                                                   |
+| `createThread()`                                     | 返回 `Promise<string>`                                   | 显式新建并切换会话，返回新 `threadId`（原挂载 Thread 可继续在后台运行）。                               |
+| `openThread(threadId)`                               | `string` → `Promise<void>`                             | 按历史会话服务打开已有会话。                                                               |
+| `resumeInterrupts(responses)`                        | `AgentInterruptResponse[]` → `Promise<void>`           | 提交审批决定或补充信息以恢复暂停的运行。                                                         |
+| `getSnapshot()`                                      | 返回 `AgentUIHostSnapshot<TState>`                       | 读取 `{ status: 'initializing' \| 'ready' \| 'blocked' \| 'error', runtime }`。 |
+| `getThreads()` / `thread(id)`                        | 返回已挂载 Thread 快照 / 句柄                                   | 观察或操作当前已挂载的后台 Thread（不是全量后端历史列表）。                                            |
+| `on(event, listener)` / `onAppEvent(name, listener)` | 返回取消订阅函数                                               | 命令式订阅生命周期事件或业务事件。                                                            |
 
 ## 高频实战用法
+
+### 修改共享 state 与输入框
+
+```tsx
+const agent = useAgent<{ customerId?: string }>();
+
+agent.setState(previous => ({ ...previous, customerId: 'C100' }));
+agent.setState({}); // 整体替换；可用于清空后续请求携带的 state
+
+agent.composer.setText('请分析这位客户');
+await agent.composer.addAttachment({
+  name: '报告.pdf',
+  type: 'file',
+  contentType: 'application/pdf',
+  content: [{ type: 'file', data: 'https://example.com/report.pdf', mimeType: 'application/pdf' }],
+});
+// 草稿已填好，用户可继续编辑，也可主动提交
+await agent.sendComposer();
+```
+
+`setState` 直接修改当前会话的 AG-UI 共享状态，下一次请求使用新值；后端随后发来的 `STATE_SNAPSHOT` / `STATE_DELTA` 仍会正常更新它。它不是每次发送前的过滤器。
+
+`composer` 提供 `getSnapshot()`、`subscribe(listener)`、`setText(text, options?)`、`setQuote(quote)`、`setRunConfig(config)`、`addAttachment(fileOrAttachment)`、`removeAttachment(id)`、`clearAttachments()`、`reset()`、`startDictation()`、`stopDictation()`。`setText` 的可选 `options.origin` 透传原生文本变更来源；本地文件和听写使用当前 Agent 配置的适配器。异步附件操作及 `reset()` 返回 Promise。
+
+`reset()` 清空文本、附件、引用、本次运行配置和插件草稿数据。历史消息和共享 state 保持原值。`setRunConfig` 保留插件已收集的数据。
+
+`agent.composer` 跟随当前选中的会话；要操作某个已挂载会话，用 `agent.thread(threadId).composer` 和 `agent.thread(threadId).setState(...)`。固定会话句柄不会因界面切换而改指其他会话。所有操作需等待 Agent 就绪。
 
 ### 1. 发送带业务 `ctx` 和文档 URL 的消息 \{#发送已有附件-url}
 
@@ -13119,13 +13237,14 @@ export function TicketHeader({ ticketId }: { ticketId: string }) {
 
 ## 错误码（`AgentUIHostError`） \{#错误处理}
 
-| 错误码                          | 触发原因与处理                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| `AGENT_UI_NOT_READY`         | `status !== 'ready'` 时调用了操作方法；调用前判断就绪并捕获异常。                                                   |
-| `AGENT_UI_SESSION_ENDED`     | 发送或审批恢复过程中组件被卸载或连接重建。                                                                         |
-| `AGENT_UI_PROVIDER_MISSING`  | 组件未放在 `<AgentUIProvider>` 内（可选场景请改用 `useOptionalAgent`）。                                      |
-| `AGENT_UI_MULTIPLE_SURFACES` | 同一 Host 内挂载了多个 `<Agent />`；多助手请用 [`<AgentUIAgentProvider>`](/reference/agent-ui-provider.md)。 |
-| `AGENT_UI_THREAD_NOT_FOUND`  | `host.thread(id)` 的目标 Thread 未挂载；打开历史请用 `openThread(id)`。                                     |
+| 错误码                             | 触发原因与处理                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `AGENT_UI_NOT_READY`            | `status !== 'ready'` 时调用了操作方法；调用前判断就绪并捕获异常。                                                   |
+| `AGENT_UI_SESSION_ENDED`        | 发送或审批恢复过程中组件被卸载或连接重建。                                                                         |
+| `AGENT_UI_PROVIDER_MISSING`     | 组件未放在 `<AgentUIProvider>` 内（可选场景请改用 `useOptionalAgent`）。                                      |
+| `AGENT_UI_MULTIPLE_SURFACES`    | 同一 Host 内挂载了多个 `<Agent />`；多助手请用 [`<AgentUIAgentProvider>`](/reference/agent-ui-provider.md)。 |
+| `AGENT_UI_THREAD_NOT_FOUND`     | `host.thread(id)` 的目标 Thread 未挂载；打开历史请用 `openThread(id)`。                                     |
+| `AGENT_UI_COMPOSER_UNAVAILABLE` | 自定义 Runtime 没有提供输入框控制器。                                                                       |
 
 ## 相关链接
 
@@ -13359,18 +13478,25 @@ export function OperatorGreeting() {
 url: /reference/use-conversation.md
 ---
 
-# `useConversation`
+# `useConversation` / `useConversationEvent`
 
-`useConversation` 是插件内部读取当前会话消息、运行状态、当前消息发言者（`speaker`）以及会话列表状态的主 Hook。
+`useConversation` 是插件内部读取会话、当前消息、当前内容块与会话列表状态，以及执行单条消息操作的主 Hook；`useConversationEvent` 用于订阅前端运行时事件（输入框、消息与会话生命周期）。
 
 ## 导入与签名
 
 ```ts
 import {
   useConversation,
+  useConversationEvent,
   type ConversationState,
+  type ConversationOptionalState,
   type ConversationThreadController,
   type ConversationThreadSnapshot,
+  type ConversationMessageController,
+  type ConversationMessageState,
+  type ConversationPartState,
+  type ConversationEventMap,
+  type ConversationEventOptions,
 } from '@za38.03/agent-ui-plugins';
 
 // 无参数：返回命令式句柄，不自动订阅状态更新
@@ -13378,6 +13504,13 @@ function useConversation(): ConversationThreadController;
 
 // 传 selector：精确订阅目标字段（Object.is 比较）
 function useConversation<T>(selector: (state: ConversationState) => T): T;
+
+// 订阅当前运行时发出的前端事件，卸载或参数变化时自动清理
+function useConversationEvent<K extends keyof ConversationEventMap>(
+  event: K,
+  listener: (payload: ConversationEventMap[K]) => void,
+  options?: ConversationEventOptions,
+): void;
 ```
 
 ## 最小示例
@@ -13401,28 +13534,191 @@ export function MessageCounter() {
 
 ### 无参数模式：`ConversationThreadController`
 
-| 方法                    | 签名                                     | 说明                                                   |
-| --------------------- | -------------------------------------- | ---------------------------------------------------- |
-| `getSnapshot()`       | `() => ConversationThreadSnapshot`     | 立即读取 `{ messages, state?, isRunning }`，适合在点击回调中按需取数。 |
-| `subscribe(listener)` | `(listener: () => void) => () => void` | 命令式监听消息与元数据变更，返回取消订阅函数。                              |
+| 方法                    | 签名                                                      | 说明                                      |
+| --------------------- | ------------------------------------------------------- | --------------------------------------- |
+| `getSnapshot()`       | `() => ConversationThreadSnapshot`                      | 立即读取消息、运行/加载状态、能力和建议等会话快照，适合在点击回调中按需取数。 |
+| `subscribe(listener)` | `(listener: () => void) => () => void`                  | 命令式监听消息与元数据变更，返回取消订阅函数。                 |
+| `message(messageId?)` | `(messageId?: string) => ConversationMessageController` | 按 ID 取得单条消息的操作句柄；省略 ID 时必须位于消息渲染作用域。    |
 
 ### Selector 模式：`ConversationState`
 
 :::warning 必须选择具体字段
-不要写 `useConversation(state => state)`（会抛出 `CONVERSATION_SELECTOR_MUST_SELECT_FIELD`），也不要在 selector 内每次返回新对象或新数组。
+选择具体字段；返回 `state` 或 `state.optional` 会抛出 `CONVERSATION_SELECTOR_MUST_SELECT_FIELD`。selector 也应保持对象和数组引用稳定。
 :::
 
-| 路径                       | 类型                                                         | 说明                                   |
-| ------------------------ | ---------------------------------------------------------- | ------------------------------------ |
-| `state.thread.messages`  | `readonly ConversationMessageView[]`                       | 当前会话消息列表，包含已投影的 `speaker` 与流式工具中间结果。 |
-| `state.thread.isRunning` | `boolean`                                                  | 当前会话是否正在生成回复。                        |
-| `state.thread.state`     | `unknown`                                                  | 当前会话的 AG-UI 共享状态快照。                  |
-| `state.message.speaker`  | `MessageSpeaker \| null \| undefined`                      | 仅在消息渲染作用域内有效：当前消息的发言者信息（名称、头像、角色）。   |
-| `state.message.isCopied` | `boolean`                                                  | 仅在消息作用域内有效：当前消息是否刚被复制。               |
-| `state.threads`          | `{ isLoading, threadIds, archivedThreadIds, threadItems }` | 侧栏会话列表状态。                            |
-| `state.threadListItem`   | `{ status?, isRunning?, custom? }`                         | 仅在会话列表项作用域内有效：当前列表项状态。               |
+| 路径                                             | 类型                                          | 说明                                                                                      |
+| ---------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `state.thread.threadId`                        | `string \| undefined`                       | 当前渲染范围内的会话身份；与当前选中会话可能不同。无法确认身份时为 `undefined`。                                          |
+| `state.thread.messages`                        | `readonly ConversationMessageView[]`        | 当前会话消息列表，包含已投影的 `speaker` 与流式工具中间结果。                                                    |
+| `state.thread.isRunning`                       | `boolean`                                   | 当前会话是否正在生成回复。                                                                           |
+| `state.thread.isEmpty`                         | `boolean`                                   | 当前会话是否为空；沿用运行时定义。                                                                       |
+| `state.thread.isLoading`                       | `boolean`                                   | 当前会话是否正在加载历史。                                                                           |
+| `state.thread.isDisabled` / `isSendDisabled`   | `boolean`                                   | 会话整体交互、发送策略的禁用状态。                                                                       |
+| `state.thread.hasEarlier` / `isLoadingEarlier` | `boolean`                                   | 是否有更早消息、是否正在加载更早消息。                                                                     |
+| `state.thread.canResume`                       | `boolean \| undefined`                      | 当前运行时提供的恢复状态；缺失时不推断为可恢复。                                                                |
+| `state.thread.capabilities`                    | `ConversationThreadCapabilities`            | 编辑、重试、分支、取消、附件、反馈、工具回答等能力开关。支持某能力不代表当前操作已满足运行/禁用条件。                                     |
+| `state.thread.suggestions`                     | `readonly ConversationThreadSuggestion[]`   | 后续提问建议，包含 `prompt` 和可选 `title`、`label`。                                                 |
+| `state.thread.state`                           | `unknown`                                   | 当前会话的 AG-UI 共享状态快照。                                                                     |
+| `state.message.id`                             | `string`                                    | 当前消息 ID；在消息渲染作用域内读取。                                                                    |
+| `state.message.role`                           | `'user' \| 'assistant' \| 'system'`         | 当前消息的角色。                                                                                |
+| `state.message.createdAt`                      | `Date`                                      | 当前消息的创建时间。                                                                              |
+| `state.message.content`                        | `readonly ConversationMessageContentPart[]` | 消息内容，按 `type` 区分文本、推理、工具调用、文件等；业务参数仍需收窄。                                                |
+| `state.message.parts`                          | `readonly ConversationMessagePartState[]`   | 整条消息各个内容块的只读视图，包含各自状态、所属消息 ID 和原始位置；在消息渲染作用域内读取。                                        |
+| `state.message.status`                         | `ConversationMessageStatus \| undefined`    | 助手消息的生成状态；用户和系统消息可能没有此字段。                                                               |
+| `state.message.index` / `parentId`             | `number` / `string \| null`                 | 在当前会话中的位置和父消息 ID。                                                                       |
+| `state.message.isLast`                         | `boolean`                                   | 是否为当前会话的最后一条消息。                                                                         |
+| `state.message.branchNumber` / `branchCount`   | `number`                                    | 当前分支编号与分支数量。                                                                            |
+| `state.message.speaker`                        | `MessageSpeaker \| null \| undefined`       | 仅在消息渲染作用域内有效：当前消息的发言者信息（名称、头像、角色）。                                                      |
+| `state.message.isCopied`                       | `boolean`                                   | 仅在消息作用域内有效：当前消息是否刚被复制。                                                                  |
+| `state.message.isHovering`                     | `boolean`                                   | 当前消息是否处于悬停状态。                                                                           |
+| `state.message.composer`                       | `ConversationMessageEditState`              | 该消息的编辑草稿：`isEditing`、`text`、`canSend`、`isEmpty`；与新消息输入框分开。                              |
+| `state.part`                                   | `ConversationPartState`                     | 仅在内容渲染作用域内有效：当前 part 的内容、状态、所属消息与位置。                                                    |
+| `state.threads`                                | `ConversationThreadListState`               | 会话列表状态：当前/新会话 ID、普通/归档列表、分页加载、`hasMore`、`loadError` 和 `switchError`。                    |
+| `state.threadListItem`                         | `ConversationThreadListItemState`           | 当前或继承的列表项：ID、远端 ID、标题、时间、状态、自定义数据和运行状态。列表行内表示该行；其他位置可能继承当前选中条目。                         |
+| `state.optional`                               | `ConversationOptionalState`                 | 安全读取以上五种作用域：`thread`、`message`、`part`、`threads`、`threadListItem`；不存在时对应字段为 `undefined`。 |
+
+### 可选读取与归属
+
+```tsx
+import { useConversation } from '@za38.03/agent-ui-plugins';
+
+export function OptionalMessageIdentity() {
+  const messageId = useConversation(s => s.optional.message?.id);
+  return messageId === undefined ? null : <span>{messageId}</span>;
+}
+```
+
+可复用组件可以使用可选读取，包括在 Conversation Provider 外。可用时返回与严格读取相同的投影视图，保留 speaker、metadata 和流式工具结果。它只判断作用域是否存在；可用作用域发生真实错误时，错误继续抛出。
+
+| 要判断的对象        | 读取位置                                                    |
+| ------------- | ------------------------------------------------------- |
+| 当前渲染范围的会话     | `state.optional.thread?.threadId`。后台固定会话或只读子消息会使用各自的范围。 |
+| 当前选中的会话       | `state.optional.threads?.mainThreadId`。                 |
+| 当前消息          | `state.optional.message?.id`。                           |
+| 当前 part 的消息归属 | `state.optional.part?.messageId`，位置为 `index`。           |
+| 当前列表行         | `state.optional.threadListItem?.id`，与选中会话无须相同。          |
+
+例如查看列表 B 时，行内 `threadListItem.id` 可以是 B，父级 `thread.threadId` 与 `threads.mainThreadId` 仍然是选中的 A。只读子消息的会话 ID 可能是运行时提供的合成值（如 `readonly`），不要把它当成后端业务会话 ID。
+
+作用域可以从外层继承，因此“字段可用”不代表各字段都属于同一对象。进入子消息后，消息上下文属于子消息，而尚未重新绑定的 part 可能仍来自外层；无法确认与当前消息的关联时，part 的 `messageId` / `index` 为 `undefined`。跨子组件仍需操作外层卡片时，使用外层已提供的 `messageId` / `partIndex` props。
+
+严格读取、`getSnapshot()` 和消息操作仍要求真实作用域。无法确认消息所属会话身份时，消息控制器抛出 `CONVERSATION_MESSAGE_SCOPE_UNAVAILABLE`；切换会话后旧入口的保护仍然有效。可选读取只提供数据视图，不会创建会话或把缺失操作改成成功。
+
+事件的 `current` 订阅同样需要对应事件源。可选字段可用于决定是否挂载监听子组件；从根观察子作用域时使用 `{ scope: 'all' }`。
 
 ## 高频实战用法
+
+### 在工具卡片或消息组件里取得所属消息 ID
+
+```tsx
+import { useConversation } from '@za38.03/agent-ui-plugins';
+
+export function MessageIdentity() {
+  const messageId = useConversation(state => state.message.id);
+  return <span>{messageId}</span>;
+}
+```
+
+`messageId` 直接推导为 `string`，无需导入上游 Hook 或做类型断言。组件必须位于消息渲染作用域内；普通页面组件应读取 `state.thread.messages`。列表和命令式快照中的消息也提供相同的 `content`、`createdAt`、`status` 数据类型，但位置、分支和交互标记属于当前消息作用域。
+
+### 读取整条消息各个 part 的状态
+
+```tsx
+import { useConversation } from '@za38.03/agent-ui-plugins';
+
+export function MessagePartsStatus() {
+  const parts = useConversation(state => state.message.parts);
+  return <ol>{parts.map(part => (
+    <li key={part.index}>{part.type}: {part.status.type}</li>
+  ))}</ol>;
+}
+```
+
+`parts` 与当前消息的 `content` 按原始位置一一对应，每项提供类型明确的内容、`status`、`messageId: string` 和 `index: number`。状态沿用原生运行时，不根据整条消息的状态自行推断；工具的流式中间结果与 `content` 使用相同的展示补充，最终结果优先。数组和字段为只读类型，不会把这些展示字段写回原始消息。
+
+消息行内可直接读取全部 parts，无需逐个进入内容渲染组件。可复用组件使用 `state.optional.message?.parts`；命令式读取使用 `conversation.message(id).getSnapshot().parts`，仍遵守原有会话作用范围保护。`state.thread.messages` 中的消息仍提供内容数据，不新增各块状态。
+
+### 在内容渲染组件里读取当前 part
+
+```tsx
+import { useConversation } from '@za38.03/agent-ui-plugins';
+
+export function CurrentPart() {
+  const part = useConversation(state => state.part);
+  if (part.type !== 'tool-call') return null;
+  return <span>{part.messageId}:{part.index} / {part.toolCallId}</span>;
+}
+```
+
+- `part.messageId` 为所属消息 ID，`part.index` 为该消息 `content` 中从 0 开始的位置；分组展示不改变这个位置。
+- `part.status` 为当前内容的运行状态。工具内容中的 `result`、`isPreliminary` 与消息列表共享流式结果补充，最终结果优先。
+- 脱离实际消息的临时内容没有可确认的归属时，`messageId` 和 `index` 为 `undefined`。
+- `state.part` 必须在具体内容的渲染作用域内读取；消息行、分组容器或普通页面本身不一定提供这个作用域。
+
+工具 renderer 的 `ConversationToolCallProps` 还提供可选 `messageId` 和 `partIndex`。通用工具卡片的自定义子组件通过 `props.tool.messageId` / `props.tool.partIndex` 读取同样的信息。它们属于展示上下文，不会写回原始消息或改变 `toolCallId`。
+
+### 操作单条消息
+
+```tsx
+import { useConversation } from '@za38.03/agent-ui-plugins';
+
+export function MessageRetryButton({ messageId }: { messageId: string }) {
+  const conversation = useConversation();
+  return <button onClick={() => conversation.message(messageId).reload()}>重新生成</button>;
+}
+```
+
+`conversation.message(id)` 操作当前会话中指定的消息；在消息内部也可用 `conversation.message()`。取得的句柄记录原会话和消息，不会因后来切换选择而改为操作另一条消息。若原入口已跟随选择切到其他会话，读取和操作会抛出 `CONVERSATION_MESSAGE_SCOPE_CHANGED`；应从当前会话重新取得句柄。同一控制器在同一会话中按 ID 复用句柄；不要在 React 渲染中持续创建新订阅。
+
+| 方法                         | 作用                                                                |
+| -------------------------- | ----------------------------------------------------------------- |
+| `getSnapshot()`            | 读取该消息的统一 `ConversationMessageState`，包含 speaker、metadata、内容和编辑草稿。  |
+| `beginEdit()`              | 打开该消息原有的编辑草稿。                                                     |
+| `setEditText(text)`        | 修改该编辑草稿的正文；先调用 `beginEdit()`。                                     |
+| `saveEdit()`               | 提交编辑，沿用原有消息分支和生成流程。                                               |
+| `cancelEdit()`             | 取消该消息的编辑，保留原消息；不清空新消息输入框。                                         |
+| `reload(options?)`         | 重新生成指定的助手消息；可传 `{ runConfig: { custom } }`。                       |
+| `switchToBranch(target)`   | 传 `{ position: 'previous' \| 'next' }` 或 `{ branchId }`，切换原有消息分支。 |
+| `submitFeedback(feedback)` | 提交 `{ type: 'positive' \| 'negative', comment? }`，使用已配置的反馈适配器。    |
+
+操作方法沿用原生运行时的 `void` 返回值，表示触发操作，不表示生成或远端反馈已成功完成。通过会话运行状态、消息状态和配置的反馈适配器观察结果；不支持的能力、无效分支或缺失作用域等错误沿用运行时行为。当前消息的编辑正文可用 `useConversation(state => state.message.composer.text)` 订阅。
+
+组件内使用 `useConversation(selector)` 订阅状态；命令式监听使用会话级的 `conversation.subscribe(listener)`，在回调中通过 `conversation.message(id).getSnapshot()` 读取目标消息，并在结束监听时调用返回的取消订阅函数。
+
+这些是单条消息操作。整轮回复的重试与分支目标仍使用 [`useResponse`](/reference/use-response.md)，其目标是一轮回复的首条助手消息。编辑没有建立第二份草稿，也不改变消息归属或自动新建会话。
+
+### 订阅前端运行时事件
+
+```tsx
+import { useConversationEvent } from '@za38.03/agent-ui-plugins';
+
+export function SendObserver() {
+  useConversationEvent('composer.send', payload => {
+    console.log(payload.threadId, payload.messageId, payload.chars);
+  });
+  return null;
+}
+```
+
+`useConversationEvent(event, listener, options?)` 使用最新的回调，在组件卸载、事件或作用域变化时清理旧订阅。无需手动缓存回调。
+
+默认 `scope: 'current'` 订阅当前渲染位置中对应的事件源。例如在输入框外层读取主输入框事件，在消息行内读取该消息编辑框事件。`{ scope: 'all' }` 从所在运行时的根事件作用域观察子作用域；使用 `messageId` 区分编辑提交和普通提交。它不会跨独立 Agent 运行时订阅。
+
+| 事件                                                                               | 主要数据                                                                                 |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `composer.textChange`                                                            | `threadId`、可选 `messageId`、`text`、`origin`（`user/recall/send/return/reset/external`）。 |
+| `composer.send`                                                                  | `threadId`、可选 `messageId`、字符数 `chars`、附件数 `attachments`、可选 `suggestion`。             |
+| `composer.attachmentAdd` / `composer.attachmentAddError`                         | 附件类型；失败时还提供 `reason`、`message` 和可选 `attachmentId`。                                   |
+| `composer.cancel`                                                                | `threadId`。                                                                          |
+| `message.reload` / `message.branchSwitched` / `message.copied` / `message.speak` | `threadId`、`messageId`。                                                              |
+| `message.error`                                                                  | `threadId`、`messageId`、`reason: 'error'`。                                            |
+| `thread.runStart` / `thread.runEnd` / `thread.cancelRun`                         | `threadId`。`runEnd` 也包含取消和失败，结果应读取消息与运行状态。                                           |
+| `thread.initialize` / `thread.voiceStarted` / `thread.modelContextUpdate`        | `threadId`。                                                                          |
+| `thread.historyWriteError`                                                       | `threadId`、`operation`、`messageIds`、`message`。                                       |
+| `thread.toolApprovalAnswered`                                                    | 消息和工具调用 ID、工具名、`approved`。                                                           |
+| `threads.selectionChanged`                                                       | `threadId`、`previousThreadId`。                                                       |
+
+这些事件由现有前端运行时发出，不回放历史，也不把状态变化另行合成为事件。ID 沿用前端运行时身份；与后端业务 ID 的对应关系由应用接入负责。后端 `CUSTOM` 业务事件继续使用现有带 Schema 的业务事件接口。
 
 ### 1. 在按钮点击时读取完整会话消息（不触发重渲染）
 
@@ -13511,19 +13807,25 @@ export function FillTemplateButton() {
 
 ## 返回值：`ComposerController` 与 `ComposerState`
 
-| 字段 / 方法                                            | 类型                                                                | 说明                                             |
-| -------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
-| `text` / `setText(text)`                           | `string` / `(text: string) => void`                               | 读取或设置当前输入框草稿文本。                                |
-| `send()` / `cancel()`                              | `() => void`                                                      | 提交当前草稿发送消息（自动受审批/运行守卫保护）；取消正在进行的生成。            |
-| `canSend` / `canCancel`                            | `boolean`                                                         | 当前是否允许发送或取消。                                   |
-| `isRunning` / `disabled` / `awaitingReply`         | `boolean`                                                         | 会话是否运行中、输入是否禁用、是否等待审批回复。                       |
-| `attachments`                                      | `readonly ComposerAttachment[]`                                   | 当前待发送的附件列表。                                    |
-| `addAttachment(file)` / `removeAttachment(id)`     | `(file: File) => Promise<void>` / `(id: string) => Promise<void>` | 添加或移除待发送附件。                                    |
-| `quote` / `setQuote(quote)`                        | 当前引用对象 / 设置函数                                                     | 读写输入框中的消息引用。                                   |
-| `data` / `setData(data, options?)` / `clearData()` | `Readonly<Record<string, ComposerData>>`                          | 读写当前插件挂载到本次发送的结构化数据，随 `requestAdapter` 一并送给后端。 |
-| `getSnapshot()` / `subscribe(listener)`            | 快照读取 / 订阅函数                                                       | 命令式获取 `ComposerState` 与监听变更。                   |
+| 字段 / 方法                                            | 类型                                                                                                 | 说明                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `text` / `setText(text, options?)`                 | `string` / `(text: string, options?: AgentComposerSetTextOptions) => void`                         | 读取或设置当前草稿；可选 `origin` 指定原生文本变更来源。              |
+| `send()` / `cancel()`                              | `() => void`                                                                                       | 提交当前草稿发送消息（自动受审批/运行守卫保护）；取消正在进行的生成。            |
+| `canSend` / `canCancel`                            | `boolean`                                                                                          | 当前是否允许发送或取消。                                   |
+| `isRunning` / `disabled` / `awaitingReply`         | `boolean`                                                                                          | 会话是否运行中、输入是否禁用、是否等待审批回复。                       |
+| `attachments`                                      | `readonly ComposerAttachment[]`                                                                    | 当前待发送的附件列表。                                    |
+| `addAttachment(input)` / `removeAttachment(id)`    | `(input: File \| AgentComposerAttachmentInput) => Promise<void>` / `(id: string) => Promise<void>` | 添加本地文件或已构造的附件（如上传后的 URL），或移除待发送附件。不会自动发送。      |
+| `clearAttachments()`                               | `() => Promise<void>`                                                                              | 清空当前草稿附件。                                      |
+| `reset()`                                          | `() => Promise<void>`                                                                              | 清空草稿正文、附件、引用、运行配置及所有插件草稿数据；保留历史和共享 state。      |
+| `setRunConfig(config)`                             | 运行配置对象                                                                                             | 设置本次发送配置，保留已收集的插件草稿数据。                         |
+| `startDictation()` / `stopDictation()`             | `() => void`                                                                                       | 启停当前 Agent 配置的听写适配器。                           |
+| `quote` / `setQuote(quote)`                        | 当前引用对象 / 设置函数                                                                                      | 读写输入框中的消息引用。                                   |
+| `data` / `setData(data, options?)` / `clearData()` | `Readonly<Record<string, ComposerData>>`                                                           | 读写当前插件挂载到本次发送的结构化数据，随 `requestAdapter` 一并送给后端。 |
+| `getSnapshot()` / `subscribe(listener)`            | 快照读取 / 订阅函数                                                                                        | 命令式获取 `ComposerState` 与监听变更。                   |
 
 ## 高频实战用法
+
+宿主页面通过 [`useAgent().composer`](/reference/use-agent.md#修改共享-state-与输入框) 控制对应 Agent 的同一份草稿。插件内部用 `useComposer` 可直接获得自身会话与插件数据命名空间；保留的控制器始终指向创建它的会话。多个 Agent 时，宿主先选择对应 Agent，再操作它的 `composer`。
 
 ### 1. 用自研表单完全替换官方输入框
 
@@ -13766,7 +14068,17 @@ export function RunStatusBadge() {
 
 ### `AgentRuntimeController<TState>`（无参数模式）
 
-包含 `getSnapshot()`、`subscribe(listener)`、`subscribeApplicationEvents(listener)`、`sendMessage(input, options?)`、`resumeInterrupts(responses)`、`startNewConversation()` 与 `abortRun()`。
+包含 `getSnapshot()`、`subscribe(listener)`、`subscribeApplicationEvents(listener)`、`setState(valueOrUpdater)`、`sendMessage(input, options?)`、`resumeInterrupts(responses)`、`startNewConversation()` 与 `abortRun()`。
+
+插件内部也能修改同一份 AG-UI 共享 state：
+
+```tsx
+const runtime = useAgentRuntime<{ selectedId?: string }>();
+runtime.setState(previous => ({ ...previous, selectedId: 'A1' }));
+runtime.setState({}); // 整体替换为空对象
+```
+
+传对象时整体替换，传函数时基于最新状态更新。修改会通知订阅者，本身不发请求；下一次请求使用新值，后端后续的状态事件继续生效。宿主页面使用 [`useAgent().setState`](/reference/use-agent.md)，输入框使用 [`useComposer`](/reference/use-composer.md)。
 
 ## 高频实战用法
 
@@ -13934,7 +14246,7 @@ url: /reference/use-plugin-service.md
 
 # `usePluginService`
 
-`usePluginService` 用于在插件组件中消费通过 `definition.ts` 声明依赖（`provides` / `inject` / `optionalInject`）的跨插件共享服务，并支持直接订阅实现了 `UIPluginObservableService` 的可观察服务。
+`usePluginService` 用于在插件组件中消费跨插件共享服务；读取服务无需在 `definition.ts` 声明依赖，并支持直接订阅实现了 `UIPluginObservableService` 的可观察服务。
 
 ## 导入与签名
 
@@ -13945,7 +14257,7 @@ import {
   type UIPluginServiceMap,
 } from '@za38.03/agent-ui-plugins';
 
-// 1. 按服务名读取服务实例（需在 definition.ts 声明 provides / inject / optionalInject）
+// 1. 按服务名读取服务实例（无需依赖声明）
 function usePluginService<K extends keyof UIPluginServiceMap & string>(
   name: K,
 ): UIPluginServiceMap[K] | undefined;
@@ -13994,12 +14306,12 @@ export function LimitSelector() {
 
 ## 使用规则与约束
 
-| 规则                | 说明                                                                                        |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| **显式声明依赖**        | 按名称读取服务前，必须在同目录 `definition.ts` 的 `provides`、`inject` 或 `optionalInject` 中声明该服务名，否则运行时报错。 |
-| **稳定 `fallback`** | 第 3 个参数 `fallback` 必须定义在模块顶层（如 `Object.freeze({...})`），不要在渲染函数内每次新建对象。                    |
-| **服务隔离**          | 每个 `<Agent />` 实例拥有独立的服务容器，在 `setup(context)` 中注册并在清理函数中释放，避免多助手串状态。                      |
-| **同步变更**          | 服务变更时必须生成新的 snapshot 引用并通知所有 `subscribe` 监听器，不要原地修改旧快照。                                   |
+| 规则                | 说明                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| **读取与启动依赖**       | 按名称读取服务无需声明；缺失时返回 `undefined`。只有必须在插件激活前注册的服务才声明 `inject`。遗留 `optionalInject` 属性直接忽略。 |
+| **稳定 `fallback`** | 第 3 个参数 `fallback` 必须定义在模块顶层（如 `Object.freeze({...})`），不要在渲染函数内每次新建对象。                |
+| **服务隔离**          | 每个 `<Agent />` 实例拥有独立的服务容器，在 `setup(context)` 中注册并在清理函数中释放，避免多助手串状态。                  |
+| **同步变更**          | 服务变更时必须生成新的 snapshot 引用并通知所有 `subscribe` 监听器，不要原地修改旧快照。                               |
 
 ## 高频实战用法
 
@@ -14129,7 +14441,7 @@ setup(context) {
 ## 相关链接
 
 - [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events.md) · [`UIPluginDefinition` 与 `setup`](/reference/plugin-definition.md#setup-上下文)
-- [`useAgentAppEvent`](/reference/use-agent-events.md)（业务页面对应 Hook）
+- [`useAgentAppEvent`](/reference/use-agent-events.md)（业务页面订阅后端业务事件） · [`useConversationEvent`](/reference/use-conversation.md#订阅前端运行时事件)（插件内部订阅前端运行时事件）
 
 
 
@@ -14257,7 +14569,7 @@ import {
 | `setup`          | `(context: UIPluginSetupContext) => void \| (() => void)` | 可选，**同步**生命周期；实例启用期间注册服务或订阅事件，同步返回清理函数。                                      |
 | `provides`       | `readonly string[]`                                       | 声明该实例提供的命名服务列表（需使用字面量数组/常量）。                                                 |
 | `inject`         | `readonly string[]`                                       | 声明必需依赖的服务；缺失时实例无法启用。                                                         |
-| `optionalInject` | `readonly string[]`                                       | 声明可选依赖的服务；缺失时不阻塞启用。                                                          |
+| `optionalInject` | `readonly string[]`                                       | 已停用，遗留属性直接忽略；不再校验或参与启动排序，读取服务无需声明。                                           |
 | `toolkit`        | `ConversationToolkit`                                     | 为后端具名工具注册自定义卡片 UI（只负责展示，不替后端执行）。                                             |
 | `dataMessageUIs` | `readonly DataMessageUIDefinition<never>[]`               | 为 AG-UI `CUSTOM` 具名数据消息注册消息卡片渲染器。                                            |
 | `RailAction`     | `ComponentType<UIPluginComponentProps>`                   | 可选，提供侧栏收起态快捷按钮。                                                              |

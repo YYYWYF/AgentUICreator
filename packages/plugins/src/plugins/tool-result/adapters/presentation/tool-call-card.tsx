@@ -96,6 +96,8 @@ type FallbackProps = ToolCallCardProps & {
 
 // 工具卡片主实现：串联折叠状态、审批交互、结果解析，并按配置交给默认或自定义渲染器。
 const ToolFallbackImpl: FC<FallbackProps> = ({
+  messageId,
+  partIndex,
   toolCallId,
   toolName,
   args,
@@ -156,6 +158,8 @@ const ToolFallbackImpl: FC<FallbackProps> = ({
     (isRequiresAction &&
       offersInterruptAction(status, approval, interrupt, decisionRequest));
   const tool: ToolCallData = {
+    ...(messageId === undefined ? {} : { messageId }),
+    ...(partIndex === undefined ? {} : { partIndex }),
     toolCallId,
     toolName,
     args,

@@ -1,4 +1,4 @@
-import type { AbstractAgent, AgentSubscriber } from '@ag-ui/client';
+import type { AbstractAgent, AgentSubscriber, RunAgentInput } from '@ag-ui/client';
 
 export type ConversationMessageMetadata = Readonly<Record<string, unknown>>;
 export interface ConversationMessageMetadataTarget {
@@ -50,7 +50,8 @@ export class ConversationMessageMetadataStore {
   private readonly runMessages = new Map<string, Date>();
   private readonly endedTextIds = new Set<string>();
   private speaker: { readonly value: unknown } | undefined;
-  private runId: string | undefined;
+  private runInput: RunAgentInput | undefined;
+  private runStarted = false;
   private revision = 0;
   private stops: Array<() => void> = [];
 
@@ -77,7 +78,9 @@ export class ConversationMessageMetadataStore {
     if (this.stops.length > 0) return;
     const subscriber: AgentSubscriber = {
       onRunInitialized: ({ input }) => {
-        this.runId = input.runId;
+        // beforeRequest may replace runId on this same upstream-owned input.
+        this.runInput = input;
+        this.runStarted = false;
         this.pending.clear();
         this.blocked.clear();
         this.snapshotIds.clear();
@@ -91,9 +94,10 @@ export class ConversationMessageMetadataStore {
         }
       },
       onEvent: ({ event, input }) => {
-        if (this.runId !== input.runId || !this.thread.getState().isRunning) return;
+        if (this.runInput?.runId !== input.runId || !this.thread.getState().isRunning) return;
         const source = event as { messageId?: string; subagentRunId?: string; metadata?: unknown };
         if (source.subagentRunId !== undefined) return;
+        this.runStarted = true;
         const textEvent = event.type === 'TEXT_MESSAGE_START' || event.type === 'TEXT_MESSAGE_CONTENT' ||
           event.type === 'TEXT_MESSAGE_END' || event.type === 'TEXT_MESSAGE_CHUNK';
         if (textEvent && source.messageId && this.blocked.has(source.messageId)) return;
@@ -129,9 +133,10 @@ export class ConversationMessageMetadataStore {
         this.sync();
       },
       onRunFinalized: ({ input }) => {
-        if (this.runId !== input.runId) return;
+        if (this.runInput?.runId !== input.runId) return;
         this.sync();
-        this.runId = undefined;
+        this.runInput = undefined;
+        this.runStarted = false;
         this.pending.clear();
         this.snapshotIds.clear();
         this.runMessages.clear();
@@ -147,7 +152,8 @@ export class ConversationMessageMetadataStore {
   stop(): void {
     for (const stop of this.stops) stop();
     this.stops = [];
-    this.runId = undefined;
+    this.runInput = undefined;
+    this.runStarted = false;
     this.pending.clear();
     this.snapshotIds.clear();
     this.runMessages.clear();
@@ -171,7 +177,8 @@ export class ConversationMessageMetadataStore {
       const previous = this.supplements.get(message.id);
       const sameMessage = previous?.createdAt === message.createdAt;
       const native = readNativeMessageMetadata(message);
-      const newRunMessage = this.runId !== undefined && thread.isRunning && !this.blocked.has(wireId(message)) &&
+      const runId = this.runStarted ? this.runInput?.runId : undefined;
+      const newRunMessage = runId !== undefined && thread.isRunning && !this.blocked.has(wireId(message)) &&
         this.runMessages.get(message.id) !== message.createdAt;
       if (newRunMessage) this.runMessages.set(message.id, message.createdAt);
       // Let upstream finish importing before withdrawing the old supplement, avoiding a blank header frame.
@@ -183,6 +190,10 @@ export class ConversationMessageMetadataStore {
       }
       const pending = this.pending.get(wireId(message));
       let metadata = pending ?? (sameMessage ? previous.metadata : undefined);
+      if (newRunMessage && !Object.hasOwn(native, 'runId') && !Object.hasOwn(metadata ?? {}, 'runId')) {
+        metadata = { ...metadata, runId };
+        this.pending.set(wireId(message), metadata);
+      }
       if (newRunMessage && this.speaker && !Object.hasOwn(native, 'speaker') && !Object.hasOwn(metadata ?? {}, 'speaker')) {
         metadata = { ...metadata, speaker: this.speaker.value };
         this.pending.set(wireId(message), metadata);

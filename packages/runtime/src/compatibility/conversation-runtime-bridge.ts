@@ -107,6 +107,7 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
   private actionInFlight = false;
   private projectionSuspended = false;
   private runtimeError: Error | undefined;
+  private runId: string | undefined;
   private disposed = false;
 
   constructor(private readonly options: ConversationAgentRuntimeBridgeOptions<TState>) {
@@ -303,6 +304,13 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
     else this.sync();
   }
 
+  /** Observe the prepared wire identity without owning the run lifecycle. */
+  recordRunId(id: string | undefined): void {
+    if (this.runId === id) return;
+    this.runId = id;
+    this.sync();
+  }
+
   recordCancellation(): void {
     this.options.onAbort?.();
     this.options.commandForwarder?.clearNextCommand();
@@ -375,7 +383,7 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
       conversation: { id: this.options.threadBinding.getThreadId() },
       messages: projectConversationMessages(thread.messages),
       state: thread.state as TState,
-      run,
+      run: { ...run, ...(this.runId === undefined ? {} : { id: this.runId }) },
       executions: projectConversationExecutions(thread.messages),
       interrupts,
     };

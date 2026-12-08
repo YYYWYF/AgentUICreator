@@ -66,6 +66,7 @@ export function TaskCard({
 }) {
   const messages = useLocale('tasks');
   const hasTranscript = Children.toArray(children).length > 0;
+  const hasDetails = hasTranscript || isRenderable(result);
   const inert = open !== undefined && onOpenChange === undefined;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
@@ -86,8 +87,8 @@ export function TaskCard({
       <button
         data-agent-ui-owned=''
         type='button'
-        aria-expanded={hasTranscript ? isOpen : undefined}
-        disabled={!hasTranscript || inert}
+        aria-expanded={hasDetails ? isOpen : undefined}
+        disabled={!hasDetails || inert}
         onClick={toggle}
         className='hover:enabled:bg-foreground/[0.03] flex items-center gap-2.5 px-3.5 py-2.5 text-start transition-colors disabled:cursor-default'
       >
@@ -116,7 +117,7 @@ export function TaskCard({
             {elapsed}
           </span>
         )}
-        {hasTranscript && (
+        {hasDetails && (
           <ChevronRightIcon
             aria-hidden
             className={cn(
@@ -140,7 +141,7 @@ export function TaskCard({
           {children}
         </div>
       )}
-      {isRenderable(result) && (
+      {isRenderable(result) && isOpen && (
         <div
           data-agent-ui-owned=''
           data-slot='task-card-result'

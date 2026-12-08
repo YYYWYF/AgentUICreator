@@ -22,7 +22,18 @@ async function fixture(named = false) {
   let tree!: ReactTestRenderer;
   const requests: Array<{ threadId: string; runId: string; stream: ReadableStreamDefaultController<Uint8Array> }> = [];
   function Tool(props: ConversationToolCallProps) {
-    return <div data-tool={props.toolCallId} data-status={props.status.type} data-preliminary={props.isPreliminary === true}>
+    const part = useConversation(state => state.part);
+    const messageParts = useConversation(state => state.message.parts);
+    const messagePart = messageParts.find(item => item.type === 'tool-call' && item.toolCallId === props.toolCallId);
+    const optionalResult = useConversation(state => state.optional.part?.result);
+    const samePart = useConversation(state => state.optional.part === state.part);
+    return <div data-tool={props.toolCallId} data-status={props.status.type} data-preliminary={props.isPreliminary === true}
+      data-part-message={part.messageId} data-part-index={part.index}
+      data-part-result={typeof part.result === 'string' ? part.result : undefined}
+      data-message-parts-result={typeof messagePart?.result === 'string' ? messagePart.result : undefined}
+      data-message-parts-status={messagePart?.status.type}
+      data-optional-result={typeof optionalResult === 'string' ? optionalResult : undefined} data-same-part={samePart}
+      data-prop-message={props.messageId} data-prop-index={props.partIndex}>
       <ConversationToolResult {...props} expanded />
     </div>;
   }
@@ -99,6 +110,14 @@ describe('TOOL_CALL_STREAM_RESULT over the installed AG-UI runtime', () => {
       await f.push(...start('a'), chunk('a', '第一行\n'));
       await until(() => f.shown('第一行\n'));
       expect(f.result('a')).toBe('第一行\n');
+      const owner = f.conversation.getSnapshot().messages.find(message => message.content.some(part => part.type === 'tool-call' && part.toolCallId === 'a'))!;
+      const partIndex = owner.content.findIndex(part => part.type === 'tool-call' && part.toolCallId === 'a');
+      expect(f.tree.root.findByProps({ 'data-tool': 'a' }).props).toMatchObject({
+        'data-part-message': owner.id, 'data-part-index': partIndex, 'data-part-result': '第一行\n',
+        'data-message-parts-result': '第一行\n', 'data-message-parts-status': 'running',
+        'data-optional-result': '第一行\n', 'data-same-part': true,
+        ...(named ? { 'data-prop-message': owner.id, 'data-prop-index': partIndex } : {}),
+      });
       expect(f.tree.root.findByProps({ 'data-live-results': true }).props.children).toBe(JSON.stringify(['第一行\n']));
       expect(f.runtime.thread.getState().isRunning).toBe(true);
       const native = f.runtime.thread.getState().messages.flatMap(message => message.role === 'assistant' ? message.content : [])
@@ -110,6 +129,10 @@ describe('TOOL_CALL_STREAM_RESULT over the installed AG-UI runtime', () => {
       if (named) expect(f.tree.root.findByProps({ 'data-tool': 'a' }).props).toMatchObject({ 'data-status': 'running', 'data-preliminary': true });
       await f.push(final('a', '完整结果'));
       await until(() => f.shown('完整结果') && f.result('a') === '完整结果');
+      expect(f.tree.root.findByProps({ 'data-tool': 'a' }).props['data-part-result']).toBe('完整结果');
+      expect(f.tree.root.findByProps({ 'data-tool': 'a' }).props['data-optional-result']).toBe('完整结果');
+      expect(f.tree.root.findByProps({ 'data-tool': 'a' }).props['data-message-parts-result']).toBe('完整结果');
+      expect(f.conversation.message(owner.id).getSnapshot().parts[partIndex]?.result).toBe('完整结果');
       await f.push(chunk('a', 'late chunk'));
       expect(f.result('a')).toBe('完整结果');
       await f.finish();

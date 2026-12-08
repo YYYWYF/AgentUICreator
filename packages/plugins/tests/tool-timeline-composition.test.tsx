@@ -94,7 +94,7 @@ describe("official message ToolTimeline composition", () => {
 
 const nestedTask = (extra = {}) => tool("parent-task", {
   toolName: "delegate_specialist", args: { task: "Inspect runtime" },
-  messages: [{ ...message([{ type: "reasoning", text: "Partial subagent work" }]), id: "worker" }],
+  messages: [{ ...message([{ type: "reasoning", text: "Subagent reasoning" }, { type: "text", text: "Partial subagent work" }]), id: "worker" }],
   ...extra,
 });
 const user = (id: string): ThreadMessage => ({
@@ -103,6 +103,73 @@ const user = (id: string): ThreadMessage => ({
 });
 
 describe("Subagent presentation with ToolTimeline", () => {
+  it.each(["en-US", "zh-CN"] as const)("folds reasoning independently of the subagent answer in %s", async locale => {
+    const { container } = await mount([nestedTask({ result: "Final answer" })], true, true, undefined, locale);
+    const cardToggle = container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+    await act(async () => cardToggle.click());
+    const reasoningToggle = container.querySelector<HTMLButtonElement>('[data-slot="reasoning-trigger"]')!;
+    expect(reasoningToggle.textContent).toContain(locale === "zh-CN" ? "思考" : "Reasoning");
+    expect(reasoningToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).toContain("Partial subagent work");
+    expect(container.querySelector('[data-slot="task-card-result"]')?.textContent).toContain("Final answer");
+    await act(async () => reasoningToggle.click());
+    expect(reasoningToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector('[data-slot="reasoning-content"]')?.textContent).toContain("Subagent reasoning");
+    await act(async () => reasoningToggle.click());
+    expect(reasoningToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(cardToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("Partial subagent work");
+    expect(container.querySelector('[data-slot="task-card-result"]')?.textContent).toContain("Final answer");
+  });
+
+  it("collapses finished reasoning while keeping the still-running task answer open", async () => {
+    const reasoning = { type: "reasoning" as const, text: "Live reasoning" };
+    const liveChild = { ...message([reasoning], { type: "running" }), id: "worker" };
+    const { container, runtime } = await mount([nestedTask({ result: undefined, messages: [liveChild] })], true, true, { type: "running" });
+    const reasoningToggle = () => container.querySelector<HTMLButtonElement>('[data-slot="reasoning-trigger"]')!;
+    expect(reasoningToggle().getAttribute("aria-expanded")).toBe("true");
+    const finishedChild = { ...message([reasoning, { type: "text", text: "Streaming answer" }]), id: "worker" };
+    await act(async () => runtime.thread.reset([message([nestedTask({ result: undefined, messages: [finishedChild] })], { type: "running" })]));
+    expect(reasoningToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector('[data-slot="task-card"] > button')?.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("Streaming answer");
+  });
+
+  it("shows live output, collapses on completion, and lets the user reopen the full result", async () => {
+    const { container, runtime } = await mount([nestedTask({ result: undefined })], true, true, { type: "running" });
+    const toggle = () => container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector('[data-slot="task-card-transcript"]')).not.toBeNull();
+    await act(async () => runtime.thread.reset([message([nestedTask({ result: "Final subagent answer" })])]));
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector('[data-slot="task-card-transcript"]')).toBeNull();
+    expect(container.querySelector('[data-slot="task-card-result"]')).toBeNull();
+    await act(async () => toggle().click());
+    expect(container.querySelector('[data-slot="task-card-transcript"]')?.textContent).toContain("Partial subagent work");
+    expect(container.querySelector('[data-slot="task-card-result"]')?.textContent).toContain("Final subagent answer");
+    await act(async () => runtime.thread.reset([message([nestedTask({ result: "Final subagent answer" }), { type: "text", text: "Parent continues" }])]));
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("respects manual collapse during streaming and collapses an open card when cancelled", async () => {
+    const { container, runtime } = await mount([nestedTask({ result: undefined })], true, true, { type: "running" });
+    const toggle = () => container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+    await act(async () => toggle().click());
+    await act(async () => runtime.thread.reset([message([nestedTask({ result: undefined }), { type: "text", text: "Still running" }], { type: "running" })]));
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    await act(async () => toggle().click());
+    await act(async () => runtime.thread.reset([message([nestedTask({ result: undefined })], { type: "incomplete", reason: "cancelled" })]));
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    await act(async () => toggle().click());
+    expect(container.querySelector('[data-slot="task-card-transcript"]')?.textContent).toContain("Partial subagent work");
+  });
+
+  it("collapses live output when completion also settles the parent message ID", async () => {
+    const { container, runtime } = await mount([nestedTask({ result: undefined })], true, true, { type: "running" });
+    await act(async () => runtime.thread.reset([{ ...message([nestedTask()]), id: "settled-answer" }]));
+    expect(container.querySelector('[data-slot="task-card"] > button')?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it.each(["cancelled", "error"] as const)("retains a %s parent task and its transcript", async reason => {
     const { container } = await mount([nestedTask({ result: undefined })], true, true,
       { type: "incomplete", reason, ...(reason === "error" ? { error: "Parent failed" } : {}) });

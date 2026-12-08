@@ -100,6 +100,10 @@ it("keeps content visible outside timeline summaries and disables cleanly", asyn
 });
 it("uses the same renderer for task results", async () => {
   const { el } = await mount(<Thread task />);
+  expect(el.querySelector("[data-slot=tool-result-content]")).toBeNull();
+  const toggle = el.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+  expect(toggle.disabled).toBe(false);
+  await act(async () => toggle.click());
   expect(el.querySelector("[data-slot=tool-result-content]")).not.toBeNull();
   expect(el.querySelector("audio")).not.toBeNull();
 });
@@ -110,7 +114,8 @@ it("renders media inside an expanded readonly task transcript", async () => {
     return <AssistantRuntimeProvider runtime={runtime}><ConversationThread composer={null} components={{ ToolFallback: ConversationToolResult, TaskGroup: ConversationTaskGroup }} /></AssistantRuntimeProvider>;
   }
   const { el } = await mount(<Host />);
-  await act(async () => el.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!.click());
+  const toggle = el.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+  if (toggle.getAttribute("aria-expanded") === "false") await act(async () => toggle.click());
   expect(el.querySelector('[data-slot="task-card-transcript"] audio')).not.toBeNull();
 });
 it("retains approval actions and their callback while showing typed results", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-renderer",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "description": "Official deterministic React layout runtime for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -1173,6 +1173,18 @@
                   "kind": "feature"
                 },
                 {
+                  "id": "custom-initial-conversation-title",
+                  "version": "0.0.16",
+                  "summary": "Agent 支持通过 conversationTitle 同步配置首条用户消息对应的初始本地会话标题；未配置或返回空白时使用首条用户消息文本，并保留已有标题。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "plugin-service-read-access",
+                  "version": "0.0.16",
+                  "summary": "Hook 和 setup({ services }).get() 读取服务不再要求依赖声明；inject 仅用于插件激活前必须就绪的服务，注册服务仍需 provides。optionalInject 不再参与校验或激活排序，依赖其启动顺序的插件需改用 inject。",
+                  "kind": "breaking"
+                },
+                {
                   "id": "loaded-plugin-startup-contract",
                   "version": "0.0.16",
                   "summary": "启动时使用实际加载的插件定义检查布局与服务依赖，不再要求生成元数据完全相等；保留插件身份和注册冲突检查。",
@@ -1225,6 +1237,13 @@
                   "pluginId": "composer"
                 },
                 {
+                  "id": "composer-custom-attachment-area",
+                  "version": "0.0.16",
+                  "summary": "Composer 支持通过 attachments 自定义草稿附件展示区域；未传入时保留默认附件区域，传入 null 时隐藏该区域。",
+                  "kind": "feature",
+                  "pluginId": "composer"
+                },
+                {
                   "id": "chrome108-plugin-styles",
                   "version": "0.0.16",
                   "summary": "官方插件、主题、Generative UI 和源码接管样式提供 Chrome 108 颜色及布局回退，发布产物携带转换后的样式。",
@@ -1266,6 +1285,12 @@
                   "version": "0.0.16",
                   "summary": "更新共享 state、宿主与插件草稿控制、会话列表配置及数据源接入说明，并同步随包离线文档。",
                   "kind": "feature"
+                },
+                {
+                  "id": "service-read-declaration-inspection",
+                  "version": "0.0.16",
+                  "summary": "插件应用生成和服务依赖检查仅使用 provides、inject，不再生成或解析 optionalInject；普通服务读取无需声明依赖，与 Runtime 的服务读取及激活规则保持一致。",
+                  "kind": "fix"
                 }
               ]
             },
@@ -1284,6 +1309,135 @@
                   "id": "bundled-browser-and-conversation-updates",
                   "version": "0.0.16",
                   "summary": "独立 Web Component 构建纳入本次共享状态、草稿操作和会话列表更新，并提供 Chrome 108 兼容样式；列表旧参数迁移要求同 Plugins。",
+                  "kind": "fix"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-08-0.0.17",
+          "publishedAt": "2026-12-08T13:10:11.203Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.17",
+              "requires": {},
+              "historyFrom": "0.0.16",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.17",
+              "requires": {},
+              "historyFrom": "0.0.16",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.17",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-renderer": "0.0.17"
+              },
+              "historyFrom": "0.0.16",
+              "changes": [
+                {
+                  "id": "message-run-identity",
+                  "version": "0.0.17",
+                  "summary": "运行状态与助手消息记录实际请求 runId，支持 beforeRequest 修改请求身份；消息保留首次归属，历史缺失时不补用当前运行 ID。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "tool-message-location",
+                  "version": "0.0.17",
+                  "summary": "工具展示上下文提供所属 messageId 和 partIndex，同时保留流式中间结果补充及最终结果优先规则。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.17",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-renderer": "0.0.17",
+                "@za38.03/agent-ui-runtime": "0.0.17"
+              },
+              "historyFrom": "0.0.16",
+              "changes": [
+                {
+                  "id": "conversation-state-actions-events",
+                  "version": "0.0.17",
+                  "summary": "useConversation 提供完整消息、内容块、各块原生状态、会话能力、列表状态与安全可选读取；增加单条消息编辑、重试、分支、反馈操作及 useConversationEvent 前端事件订阅。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "thread-list-customization-api",
+                  "version": "0.0.17",
+                  "summary": "会话列表提供 menu、renderTitle、renderItem、onSelect 和 empty 定制，重命名支持 maxLength 并完善失焦提交；移除 headerActions、renderList、itemProps、components、runStatus 和旧语义插槽，已有应用需改用新属性并保留 Host 服务绑定。",
+                  "kind": "breaking",
+                  "pluginId": "conversation-thread-list"
+                },
+                {
+                  "id": "nested-task-transcript",
+                  "version": "0.0.17",
+                  "summary": "嵌套任务消息延后更新以避免递归同步更新，推理内容可折叠；运行时自动展开，结束后收起，并处理消息身份切换后的状态清理。",
+                  "kind": "fix",
+                  "pluginId": "task-group"
+                },
+                {
+                  "id": "tool-card-message-context",
+                  "version": "0.0.17",
+                  "summary": "自定义工具 renderer 与工具卡片子组件可读取工具所属 messageId、partIndex 和流式中间结果。",
+                  "kind": "feature",
+                  "pluginId": "tool-result"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.17",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-web-component": "0.0.17",
+                "@za38.03/agent-ui-plugins": "0.0.17",
+                "@za38.03/agent-ui-runtime": "0.0.17"
+              },
+              "historyFrom": "0.0.16",
+              "changes": [
+                {
+                  "id": "conversation-api-documentation",
+                  "version": "0.0.17",
+                  "summary": "同步会话状态、消息操作、前端事件、runId、工具上下文和历史列表定制的随包离线文档及应用模板。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "restore-workbench-development",
+                  "version": "0.0.17",
+                  "summary": "仓库开发工作台移除故意使重命名失败的调试中间件及消息日志注入，恢复正常开发预览。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-web-component",
+              "version": "0.0.17",
+              "requires": {
+                "@za38.03/agent-ui-plugins": "0.0.17",
+                "@za38.03/agent-ui-runtime": "0.0.17",
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-renderer": "0.0.17"
+              },
+              "historyFrom": "0.0.16",
+              "changes": [
+                {
+                  "id": "bundled-conversation-context-updates",
+                  "version": "0.0.17",
+                  "summary": "独立 Web Component 构建纳入本次会话状态、消息归属、工具上下文、嵌套任务与历史列表更新；列表定制迁移要求同 Plugins。",
                   "kind": "fix"
                 }
               ]

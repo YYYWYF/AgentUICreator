@@ -416,6 +416,7 @@ const employees = pluginData['employee-mention'];
 | `compact?`         | `boolean`                                                                                                                               | 继承表单组件的紧凑模式开关，默认 `false`                    |
 | `inputProps?`      | `Omit<ConversationComposerInputProps, 'rows' \| 'maxLength' \| 'submitMode' \| 'autoFocus' \| 'children' \| 'value' \| 'defaultValue'>` | 默认输入框的其他属性，见下表                              |
 | `dropzoneProps?`   | `Omit<ConversationComposerDropzoneProps, 'children'>`                                                                                   | 附件拖放区属性，类型来自现有 AttachmentDropzone           |
+| `attachments?`     | `ReactNode`                                                                                                                             | 替换待发送附件的展示区域；省略时使用默认附件列表，传 `null` 隐藏该区域     |
 | `triggers?`        | `ReactNode`                                                                                                                             | 输入框上方的内容                                    |
 | `beforeInput?`     | `ReactNode`                                                                                                                             | 输入框前的内容，例如引用预览                              |
 | `input?`           | `ReactNode`                                                                                                                             | 替换默认 textarea；自定义输入自行接收其属性                  |
@@ -424,6 +425,10 @@ const employees = pluginData['employee-mention'];
 | `submitAction?`    | `ReactNode`                                                                                                                             | 提交操作区                                       |
 | `onSubmit?`        | `ConversationComposerRootProps['onSubmit']`                                                                                             | 表单提交回调；保留默认发送与等待回复检查                        |
 | `requestAdapter?`  | `ComposerRequestAdapter`                                                                                                                | 同步定制最终 AG-UI 请求，见请求适配；省略时沿用默认组装             |
+
+通过 `attachments={<ProjectAttachments />}` 传入项目自己的附件区域组件。组件在当前 Composer 内渲染，用 `useComposer(state => state.attachments)` 订阅附件列表，用 `useComposer()` 获取添加、移除文件等操作；它只替换附件展示区域，拖放和上传流程仍沿用当前配置。界面文案使用项目语言层。若只需调整默认区域，可从 `@za38.03/agent-ui-plugins/composer-support` 导入 `ComposerAttachments` 并在外层组合自己的内容。
+
+Composer 的 `attachments` 用来替换附件区域的界面；`<Agent attachments={...} />` 配置上传服务，`<Agent attachmentAdapter={...} />` 接管附件处理流程，后两者见[附件上传](/development/attachment-upload.md)。
 
 `inputProps` 支持输入区的 `minRows`、`maxRows`、`onChange`、`onKeyDown`、`className`、`style` 等属性。`rows`、`maxLength`、`submitMode` 和 `autoFocus` 只在根属性设置，输入值由会话管理；不提供测量缓存与实验接口。另有：
 

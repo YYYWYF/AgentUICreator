@@ -13,16 +13,15 @@ import {
   useConversationNavigation,
 } from '../../../../public.js';
 import { PolicyThreadList, type PolicyThreadListProps } from './PolicyThreadList.js';
-// 历史会话列表配置项：搜索、日期分组、分页加载、条目菜单与顶部操作区。
+// 历史会话列表配置项：搜索、分组排序、分页加载、条目菜单与行渲染定制。
 export interface ConversationThreadListPluginProps
-  extends Omit<ComponentProps<'aside'>, 'children'>,
-    Pick<PolicyThreadListProps, 'options' | 'loadMoreMode' | 'itemProps' | 'components' | 'groupBy' | 'groups' | 'sortCompare'> {
+  extends Omit<ComponentProps<'aside'>, 'children' | 'onSelect'>,
+    Pick<
+      PolicyThreadListProps,
+      'options' | 'loadMoreMode' | 'groupBy' | 'groups' | 'sortCompare' | 'menu' | 'renderTitle' | 'renderItem' | 'onSelect' | 'empty'
+    > {
   renderSlot?: (name: string, fallback?: ReactNode) => ReactNode;
   renderScopedSlot?: (name: string, scope: { kind: string; value: unknown }, fallback?: ReactNode) => ReactNode;
-  /** 列表顶部的自定义操作区（例如“新建会话”按钮）。 */
-  headerActions?: ReactNode;
-  /** 自定义或包裹默认列表；回调参数 defaultList 是已渲染好的默认列表。 */
-  renderList?: (defaultList: ReactNode) => ReactNode;
   snapshot?: {
     activeConversationId?: string | undefined;
     listStatus?: string;
@@ -35,7 +34,6 @@ export interface ConversationThreadListPluginProps
   serviceAvailable?: boolean;
   onRefresh?: () => void | Promise<void>;
   theme?: string;
-  runStatus?: string;
 }
 // 历史列表主组件：渲染列表本体，以及列表/详情加载失败时的错误提示和重试按钮。
 export function CanonicalConversationThreadList({
@@ -43,35 +41,22 @@ export function CanonicalConversationThreadList({
   renderScopedSlot: _renderScopedSlot,
   options,
   loadMoreMode,
-  itemProps,
-  components,
   groupBy,
   groups,
   sortCompare,
-  renderList,
-  headerActions,
+  menu,
+  renderTitle,
+  renderItem,
+  onSelect,
+  empty,
   snapshot = {},
   onRefresh,
   serviceAvailable = false,
   theme = 'light',
-  runStatus,
   ...rootProps
 }: ConversationThreadListPluginProps) {
   const labels = useLocale('threadList');
   const conversationNavigation = useConversationNavigation();
-  const defaultList = (
-    <PolicyThreadList
-      loadMoreError={snapshot.loadMoreError}
-      isLoading={snapshot.listStatus === 'loading'}
-      loadMoreMode={loadMoreMode}
-      groupBy={groupBy}
-      groups={groups}
-      sortCompare={sortCompare}
-      {...(options === undefined ? {} : { options })}
-      {...(itemProps === undefined ? {} : { itemProps })}
-      {...(components === undefined ? {} : { components })}
-    />
-  );
 
   return (
     <aside
@@ -83,16 +68,27 @@ export function CanonicalConversationThreadList({
       ]
         .filter(Boolean)
         .join(' ')}
-      data-agent-run-status={runStatus}
       data-conversation-list-status={snapshot.listStatus}
       data-conversation-detail-status={snapshot.detailStatus}
       data-theme={theme}
       data-color-scheme={getAgentUIThemeColorScheme(theme)}
       data-ui-plugin='conversation-thread-list'
     >
-      {/* 1. 顶部操作区与历史列表主体 */}
-      {headerActions && <div className='conversation-thread-list-header-actions'>{headerActions}</div>}
-      {renderList ? renderList(defaultList) : defaultList}
+      {/* 1. 历史列表主体 */}
+      <PolicyThreadList
+        loadMoreError={snapshot.loadMoreError}
+        isLoading={snapshot.listStatus === 'loading'}
+        loadMoreMode={loadMoreMode}
+        groupBy={groupBy}
+        groups={groups}
+        sortCompare={sortCompare}
+        {...(options === undefined ? {} : { options })}
+        {...(menu === undefined ? {} : { menu })}
+        {...(renderTitle === undefined ? {} : { renderTitle })}
+        {...(renderItem === undefined ? {} : { renderItem })}
+        {...(onSelect === undefined ? {} : { onSelect })}
+        {...(empty === undefined ? {} : { empty })}
+      />
 
       {/* 2. 列表接口加载失败时的错误提示与重试按钮 */}
       {snapshot.listStatus === 'error' ? (

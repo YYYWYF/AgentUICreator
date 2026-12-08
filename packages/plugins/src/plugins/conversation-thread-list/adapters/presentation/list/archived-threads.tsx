@@ -1,14 +1,12 @@
 // 展示归档会话区域，并处理该区域的展开收起。
 'use client';
 
-import { useContext } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { ConversationThreadListItemByIndex, useLocale, useConversation, type ConversationThreadListOptions } from '../../../../../public.js';
-import { ThreadListOptionsContext, PolicyThreadListItem } from './policy-context.js';
+import { PolicyThreadListItem } from './policy-context.js';
 
 export function ArchivedThreadList({ searchQuery, sortCompare }: { searchQuery: string } & Pick<ConversationThreadListOptions, 'sortCompare'>) {
   const labels = useLocale('threadList');
-  const { components } = useContext(ThreadListOptionsContext);
   const ids = useConversation((s) => s.threads.archivedThreadIds);
   const items = useAuiState((s) => s.threads.threadItems);
   const byId = new Map(items.map(item => [item.id, item]));
@@ -29,7 +27,7 @@ export function ArchivedThreadList({ searchQuery, sortCompare }: { searchQuery: 
           key={id}
           index={index}
           archived
-          components={{ ThreadListItem: components?.ThreadListItem ?? PolicyThreadListItem }}
+          components={{ ThreadListItem: PolicyThreadListItem }}
         />
       ))}
     </details>

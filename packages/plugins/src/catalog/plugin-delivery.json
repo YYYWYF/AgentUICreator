@@ -721,8 +721,7 @@
     ],
     "hostBindings": [
       "conversation-list",
-      "theme",
-      "run"
+      "theme"
     ],
     "applicationModeFiles": {
       "assistant": [

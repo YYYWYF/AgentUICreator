@@ -5,17 +5,17 @@
 
 ![会话列表界面](/images/plugins/conversation-thread-list.png)
 
-在侧栏搜索、切换和管理历史会话，默认按时间分组，底部可展开已归档会话。
+在侧栏搜索、切换和管理历史会话，默认按时间分组，不显示已归档会话区域。
 
-展示历史会话列表，内置标题搜索、时间分组、分页加载、已归档会话区以及重命名／归档／删除等操作。所在侧栏 Panel 手动收起时，列表隐藏但保持挂载，重新展开后恢复列表位置与搜索条件。
+展示历史会话列表，内置标题搜索、时间分组、分页加载以及重命名／归档／删除等操作。已归档会话区域默认不显示，归档、取消归档能力及接口保留，应用可自行选择展示位置。所在侧栏 Panel 手动收起时，列表隐藏但保持挂载，重新展开后恢复列表位置与搜索条件。
 
 ## 数据来源与显示条件
 
 
 
-- **历史与操作接口**：按[历史服务接入](/development/history-backend.md)配置列表和详情接口；重命名、归档与取消归档通过业务接口执行（缺失或失败时会提示错误），请求约定见[会话管理接口](/development/history-backend.md#重命名归档与取消归档)。已归档记录显示在「已归档会话」区，可在该区域取消归档。
-- **分页与加载更多**：数据源返回分页游标时，仅在用户点击「加载更多」后请求下一页，滚动或收起侧栏不会自动触发。`nextCursor` 为 `null` 时隐藏按钮；加载失败会保留现有列表和游标，点击重试继续请求同一页。
-- **搜索与默认分组**：搜索实时过滤已加载会话（含归档区）。未传自定义规则时，按浏览器本地日期分为「今天 / 昨天 / 更早」，组内保留接口返回顺序，未带有效日期的本地新会话排在「今天」组最前，加载更多的记录自动归入对应日期组。
+- **历史与操作接口**：按[历史服务接入](/development/history-backend.md)配置列表和详情接口；重命名、归档与取消归档通过业务接口执行（缺失或失败时会提示错误），请求约定见[会话管理接口](/development/history-backend.md#重命名归档与取消归档)。默认列表不展示已归档记录，但继续保留这些记录及其操作能力。
+- **分页与加载更多**：默认 `loadMoreMode="manual"`，点击「加载更多」才请求下一页；直接设置组件属性 `loadMoreMode="scroll"` 后，历史会话列表接近底部时会自动加载，不显示「加载更多」按钮，加载期间只显示两行列表占位。折叠／展开分组不会发起分页，需等用户下一次在列表内向下滚动才恢复自动加载；折叠后不足一屏时保持现状，不自动补满。折叠前已经发出的请求仍正常完成。只有下方会话列表滚动，搜索框与上方菜单保持固定。加载中不会重复请求；失败后停止自动加载，点击「重试」继续同一页。数据源返回的 `nextCursor` 为 `null` 或未提供时，不再发起分页请求，并隐藏占位。
+- **搜索与默认分组**：搜索实时过滤已加载的普通会话；应用显式开启归档区时也会过滤该区域。未传自定义规则时，按浏览器本地日期分为「今天 / 昨天 / 更早」，组内保留接口返回顺序，未带有效日期的本地新会话排在「今天」组最前，加载更多的记录自动归入对应日期组。每组默认展开，点击分组标题可独立收起／展开；自定义分组也支持相同操作。
 - **新建会话入口**：新建会话按钮由[功能菜单（navigation-menu）](/plugins/navigation-menu.md)提供，会话列表只负责展示和管理已有会话。
 
 ## 常见定制
@@ -31,6 +31,7 @@
 | 想调整什么                         | 配置方式                                                            |
 | ----------------------------- | --------------------------------------------------------------- |
 | 开关搜索框、归档功能或重命名／删除菜单           | `options`（如 `options={{ archive: false }}` 或 `options={false}`） |
+| 切换手动加载或滚动自动加载                 | 直接设置 `loadMoreMode="manual"`（默认）或 `loadMoreMode="scroll"`       |
 | 自定义时间分段（如近 7 天 / 近 30 天）或组内排序 | `groupBy`、`groups`、`sortCompare`                                |
 | 按接口返回的 `group` 字段做业务分组        | `groupBy` 读取 `item.custom?.group` + `groups`                    |
 | 自定义单个会话行的样式或附加内容              | `components={{ ThreadListItem }}`                               |
@@ -39,7 +40,13 @@
 ### 控制搜索、归档和菜单操作 \{#搜索归档和菜单操作}
 
 
-所有内置功能统一通过 `options` 配置：**默认全部开启**，只需按需关闭不需要的项（或直接传 `options={false}` 变成纯展示切换列表）：
+搜索和行操作菜单通过 `options` 配置，默认开启；已归档会话区域默认隐藏，只有显式设置 `archive.list: true` 才显示。也可传 `options={false}` 变成纯展示切换列表。加载方式使用独立组件属性：
+
+```tsx
+<CanonicalConversationThreadList loadMoreMode="scroll" />
+```
+
+省略 `loadMoreMode` 即为手动加载；不需要把它放进 `options`。
 
 ```tsx
 <Implementation
@@ -276,25 +283,26 @@ export function ProjectThreadGroups({ query }: { query: string }) {
 
 #### 常用定制属性
 
-| 属性               | 类型                                                                           | 默认值与用途                                                      |
-| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认全部开启（`true`）；设为 `false` 关闭搜索、归档区和全部行操作菜单，或传局部配置对象按需关闭，见下表 |
-| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新       |
-| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                     |
-| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序         |
-| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                   |
-| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                        |
-| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                     |
-| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                |
+| 属性               | 类型                                                                           | 默认值与用途                                                                          |
+| ---------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `options?`       | [`ConversationThreadListControlOptions`](#conversationthreadlistitemactions) | 默认开启搜索及行操作菜单，归档区默认隐藏；设为 `false` 关闭搜索和全部行操作菜单，或传局部配置对象，见下表                       |
+| `loadMoreMode?`  | `'manual' \| 'scroll'`                                                       | 默认 `'manual'`：点击按钮加载；`'scroll'`：列表内触底自动加载，不显示「加载更多」按钮；折叠／展开后等待下一次向下滚动再加载，失败后可重试 |
+| `groupBy?`       | `(item: ConversationThreadListEntry, context: { now: Date }) => string`      | 自定义普通会话分组并返回稳定组 ID；省略时使用今天／昨天／更早，`now` 为当地当日零点且跨日自动刷新                           |
+| `groups?`        | `readonly { id: string; label: string }[]`                                   | 指定分组顺序与本地化标题；未声明的组按首次出现顺序追加，默认以组 ID 为标题                                         |
+| `sortCompare?`   | `(a: ConversationThreadListEntry, b: ConversationThreadListEntry) => number` | 组内及归档区排序（负数表示 `a` 在前，返回 `0` 或 `NaN` 保持相对顺序）；省略保留原顺序                             |
+| `components?`    | `{ ThreadListItem?: ComponentType }`                                         | 替换单个列表项组件                                                                       |
+| `renderList?`    | `(defaultList: ReactNode) => ReactNode`                                      | 替换列表主体；外层错误提示与重试按钮保留                                                            |
+| `headerActions?` | `ReactNode`                                                                  | 列表顶部操作区                                                                         |
+| `itemProps?`     | `{ onNavigate?: () => void }`                                                | 列表项导航回调（如选中会话后收起窄屏侧栏或切回聊天视图）                                                    |
 
 #### `options` 配置项 \{#conversationthreadlistitemactions}
 
-`options` 支持 `boolean` 或局部配置对象，未填写的项默认为 `true`：
+`options` 支持 `boolean` 或局部配置对象。搜索和行操作菜单默认开启，归档区的 `list` 默认关闭：
 
 | 字段         | 类型                                                                                                            | 默认值与用途                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `search?`  | `boolean \| Partial<Omit<ComponentProps<typeof ConversationThreadListSearch>, 'children' \| 'defaultValue'>>` | 默认 `true`；设为 `false` 隐藏搜索框并取消搜索过滤；传对象可透传搜索框属性（如 `placeholder`、`aria-label`、受控 `value`） |
-| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 默认 `true`；设为 `false` 同时隐藏「已归档会话」区与菜单中的归档／取消归档；传对象可分别控制归档区（`list`）和菜单项                  |
+| `archive?` | `boolean \| { list?: boolean; archive?: boolean; unarchive?: boolean }`                                       | 归档／取消归档菜单默认开启，归档区默认隐藏；设为 `false` 关闭相关菜单及归档区；应用明确需要显示归档区时可设置 `{ list: true }`           |
 | `rename?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「重命名」                                                               |
 | `delete?`  | `boolean`                                                                                                     | 默认 `true`；是否显示行菜单中的「删除」                                                                |
 
