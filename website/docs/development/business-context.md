@@ -47,7 +47,7 @@ await host.sendMessage('分析这个订单', {
 
 合并只处理第一层，同名嵌套对象会整体替换；`null` 会保留。本次参数在提交时取得独立快照，随该次消息的重试、工具续传和中断恢复保留，不成为下一条消息的默认参数。
 
-`ctx` 使用 JSON 对象，日期等值先转为字符串。函数、循环引用等无效值会报 `AGENT_UI_INVALID_CTX`。身份和权限仍由后端校验。
+`ctx` 使用对象，提交时按标准 JSON 规则生成独立快照：`Date` 自动转为字符串；对象中的 `undefined`、函数和 Symbol 值会省略，数组中的这些值会转为 `null`；`NaN`、`Infinity` 也会转为 `null`。循环引用、`BigInt` 等导致转换失败的值会报 `AGENT_UI_INVALID_CTX`。身份和权限仍由后端校验。
 
 ## 通过 context 传递参数
 

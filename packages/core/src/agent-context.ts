@@ -4,7 +4,7 @@ export type AgentUIContextValue =
   | { readonly [key: string]: AgentUIContextValue };
 
 /** JSON business parameters carried in AG-UI forwardedProps.ctx. */
-// Accept ordinary business interfaces; validate their values when snapshotting.
+// Accept ordinary business interfaces; snapshot using standard JSON conversion.
 export type AgentUIContext = Readonly<Record<string, unknown>>;
 
 export interface AgentSendOptions {
@@ -20,24 +20,13 @@ export class InvalidAgentUIContextError extends Error {
   }
 }
 
-/** Validate without lossy JSON coercion and detach caller-owned objects. */
+/** Detach caller-owned objects using standard JSON serialization semantics. */
 export function snapshotAgentUIContext(ctx: AgentUIContext | undefined): AgentUIContext | undefined {
   if (ctx === undefined) return undefined;
-  const ancestors = new Set<object>();
-  function copy(value: unknown): AgentUIContextValue {
-    if (value === null || typeof value === "string" || typeof value === "boolean") return value;
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value !== "object" || value === null || ancestors.has(value)) throw new InvalidAgentUIContextError();
-    const prototype = Object.getPrototypeOf(value);
-    if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) throw new InvalidAgentUIContextError();
-    if (Object.getOwnPropertySymbols(value).length) throw new InvalidAgentUIContextError();
-    ancestors.add(value);
-    try {
-      return Array.isArray(value)
-        ? Array.from(value, item => copy(item))
-        : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]));
-    } finally { ancestors.delete(value); }
+  try {
+    const snapshot: unknown = JSON.parse(JSON.stringify(ctx));
+    return snapshot as AgentUIContext;
+  } catch {
+    throw new InvalidAgentUIContextError();
   }
-  if (ctx === null || typeof ctx !== "object" || Array.isArray(ctx)) throw new InvalidAgentUIContextError();
-  return copy(ctx) as AgentUIContext;
 }

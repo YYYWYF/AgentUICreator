@@ -97,6 +97,24 @@ describe("default and per-send forwardedProps.ctx", () => {
     } finally { await f.close(); }
   });
 
+  it("sends defaults and per-send data using standard JSON conversion", async () => {
+    const f = await fixture({
+      date: new Date("2026-12-09T00:00:00.000Z"), omitted: undefined, fn: () => 1,
+    });
+    try {
+      await f.send("converted", { ctx: {
+        selectedAt: new Date("2026-12-09T01:00:00.000Z"), omitted: undefined,
+        numbers: [NaN, Infinity], list: [undefined, () => 1],
+        custom: { toJSON: () => ({ id: "one" }) },
+      } });
+      expect(f.requests[0]!.forwardedProps.ctx).toEqual({
+        date: "2026-12-09T00:00:00.000Z", selectedAt: "2026-12-09T01:00:00.000Z",
+        numbers: [null, null], list: [null, null], custom: { id: "one" },
+      });
+      expect(f.errors).not.toHaveBeenCalled();
+    } finally { await f.close(); }
+  });
+
   it("snapshots per-send ctx, restores it on retry and keeps message branches isolated", async () => {
     const f = await fixture({ tenant: "one" });
     try {
@@ -200,7 +218,7 @@ describe("default and per-send forwardedProps.ctx", () => {
   it("rejects invalid per-send data before appending a user message", async () => {
     const f = await fixture();
     try {
-      await expect(f.host.sendMessage("invalid", { ctx: { fn: () => 1 } as never })).rejects.toMatchObject({ code: "AGENT_UI_INVALID_CTX" });
+      await expect(f.host.sendMessage("invalid", { ctx: { value: BigInt(1) } })).rejects.toMatchObject({ code: "AGENT_UI_INVALID_CTX" });
       expect(f.requests).toHaveLength(0);
       expect(f.native.thread.getState().messages).toHaveLength(0);
       await f.send("fresh");
@@ -220,7 +238,7 @@ describe("default and per-send forwardedProps.ctx", () => {
   });
 
   it("reports invalid defaults without issuing a request and recovers after props update", async () => {
-    const f = await fixture({ value: undefined });
+    const f = await fixture({ value: BigInt(1) });
     try {
       let sent!: Promise<void>;
       await act(async () => { sent = f.host.sendMessage("invalid default"); void sent.catch(() => {}); });

@@ -175,9 +175,48 @@ describe("Subagent presentation with ToolTimeline", () => {
       { type: "incomplete", reason, ...(reason === "error" ? { error: "Parent failed" } : {}) });
     const card = container.querySelector('[data-slot="task-card"]');
     expect(card?.getAttribute("data-state")).toBe(reason === "cancelled" ? "cancelled" : "failed");
+    expect(card?.querySelector('[data-slot="task-card-summary"]') !== null).toBe(reason === "error");
     await act(async () => card!.querySelector<HTMLButtonElement>('button')!.click());
     expect(container.querySelector('[data-slot="task-card-transcript"]')?.textContent).toContain("Partial subagent work");
     expect(container.querySelector('[data-slot="tool-fallback-root"]')).toBeNull();
+  });
+
+  it.each(["en-US", "zh-CN"] as const)("keeps a child failure visible after automatic collapse in %s", async locale => {
+    const content = [{ type: "text" as const, text: "Partial subagent work" }];
+    const runningChild = { ...message(content, { type: "running" }), id: "worker" };
+    const { container, runtime } = await mount([nestedTask({ result: undefined, messages: [runningChild] })], true, true, { type: "running" }, locale);
+    const failure = "The connection ended before the answer finished.";
+    const failedChild = { ...message(content, { type: "incomplete", reason: "error", error: failure }), id: "worker" };
+    await act(async () => runtime.thread.reset([message([nestedTask({ messages: [failedChild] })])]));
+    const card = container.querySelector('[data-slot="task-card"]')!;
+    const toggle = card.querySelector<HTMLButtonElement>('button')!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(card.getAttribute("data-state")).toBe("failed");
+    expect(card.querySelector('[data-slot="task-card-summary"]')?.textContent).toContain(locale === "zh-CN" ? "子任务失败，展开查看详情" : "Subagent failed. Expand for details.");
+    expect(card.querySelector('[data-slot="task-card-transcript"]')).toBeNull();
+    expect(card.textContent).not.toContain(failure);
+    await act(async () => toggle.click());
+    expect(card.querySelector('[data-slot="task-card-transcript"]')?.textContent).toContain(failure);
+    expect(card.querySelector('[data-slot="task-card-summary"]')).toBeNull();
+  });
+
+  it("keeps a parent running while showing its child failure outside collapsed details", async () => {
+    const failedChild = { ...message([], { type: "incomplete", reason: "error", error: "Child failed" }), id: "worker" };
+    const { container } = await mount([nestedTask({ result: undefined, messages: [failedChild] })], true, true, { type: "running" });
+    const card = container.querySelector('[data-slot="task-card"]')!;
+    await act(async () => card.querySelector<HTMLButtonElement>('button')!.click());
+    expect(card.getAttribute("data-state")).toBe("working");
+    expect(card.querySelector('[data-slot="task-card-summary"]')?.textContent).toContain("Subagent failed");
+  });
+
+  it("includes failed children in the task group failure count", async () => {
+    const failedChild = { ...message([], { type: "incomplete", reason: "error", error: "Child failed" }), id: "worker" };
+    const { container } = await mount([
+      nestedTask({ toolCallId: "failed-task", messages: [failedChild] }),
+      nestedTask({ toolCallId: "successful-task" }),
+    ], true, true);
+    expect(container.querySelector('[data-slot="aui_task-group-summary"]')?.textContent).toContain("1 failed");
+    expect([...container.querySelectorAll('[data-slot="task-card"]')].map(card => card.getAttribute("data-state"))).toEqual(["failed", "done"]);
   });
 
   it("keeps disclosure state when the assistant message receives its final ID", async () => {

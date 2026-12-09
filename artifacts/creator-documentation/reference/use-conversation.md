@@ -80,6 +80,7 @@ export function MessageCounter() {
 | `state.thread.suggestions`                     | `readonly ConversationThreadSuggestion[]`   | 后续提问建议，包含 `prompt` 和可选 `title`、`label`。                                                 |
 | `state.thread.state`                           | `unknown`                                   | 当前会话的 AG-UI 共享状态快照。                                                                     |
 | `state.message.id`                             | `string`                                    | 当前消息 ID；在消息渲染作用域内读取。                                                                    |
+| `state.message.runId`                          | `string \| undefined`                       | 创建这条回答的运行 ID，后续轮次不会替换它；缺少历史归属信息时为 `undefined`。                                          |
 | `state.message.role`                           | `'user' \| 'assistant' \| 'system'`         | 当前消息的角色。                                                                                |
 | `state.message.createdAt`                      | `Date`                                      | 当前消息的创建时间。                                                                              |
 | `state.message.content`                        | `readonly ConversationMessageContentPart[]` | 消息内容，按 `type` 区分文本、推理、工具调用、文件等；业务参数仍需收窄。                                                |
@@ -268,6 +269,27 @@ export function ExpertTag() {
   return <span className="expert-badge">{speaker.name}</span>;
 }
 ```
+
+### 3. 给前几轮回答点赞时读取那条回答的 `runId`
+
+在回答或操作按钮的消息渲染作用域内读取：
+
+```tsx
+const messageId = useConversation(state => state.message.id);
+const runId = useConversation(state => state.message.runId);
+```
+
+点赞请求使用这条消息的 `messageId` 和 `runId`。`useAgent` / `useAgentRuntime` 的 `run.id` 表示当前或最近一次运行，不用于定位前几轮回答。
+
+列表中的 `state.thread.messages`、`conversation.getSnapshot().messages` 和 `conversation.message(messageId).getSnapshot()` 也提供相同的 `runId`。实时回答会自动关联实际请求 ID，支持 `beforeRequest` 自定义 ID；同一消息跨工具续传时保留最初的归属。
+
+重新加载的历史回答需要后端保存并返回该信息。LangChain 历史格式使用：
+
+```json
+{ "id": "answer-1", "type": "ai", "content": "回答", "additional_kwargs": { "metadata": { "runId": "run-1" } } }
+```
+
+它会映射为 `message.metadata.custom.runId` 和 `message.runId`。历史记录没有保存 `runId` 时返回 `undefined`，不会补成当前运行 ID。
 
 ## 相关链接
 

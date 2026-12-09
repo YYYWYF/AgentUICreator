@@ -37,6 +37,14 @@ export function RunStatusBadge() {
 
 ## 返回值
 
+插件内部通过 `run.id` 读取本次运行的 `runId`：
+
+```tsx
+const runId = useAgentRuntime(snapshot => snapshot.run.id);
+```
+
+请求准备完成后，该值与实际发送的 `runId` 一致，包括 `beforeRequest` 返回的自定义 ID。运行结束后保留；下一次请求准备期间或尚未运行的新会话中为 `undefined`。
+
 ### `AgentRuntimeSnapshot<TState>`（selector 参数）
 
 | 字段             | 类型                                                                                                                        | 说明                                                                           |

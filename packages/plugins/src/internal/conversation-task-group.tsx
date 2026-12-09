@@ -95,6 +95,16 @@ function NestedMessage() {
   );
 }
 
+function hasFailedChild(part: Pick<TaskPart, "messages">): boolean {
+  return part.messages?.some(message => message.role === "assistant" &&
+    message.status.type === "incomplete" && message.status.reason === "error") === true;
+}
+
+function taskCardState(part: Pick<TaskPart, "status" | "isError" | "messages">) {
+  const state = taskStateOf(part.status, part.isError);
+  return state === "done" && hasFailedChild(part) ? "failed" : state;
+}
+
 function TaskCardComposition({ part }: { part: TaskPart }) {
   const Renderer = useConversationToolRenderer();
   const labels = useLocale("tasks");
@@ -109,8 +119,8 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
   // status and disclosure above this boundary still update immediately.
   const transcriptMessages = useDeferredValue(messagesRef.current);
 
-  const childFailed = part.messages?.some(message => message.role === "assistant" &&
-    message.status.type === "incomplete" && message.status.reason === "error") === true;
+  const childFailed = hasFailedChild(part);
+  const state = taskCardState(part);
   const disclosure = useTaskDisclosure(part.toolCallId);
   const active = part.status.type === "running" || part.status.type === "requires-action";
   const wasActive = useRef(false);
@@ -145,8 +155,7 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
         {...(part.respondToApproval && { respondToApproval: part.respondToApproval })}
       />
     : undefined;
-  const result = showError || childFailed || part.result !== undefined ? <>
-    {childFailed && <p data-agent-ui-owned="" data-slot="agent-ui-task-child-error" role="status" className="m-0 text-destructive">{labels.childFailed}</p>}
+  const result = showError || part.result !== undefined ? <>
     {showError && <ToolFallbackError status={part.status} />}
     {part.result !== undefined && (Renderer && hasToolResultParts(part.result) ? <Renderer {...part} resultOnly /> : typeof part.result === "string"
       ? <p data-agent-ui-owned="" className="m-0 whitespace-pre-wrap">{part.result}</p>
@@ -156,9 +165,12 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
     <TaskCardShell
       label={taskLabel(part.toolName, part.args)}
       meta={taskMeta(part.args)}
-      state={taskStateOf(part.status, part.isError)}
+      state={state}
       elapsed={elapsed === undefined ? undefined : formatElapsed(elapsed)}
       actions={actions}
+      summary={!disclosure.open && (state === "failed" || childFailed)
+        ? <p data-agent-ui-owned="" data-slot="agent-ui-task-child-error" role="status" className="m-0 text-destructive">{labels.childFailed}</p>
+        : undefined}
       result={result}
       open={disclosure.open}
       onOpenChange={disclosure.onOpenChange}
@@ -201,7 +213,7 @@ function TaskLanes({ group, className }: {
   const laneKeys = JSON.parse(keys) as (string | number)[];
   const failed = useAuiState((s) => indices.filter((index) => {
     const part = s.message.parts[index];
-    return part?.type === "tool-call" && taskStateOf(part.status, part.isError) === "failed";
+    return part?.type === "tool-call" && taskCardState(part) === "failed";
   }).length);
   if (indices.length === 1) return <TaskLane index={indices[0]!} />;
   const hidden = indices.length - Math.min(visible, indices.length);

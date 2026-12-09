@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "packageName": "@za38.03/agent-ui-creator",
-  "packageVersion": "0.0.16",
+  "packageVersion": "0.0.17",
   "versions": {
-    "@za38.03/agent-ui-core": "0.0.16",
-    "@za38.03/agent-ui-renderer": "0.0.16",
-    "@za38.03/agent-ui-runtime": "0.0.16",
-    "@za38.03/agent-ui-plugins": "0.0.16",
-    "@za38.03/agent-ui-web-component": "0.0.16",
-    "@za38.03/agent-ui-creator": "0.0.16"
+    "@za38.03/agent-ui-core": "0.0.17",
+    "@za38.03/agent-ui-renderer": "0.0.17",
+    "@za38.03/agent-ui-runtime": "0.0.17",
+    "@za38.03/agent-ui-plugins": "0.0.17",
+    "@za38.03/agent-ui-web-component": "0.0.17",
+    "@za38.03/agent-ui-creator": "0.0.17"
   },
-  "sourceDigest": "e6e446cc992be4da7dcf90635d137cf30f24e236f454059f885c47fd121c9cd2",
+  "sourceDigest": "37e05034c52847521cad457b9a0ceb6eaecfe931aeac47cba5ca228cea898058",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 303802,
-      "sha256": "7039741323e1ecffcc4d8065f792fe135556e943879fa468f7deebb398a6cb6d"
+      "bytes": 304176,
+      "sha256": "c7a2ef91990051426b6b94767f0f40c02e92e2d2ad72247798f456f2baba8f15"
     },
     {
       "path": "creator-index.md",
@@ -39,8 +39,8 @@
     },
     {
       "path": "development/business-context.md",
-      "bytes": 3038,
-      "sha256": "85e179537146ab97fcb3afabeb9bbc619127917e1b0f396fbfea1c3a4f23e3b2"
+      "bytes": 3239,
+      "sha256": "1715c3c2bde9f6c9e1a16d8f0450a1f43f0df86172059261fe2b64d64260e471"
     },
     {
       "path": "development/component-customization.md",
@@ -269,8 +269,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1021226,
-      "sha256": "9266395f748860e58801a0d66f45169567ce50e5a8e2a0af9ebe32755ecfea4a"
+      "bytes": 1024670,
+      "sha256": "f6742e3889431654d83de9e0c04029bb61f0c1c1df17841b8cc4c53a50cf50c6"
     },
     {
       "path": "llms.txt",
@@ -384,8 +384,8 @@
     },
     {
       "path": "plugins/conversation-thread-list.md",
-      "bytes": 22806,
-      "sha256": "76bd1640e602efaf214623aaeb3ac630a46e56281362825f80c83b724bfa0d3f"
+      "bytes": 23966,
+      "sha256": "52b7d005a18970b302b49825a25549f0d1dd173d618e93af22a024e5f20d276b"
     },
     {
       "path": "plugins/copy-action.md",
@@ -609,13 +609,13 @@
     },
     {
       "path": "reference/use-agent-runtime.md",
-      "bytes": 5576,
-      "sha256": "77276abc99fbea882ea2f959a2ed364e2b7d0f5832294a446469b38275822a7a"
+      "bytes": 5924,
+      "sha256": "93515930f1f145dcbae384262e1dd94837d1743d0fd9916cc6bfec7713ff0ad6"
     },
     {
       "path": "reference/use-agent.md",
-      "bytes": 9577,
-      "sha256": "68efea778e26b76e43ddfa139dd741c443dc5cc70149f6abd12d3fa69d74355c"
+      "bytes": 9943,
+      "sha256": "802076dcfe1ff891fa6129780d07650de353d0ab1339b9b7b2885c8fce9adb4e"
     },
     {
       "path": "reference/use-agents.md",
@@ -629,8 +629,8 @@
     },
     {
       "path": "reference/use-conversation.md",
-      "bytes": 22594,
-      "sha256": "fbad1c3e3a1cf1df8c25b0d1a3d2be90beab8ee91899569c343d59d3e982cbfe"
+      "bytes": 23963,
+      "sha256": "30999f831f246605a7f7639e219e4f5c4af7307c5dbcd2e8489239063cab6dd7"
     },
     {
       "path": "reference/use-locale.md",

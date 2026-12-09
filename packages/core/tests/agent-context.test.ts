@@ -15,8 +15,35 @@ describe("business ctx snapshots", () => {
     expect(snapshotAgentUIContext(undefined)).toBeUndefined();
   });
 
-  it.each([null, [], 1, { value: undefined }, { value: BigInt(1) }, { value: NaN }, { value: Infinity }, { value: () => 1 }, { value: new Date() }, { value: new Map() }])("rejects non-JSON ctx: %s", ctx => {
-    expect(() => snapshotAgentUIContext(ctx as AgentUIContext)).toThrowError("AGENT_UI_INVALID_CTX");
+  it("uses standard JSON conversion for dates, omitted fields, arrays and custom values", () => {
+    const date = new Date("2026-12-09T00:00:00.000Z");
+    const snapshot = snapshotAgentUIContext({
+      date,
+      omitted: undefined,
+      fn: () => 1,
+      symbol: Symbol("omitted"),
+      [Symbol("key")]: "omitted",
+      numbers: [NaN, Infinity, -Infinity],
+      list: [undefined, () => 1, Symbol("item")],
+      map: new Map([["key", "value"]]),
+      custom: { toJSON: () => ({ id: "one" }) },
+    });
+    date.setUTCFullYear(2027);
+    expect(snapshot).toEqual({
+      date: "2026-12-09T00:00:00.000Z",
+      numbers: [null, null, null],
+      list: [null, null, null],
+      map: {},
+      custom: { id: "one" },
+    });
+  });
+
+  it.each([
+    { value: BigInt(1) },
+    { toJSON: () => { throw new Error("conversion failed"); } },
+    { toJSON: () => undefined },
+  ])("reports failed JSON conversion: %s", ctx => {
+    expect(() => snapshotAgentUIContext(ctx)).toThrowError("AGENT_UI_INVALID_CTX");
   });
 
   it("rejects cycles and snapshots options before delegating to a transport", async () => {

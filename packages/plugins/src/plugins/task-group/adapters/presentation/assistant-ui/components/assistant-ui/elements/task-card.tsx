@@ -47,18 +47,20 @@ export function TaskCard({
   state,
   elapsed,
   actions,
+  summary,
   result,
   open,
   onOpenChange,
   children,
   className,
   ...props
-}: Omit<ComponentProps<'div'>, 'children' | 'label' | 'state' | 'result' | 'open' | 'onOpenChange'> & {
+}: Omit<ComponentProps<'div'>, 'children' | 'label' | 'state' | 'summary' | 'result' | 'open' | 'onOpenChange'> & {
   label: string;
   meta?: string | undefined;
   state: TaskCardState;
   elapsed?: string | undefined;
   actions?: ReactNode | undefined;
+  summary?: ReactNode | undefined;
   result?: ReactNode | undefined;
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
@@ -127,6 +129,11 @@ export function TaskCard({
           />
         )}
       </button>
+      {isRenderable(summary) && (
+        <div data-agent-ui-owned='' data-slot='task-card-summary' className='border-border/60 border-t px-3.5 py-2 text-xs leading-relaxed'>
+          {summary}
+        </div>
+      )}
       {isRenderable(actions) && (
         <div data-agent-ui-owned='' data-slot='task-card-actions' className='border-border/60 border-t px-3.5 py-2.5'>
           {actions}

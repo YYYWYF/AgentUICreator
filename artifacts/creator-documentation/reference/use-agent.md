@@ -47,6 +47,14 @@ export function QuickAskButton() {
 
 ## 返回值：`AgentUIHost` 核心方法
 
+用 selector 读取当前会话本次运行的 `runId`：
+
+```tsx
+const runId = useAgent(snapshot => snapshot.runtime?.run.id);
+```
+
+请求准备完成后，该值与实际发送的 `runId` 一致，包括 `beforeRequest` 返回的自定义 ID。运行结束后保留；下一次请求准备期间、尚未运行的新会话或 Agent 未就绪时为 `undefined`。
+
 | 方法 / 字段                                              | 类型 / 参数                                                | 说明                                                                           |
 | ---------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `sendMessage(input, options?)`                       | `string \| AgentUserInput`，可选 `{ endpoint?, ctx? }`    | 发送文本或媒体 URL，可按次覆盖工作流地址和 `ctx`。需 `status === 'ready'`。                        |
