@@ -31,6 +31,7 @@ export class CreatorProcessManager {
   #child: ChildProcess | undefined;
   #endpoint: CreatorEndpoint | undefined;
   #starting: Promise<CreatorEndpoint> | undefined;
+  #engine: "builtin" | "acp" = "builtin";
   #disposed = false;
   #watcher: ReturnType<typeof setInterval> | undefined;
   #fingerprint: string | undefined;
@@ -143,8 +144,11 @@ export class CreatorProcessManager {
   }
   async #checkHealth(endpoint: CreatorExternalEndpoint): Promise<CreatorEndpoint> {
     const result = await fetch(`http://${endpoint.host}:${endpoint.port}/health`, { headers: { Authorization: `Bearer ${endpoint.authToken}` }, signal: AbortSignal.timeout(5000) });
-    const health = await result.json() as Record<string, any>;
-    if (!result.ok || health.runtime !== "typescript" || path.resolve(String(health.projectRoot)) !== this.#root || !["echo", "minimal", "domain-read", "domain-write"].includes(health.agentMode)) throw new CreatorRuntimeError("CREATOR_HEALTH_INVALID", "Creator runtime identity or project root is invalid.");
+    const health: unknown = await result.json();
+    if (!result.ok || !health || typeof health !== "object" || !("runtime" in health) || health.runtime !== "typescript" ||
+      !("projectRoot" in health) || typeof health.projectRoot !== "string" || path.resolve(health.projectRoot) !== this.#root ||
+      !("agentMode" in health) || (health.agentMode !== "echo" && health.agentMode !== "minimal" && health.agentMode !== "domain-read" && health.agentMode !== "domain-write")) throw new CreatorRuntimeError("CREATOR_HEALTH_INVALID", "Creator runtime identity or project root is invalid.");
+    this.#engine = "engine" in health && health.engine === "acp" ? "acp" : "builtin";
     return { ...endpoint, agentMode: health.agentMode };
   }
   async dispose(): Promise<void> {
@@ -160,6 +164,9 @@ export class CreatorProcessManager {
     await Promise.all([starting, restarting]);
   }
   async #terminate(child: ChildProcess) {
-    await terminateProcessTree(child, this.#options.stopTimeoutMs ?? CREATOR_STOP_TIMEOUT_MS);
+    // ACP children have their own POSIX process group. Give the server time to
+    // close their stdin and finish process-tree recovery before forcing exit.
+    const defaultTimeout = this.#engine === "acp" ? 12_000 : CREATOR_STOP_TIMEOUT_MS;
+    await terminateProcessTree(child, this.#options.stopTimeoutMs ?? defaultTimeout);
   }
 }

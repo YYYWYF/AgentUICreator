@@ -11,7 +11,7 @@ import { officialPackagePlugin, loadAgentUISourceRegistry } from "./source-catal
 import { integrationOptionsSchema, integrationRecipeSchema, planIntegrationRecipe, applyIntegrationRecipe, prepareIntegrationRecipeAsset, verifyIntegrationRecipe } from "./project/integration-recipe";
 import { appUIRepairInputSchema, inspectAppUIModelSource, repairAppUIModel } from "./project/app-ui-recovery";
 import { acquireOperatorLock } from "./project/operator-lock";
-import { pluginPurgeInputSchema, purgeUIPlugin } from "./project/plugin-purge";
+import { inspectPluginPurgePlan, pluginPurgeInputSchema, pluginPurgePlanInputSchema, purgeUIPlugin } from "./project/plugin-purge";
 import { recoverPendingPluginPurge } from "./project/plugin-purge-transaction";
 import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -89,6 +89,7 @@ export const requestSchema = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("prepare_agent_ui_integration_asset"), input: z.strictObject({ recipe: integrationRecipeSchema, cancelMarker: z.string().regex(creatorCancelMarkerSchemaPattern).optional() }) }),
   z.strictObject({ operation: z.literal("verify_agent_ui_integration"), input: z.strictObject({ recipe: integrationRecipeSchema }) }),
   z.strictObject({ operation: z.literal("purge_ui_plugin"), input: pluginPurgeInputSchema }),
+  z.strictObject({ operation: z.literal("plan_purge_ui_plugin"), input: pluginPurgePlanInputSchema }),
   z.strictObject({
     operation: z.literal("inspect_ui_project"),
     input: inspectUIProjectInputSchema,
@@ -529,6 +530,7 @@ async function executeRequest(
     case "takeover_plugin_source": return takeoverPluginSource(projectRoot, request.input);
     case "create_custom_plugin": return createCustomPlugin(projectRoot, request.input);
     case "migrate_official_package_plugin": return migrateOfficialPackagePlugin(projectRoot, request.input.pluginId);
+    case "plan_purge_ui_plugin": return inspectPluginPurgePlan(projectRoot, request.input);
     case "purge_ui_plugin":
       return purgeUIPlugin(projectRoot, request.input);
     case "mutate_app_ui_model":

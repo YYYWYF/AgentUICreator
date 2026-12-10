@@ -5,9 +5,12 @@ import path from "node:path";
 import {
   CREATOR_AGENT_MODE_ENV,
   CREATOR_AGENT_MODES,
+  CREATOR_RUNTIME_ENGINE_ENV,
+  CREATOR_RUNTIME_ENGINES,
   CREATOR_VERIFICATION_MODE_ENV,
   CREATOR_VERIFICATION_MODES,
   type CreatorAgentMode,
+  type CreatorRuntimeEngine,
   type CreatorVerificationMode,
 } from "./shared.js";
 
@@ -33,6 +36,17 @@ export function readCreatorHostConfigValue(
   name: string,
 ): string | undefined {
   return readCreatorHostEnvironment(configRoot)[name]?.trim();
+}
+
+export function resolveCreatorRuntimeEngine(
+  { configRoot, environment = process.env }: LoadCreatorHostConfigOptions = {},
+): CreatorRuntimeEngine {
+  const value = environment[CREATOR_RUNTIME_ENGINE_ENV]?.trim()
+    || readCreatorHostConfigValue(configRoot, CREATOR_RUNTIME_ENGINE_ENV)
+    || "builtin";
+  const engine = CREATOR_RUNTIME_ENGINES.find(option => option === value);
+  if (!engine) throw new Error("CREATOR_RUNTIME_ENGINE_INVALID");
+  return engine;
 }
 
 export function resolveCreatorAgentMode(

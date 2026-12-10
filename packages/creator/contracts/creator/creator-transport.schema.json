@@ -35,6 +35,9 @@
         "runtime": {
           "const": "typescript"
         },
+        "engine": {
+          "enum": ["builtin", "acp"]
+        },
         "agentMode": {
           "enum": [
             "echo",
