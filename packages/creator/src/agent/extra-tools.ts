@@ -5,13 +5,13 @@ import { sourceRoot, readTransaction, restoreTransaction } from "./activity.js";
 import { readCreatorFileState as read, creatorContentHash as hash } from "./files/creatorFileState.js";
 import { requestOperator } from "./operator.js";
 import { inspectRuntime } from "./runtime-evidence.js";
-import type { ToolContext } from "./tools.js";
-
-type Add = (name: string, description: string, schema: any, invoke: (input: any) => any) => void;
-export function addExtraTools(context: ToolContext, add: Add) {
+import type { AddCreatorTool, ToolContext } from "./tool-handlers.js";
+import type { CreatorPluginDeliveryReceipt } from "../receiptTypes.js";
+import { isRecord } from "./runtimeContract.js";
+export function addExtraTools(context: ToolContext, add: AddCreatorTool) {
   const inspected = new Map<string, string>();
   const runSchema = z.object({ run_id: z.string().optional(), runId: z.string().optional(), page: z.number().int().min(1).default(1) });
-  const runId = (input: any): string => { const value = input.run_id ?? input.runId; if (typeof value !== "string" || !value) throw new Error("CREATOR_RUN_ID_REQUIRED"); return value; };
+  const runId = (input: z.output<typeof runSchema>): string => { const value = input.run_id ?? input.runId; if (typeof value !== "string" || !value) throw new Error("CREATOR_RUN_ID_REQUIRED"); return value; };
   const transaction = async (id: string) => {
     const record = await readTransaction(context.root, id);
     const digest = hash(JSON.stringify(record));
@@ -27,10 +27,11 @@ export function addExtraTools(context: ToolContext, add: Add) {
     let names: string[];
     try { names = (await readdir(path.join(context.root, ".agent-ui/creator/transactions"))).filter(name => /^[a-f0-9]{64}\.json$/u.test(name)); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { status: "evidence_missing", transactions: [] }; throw error; }
-    const records: any[] = [];
+    const records: { runId: string; createdAt: string; changedPaths: string[]; fileCount: number }[] = [];
     for (const name of names.slice(0, 500)) {
       const saved = await read(context.root, `.agent-ui/creator/transactions/${name}`);
-      const raw = JSON.parse(saved.content ?? "{}");
+      const raw: unknown = JSON.parse(saved.content ?? "{}");
+      if (!isRecord(raw) || typeof raw.runId !== "string") throw new Error("CREATOR_TRANSACTION_INVALID");
       const record = await readTransaction(context.root, raw.runId);
       records.push({ runId: record.runId, createdAt: record.createdAt, changedPaths: [...record.files.map(file => file.path), ...(record.unrecoverablePaths ?? [])], fileCount: record.files.length + (record.unrecoverablePaths?.length ?? 0) });
     }
@@ -78,7 +79,7 @@ export function addExtraTools(context: ToolContext, add: Add) {
   add("inspect_ui_plugin_delivery", "Inspect actual creation, registry, composition, static validation, runtime geometry and browser-test evidence for approved Plugin deliveries.", z.object({}), async () => {
     const source = await sourceRoot(context.root);
     const project = await requestOperator(context.root, "inspect_ui_project", {}, context.signal);
-    const deliveries = [];
+    const deliveries: (CreatorPluginDeliveryReceipt & { deliveryScope: string; registrationScope: string; contract: unknown })[] = [];
     for (const [pluginId, plan] of context.pluginPlans ?? []) {
       const files = await Promise.all(["manifest.json", "definition.ts", "index.tsx"].map(name => read(context.root, `${source}/plugins/${pluginId}/${name}`)));
       let created = files.every(file => file.exists && file.content?.trim());
@@ -86,22 +87,25 @@ export function addExtraTools(context: ToolContext, add: Add) {
       // The generated Runtime catalog intentionally includes selected Plugins.
       // Source-only delivery is registered in the Host's authoring inventory;
       // it must not create a composition instance to force a Runtime import.
-      const inventoried = (project.pluginAssets ?? []).some((asset: any) => asset.pluginId === pluginId && asset.ownership === "project_source");
+      const inventoried = Array.isArray(project.pluginAssets) && project.pluginAssets.some((asset: unknown) => isRecord(asset) && asset.pluginId === pluginId && asset.ownership === "project_source");
       const registered = created && (plan.sourceOnly ? inventoried : (project.capabilityCatalog?.pluginIds ?? []).includes(pluginId)) && project.capabilityCatalog?.generatedFileFresh === true;
-      const instances = (project.plugins ?? []).filter((item: any) => item.pluginId === pluginId && item.enabled !== false);
+      const plugins: unknown[] = Array.isArray(project.plugins) ? project.plugins : [];
+      const instances = plugins.flatMap(item => isRecord(item) && typeof item.id === "string" && item.pluginId === pluginId && item.enabled !== false
+        ? [{ id: item.id, targetType: isRecord(item.target) ? item.target.type : undefined }] : []);
       // Persisted entries may be shorthand { pluginId }; their inspection IDs
       // are derived by the Host and must not be read back as persisted IDs.
-      const composed = instances.length > 0 && (plan.contract.renderingCategory !== "application" || instances.every((item: any) => item.target?.type === "application"));
+      const composed = instances.length > 0 && (plan.contract.renderingCategory !== "application" || instances.every(item => item.targetType === "application"));
       const staticPassed = context.activity.validationRevision === context.activity.revision && context.activity.revision > 0;
       const behavior = context.behavior?.get(pluginId);
       const behaviorPassed = context.behaviorVerificationEnabled === true && behavior?.status === "passed" && behavior.revision === context.activity.revision && behavior.interactionHash === hash(JSON.stringify(plan.contract.interactions ?? []));
       let runtimePassed = false;
       if (context.verificationMode === "static_and_runtime" && !plan.sourceOnly) {
-        const runtime = await inspectRuntime(context, { instanceIds: instances.map((item: any) => item.id) });
+        const runtime = await inspectRuntime(context, { instanceIds: instances.map(item => item.id) });
         runtimePassed = runtime.compositionFresh && runtime.currentErrors.length === 0;
         for (const geometry of plan.contract.geometry ?? []) {
-          const instance = runtime.instances?.find((item: any) => item.instanceId === geometry.instanceId);
-          const actual = instance?.rect?.[geometry.property];
+          const runtimeInstances: unknown[] = Array.isArray(runtime.instances) ? runtime.instances : [];
+          const instance = runtimeInstances.filter(isRecord).find(item => item.instanceId === geometry.instanceId);
+          const actual = isRecord(instance?.rect) ? instance.rect[geometry.property] : undefined;
           if (typeof actual !== "number" || Math.abs(actual - geometry.expected) > (geometry.tolerance ?? 1)) runtimePassed = false;
         }
       }
@@ -110,7 +114,7 @@ export function addExtraTools(context: ToolContext, add: Add) {
       if (context.verificationMode === "static_and_runtime" && !plan.sourceOnly && !runtimePassed) blockers.push("PLUGIN_RUNTIME_VERIFICATION_MISSING");
       if (context.behaviorVerificationEnabled && context.verificationMode === "static_and_runtime" && !plan.sourceOnly && (plan.contract.interactions?.length || plan.contract.verificationMethod === "browser-test") && !behaviorPassed) blockers.push("PLUGIN_BEHAVIOR_VERIFICATION_MISSING");
       deliveries.push({ pluginId, projectRevision: context.activity.revision, deliveryScope: plan.sourceOnly ? "source-only" : "full", registrationScope: plan.sourceOnly ? "authoring-inventory" : "runtime-catalog", decision: { type: plan.workKind }, authorization: { status: plan.status }, contract: plan.contract,
-        delivery: { status: blockers.length ? "blocked" : context.verificationMode === "static_only" ? "statically-verified" : "completed", lastSuccessfulStage: !blockers.length ? "verified" : composed ? "composed" : registered ? "registered" : created ? "created" : "planning", stages: { created, registered, composed, verified: !blockers.length && context.verificationMode === "static_and_runtime" }, blockers, instanceIds: instances.map((item: any) => item.id) },
+        delivery: { status: blockers.length ? "blocked" : context.verificationMode === "static_only" ? "statically-verified" : "completed", lastSuccessfulStage: !blockers.length ? "verified" : composed ? "composed" : registered ? "registered" : created ? "created" : "planning", stages: { created, registered, composed, verified: !blockers.length && context.verificationMode === "static_and_runtime" }, blockers, instanceIds: instances.map(item => item.id) },
         verification: { static: staticPassed ? "pass" : "not-passed", runtime: context.verificationMode === "static_only" ? "not-run" : runtimePassed ? "pass" : "not-passed", interaction: behaviorPassed ? "pass" : "not-run", interactionPolicy: context.behaviorVerificationEnabled ? "enabled" : "disabled" } });
     }
     return { deliveries };
@@ -129,7 +133,8 @@ export function addExtraTools(context: ToolContext, add: Add) {
       sources[edit.file] = content;
       diffs[edit.file] = `--- before/${edit.file}\n+++ after/${edit.file}\n-${edit.before}\n+${edit.after}`;
     }
-    const risks = (check.warnings ?? []).filter((item: any) => item.pluginId === input.pluginId && String(item.code).startsWith("PLUGIN_RESPONSIVE_"));
+    const warnings: unknown[] = Array.isArray(check.warnings) ? check.warnings : [];
+    const risks = warnings.filter(item => isRecord(item) && item.pluginId === input.pluginId && String(item.code).startsWith("PLUGIN_RESPONSIVE_"));
     return { pluginId: input.pluginId, slot: { width: input.slotWidth, ref: input.slotRef }, risks, responsiveRiskCount: risks.length, sources, sourceHashes: Object.fromEntries(Object.entries(sources).map(([file, content]) => [file, hash(content)])), edits: input.edits, diffs, status: input.edits.length ? "awaiting-user-confirmation" : "analysis-required", writeAuthorized: false, browserAcceptance: "NOT_RUN" };
   });
 }

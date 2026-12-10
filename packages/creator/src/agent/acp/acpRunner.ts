@@ -1,0 +1,530 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { realpath } from "node:fs/promises";
+import type { CreateElicitationResponse, PromptResponse } from "@agentclientprotocol/sdk";
+import { readCreatorHostEnvironment, resolveCreatorAgentMode, resolveCreatorVerificationMode } from "../../creatorRuntimeConfig.js";
+import { RunActivity } from "../activity.js";
+import type { CreatorQuestionStep } from "../creatorInterruptTypes.js";
+import { editingProjectIdentity } from "../editing-session.js";
+import { readCreatorFileState } from "../files/creatorFileState.js";
+import { projectCheckIdentity } from "../inspection.js";
+import { agentMessages } from "../messages.js";
+import { requestOperator } from "../operator.js";
+import { checkCreatorPostconditions } from "../outcome.js";
+import { inspectRuntime } from "../runtime-evidence.js";
+import { isRecord, type AgentInput, type CreatorRuntimeLike, type Publish } from "../runtimeContract.js";
+import { createCreatorToolHandlers, TOOL_GROUPS, visibleTool, type ConfirmCreatorTool, type ToolContext } from "../tool-handlers.js";
+import { AcpClient, acpError } from "./client.js";
+import { acpHandshakeTimeout, resolveAcpCommand } from "./discovery.js";
+import { translateElicitation, validateAnswers } from "./elicitation.js";
+import { AcpEventMapper } from "./eventMapper.js";
+import { exposedAcpToolNames, handleCreatorMcp, type AcpToolContext } from "./mcpServer.js";
+import { AcpPermissionPolicy } from "./policy.js";
+import { buildAcpPrompt } from "./promptBuilder.js";
+
+const manifest: unknown = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
+const version = isRecord(manifest) && typeof manifest.version === "string" ? manifest.version : "0.0.0";
+const cancelForm = { action: "cancel" } as const;
+const allGroups = new Set(Object.keys(TOOL_GROUPS));
+const sensitiveTools = new Set(["takeover_plugin_source", "purge_ui_plugin", "prepare_ui_plugin_development"]);
+const unsafeModes = new Set(["auto", "auto-edit", "yolo", "bypass", "bypasspermissions", "accept-edits", "acceptedits", "full-auto", "dontask"]);
+
+function userMessage(input: AgentInput): string {
+  const message = input.messages.filter(item => isRecord(item) && item.role === "user").at(-1);
+  if (!isRecord(message)) return "";
+  if (typeof message.content === "string") return message.content;
+  return Array.isArray(message.content)
+    ? message.content.flatMap((part: unknown) => isRecord(part) && typeof part.text === "string" ? [part.text] : []).join("\n")
+    : "";
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+type Answers = Record<string, string[]>;
+interface Interrupt {
+  id: string;
+  steps: CreatorQuestionStep[];
+  settle(answers: Answers | undefined): void;
+}
+interface Confirmation {
+  toolName: string;
+  steps: CreatorQuestionStep[];
+  apply: Parameters<ConfirmCreatorTool>[2];
+  planHash: string;
+}
+interface View {
+  input: AgentInput;
+  publish: Publish;
+  end: ReturnType<typeof deferred<void>>;
+  detach(): void;
+}
+interface Execution {
+  context: ToolContext;
+  controller: AbortController;
+  view: View | undefined;
+  tail: Promise<void>;
+  toolWork: Promise<void>;
+  confirmation: Confirmation | undefined;
+  preparingConfirmation: boolean;
+  pausing: boolean;
+  toolIntakeOpen: boolean;
+  client?: AcpClient;
+  sessionId?: string;
+  modelCalls: number;
+  toolCalls: number;
+  textSent: boolean;
+}
+
+export class CreatorAcpRuntime implements CreatorRuntimeLike {
+  readonly engine = "acp";
+  readonly diagnostics = new Map<string, { threadId: string }>();
+  readonly pending = new Map<string, Interrupt>();
+  readonly mode: string;
+  readonly verificationMode: "static_only" | "static_and_runtime";
+  readonly behaviorVerificationEnabled: boolean;
+  readonly #environment: NodeJS.ProcessEnv;
+  readonly #sessions = new Map<string, { sessionId: string; additionalDirectoriesRoot?: string }>();
+  readonly #executions = new Map<string, Execution>();
+  readonly #toolContexts = new Map<string, AcpToolContext>();
+  #client: AcpClient | undefined;
+  #disposed = false;
+  #mcp?: { url: string; token: string };
+
+  constructor(readonly root: string, readonly skills: string, readonly contracts: string, configRoot?: string) {
+    this.#environment = readCreatorHostEnvironment(configRoot);
+    for (const [key, value] of Object.entries(process.env)) if (value?.trim()) this.#environment[key] = value;
+    this.mode = resolveCreatorAgentMode({ environment: this.#environment });
+    this.verificationMode = resolveCreatorVerificationMode({ environment: this.#environment });
+    const behavior = this.#environment.CREATOR_BEHAVIOR_VERIFICATION_ENABLED ?? "0";
+    if (!["0", "1"].includes(behavior)) throw acpError("CREATOR_BEHAVIOR_VERIFICATION_ENABLED_INVALID");
+    this.behaviorVerificationEnabled = behavior === "1";
+    acpHandshakeTimeout(this.#environment);
+  }
+
+  configureMcp(url: string, token: string) { this.#mcp = { url, token }; }
+
+  handleMcpRequest(req: IncomingMessage, res: ServerResponse) {
+    return handleCreatorMcp(req, res, threadId => this.#toolContexts.get(threadId), version);
+  }
+
+  async run(input: AgentInput, signal: AbortSignal, publish: Publish, cancelMarker?: string) {
+    const { threadId, runId } = input;
+    await publish({ type: "RUN_STARTED", threadId, runId });
+    const resume = input.forwardedProps?.command?.resume;
+    const pending = this.pending.get(threadId);
+    let execution = this.#executions.get(threadId);
+    if (resume) {
+      if (!execution || !pending || pending.id !== resume.interruptId || execution.view) throw acpError("CREATOR_INTERRUPT_NOT_FOUND");
+      const answers = await validateAnswers(pending.steps, resume.answers);
+      if (this.pending.get(threadId) !== pending) throw acpError("CREATOR_INTERRUPT_NOT_FOUND");
+      signal.throwIfAborted();
+      const view = this.#attach(execution, input, signal, publish, cancelMarker);
+      await publish({ type: "CUSTOM", name: "on_interrupt_resumed", value: { interruptId: pending.id } });
+      this.pending.delete(threadId);
+      pending.settle(answers);
+      return Promise.race([execution.tail, view.end.promise]);
+    }
+    if (execution) throw acpError(pending ? "CREATOR_INTERRUPT_PENDING" : "CREATOR_RUN_ACTIVE");
+    if (this.#disposed) throw acpError("CREATOR_RUNTIME_DISPOSED");
+
+    const controller = new AbortController();
+    const activity = new RunActivity(this.root, runId, controller.signal);
+    const context: ToolContext = {
+      root: this.root, skills: this.skills, contracts: this.contracts, threadId, signal: controller.signal,
+      activity, diagnostics: this.diagnostics, userMessage: userMessage(input), groups: new Set(), authorizedPlugins: new Set(),
+      readOnly: this.mode === "domain-read", verificationMode: this.verificationMode,
+      behaviorVerificationEnabled: this.behaviorVerificationEnabled, messages: agentMessages(this.#environment.CREATOR_LOCALE),
+    };
+    execution = { controller, context, view: undefined, tail: Promise.resolve(), toolWork: Promise.resolve(),
+      confirmation: undefined, preparingConfirmation: false, pausing: false, toolIntakeOpen: true, modelCalls: 0, toolCalls: 0, textSent: false };
+    const current = execution;
+    const view = this.#attach(current, input, signal, publish, cancelMarker);
+    this.#executions.set(threadId, current);
+    current.tail = this.#execute(current).catch(async error => {
+      const receipt = await activity.persist();
+      const changedPaths = [...new Set([...receipt.files.map(file => file.path), ...activity.recoveries.flatMap(item => item.changedPaths)])];
+      const failure = error instanceof Error ? error : acpError("CREATOR_ACP_RUN_FAILED");
+      throw Object.assign(failure, { creatorMetadata: { receipt, ...(activity.recoveries.length ? { recoveries: activity.recoveries } : {}),
+        creatorRunOutcome: { status: controller.signal.aborted && !("code" in failure) ? "stopped" : "failed",
+          changeStatus: activity.unrecoverablePaths.size || receipt.transaction.conflicts.length ? "unknown" : changedPaths.length ? "committed" : "none",
+          changedPaths, toolErrors: context.toolObservations?.filter(item => item.status === "error").slice(-3) ?? [] },
+      } });
+    }).finally(() => {
+      this.pending.get(threadId)?.settle(undefined);
+      this.pending.delete(threadId);
+      this.#toolContexts.delete(threadId);
+      this.#executions.delete(threadId);
+      current.view?.detach();
+    });
+    // Keep the background run observed while its HTTP view is suspended.
+    void current.tail.catch(() => {});
+    return Promise.race([current.tail, view.end.promise]);
+  }
+
+  #attach(execution: Execution, input: AgentInput, signal: AbortSignal, publish: Publish, marker?: string) {
+    const abort = () => execution.controller.abort(signal.reason);
+    const view: View = { input, publish, end: deferred<void>(), detach: () => signal.removeEventListener("abort", abort) };
+    execution.view = view;
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+    if (marker) execution.context.cancelMarker = marker;
+    execution.context.requestRuntimeObservation = request => publish({
+      type: "CUSTOM", name: "creator_runtime_observation_requested", value: { ...request, threadId: input.threadId },
+    });
+    return view;
+  }
+
+  async #connect(signal: AbortSignal) {
+    if (this.#disposed) throw acpError("CREATOR_RUNTIME_DISPOSED");
+    if (this.#client?.usable) return this.#client;
+    await this.#client?.dispose();
+    this.#sessions.clear();
+    const resolution = resolveAcpCommand(this.#environment);
+    if (!resolution.available) throw acpError(resolution.code, resolution.reason);
+    const root = await realpath(this.root);
+    signal.throwIfAborted();
+    if (this.#disposed) throw acpError("CREATOR_RUNTIME_DISPOSED");
+    const client = this.#client = new AcpClient(resolution.command, root, acpHandshakeTimeout(this.#environment));
+    await this.#handshake(client, signal, () => client.initialize(version));
+    return client;
+  }
+
+  async #handshake<T>(client: AcpClient, signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+    const abort = () => { void client.dispose().catch(() => {}); };
+    signal.addEventListener("abort", abort, { once: true });
+    try { signal.throwIfAborted(); const value = await task(); signal.throwIfAborted(); return value; }
+    catch (error) { await client.dispose(); signal.throwIfAborted(); throw error; }
+    finally { signal.removeEventListener("abort", abort); }
+  }
+
+  async #execute(execution: Execution) {
+    const { context } = execution;
+    const { threadId, signal, activity } = context;
+    const handlers = await createCreatorToolHandlers(context, {
+      exactDiskEdits: true,
+      confirm: async (toolName, steps, apply, planHash) => {
+        if (!planHash || execution.confirmation || this.pending.has(threadId)) throw acpError("CREATOR_INTERRUPT_PENDING");
+        execution.confirmation = { toolName, steps, apply, planHash };
+        return { status: "awaiting_user_confirmation", planHash, instruction: "End this prompt turn and wait for the Creator Host confirmation." };
+      },
+      planPurge: async input => {
+        const plan = await requestOperator(context.root, "plan_purge_ui_plugin", input, signal);
+        if (!isRecord(plan.input) || typeof plan.planHash !== "string") throw acpError("CREATOR_OPERATOR_RESULT_CONTRACT_INVALID");
+        return { input: plan.input, planHash: plan.planHash, description: JSON.stringify(plan) };
+      },
+    });
+    const exposedTools = exposedAcpToolNames(handlers, context);
+    const seen = new Map<string, number>();
+    const scope: AcpToolContext = { context, handlers, invoke: async (name, args) => {
+      if (!execution.toolIntakeOpen) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
+      const writes = !visibleTool(name, { ...context, readOnly: true, groups: allGroups });
+      if (!execution.view || execution.pausing || this.pending.has(threadId) || (writes && (execution.confirmation || execution.preparingConfirmation))) {
+        if (writes && !execution.pausing && execution.sessionId) execution.client?.cancel(execution.sessionId);
+        throw acpError("CREATOR_INTERRUPT_PENDING");
+      }
+      const proposes = sensitiveTools.has(name);
+      if (proposes) execution.preparingConfirmation = true;
+      const task = execution.toolWork.then(async () => {
+        signal.throwIfAborted();
+        if (this.#toolContexts.get(threadId) !== scope) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
+        const key = JSON.stringify([name, args, activity.revision, context.evidenceRevision ?? 0]);
+        const count = (seen.get(key) ?? 0) + 1;
+        seen.set(key, count);
+        if (seen.size > 1000) seen.delete(seen.keys().next().value!);
+        if (count >= 4) {
+          const error = acpError("CREATOR_NO_PROGRESS");
+          execution.controller.abort(error);
+          throw error;
+        }
+        if (writes && name !== "validate_creator_changes") context.completionEvidenceRequired = true;
+        return handlers.get(name)!.run(args, true);
+      });
+      execution.toolWork = task.then(() => undefined, () => undefined);
+      if (!proposes) return task;
+      // Planning scans the target. Return promptly even on slow disks and
+      // finish plan preparation outside the MCP request before suspending.
+      return this.#proposalResponse(execution, task);
+    } };
+    this.#toolContexts.set(threadId, scope);
+    const client = execution.client = await this.#connect(signal);
+    const existing = this.#sessions.get(threadId);
+    let sessionId = existing?.sessionId;
+    let additionalDirectoriesRoot = existing?.additionalDirectoriesRoot;
+    if (!sessionId) {
+      const mcp = this.#mcp;
+      const skillsRoot = await realpath(this.skills);
+      signal.throwIfAborted();
+      const session = await this.#handshake(client, signal, () => client.newSession(mcp ? [{
+        type: "http", name: "creator", url: mcp.url, headers: [
+          { name: "Authorization", value: `Bearer ${mcp.token}` },
+          { name: "X-Creator-Thread-Id", value: threadId },
+        ],
+      }] : [], [skillsRoot]));
+      if (session.currentModeId && unsafeModes.has(session.currentModeId.toLowerCase())) {
+        throw acpError("CREATOR_ACP_UNSAFE_MODE");
+      }
+      sessionId = session.sessionId;
+      additionalDirectoriesRoot = session.additionalDirectoriesSupported ? skillsRoot : undefined;
+      if (!session.defaultModeSupported) await activity.log("acp_mode_unavailable");
+    }
+    let prompt = await buildAcpPrompt(context, !existing, {
+      ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
+    });
+    if (!existing) {
+      this.#sessions.set(threadId, {
+        sessionId,
+        ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
+      });
+    }
+    execution.sessionId = sessionId;
+    let repairs = 0;
+    for (;;) {
+      signal.throwIfAborted();
+      execution.toolIntakeOpen = true;
+      this.#toolContexts.set(threadId, scope);
+      const result = await this.#prompt(execution, client, sessionId, prompt, exposedTools);
+      signal.throwIfAborted();
+      const confirmation = execution.confirmation;
+      if (confirmation) {
+        const answers = deferred<Answers | undefined>();
+        const disconnect = () => {
+          execution.controller.abort(acpError("CREATOR_ACP_CONNECTION_CLOSED"));
+          answers.resolve(undefined);
+        };
+        client.connectionSignal.addEventListener("abort", disconnect, { once: true });
+        let selected: Answers | undefined;
+        try {
+          if (client.connectionSignal.aborted) disconnect();
+          signal.throwIfAborted();
+          await this.#pause(execution, confirmation.steps, answers.resolve);
+          selected = await answers.promise;
+        } finally {
+          client.connectionSignal.removeEventListener("abort", disconnect);
+        }
+        signal.throwIfAborted();
+        if (!selected) return;
+        const applied = await confirmation.apply(selected);
+        execution.confirmation = undefined;
+        const cancelled = context.executionDecision || (isRecord(applied) && applied.status === "declined");
+        if (cancelled) {
+          await this.#reply(execution, context.messages!.cancelledReply);
+          await this.#complete(execution, "end_turn", { status: "user_cancelled", toolName: confirmation.toolName });
+          return;
+        }
+        await activity.log("acp_confirmation_applied", { toolName: confirmation.toolName, planHash: confirmation.planHash });
+        prompt = "Creator Host executed the user's approved operation. Continue from this verified result.\n" + JSON.stringify(applied);
+        continue;
+      }
+      if (result.stopReason === "end_turn" && activity.revision > 0 && activity.validationRevision !== activity.revision) {
+        const validation = await context.validation!.validate({});
+        if (validation.status === "failed" && repairs < 2) {
+          repairs++;
+          const checks: { command: string; status: string; exitCode: number | null }[] = validation.checks;
+          const failures = checks.filter(item => item.status === "failed").map(({ command, exitCode }) => ({ command, exitCode }));
+          const { typeErrors, staticErrors, localizedDefaults } = validation.introduced;
+          prompt = "Creator static validation failed. Repair only newly introduced errors and verify the current revision.\n"
+            + JSON.stringify({ failures, typeErrors, staticErrors, localizedDefaults }).slice(0, 30_000);
+          continue;
+        }
+      }
+      await this.#complete(execution, result.stopReason);
+      return;
+    }
+  }
+
+  async #proposalResponse(execution: Execution, task: Promise<string>): Promise<string> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = task.finally(() => {
+      execution.preparingConfirmation = false;
+      clearTimeout(timer);
+    });
+    const preparing = new Promise<string>(resolve => {
+      timer = setTimeout(() => resolve(JSON.stringify({ ok: true, result: {
+        status: "preparing_user_confirmation", instruction: "End this prompt turn. Creator Host will check the plan before asking the user.",
+      } })), 700);
+    });
+    const result = await Promise.race([settled, preparing]);
+    if (execution.preparingConfirmation) {
+      // A proposal that finishes after the immediate reply still has to
+      // succeed before the run can show an approval question.
+      execution.toolWork = settled.then(text => {
+        if (!execution.confirmation) {
+          const response: unknown = JSON.parse(text);
+          if (!isRecord(response) || response.ok !== true) {
+            const error = isRecord(response) && isRecord(response.error) ? response.error : {};
+            execution.controller.abort(acpError(typeof error.code === "string" ? error.code : "CREATOR_ACP_PLAN_FAILED",
+              typeof error.message === "string" ? error.message : undefined));
+          }
+        }
+      }, error => execution.controller.abort(error));
+    }
+    return result;
+  }
+
+  async #prompt(
+    execution: Execution,
+    client: AcpClient,
+    sessionId: string,
+    prompt: string,
+    exposedTools: ReadonlySet<string>,
+  ) {
+    const { context } = execution;
+    const { signal, activity, threadId } = context;
+    const policy = new AcpPermissionPolicy(exposedTools);
+    const mapper = new AcpEventMapper(event => this.#publish(execution, event), update => {
+      if (update.sessionUpdate === "current_mode_update" && unsafeModes.has(update.currentModeId.toLowerCase())) {
+        execution.controller.abort(acpError("CREATOR_ACP_UNSAFE_MODE"));
+        this.#sessions.delete(threadId);
+      }
+      if (["current_mode_update", "available_commands_update", "usage_update"].includes(update.sessionUpdate)) {
+        void activity.log("acp_session_update", { kind: update.sessionUpdate }).catch(() => {});
+      }
+    }, exposedTools);
+    const abort = () => {
+      this.pending.get(threadId)?.settle(undefined);
+      client.cancel(sessionId);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    execution.modelCalls++;
+    try {
+      signal.throwIfAborted();
+      return await client.prompt(sessionId, prompt, {
+        sessionUpdate: request => execution.view && !execution.pausing ? mapper.update(request.update) : Promise.resolve(),
+        requestPermission: request => policy.request(request, signal),
+        unstable_createElicitation: async request => {
+          const feedback = policy.takeFeedback(request);
+          if (signal.aborted || execution.pausing || this.pending.has(threadId) || execution.confirmation || execution.preparingConfirmation) return cancelForm;
+          if (feedback) return feedback;
+          const question = translateElicitation(request);
+          if (!question) { await activity.log("acp_elicitation_unsupported"); return cancelForm; }
+          const reply = deferred<CreateElicitationResponse>();
+          await this.#pause(execution, question.steps, answers => reply.resolve(answers ? question.answer(answers) : cancelForm), mapper);
+          return reply.promise;
+        },
+      });
+    } finally {
+      execution.toolIntakeOpen = false;
+      await execution.toolWork;
+      this.#toolContexts.delete(threadId);
+      signal.removeEventListener("abort", abort);
+      await mapper.close();
+      execution.toolCalls += mapper.toolCalls;
+      execution.textSent ||= mapper.textSent;
+    }
+  }
+
+  async #pause(execution: Execution, steps: CreatorQuestionStep[], settle: Interrupt["settle"], mapper?: AcpEventMapper) {
+    const view = execution.view;
+    if (!view || execution.pausing) throw acpError("CREATOR_INTERRUPT_PENDING");
+    execution.pausing = true;
+    try {
+      await mapper?.close();
+      await execution.toolWork;
+      execution.context.signal.throwIfAborted();
+      const receipt = await execution.context.activity.persist();
+      execution.context.signal.throwIfAborted();
+      const id = randomUUID();
+      this.pending.set(view.input.threadId, { id, steps, settle });
+      await view.publish({ type: "CUSTOM", name: "on_interrupt", value: { id, reason: "human_input", metadata: { kind: "ask_user_question", steps } } });
+      await view.publish({ type: "RUN_FINISHED", threadId: view.input.threadId, runId: view.input.runId, result: {
+        runtime: "typescript", completion: "needs_user_input", ...(receipt.files.length ? { receipt } : {}),
+        toolProtocol: { modelCalls: execution.modelCalls, toolCalls: execution.toolCalls + (mapper?.toolCalls ?? 0) },
+      } });
+      view.detach();
+      execution.view = undefined;
+      view.end.resolve();
+    } finally { execution.pausing = false; }
+  }
+
+  #publish(execution: Execution, event: Record<string, unknown>) {
+    return execution.view?.publish(event) ?? Promise.resolve();
+  }
+
+  async #reply(execution: Execution, delta: string) {
+    const messageId = randomUUID();
+    await this.#publish(execution, { type: "TEXT_MESSAGE_START", messageId, role: "assistant" });
+    await this.#publish(execution, { type: "TEXT_MESSAGE_CONTENT", messageId, delta });
+    await this.#publish(execution, { type: "TEXT_MESSAGE_END", messageId });
+  }
+
+  async #complete(execution: Execution, reason: PromptResponse["stopReason"], decision?: { status: string; toolName: string }) {
+    const view = execution.view;
+    if (!view) return;
+    const { activity, signal } = execution.context;
+    const context = execution.context;
+    let noChange = decision;
+    const outcome = context.noChangeOutcome;
+    if (!noChange && reason === "end_turn" && outcome) {
+      if (outcome.postconditions) {
+        if ((await checkCreatorPostconditions(context, outcome.postconditions)).status === "satisfied") noChange = outcome;
+      } else {
+        const identity = outcome.metadataOnly ? await editingProjectIdentity(context.root) : await projectCheckIdentity(context.root, signal);
+        if (outcome.identity === identity && (!outcome.file || outcome.file.hash === (await readCreatorFileState(context.root, outcome.file.path)).hash)) noChange = outcome;
+      }
+    }
+    if (!decision && reason === "end_turn" && context.requiredPostconditions) {
+      context.sourceConditionsFailed = (await checkCreatorPostconditions(context, context.requiredPostconditions)).status !== "satisfied";
+    }
+    if (!decision && reason === "end_turn" && context.pluginPlans?.size) {
+      const delivery = await context.hostTools?.get("inspect_ui_plugin_delivery")?.({});
+      if (delivery) context.deliveries = delivery.deliveries;
+    }
+    const receipt = { ...await activity.persist(), ...(context.deliveries ? { pluginDeliveries: context.deliveries } : {}) };
+    const changed = receipt.files.length > 0;
+    const verified = receipt.verification.status === "changed-and-statically-verified";
+    const incomplete = !changed && !activity.recoveries.length && !noChange &&
+      ((!context.readOnly && context.completionEvidenceRequired) || !execution.textSent);
+    let completion = reason === "cancelled" ? "stopped" : reason !== "end_turn" || incomplete || context.blocker ||
+      context.sourceConditionsFailed || context.deliveries?.some(item => item.delivery.status === "blocked") ? "blocked"
+      : changed && !verified ? "committed_unverified" : "success";
+    if (!decision && changed && verified && this.verificationMode === "static_and_runtime") {
+      const observed = await inspectRuntime(context, { refresh: true });
+      const evidence = context.debugging?.runtimeView(observed) ?? observed;
+      const passed = evidence.compositionFresh && !evidence.currentErrors.length;
+      receipt.verification.verificationMode = "static_and_runtime";
+      receipt.verification.runtimeStatus = passed ? "passed" : evidence.currentErrors.length ? "failed" : evidence.runtimeStatus;
+      receipt.verification.status = passed ? "changed-and-verified" : "changed-unverified";
+      if (!passed && completion !== "blocked") completion = evidence.currentErrors.length ? "blocked" : "committed_unverified";
+    }
+    signal.throwIfAborted();
+    if (!decision && (completion === "blocked" || completion === "committed_unverified")) {
+      await this.#reply(execution, changed ? context.messages!.changedIncomplete : context.messages!.unchangedIncomplete);
+    }
+    await view.publish({ type: "RUN_FINISHED", threadId: view.input.threadId, runId: view.input.runId, result: {
+      runtime: "typescript", agentMode: this.mode, completion, executionPolicy: context.readOnly ? "read-only" : "domain-write",
+      ...(activity.recoveries.length && !changed ? {} : { receipt }),
+      ...(activity.recoveries.length ? { recoveries: activity.recoveries } : {}),
+      ...(noChange ? { noChangeOutcome: { status: noChange.status, toolName: noChange.toolName } } : {}),
+      ...(completion === "blocked" ? { creatorRunOutcome: { status: "failed", code: context.blocker?.code,
+        changeStatus: changed ? "committed" : "none", changedPaths: receipt.files.map(file => file.path),
+        toolErrors: context.toolObservations?.filter(item => item.status === "error").slice(-3) ?? [] } } : {}),
+      toolProtocol: { modelCalls: execution.modelCalls, toolCalls: execution.toolCalls }, verificationMode: this.verificationMode,
+    } });
+  }
+
+  async abandon(threadId: string, interruptId: string) {
+    const pending = this.pending.get(threadId);
+    const execution = this.#executions.get(threadId);
+    if (!pending || pending.id !== interruptId || !execution) throw acpError("CREATOR_INTERRUPT_NOT_FOUND");
+    this.pending.delete(threadId);
+    this.#sessions.delete(threadId);
+    pending.settle(undefined);
+    execution.controller.abort(acpError("CREATOR_INTERRUPT_ABANDONED"));
+    await execution.tail.catch(() => {});
+  }
+
+  async dispose() {
+    this.#disposed = true;
+    for (const item of this.#executions.values()) {
+      this.pending.get(item.context.threadId)?.settle(undefined);
+      item.controller.abort(acpError("CREATOR_RUNTIME_DISPOSED"));
+    }
+    await this.#client?.dispose();
+    await Promise.allSettled([...this.#executions.values()].map(item => item.tail));
+  }
+}

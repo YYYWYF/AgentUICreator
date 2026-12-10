@@ -665,6 +665,22 @@
           ],
           "properties": {
             "operation": {
+              "const": "plan_purge_ui_plugin"
+            },
+            "input": {
+              "$ref": "#/$defs/planPurgeUIPluginInput"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "input"
+          ],
+          "properties": {
+            "operation": {
               "const": "inspect_app_ui_model_source"
             },
             "input": {
@@ -880,6 +896,9 @@
                 },
                 {
                   "$ref": "#/$defs/purgeUIPluginResult"
+                },
+                {
+                  "$ref": "#/$defs/planPurgeUIPluginResult"
                 },
                 {
                   "$ref": "#/$defs/inspectAppUIModelSourceResult"
@@ -2960,6 +2979,27 @@
         }
       }
     },
+    "planPurgeUIPluginInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pluginId"],
+      "properties": {
+        "pluginId": { "$ref": "#/$defs/nonBlankString" },
+        "instanceIds": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/nonBlankString" } }
+      }
+    },
+    "planPurgeUIPluginResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "planHash", "removedPluginIds", "removedInstanceIds", "changedPaths"],
+      "properties": {
+        "input": { "$ref": "#/$defs/purgeUIPluginInput" },
+        "planHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "removedPluginIds": { "type": "array", "items": { "type": "string" } },
+        "removedInstanceIds": { "type": "array", "items": { "type": "string" } },
+        "changedPaths": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "purgeUIPluginInput": {
       "type": "object",
       "additionalProperties": false,
@@ -2977,6 +3017,10 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "sourceStateHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "planHash": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },

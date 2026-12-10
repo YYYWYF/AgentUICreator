@@ -138,7 +138,7 @@ it("exposes the real tool in read-only requests without granting mutation author
   const contracts = fileURLToPath(new URL("../contracts/creator/", import.meta.url));
   const context: ToolContext = { root, documentationRoot: root, contracts, skills: root, activity: new RunActivity(root, "docs", signal), signal,
     readOnly: true, userMessage: "查询插件接口", threadId: "docs", groups: new Set(), authorizedPlugins: new Set(), diagnostics: new Map(), verificationMode: "static_only" };
-  const tools = await createTools(context), tool = tools.find(tool => tool.name === "read_creator_documentation");
+  const tools = await createTools(context), tool = tools.find(tool => tool.name === "read_creator_documentation")!;
   expect(visibleTool(tool.name, context)).toBe(true);
   const output = JSON.parse(await tool.invoke({ query: "usePluginService" }));
   expect(output).toMatchObject({ ok: true, result: { status: "available", referenceOnly: true } });
@@ -208,10 +208,12 @@ it("searches dotted API fragments and anchors editing navigation to the selected
   const catalog = JSON.stringify({ schemaVersion: 1, documents });
   manifest.files = [{ path: 'agent-index.json', sha256: digest(catalog) }, ...documents.map(document => ({ path: document.path, sha256: document.sha256 }))];
   await writeFile(path.join(root, 'agent-index.json'), catalog); await writeFile(path.join(root, 'index.json'), JSON.stringify(manifest));
-  const result: any = await readCreatorDocumentation({ query: 'inputProps.style', documentId: document.id }, root);
+  const result = await readCreatorDocumentation({ query: 'inputProps.style', documentId: document.id }, root);
+  if (!("entries" in result) || !result.entries?.length || !("nextRead" in result.entries[0]!)) throw new Error("DOC_SECTION_MISSING");
+  const nextRead = result.entries[0]!.nextRead;
   expect(result.entries).toHaveLength(1);
-  expect(result.entries[0].nextRead.input).toMatchObject({ documentId: document.id, sectionId: 's2' });
-  expect(await readCreatorDocumentation(result.entries[0].nextRead.input, root)).toHaveProperty('content', expect.stringContaining('inputProps'));
+  expect(nextRead.input).toMatchObject({ documentId: document.id, sectionId: 's2' });
+  expect(await readCreatorDocumentation(nextRead.input, root)).toHaveProperty('content', expect.stringContaining('inputProps'));
   const { editingDocumentation } = await import('../src/agent/documentation.js');
   const editing = await editingDocumentation('composer', 'usePluginService', root);
   expect(editing).toHaveProperty('entries.0.documentId', document.id);

@@ -1,6 +1,7 @@
 import { installAbortSignalAny } from "./abort-signals.js";
 import { agentMessages } from "./messages.js";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { listCreatorSkills } from "./skills.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -158,15 +159,7 @@ export class CreatorAgentRuntime {
         strategy: namedOwnerPrefetched ? "named_owner" : "recent_working_set", operatorInspections: namedOwnerPrefetched ? 1 : 0,
         sourceReadCount: "files" in editingContext ? editingContext.files?.length ?? 0 : 0 });
       const prompts = JSON.parse(await readFile(fileURLToPath(new URL("./prompts.json", import.meta.url)), "utf8"));
-      const skills: string[] = [];
-      for (const entry of await readdir(this.skills, { withFileTypes: true })) {
-        if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-        try {
-          const skill = await readFile(path.join(this.skills, entry.name, "SKILL.md"), "utf8");
-          const description = /^description:\s*(.+)$/mu.exec(skill)?.[1] ?? "";
-          skills.push(`/skills/${entry.name}/SKILL.md: ${description}`);
-        } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-      }
+      const skills = (await listCreatorSkills(this.skills)).map(skill => `/skills/${skill.relativePath}: ${skill.description}`);
       const seen = new Map<string, number>();
       const windowOptions = { environment: this.environment, request: context.userMessage,
         signal: () => context.signal, model: maximumOutputTokens => createModel({ ...this.environment,

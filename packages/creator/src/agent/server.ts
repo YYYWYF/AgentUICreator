@@ -1,13 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { writeFile, mkdir, readFile } from "node:fs/promises";
-import { CreatorAgentRuntime, type AgentInput } from "./runner.js";
+import { resolveCreatorRuntimeEngine } from "../creatorRuntimeConfig.js";
+import { isRecord, type AgentInput, type CreatorRuntimeLike } from "./runtimeContract.js";
 import { restoreTransaction, sourceRoot, projectCommandPaths, RunActivity, readTransaction, transactionPath } from "./activity.js";
 import { readCreatorFileState, replaceCreatorFileAtomically, createCreatorFileAtomically, removeCreatorFile, creatorContentHash } from "./files/creatorFileState.js";
-import { requestOperator } from "./operator.js";
 import { recordRuntimeEvidence } from "./runtime-evidence.js";
 import { CreatorRunStream } from "./runStream.js";
 import { agentContracts } from "./contracts.js";
@@ -22,7 +22,10 @@ const port = Number(args.get("--port") ?? 0);
 if (host !== "127.0.0.1" || auth.length < 32 || !Number.isInteger(port) || port < 0 || port > 65535) throw new Error("CREATOR_START_CONFIGURATION_INVALID");
 const contracts = args.get("--contracts-root") ?? fileURLToPath(new URL("../contracts/creator/", import.meta.url));
 const schemas = await agentContracts(contracts);
-const runtime = new CreatorAgentRuntime(root, skills, contracts, args.get("--config-root"));
+const configRoot = args.get("--config-root");
+const engine = resolveCreatorRuntimeEngine({ configRoot });
+const acp = engine === "acp" ? new (await import("./acp/acpRunner.js")).CreatorAcpRuntime(root, skills, contracts, configRoot) : undefined;
+const runtime: CreatorRuntimeLike = acp ?? Object.assign(new (await import("./runner.js")).CreatorAgentRuntime(root, skills, contracts, configRoot), { engine });
 const COMMAND_JOURNAL = ".agent-ui/creator/control/pending-theme-command.json";
 await recoverPendingCommand();
 const active = new Map<string, { runId: string; controller: AbortController; marker: string }>();
@@ -34,7 +37,9 @@ function response(res: ServerResponse, status: number, body: unknown) { res.writ
 async function body(req: IncomingMessage, limit: number) {
   let size = 0; const chunks: Buffer[] = [];
   for await (const chunk of req) { const bytes = Buffer.from(chunk); size += bytes.length; if (size > limit) throw new Error("CREATOR_REQUEST_TOO_LARGE"); chunks.push(bytes); }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (!isRecord(parsed)) throw new Error("CREATOR_REQUEST_INVALID");
+  return parsed;
 }
 function authenticated(req: IncomingMessage) {
   const actual = Buffer.from(req.headers.authorization ?? ""); const expected = Buffer.from(`Bearer ${auth}`);
@@ -49,9 +54,10 @@ const server = createServer((req, res) => { void handle(req, res).catch(error =>
 async function handle(req: IncomingMessage, res: ServerResponse) {
   if (!authenticated(req)) { response(res, 401, { error: "CREATOR_AUTHENTICATION_FAILED" }); return; }
   if (req.method === "GET" && req.url === "/health") {
-    response(res, 200, { status: "ok", runtime: "typescript", projectRoot: root, verificationMode: runtime.verificationMode, behaviorVerificationEnabled: runtime.behaviorVerificationEnabled, phase: `${runtime.mode}-agent`, agentMode: runtime.mode, busy: locked || active.size > 0 || runtime.pending.size > 0 || Boolean(commandToken) }); return;
+    response(res, 200, { status: "ok", runtime: "typescript", engine: runtime.engine, projectRoot: root, verificationMode: runtime.verificationMode, behaviorVerificationEnabled: runtime.behaviorVerificationEnabled, phase: `${runtime.mode}-agent`, agentMode: runtime.mode, busy: locked || active.size > 0 || runtime.pending.size > 0 || Boolean(commandToken) }); return;
   }
   const url = new URL(req.url ?? "/", "http://creator.local");
+  if (url.pathname === "/mcp" && runtime.handleMcpRequest) { await runtime.handleMcpRequest(req, res); return; }
   if (req.method === "GET" && url.pathname === "/creator") {
     const stream = streams.get(url.searchParams.get("runId") ?? "");
     if (!stream || stream.threadId !== url.searchParams.get("threadId")) {
@@ -78,13 +84,16 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.url === "/creator-control") {
     const input = await body(req, 4096);
     if (typeof input.threadId !== "string") throw new Error("CREATOR_THREAD_ID_REQUIRED");
-    if (["undo", "reapply"].includes(input.action)) {
+    if (input.action === "undo" || input.action === "reapply") {
+      if (typeof input.runId !== "string") throw new Error("CREATOR_RUN_ID_REQUIRED");
       if (locked || commandToken || runtime.pending.size) { response(res, 409, { code: "CREATOR_RUN_ACTIVE" }); return; }
       locked = true;
       try { response(res, 200, await restoreTransaction(root, input.runId, input.action)); } finally { locked = false; }
     } else if (input.action === "abandon") {
+      if (typeof input.interruptId !== "string") throw new Error("CREATOR_INTERRUPT_NOT_FOUND");
       await runtime.abandon(input.threadId, input.interruptId); response(res, 200, { status: "abandoned" });
     } else if (input.action === "stop") {
+      if (typeof input.runId !== "string") throw new Error("CREATOR_RUN_ID_REQUIRED");
       const run = active.get(input.threadId);
       if (run && run.runId === input.runId) {
         await mkdir(path.dirname(path.join(root, run.marker)), { recursive: true });
@@ -101,14 +110,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     schemas.validate("RuntimeDiagnosticEnvelope", input);
     if (!input || typeof input.threadId !== "string" || Boolean(input.diagnostic) === Boolean(input.composition)) throw new Error("CREATOR_RUNTIME_DIAGNOSTIC_INVALID");
     const evidence = input.diagnostic ?? input.composition;
-    if (!evidence || typeof evidence.appUIModelHash !== "string" || !/^[a-f0-9]{64}$/u.test(evidence.appUIModelHash)) throw new Error("CREATOR_RUNTIME_DIAGNOSTIC_INVALID");
+    if (!isRecord(evidence) || typeof evidence.appUIModelHash !== "string" || !/^[a-f0-9]{64}$/u.test(evidence.appUIModelHash)) throw new Error("CREATOR_RUNTIME_DIAGNOSTIC_INVALID");
     recordRuntimeEvidence(runtime.diagnostics, input);
     response(res, 202, { accepted: true }); return;
   }
   if (req.url === "/visual-observation") {
     const input = await body(req, 1_048_576);
     schemas.validate("VisualObservationEnvelope", input);
-    if (!/^[a-f0-9]{64}$/u.test(input.currentHash) || input.image?.format !== "webp" || typeof input.image?.data !== "string") throw new Error("CREATOR_VISUAL_OBSERVATION_INVALID");
+    if (typeof input.currentHash !== "string" || !/^[a-f0-9]{64}$/u.test(input.currentHash) || !isRecord(input.image) || input.image.format !== "webp" || typeof input.image.data !== "string") throw new Error("CREATOR_VISUAL_OBSERVATION_INVALID");
     const image = Buffer.from(input.image.data, "base64");
     if (image.length !== input.imageBytes || image.length > 760 * 1024 || image.subarray(0, 4).toString() !== "RIFF" || image.subarray(8, 12).toString() !== "WEBP") throw new Error("CREATOR_VISUAL_OBSERVATION_INVALID");
     const directory = path.join(root, ".agent-ui", "visual-observations", input.currentHash);
@@ -118,8 +127,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     await writeFile(path.join(directory, "metadata.json"), JSON.stringify(observation)); response(res, 202, { observation }); return;
   }
   if (req.url !== "/creator") { response(res, 404, { error: "CREATOR_ROUTE_NOT_FOUND" }); return; }
-  const input: AgentInput = await body(req, 2_097_152);
-  if (typeof input.threadId !== "string" || !input.threadId || typeof input.runId !== "string" || !input.runId || !Array.isArray(input.messages)) throw new Error("CREATOR_RUN_INPUT_INVALID");
+  const parsed = await body(req, 2_097_152);
+  if (typeof parsed.threadId !== "string" || !parsed.threadId || typeof parsed.runId !== "string" || !parsed.runId || !Array.isArray(parsed.messages)) throw new Error("CREATOR_RUN_INPUT_INVALID");
+  const command = isRecord(parsed.forwardedProps) ? parsed.forwardedProps.command : undefined;
+  if (isRecord(command) && command.resume !== undefined && (!isRecord(command.resume) || typeof command.resume.interruptId !== "string")) throw new Error("CREATOR_RUN_INPUT_INVALID");
+  const input = parsed as unknown as AgentInput;
   const previous = streams.get(input.runId);
   if (previous) {
     if (previous.threadId !== input.threadId || previous.inputHash !== CreatorRunStream.hash(input)) {
@@ -151,7 +163,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     return stream.publish(event);
   };
-  // Execution belongs to this process, not to any of its HTTP subscribers.
+  // Execution belongs to this process, independently of its HTTP subscribers.
   void (async () => {
     try { await runtime.run(input, controller.signal, publish, marker); }
     catch (error) {
@@ -174,7 +186,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   })().catch(error => console.error(error instanceof Error ? error.message : "CREATOR_RUN_FAILED"));
 }
 
-async function commandCommit(input: any) {
+async function commandCommit(input: Record<string, unknown>) {
   if (typeof input.path !== "string" || typeof input.before !== "string" || typeof input.after !== "string" || Object.keys(input).some(key => !["path", "before", "after", "verificationRuntime"].includes(key))) throw new Error("CREATOR_COMMAND_REQUEST_INVALID");
   const source = await sourceRoot(root);
   const projectPaths = await projectCommandPaths(root);
@@ -182,9 +194,9 @@ async function commandCommit(input: any) {
   if (!allowed.includes(input.path)) throw new Error("CREATOR_COMMAND_PATH_INVALID");
   if (input.path.endsWith("app-ui.json")) {
     let changes = 0;
-    const compare = (left: any, right: any) => {
+    const compare = (left: unknown, right: unknown) => {
       if (JSON.stringify(left) === JSON.stringify(right)) return;
-      if (left && right && typeof left === "object" && typeof right === "object" && !Array.isArray(left) && !Array.isArray(right)) {
+      if (isRecord(left) && isRecord(right)) {
         const plugin = typeof left.pluginId === "string";
         if (plugin && (left.enabled ?? true) !== (right.enabled ?? true)) {
           if (typeof (left.enabled ?? true) !== "boolean" || typeof (right.enabled ?? true) !== "boolean") throw new Error("PLUGIN_COMMAND_CHANGE_INVALID"); changes++;
@@ -200,14 +212,17 @@ async function commandCommit(input: any) {
   if (!before.exists || before.content !== input.before) throw new Error("CREATOR_FILE_STATE_CONFLICT");
   const entry = await readFile(path.join(root, ".agent-ui/operator/entry.mjs"), "utf8");
   const matched = /import \{ runUIOperatorCli \} from ("[^"\n]+");/u.exec(entry);
-  if (!matched || JSON.parse(matched[1]!) !== input.verificationRuntime) throw new Error("THEME_VERIFIER_RUNTIME_MISMATCH");
-  const verifier = await import(input.verificationRuntime);
+  if (!matched || typeof input.verificationRuntime !== "string" || JSON.parse(matched[1]!) !== input.verificationRuntime) throw new Error("THEME_VERIFIER_RUNTIME_MISMATCH");
+  const verifier = await import(input.verificationRuntime) as {
+    verifyUIProject(root: string): Promise<{ status: string }>;
+    planAgentUIPluginRegistry(root: string, model: string): Promise<{ path: string; before: string; after: string }>;
+  };
   if (input.before === input.after) {
     const verification = await verifier.verifyUIProject(root);
     if (verification.status !== "passed") throw new Error("CREATOR_COMMAND_VALIDATION_FAILED");
     return { verification };
   }
-  const edits = [{ path: input.path as string, before, after: input.after as string }];
+  const edits = [{ path: input.path, before, after: input.after }];
   if (input.path.endsWith("app-ui.json")) {
     const registry = await verifier.planAgentUIPluginRegistry(root, input.after);
     if (registry.path !== `${source}/plugins/registry.generated.ts`) throw new Error("CREATOR_COMMAND_PATH_INVALID");
@@ -246,8 +261,8 @@ async function commandCommit(input: any) {
 async function recoverPendingCommand(ownedRun?: string) {
   const saved = await readCreatorFileState(root, COMMAND_JOURNAL);
   if (!saved.exists) return;
-  const journal = JSON.parse(saved.content ?? "{}");
-  if (Object.keys(journal).sort().join(",") !== "ownerPid,runId" || typeof journal.runId !== "string" || !Number.isSafeInteger(journal.ownerPid) || journal.ownerPid <= 0) throw new Error("THEME_COMMAND_JOURNAL_INVALID");
+  const journal: unknown = JSON.parse(saved.content ?? "{}");
+  if (!isRecord(journal) || Object.keys(journal).sort().join(",") !== "ownerPid,runId" || typeof journal.runId !== "string" || typeof journal.ownerPid !== "number" || !Number.isSafeInteger(journal.ownerPid) || journal.ownerPid <= 0) throw new Error("THEME_COMMAND_JOURNAL_INVALID");
   if (journal.runId !== ownedRun) {
     try { process.kill(journal.ownerPid, 0); throw new Error("CREATOR_COMMAND_BUSY"); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
@@ -267,8 +282,18 @@ server.listen(port, host);
 await once(server, "listening");
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("CREATOR_START_FAILED");
+acp?.configureMcp(`http://127.0.0.1:${address.port}/mcp`, auth);
 process.stdout.write(JSON.stringify({ type: "creator_ready", port: address.port }) + "\n");
 const parent = Number(args.get("--parent-pid") ?? process.ppid);
-const monitor = setInterval(() => { try { process.kill(parent, 0); } catch { for (const run of active.values()) run.controller.abort(); server.close(); clearInterval(monitor); } }, 1000);
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearInterval(monitor);
+  for (const run of active.values()) run.controller.abort();
+  server.close();
+  void runtime.dispose?.().catch(error => console.error(error instanceof Error ? error.message : "CREATOR_STOP_FAILED"));
+}
+const monitor = setInterval(() => { try { process.kill(parent, 0); } catch { shutdown(); } }, 1000);
 monitor.unref();
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { for (const run of active.values()) run.controller.abort(); clearInterval(monitor); server.close(); });
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, shutdown);

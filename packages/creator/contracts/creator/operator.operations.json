@@ -106,6 +106,13 @@
       "agentExposed": false
     },
     {
+      "name": "plan_purge_ui_plugin",
+      "kind": "read",
+      "inputDef": "planPurgeUIPluginInput",
+      "resultDef": "planPurgeUIPluginResult",
+      "agentExposed": false
+    },
+    {
       "name": "purge_ui_plugin",
       "kind": "mutation",
       "inputDef": "purgeUIPluginInput",
