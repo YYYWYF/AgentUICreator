@@ -29,6 +29,7 @@ export const pluginPurgeInputSchema = z.strictObject({
   appUIModelHash: z.string().regex(/^[a-f0-9]{64}$/),
   sourceStateHash: z.string().regex(/^[a-f0-9]{64}$/),
   cancelMarker: z.string().regex(creatorCancelMarkerSchemaPattern).optional(),
+  planHash: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 });
 export type PluginPurgeInput = z.infer<typeof pluginPurgeInputSchema>;
 const fail = (message: string): never => { throw new AgentUISourceError("PLUGIN_PURGE_UNSAFE", message); };
@@ -177,8 +178,40 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
       appUIModelHash: sha256(await readFile(staged.paths.appUIModelPath)), sourceStateHash: (await inspectAgentUISources(temporary, staged.config)).stateHash };
   } finally { await rm(temporary, { recursive: true, force: true }); }
 }
+export const pluginPurgePlanInputSchema = z.strictObject({
+  pluginId: pluginPurgeInputSchema.shape.pluginId,
+  instanceIds: z.array(z.string().min(1)).max(500).optional(),
+});
+
+function purgePlanHash(input: PluginPurgeInput, plan: Awaited<ReturnType<typeof planPluginPurge>>) {
+  const baseline = [...plan.baseline].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+  return sha256(Buffer.from(JSON.stringify([
+    input.pluginId, input.appUIModelHash, input.sourceStateHash, baseline, plan.appUIModelHash,
+    plan.files.map(file => [file.path, file.after === null]), [...plan.directories].sort(),
+    [...plan.removedInstanceIds].sort(), [...plan.removedPluginIds].sort(),
+  ])));
+}
+
+export async function inspectPluginPurgePlan(root: string, request: z.infer<typeof pluginPurgePlanInputSchema>) {
+  const ctx = await context(root);
+  const input = {
+    pluginId: request.pluginId,
+    appUIModelHash: sha256(await readFile(ctx.paths.appUIModelPath)),
+    sourceStateHash: (await inspectAgentUISources(root, ctx.config)).stateHash,
+  };
+  const plan = await planPluginPurge(root, input);
+  if (request.instanceIds && JSON.stringify([...new Set(request.instanceIds)].sort()) !== JSON.stringify([...plan.primaryInstances].sort())) {
+    throw new AgentUISourceError("PLUGIN_PURGE_INSTANCE_SCOPE_MISMATCH", "Purge requires all instances of the selected Plugin.");
+  }
+  return { input, planHash: purgePlanHash(input, plan), removedPluginIds: plan.removedPluginIds,
+    removedInstanceIds: plan.removedInstanceIds, changedPaths: plan.files.map(file => file.path) };
+}
+
 export async function purgeUIPlugin(root: string, input: PluginPurgeInput, options: { simulateCrashAfterMutation?: number } = {}) {
   const plan = await planPluginPurge(root, input);
+  if (input.planHash && purgePlanHash(input, plan) !== input.planHash) {
+    throw new AgentUISourceError("PLUGIN_PURGE_PLAN_STALE", "The confirmed purge plan changed.");
+  }
   await commitPluginPurge(root, plan.files, plan.directories, async () => {
     await assertCreatorCommitAllowed(root, input.cancelMarker);
     const ctx = await assertHashes(root, input);
