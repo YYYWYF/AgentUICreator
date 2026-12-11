@@ -33,7 +33,7 @@ export async function walk(root: string, relative: string, limit = 5000, exclude
   async function visit(directory: string) {
     for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
       if (directory.split("/").at(-1) === ".agent-ui" && entry.name === "creator") continue;
-      if (entry.isSymbolicLink() || excluded.has(entry.name) || ["node_modules", ".git", ".vite", "dist", "build", "coverage", ".agent-ui", ".agentuicreator"].includes(entry.name) || entry.name.startsWith(".env")) continue;
+      if (entry.isSymbolicLink() || excluded.has(entry.name) || ["node_modules", ".git", ".vite", ".vite-cache", "dist", "build", "coverage", ".agent-ui", ".agentuicreator"].includes(entry.name) || entry.name.startsWith(".env")) continue;
       const name = path.posix.join(directory, entry.name);
       if (entry.isDirectory()) await visit(name); else if (entry.isFile()) files.push(name);
       if (files.length > limit) throw new Error("CREATOR_FILE_INVENTORY_LIMIT");

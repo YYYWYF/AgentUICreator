@@ -17,15 +17,20 @@ async function fixture(
   mode = "domain-write",
   initialize = false,
   verificationMode = "static_only",
-  extraEnv: Record<string, string> = {},
+  extraEnv: Record<string, string | undefined> = {},
 ) {
   const root = await mkdtemp(path.join(tmpdir(), "Creator ACP 中文-"));
   const logs: string[] = [];
-  const manager = new CreatorProcessManager({ projectRoot: root, log: line => logs.push(line),
-    environment: { ...process.env, CREATOR_RUNTIME_ENGINE: "acp", CREATOR_AGENT_MODE: mode, CREATOR_VERIFICATION_MODE: verificationMode,
-      CREATOR_ACP_EXECUTABLE: process.execPath, CREATOR_ACP_ARGS_JSON: JSON.stringify([mockAgent]), CREATOR_MODEL_API_KEY: "fixture-only",
-      CREATOR_MODEL_MAX_RETRIES: "ignored-in-acp", CREATOR_HOT_RELOAD: "false", ...extraEnv },
-  });
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env, CREATOR_RUNTIME_ENGINE: "acp", CREATOR_ACP_BARE: "0", CREATOR_AGENT_MODE: mode, CREATOR_VERIFICATION_MODE: verificationMode,
+    CREATOR_ACP_EXECUTABLE: process.execPath, CREATOR_ACP_ARGS_JSON: JSON.stringify([mockAgent]), CREATOR_MODEL_API_KEY: "fixture-only",
+    CREATOR_MODEL_MAX_RETRIES: "ignored-in-acp", CREATOR_HOT_RELOAD: "false",
+  };
+  for (const [key, value] of Object.entries(extraEnv)) {
+    if (value === undefined) delete environment[key];
+    else environment[key] = value;
+  }
+  const manager = new CreatorProcessManager({ projectRoot: root, log: line => logs.push(line), environment });
   context.onTestFinished(async () => {
     try { await manager.dispose(); }
     finally { await rm(root, { recursive: true, force: true }); }
@@ -63,8 +68,8 @@ async function fixture(
   const base = `http://127.0.0.1:${port}`;
   const headers = { Authorization: `Bearer ${authToken}`, "Content-Type": "application/json" };
   const post = (route: string, body: unknown) => fetch(base + route, { method: "POST", headers, body: JSON.stringify(body) });
-  const run = async (runId: string, content: string, resume?: { interruptId: string; answers: Record<string, string[]> }) => {
-    const response = await post("/creator", { threadId: "fixture", runId, messages: [{ role: "user", content }],
+  const run = async (runId: string, content: string, resume?: { interruptId: string; answers: Record<string, string[]> }, threadId = "fixture") => {
+    const response = await post("/creator", { threadId, runId, messages: [{ role: "user", content }],
       forwardedProps: resume ? { command: { resume } } : {} });
     const body = await response.text();
     expect(response.ok, `${body}\n${logs.join("\n")}`).toBe(true);
@@ -144,6 +149,27 @@ test.concurrent("authenticates MCP and advertises only read-only and static acti
   expect(report.serverInfo).toMatchObject({ protocolVersion: "2025-03-26" });
 }, 15_000);
 
+test.concurrent("keeps MCP tool calls scoped to each ACP session when the client caches connections by URL", async context => {
+  const f = await fixture(context, "domain-read", false, "static_only", { MOCK_ACP_CACHE_MCP_BY_URL: "1" });
+  const list = async (runId: string, threadId: string) => {
+    const events = await f.run(runId, "list", undefined, threadId);
+    expect(events.at(-1), JSON.stringify(events.at(-1))).toMatchObject({ type: "RUN_FINISHED", threadId });
+    const delta = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
+    if (typeof delta !== "string") throw new Error("Missing MCP tool report");
+    const report: unknown = JSON.parse(delta);
+    expect(report).toMatchObject({
+      sessionId: expect.any(String),
+      tools: expect.arrayContaining([expect.objectContaining({ name: "read_file" })]),
+      skill: { ok: true, result: { path: "/skills/task-guidance/SKILL.md" } },
+    });
+    if (!isRecord(report) || typeof report.sessionId !== "string") throw new Error("Missing ACP session ID");
+    return report.sessionId;
+  };
+  const first = await list("scope-a1", "thread-a");
+  expect(await list("scope-b1", "thread-b")).not.toBe(first);
+  expect(await list("scope-a2", "thread-a")).toBe(first);
+}, 15_000);
+
 test.concurrent("falls back to MCP /skills paths without additionalDirectories and blocks unsafe initial modes", async context => {
   const fallback = await fixture(context, "domain-read", false, "static_only", { MOCK_ACP_NO_ADDITIONAL_DIRS: "1" });
   const events = await fallback.run("fallback-skills", "list");
@@ -157,6 +183,26 @@ test.concurrent("falls back to MCP /skills paths without additionalDirectories a
   const unsafe = await fixture(context, "domain-write", false, "static_only", { MOCK_ACP_INITIAL_MODE: "yolo" });
   const failed = await unsafe.run("unsafe-initial", "list");
   expect(failed.at(-1)).toMatchObject({ type: "RUN_ERROR", code: "CREATOR_ACP_UNSAFE_MODE" });
+}, 15_000);
+
+test.concurrent("skips Creator MCP, Skills and prompt injection by default when CREATOR_ACP_BARE is unset", async context => {
+  const bare = await fixture(context, "domain-write", false, "static_only", { CREATOR_ACP_BARE: undefined });
+  const events = await bare.run("bare-run", "bare-inspect");
+  expect(events.at(-1)).toMatchObject({ type: "RUN_FINISHED", result: { completion: "success" } });
+  const delta = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
+  if (typeof delta !== "string") throw new Error(JSON.stringify(events));
+  const report = JSON.parse(delta) as {
+    mcpServers: unknown[];
+    additionalDirectories: string[] | null;
+    fullPrompt: string;
+    editPermission: unknown;
+  };
+  expect(report.mcpServers).toEqual([]);
+  expect(report.additionalDirectories).toBeNull();
+  expect(report.fullPrompt).toBe("bare-inspect");
+  expect(report.editPermission).toEqual({ outcome: { outcome: "selected", optionId: "approve_thread" } });
+  const mcpList = await bare.post("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+  expect(await mcpList.json()).toMatchObject({ error: { code: -32001, message: "CREATOR_MCP_CONTEXT_UNAVAILABLE" } });
 }, 15_000);
 
 test("applies composition and exact source edits, repairs introduced TS errors, and undo/reapply retains both changes", async context => {

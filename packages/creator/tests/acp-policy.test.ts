@@ -81,3 +81,27 @@ test("rejects native mutations with optional feedback form or standard reject op
   expect(await policy.request(request({ toolCallId: "2", title: "write_file", kind: "edit" }, [...plainOptions]), signal))
     .toEqual({ outcome: { outcome: "selected", optionId: "deny_id" } });
 });
+
+test("allows workspace built-in tools in bare mode while still blocking directory trust and read-only mutations", async () => {
+  const options = [
+    { optionId: "approve_once", name: "Allow Once", kind: "allow_once" },
+    { optionId: "approve_thread", name: "Allow Thread", kind: "allow_always" },
+    { optionId: "reject", name: "Reject", kind: "reject_once" },
+  ] as const;
+  const trustOptions = [
+    { optionId: "allow_session", name: "Trust Directory", kind: "allow_always" },
+    { optionId: "deny", name: "Deny", kind: "reject_once" },
+  ] as const;
+
+  const bareWrite = new AcpPermissionPolicy(new Set(), { allowNativeTools: true, readOnly: false });
+  expect(await bareWrite.request(request({ toolCallId: "1", title: "edit_file", kind: "edit" }, [...options]), signal))
+    .toEqual({ outcome: { outcome: "selected", optionId: "approve_thread" } });
+  expect(await bareWrite.request(request({ toolCallId: "2", title: "execute", kind: "execute" }, [...options]), signal))
+    .toEqual({ outcome: { outcome: "selected", optionId: "approve_thread" } });
+  expect(await bareWrite.request(request({ toolCallId: "3", title: "directory_trust", kind: "other" }, [...trustOptions]), signal))
+    .toEqual({ outcome: { outcome: "selected", optionId: "deny" } });
+
+  const bareReadOnly = new AcpPermissionPolicy(new Set(), { allowNativeTools: true, readOnly: true });
+  expect(await bareReadOnly.request(request({ toolCallId: "4", title: "edit_file", kind: "edit" }, [...options]), signal))
+    .toEqual({ outcome: { outcome: "selected", optionId: "reject" } });
+});

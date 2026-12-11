@@ -1230,14 +1230,14 @@ it("skips later native file edits after a failed batch step without executing th
   expect(events.filter(e => e.type === "TOOL_CALL_RESULT").map(e => JSON.parse(e.content).error?.code)).toEqual([undefined, "EDIT_MATCH_AMBIGUOUS_OR_MISSING", "CREATOR_BATCH_DEPENDENCY_FAILED"]);
 });
 
-it("keeps generated Vite cache out of transaction snapshots without bypassing limits for project content", async () => {
+it.each([".vite", ".vite-cache"])("keeps generated %s cache out of transaction snapshots without bypassing project limits", async cacheDir => {
   const context = await project();
-  await mkdir(path.join(context.root, ".vite", "deps"), { recursive: true });
+  await mkdir(path.join(context.root, cacheDir, "deps"), { recursive: true });
   const large = Buffer.alloc(20_000_001, "x");
-  await writeFile(path.join(context.root, ".vite", "deps", "cache.js"), large);
+  await writeFile(path.join(context.root, cacheDir, "deps", "cache.js"), large);
   const snapshot = await context.activity.captureSource();
   expect(snapshot.has(entry)).toBe(true);
-  expect([...snapshot.keys()].some(name => name.startsWith(".vite/"))).toBe(false);
+  expect([...snapshot.keys()].some(name => name.startsWith(`${cacheDir}/`))).toBe(false);
   await writeFile(path.join(context.root, "project-content.txt"), large);
   await expect(context.activity.captureSource()).rejects.toThrow("CREATOR_TRANSACTION_SNAPSHOT_TOO_LARGE");
 });
