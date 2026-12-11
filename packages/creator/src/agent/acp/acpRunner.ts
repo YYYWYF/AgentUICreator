@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { realpath } from "node:fs/promises";
 import type { CreateElicitationResponse, PromptResponse } from "@agentclientprotocol/sdk";
 import { readCreatorHostEnvironment, resolveCreatorAgentMode, resolveCreatorVerificationMode } from "../../creatorRuntimeConfig.js";
+import { CREATOR_ACP_BARE_ENV } from "../../shared.js";
 import { RunActivity } from "../activity.js";
 import type { CreatorQuestionStep } from "../creatorInterruptTypes.js";
 import { editingProjectIdentity } from "../editing-session.js";
@@ -87,6 +88,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   readonly mode: string;
   readonly verificationMode: "static_only" | "static_and_runtime";
   readonly behaviorVerificationEnabled: boolean;
+  readonly bare: boolean;
   readonly #environment: NodeJS.ProcessEnv;
   readonly #sessions = new Map<string, { sessionId: string; additionalDirectoriesRoot?: string }>();
   readonly #executions = new Map<string, Execution>();
@@ -103,6 +105,9 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     const behavior = this.#environment.CREATOR_BEHAVIOR_VERIFICATION_ENABLED ?? "0";
     if (!["0", "1"].includes(behavior)) throw acpError("CREATOR_BEHAVIOR_VERIFICATION_ENABLED_INVALID");
     this.behaviorVerificationEnabled = behavior === "1";
+    const bare = this.#environment[CREATOR_ACP_BARE_ENV]?.trim() || "1";
+    if (!["0", "1"].includes(bare)) throw acpError("CREATOR_ACP_BARE_INVALID");
+    this.bare = bare === "1";
     acpHandshakeTimeout(this.#environment);
   }
 
@@ -205,76 +210,91 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   async #execute(execution: Execution) {
     const { context } = execution;
     const { threadId, signal, activity } = context;
-    const handlers = await createCreatorToolHandlers(context, {
-      exactDiskEdits: true,
-      confirm: async (toolName, steps, apply, planHash) => {
-        if (!planHash || execution.confirmation || this.pending.has(threadId)) throw acpError("CREATOR_INTERRUPT_PENDING");
-        execution.confirmation = { toolName, steps, apply, planHash };
-        return { status: "awaiting_user_confirmation", planHash, instruction: "End this prompt turn and wait for the Creator Host confirmation." };
-      },
-      planPurge: async input => {
-        const plan = await requestOperator(context.root, "plan_purge_ui_plugin", input, signal);
-        if (!isRecord(plan.input) || typeof plan.planHash !== "string") throw acpError("CREATOR_OPERATOR_RESULT_CONTRACT_INVALID");
-        return { input: plan.input, planHash: plan.planHash, description: JSON.stringify(plan) };
-      },
-    });
-    const exposedTools = exposedAcpToolNames(handlers, context);
-    const seen = new Map<string, number>();
-    const scope: AcpToolContext = { context, handlers, invoke: async (name, args) => {
-      if (!execution.toolIntakeOpen) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
-      const writes = !visibleTool(name, { ...context, readOnly: true, groups: allGroups });
-      if (!execution.view || execution.pausing || this.pending.has(threadId) || (writes && (execution.confirmation || execution.preparingConfirmation))) {
-        if (writes && !execution.pausing && execution.sessionId) execution.client?.cancel(execution.sessionId);
-        throw acpError("CREATOR_INTERRUPT_PENDING");
-      }
-      const proposes = sensitiveTools.has(name);
-      if (proposes) execution.preparingConfirmation = true;
-      const task = execution.toolWork.then(async () => {
-        signal.throwIfAborted();
-        if (this.#toolContexts.get(threadId) !== scope) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
-        const key = JSON.stringify([name, args, activity.revision, context.evidenceRevision ?? 0]);
-        const count = (seen.get(key) ?? 0) + 1;
-        seen.set(key, count);
-        if (seen.size > 1000) seen.delete(seen.keys().next().value!);
-        if (count >= 4) {
-          const error = acpError("CREATOR_NO_PROGRESS");
-          execution.controller.abort(error);
-          throw error;
-        }
-        if (writes && name !== "validate_creator_changes") context.completionEvidenceRequired = true;
-        return handlers.get(name)!.run(args, true);
+    let exposedTools = new Set<string>();
+    let scope: AcpToolContext | undefined;
+    if (!this.bare) {
+      const handlers = await createCreatorToolHandlers(context, {
+        exactDiskEdits: true,
+        confirm: async (toolName, steps, apply, planHash) => {
+          if (!planHash || execution.confirmation || this.pending.has(threadId)) throw acpError("CREATOR_INTERRUPT_PENDING");
+          execution.confirmation = { toolName, steps, apply, planHash };
+          return { status: "awaiting_user_confirmation", planHash, instruction: "End this prompt turn and wait for the Creator Host confirmation." };
+        },
+        planPurge: async input => {
+          const plan = await requestOperator(context.root, "plan_purge_ui_plugin", input, signal);
+          if (!isRecord(plan.input) || typeof plan.planHash !== "string") throw acpError("CREATOR_OPERATOR_RESULT_CONTRACT_INVALID");
+          return { input: plan.input, planHash: plan.planHash, description: JSON.stringify(plan) };
+        },
       });
-      execution.toolWork = task.then(() => undefined, () => undefined);
-      if (!proposes) return task;
-      // Planning scans the target. Return promptly even on slow disks and
-      // finish plan preparation outside the MCP request before suspending.
-      return this.#proposalResponse(execution, task);
-    } };
-    this.#toolContexts.set(threadId, scope);
+      exposedTools = exposedAcpToolNames(handlers, context);
+      const seen = new Map<string, number>();
+      const activeScope: AcpToolContext = { context, handlers, invoke: async (name, args) => {
+        if (!execution.toolIntakeOpen) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
+        const writes = !visibleTool(name, { ...context, readOnly: true, groups: allGroups });
+        if (!execution.view || execution.pausing || this.pending.has(threadId) || (writes && (execution.confirmation || execution.preparingConfirmation))) {
+          if (writes && !execution.pausing && execution.sessionId) execution.client?.cancel(execution.sessionId);
+          throw acpError("CREATOR_INTERRUPT_PENDING");
+        }
+        const proposes = sensitiveTools.has(name);
+        if (proposes) execution.preparingConfirmation = true;
+        const task = execution.toolWork.then(async () => {
+          signal.throwIfAborted();
+          if (this.#toolContexts.get(threadId) !== activeScope) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
+          const key = JSON.stringify([name, args, activity.revision, context.evidenceRevision ?? 0]);
+          const count = (seen.get(key) ?? 0) + 1;
+          seen.set(key, count);
+          if (seen.size > 1000) seen.delete(seen.keys().next().value!);
+          if (count >= 4) {
+            const error = acpError("CREATOR_NO_PROGRESS");
+            execution.controller.abort(error);
+            throw error;
+          }
+          if (writes && name !== "validate_creator_changes") context.completionEvidenceRequired = true;
+          return handlers.get(name)!.run(args, true);
+        });
+        execution.toolWork = task.then(() => undefined, () => undefined);
+        if (!proposes) return task;
+        // Planning scans the target. Return promptly even on slow disks and
+        // finish plan preparation outside the MCP request before suspending.
+        return this.#proposalResponse(execution, task);
+      } };
+      scope = activeScope;
+      this.#toolContexts.set(threadId, scope);
+    }
     const client = execution.client = await this.#connect(signal);
     const existing = this.#sessions.get(threadId);
     let sessionId = existing?.sessionId;
     let additionalDirectoriesRoot = existing?.additionalDirectoriesRoot;
     if (!sessionId) {
-      const mcp = this.#mcp;
-      const skillsRoot = await realpath(this.skills);
-      signal.throwIfAborted();
-      const session = await this.#handshake(client, signal, () => client.newSession(mcp ? [{
-        type: "http", name: "creator", url: mcp.url, headers: [
-          { name: "Authorization", value: `Bearer ${mcp.token}` },
-          { name: "X-Creator-Thread-Id", value: threadId },
-        ],
-      }] : [], [skillsRoot]));
-      if (session.currentModeId && unsafeModes.has(session.currentModeId.toLowerCase())) {
-        throw acpError("CREATOR_ACP_UNSAFE_MODE");
+      if (this.bare) {
+        const session = await this.#handshake(client, signal, () => client.newSession([]));
+        sessionId = session.sessionId;
+        await activity.log("acp_bare_session", { sessionId });
+      } else {
+        const mcp = this.#mcp && { ...this.#mcp, url: new URL(this.#mcp.url) };
+        // Isolate session headers on clients that cache MCP connections by URL.
+        mcp?.url.searchParams.set("scope", randomUUID());
+        const skillsRoot = await realpath(this.skills);
+        signal.throwIfAborted();
+        const session = await this.#handshake(client, signal, () => client.newSession(mcp ? [{
+          type: "http", name: "creator", url: mcp.url.href, headers: [
+            { name: "Authorization", value: `Bearer ${mcp.token}` },
+            { name: "X-Creator-Thread-Id", value: threadId },
+          ],
+        }] : [], [skillsRoot]));
+        if (session.currentModeId && unsafeModes.has(session.currentModeId.toLowerCase())) {
+          throw acpError("CREATOR_ACP_UNSAFE_MODE");
+        }
+        sessionId = session.sessionId;
+        additionalDirectoriesRoot = session.additionalDirectoriesSupported ? skillsRoot : undefined;
+        if (!session.defaultModeSupported) await activity.log("acp_mode_unavailable");
       }
-      sessionId = session.sessionId;
-      additionalDirectoriesRoot = session.additionalDirectoriesSupported ? skillsRoot : undefined;
-      if (!session.defaultModeSupported) await activity.log("acp_mode_unavailable");
     }
-    let prompt = await buildAcpPrompt(context, !existing, {
-      ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
-    });
+    let prompt = this.bare
+      ? context.userMessage
+      : await buildAcpPrompt(context, !existing, {
+        ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
+      });
     if (!existing) {
       this.#sessions.set(threadId, {
         sessionId,
@@ -285,8 +305,8 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     let repairs = 0;
     for (;;) {
       signal.throwIfAborted();
-      execution.toolIntakeOpen = true;
-      this.#toolContexts.set(threadId, scope);
+      execution.toolIntakeOpen = !this.bare;
+      if (scope) this.#toolContexts.set(threadId, scope);
       const result = await this.#prompt(execution, client, sessionId, prompt, exposedTools);
       signal.throwIfAborted();
       const confirmation = execution.confirmation;
@@ -320,7 +340,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
         prompt = "Creator Host executed the user's approved operation. Continue from this verified result.\n" + JSON.stringify(applied);
         continue;
       }
-      if (result.stopReason === "end_turn" && activity.revision > 0 && activity.validationRevision !== activity.revision) {
+      if (!this.bare && result.stopReason === "end_turn" && activity.revision > 0 && activity.validationRevision !== activity.revision) {
         const validation = await context.validation!.validate({});
         if (validation.status === "failed" && repairs < 2) {
           repairs++;
@@ -375,9 +395,9 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   ) {
     const { context } = execution;
     const { signal, activity, threadId } = context;
-    const policy = new AcpPermissionPolicy(exposedTools);
+    const policy = new AcpPermissionPolicy(exposedTools, { allowNativeTools: this.bare, readOnly: context.readOnly });
     const mapper = new AcpEventMapper(event => this.#publish(execution, event), update => {
-      if (update.sessionUpdate === "current_mode_update" && unsafeModes.has(update.currentModeId.toLowerCase())) {
+      if (!this.bare && update.sessionUpdate === "current_mode_update" && unsafeModes.has(update.currentModeId.toLowerCase())) {
         execution.controller.abort(acpError("CREATOR_ACP_UNSAFE_MODE"));
         this.#sessions.delete(threadId);
       }

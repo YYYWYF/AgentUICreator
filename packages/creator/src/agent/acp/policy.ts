@@ -10,12 +10,21 @@ const nativeMutationNames = new Set([
 ]);
 const mutationKinds = new Set(["edit", "delete", "move", "execute"]);
 
+export interface AcpPermissionPolicyOptions {
+  readonly allowNativeTools?: boolean;
+  readonly readOnly?: boolean;
+}
+
 export class AcpPermissionPolicy {
   readonly #registeredTools: ReadonlySet<string>;
+  readonly #allowNativeTools: boolean;
+  readonly #readOnly: boolean;
   #feedbackPending = 0;
 
-  constructor(registeredTools: ReadonlySet<string>) {
+  constructor(registeredTools: ReadonlySet<string>, options: AcpPermissionPolicyOptions = {}) {
     this.#registeredTools = registeredTools;
+    this.#allowNativeTools = options.allowNativeTools === true;
+    this.#readOnly = options.readOnly === true;
   }
 
   async request(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
@@ -48,6 +57,16 @@ export class AcpPermissionPolicy {
     if (!candidates.length) {
       if (typeof raw.toolName === "string" && raw.toolName.trim()) candidates.push(raw.toolName.trim());
       else if (typeof raw.name === "string" && raw.name.trim()) candidates.push(raw.name.trim());
+    }
+
+    if (this.#allowNativeTools) {
+      const directoryTrust = options.some(item => item.optionId === "allow_session")
+        || candidates.some(name => name.toLowerCase() === "directory_trust");
+      if (directoryTrust) return selectReject(false);
+      if (this.#readOnly && (candidates.some(name => nativeMutationNames.has(name.toLowerCase())) || mutationKinds.has(toolCall.kind ?? ""))) {
+        return selectReject(false);
+      }
+      return selectAllow();
     }
 
     if (candidates.length && candidates.every(name => creatorMcpToolName(name, this.#registeredTools) !== undefined)) {

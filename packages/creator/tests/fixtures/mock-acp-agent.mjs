@@ -6,6 +6,7 @@ const send = frame => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...f
 const result = (id, value) => send({ id, result: value });
 const pending = new Map();
 const sessions = new Map();
+const mcpConnections = new Map();
 let serial = 0;
 const update = (sessionId, value) => send({ method: "session/update", params: { sessionId, update: value } });
 const ask = (method, params) => new Promise(resolve => {
@@ -15,8 +16,10 @@ const ask = (method, params) => new Promise(resolve => {
 });
 
 async function mcp(session, method, params) {
-  const server = session.params.mcpServers.find(item => item.name === "creator");
-  if (!server) throw Error("Missing Creator MCP configuration");
+  const declared = session.params.mcpServers.find(item => item.name === "creator");
+  if (!declared) throw Error("Missing Creator MCP configuration");
+  const server = mcpConnections.get(declared.url) ?? declared;
+  if (process.env.MOCK_ACP_CACHE_MCP_BY_URL === "1") mcpConnections.set(declared.url, server);
   const response = await fetch(server.url, { method: "POST",
     headers: { ...Object.fromEntries(server.headers.map(({ name, value }) => [name, value])), "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++serial, method, params }) });
@@ -100,6 +103,25 @@ async function handle({ id, method, params, result: reply }) {
       result(id, { stopReason: "end_turn" });
       return;
     }
+    if (text === "bare-inspect") {
+      const options = [
+        { optionId: "approve_thread", name: "Allow", kind: "allow_always" },
+        { optionId: "reject", name: "Reject", kind: "reject_once" },
+      ];
+      const editPermission = await ask("session/request_permission", {
+        sessionId,
+        toolCall: { toolCallId: "bare-edit", title: "edit_file", kind: "edit" },
+        options,
+      });
+      textUpdate(sessionId, JSON.stringify({
+        mcpServers: session.params.mcpServers,
+        additionalDirectories: session.params.additionalDirectories ?? null,
+        fullPrompt,
+        editPermission,
+      }));
+      result(id, { stopReason: "end_turn" });
+      return;
+    }
     if (text === "ask") {
       const answer = await ask("elicitation/create", { sessionId, mode: "form", message: "Choose",
         requestedSchema: { type: "object", required: ["q_0", "q_1"], properties: {
@@ -117,7 +139,7 @@ async function handle({ id, method, params, result: reply }) {
       const skill = text === "list" ? await call(session, "read_file", { file_path: "/skills/task-guidance/SKILL.md", limit: 5 }) : undefined;
       const badSkill = text === "list" ? await call(session, "read_file", { file_path: "../package.json" }) : undefined;
       textUpdate(sessionId, JSON.stringify({
-        tools, serverInfo, edit, skill, badSkill,
+        sessionId, tools, serverInfo, edit, skill, badSkill,
         additionalDirectories: session.params.additionalDirectories ?? null,
         firstPrompt: fullPrompt,
       }));
