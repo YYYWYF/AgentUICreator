@@ -14,6 +14,7 @@ export const CREATOR_RUNTIME_ENGINES = ["builtin", "acp"] as const;
 export const CREATOR_ACP_EXECUTABLE_ENV = "CREATOR_ACP_EXECUTABLE";
 export const CREATOR_ACP_ARGS_JSON_ENV = "CREATOR_ACP_ARGS_JSON";
 export const CREATOR_ACP_HANDSHAKE_TIMEOUT_MS_ENV = "CREATOR_ACP_HANDSHAKE_TIMEOUT_MS";
+export const CREATOR_ACP_BARE_ENV = "CREATOR_ACP_BARE";
 export type CreatorRuntimeEngine = (typeof CREATOR_RUNTIME_ENGINES)[number];
 export const CREATOR_VERIFICATION_MODES = [
   "static_only",

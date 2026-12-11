@@ -108,6 +108,7 @@
 | `CREATOR_ACP_EXECUTABLE` | 绝对路径字符串（可选） | 显式指定外部 ACP 可执行文件，优先于自动探测 |
 | `CREATOR_ACP_ARGS_JSON` | JSON 字符串数组（可选，默认 `["acp"]`） | 仅与 `CREATOR_ACP_EXECUTABLE` 配合；非字符串数组抛 `CREATOR_ACP_CONFIGURATION_INVALID` |
 | `CREATOR_ACP_HANDSHAKE_TIMEOUT_MS` | 正整数毫秒（默认 `15000`） | `initialize`、`session/new`、`session/set_mode` 握手超时 |
+| `CREATOR_ACP_BARE` | `"0"` \| `"1"`（默认 `"1"`） | **裸跑 / 完整模式切换开关**：当前默认 `"1"`，屏蔽全部 Creator MCP 工具、`additionalDirectories` Skills、首轮领域提示词与外层自动补修，仅以原始用户消息直通外部 ACP Agent 并在工作区内放行其内置工具（仍拦截越界目录信任；该模式下改动不经 `RunActivity` 记账，不支持 Creator 一键撤销）；显式设为 `"0"` 启用完整 Creator MCP/Skills/护栏模式。非法值抛 `CREATOR_ACP_BARE_INVALID` |
 
 #### 统一运行时接口（`packages/creator/src/agent/runtimeContract.ts`）
 抽离 `CreatorAgentRuntime` 与 `CreatorAcpRuntime` 的共同接口，避免 `server.ts` 到处做 `if/else` 分支：
@@ -194,6 +195,7 @@ export type AcpCommandResolution =
     }
     ```
   - `newSession`（先校验 `agentCapabilities?.mcpCapabilities?.http === true`，若外部 Agent 不支持 HTTP MCP，直接失败关闭并抛出 `CREATOR_ACP_HTTP_MCP_UNSUPPORTED`；仅当 `agentCapabilities?.sessionCapabilities?.additionalDirectories` 非空时才携带官方 `additionalDirectories: [canonicalSkillsRoot]`）：
+    每个 ACP 会话的 MCP URL 带独立的随机 `scope`，让按 URL 缓存连接的客户端使用对应线程的请求头。同一会话的后续轮次复用连接，服务端仍通过 Bearer 和线程头校验请求。
     ```ts
     {
       cwd: canonicalProjectRoot,
@@ -201,7 +203,7 @@ export type AcpCommandResolution =
         {
           type: "http",
           name: "creator",
-          url: `http://127.0.0.1:${serverPort}/mcp`,
+          url: `http://127.0.0.1:${serverPort}/mcp?scope=${sessionScope}`,
           headers: [
             { name: "Authorization", value: `Bearer ${authToken}` },
             { name: "X-Creator-Thread-Id", value: threadId },
