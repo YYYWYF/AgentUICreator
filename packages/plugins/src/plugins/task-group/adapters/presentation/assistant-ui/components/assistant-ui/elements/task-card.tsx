@@ -6,6 +6,7 @@ import { useLocale } from '../../../../../../locale.js';
 import { Children, type ComponentProps, type ReactNode, useState } from 'react';
 import { Ban, CheckIcon, ChevronRightIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { cn } from '../../../../../vendor-generated/assistant-ui/lib/utils.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { mono, paper } from '../../../../../vendor-generated/assistant-ui/components/assistant-ui/elements/surfaces.js';
 
 export type TaskCardState = 'working' | 'waiting' | 'done' | 'failed' | 'cancelled';
@@ -37,6 +38,24 @@ export function TaskStateIcon({ state, className }: { state: TaskCardState; clas
       aria-hidden
       className={cn('border-foreground/35 m-1 size-1.5 shrink-0 rounded-full border', className)}
     />
+  );
+}
+
+function TaskHeaderText({ text, className }: { text: string; className: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span data-agent-ui-owned='' />} className={cn('min-w-0 truncate', className)}>
+        {text}
+      </TooltipTrigger>
+      <TooltipContent>
+        <span
+          data-agent-ui-owned=''
+          className='max-h-[min(50vh,var(--available-height))] min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]'
+        >
+          {text}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -106,14 +125,13 @@ export function TaskCard({
             }[state]
           }
         </span>
-        <span data-agent-ui-owned='' className='min-w-0 flex-1 truncate text-[13.5px]'>
-          {label}
+        <span
+          data-agent-ui-owned=''
+          className='grid min-w-0 flex-1 grid-flow-col auto-cols-auto items-center gap-x-2.5'
+        >
+          <TaskHeaderText text={label} className='text-[13.5px]' />
+          {meta !== undefined && <TaskHeaderText text={meta} className={cn(mono, 'text-muted-foreground text-end')} />}
         </span>
-        {meta !== undefined && (
-          <span data-agent-ui-owned='' className={cn(mono, 'text-muted-foreground max-w-24 shrink-0 truncate')}>
-            {meta}
-          </span>
-        )}
         {elapsed !== undefined && (
           <span data-agent-ui-owned='' className={cn(mono, 'text-muted-foreground shrink-0 tabular-nums')}>
             {elapsed}
@@ -130,7 +148,11 @@ export function TaskCard({
         )}
       </button>
       {isRenderable(summary) && (
-        <div data-agent-ui-owned='' data-slot='task-card-summary' className='border-border/60 border-t px-3.5 py-2 text-xs leading-relaxed'>
+        <div
+          data-agent-ui-owned=''
+          data-slot='task-card-summary'
+          className='border-border/60 border-t px-3.5 py-2 text-xs leading-relaxed'
+        >
           {summary}
         </div>
       )}

@@ -6,7 +6,22 @@ import { expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-it("delivers Chrome 108 colors and masks independently of the Host CSS target", async () => {
+it("ships usable styles outside layers for both Tailwind entries and Plugin bundles", async () => {
+  const entries = ["dist/styles-base.css", "dist/styles.css", "dist/navigation-menu/index.css", "dist/sources/takeover/composer/presentation.css"];
+  for (const entry of entries) {
+    const sheet = postcss.parse(await readFile(path.join(root, entry), "utf8"));
+    const fallback = sheet.nodes.find(node => node.name === "supports" && node.params === "not (color: revert-layer)");
+    expect(fallback, entry).toBeDefined();
+    expect(fallback.toString()).not.toContain("@layer ");
+    if (entry.startsWith("dist/styles")) {
+      expect(fallback.toString()).toContain("--spacing:");
+      expect(fallback.toString()).toContain("box-sizing: border-box");
+      expect(fallback.toString()).toContain(".flex {");
+    }
+  }
+});
+
+it("delivers Chrome 94 colors and masks independently of the Host CSS target", async () => {
   const css = await readFile(path.join(root, "dist/theme/compact.css"), "utf8");
   expect(css).toContain("-webkit-mask:");
   expect(css).toContain("::-webkit-scrollbar-thumb");

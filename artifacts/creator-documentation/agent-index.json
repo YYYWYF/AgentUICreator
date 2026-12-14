@@ -5178,21 +5178,21 @@
       "path": "plugins/task-group.md",
       "title": "SubAgent 任务与结果（task-group）",
       "summary": "",
-      "sha256": "6d3921358eda240675356cba069931b98383c5c7755ce687cd27bec98ddb5fab",
+      "sha256": "3bb6038675ca7a095066dd7562f7e9045f6c661fbe810d9e1f1ff5ee36d575e0",
       "sections": [
         {
           "id": "s1",
           "title": "SubAgent 任务与结果（task-group）",
           "level": 1,
           "start": 0,
-          "end": 5883
+          "end": 5906
         },
         {
           "id": "s3",
           "title": "功能与效果",
           "level": 2,
           "start": 30,
-          "end": 793
+          "end": 816
         },
         {
           "id": "s12",
@@ -5206,77 +5206,77 @@
           "title": "随任务生命周期更新",
           "level": 3,
           "start": 308,
-          "end": 438
+          "end": 461
         },
         {
           "id": "s24",
           "title": "展开查看子任务过程与结果",
           "level": 3,
-          "start": 438,
-          "end": 695
+          "start": 461,
+          "end": 718
         },
         {
           "id": "s30",
           "title": "区分当前操作与只读记录",
           "level": 3,
-          "start": 695,
-          "end": 793
+          "start": 718,
+          "end": 816
         },
         {
           "id": "s34",
           "title": "接入嵌套任务消息 \\{#显示条件与数据来源}",
           "level": 2,
-          "start": 793,
-          "end": 2137
+          "start": 816,
+          "end": 2160
         },
         {
           "id": "s54",
           "title": "常见定制",
           "level": 2,
-          "start": 2137,
-          "end": 3624
+          "start": 2160,
+          "end": 3647
         },
         {
           "id": "s60",
           "title": "调整任务组所在区域 \\{#调整任务组样式}",
           "level": 3,
-          "start": 2150,
-          "end": 2793
+          "start": 2173,
+          "end": 2816
         },
         {
           "id": "s80",
           "title": "为默认任务组增加容器 \\{#包装已有任务组组件}",
           "level": 3,
-          "start": 2793,
-          "end": 3624
+          "start": 2816,
+          "end": 3647
         },
         {
           "id": "s103",
           "title": "属性与 API",
           "level": 2,
-          "start": 3624,
-          "end": 5883
+          "start": 3647,
+          "end": 5906
         },
         {
           "id": "s107",
           "title": "API",
           "level": 3,
-          "start": 3638,
-          "end": 5883
+          "start": 3661,
+          "end": 5906
         },
         {
           "id": "s119",
           "title": "useTaskDisclosure 返回值",
           "level": 4,
-          "start": 4271,
-          "end": 4887
+          "start": 4294,
+          "end": 4910
         },
         {
           "id": "s129",
           "title": "自定义任务的展开状态 \\{#hook}",
           "level": 4,
-          "start": 4887,
-          "end": 5883
+          "start": 4910,
+          "end": 5906
         }
       ]
     },

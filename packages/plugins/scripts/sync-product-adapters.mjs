@@ -136,6 +136,49 @@ function applyReactRefForwarding(source, localPath) {
 export function applyProductAdaptations(source, localPath) {
   source = source.replace(/\r\n/g, "\n");
   let installed = applyReactRefForwarding(applyThreadListGroupIdentity(applyAgentUIPortalContainerBridge(source, localPath), localPath), localPath);
+  if (localPath === "components/assistant-ui/elements/task-card.tsx") {
+    // Keep the product's collapsed failure summary and fold the result with the transcript.
+    for (const [before, after] of [
+      ['  actions,\n', '  actions,\n  summary,\n'],
+      ['"state" | "result"', '"state" | "summary" | "result"'],
+      ['  actions?: ReactNode | undefined;', '  actions?: ReactNode | undefined;\n  summary?: ReactNode | undefined;'],
+      ['  const inert =', '  const hasDetails = hasTranscript || isRenderable(result);\n  const inert ='],
+      ['{hasTranscript ? isOpen', '{hasDetails ? isOpen'],
+      ['{!hasTranscript || inert}', '{!hasDetails || inert}'],
+      ['{hasTranscript && (', '{hasDetails && ('],
+      ['{isRenderable(result) && (', '{isRenderable(result) && isOpen && ('],
+      ['{isRenderable(actions) && (', `{isRenderable(summary) && (
+        <div data-slot="task-card-summary" className="border-border/60 border-t px-3.5 py-2 text-xs leading-relaxed">{summary}</div>
+      )}
+      {isRenderable(actions) && (`],
+      ['import { mono, paper }', 'import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";\nimport { mono, paper }'],
+      ['export function TaskCard({', `function TaskHeaderText({ text, className }: { text: string; className: string }) {
+        return <Tooltip>
+          <TooltipTrigger render={<span />} className={cn("min-w-0 truncate", className)}>{text}</TooltipTrigger>
+          <TooltipContent>
+            <span className="max-h-[min(50vh,var(--available-height))] min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
+          </TooltipContent>
+        </Tooltip>;
+      }
+
+      export function TaskCard({`],
+      // Auto tracks share space until the shorter text fits, then give the rest to the longer one.
+      [`<span className="min-w-0 flex-1 truncate text-[13.5px]">{label}</span>
+        {meta !== undefined && (
+          <span
+            className={cn(
+              mono,
+              "text-muted-foreground max-w-24 shrink-0 truncate",
+            )}
+          >
+            {meta}
+          </span>
+        )}`, `<span className="grid min-w-0 flex-1 grid-flow-col auto-cols-auto items-center gap-x-2.5">
+          <TaskHeaderText text={label} className="text-[13.5px]" />
+          {meta !== undefined && <TaskHeaderText text={meta} className={cn(mono, "text-muted-foreground text-end")} />}
+        </span>`],
+    ]) installed = replaceExactlyOnce(installed, before, after, localPath);
+  }
   if (localPath === "components/ui/button.tsx") {
     installed = replaceExactlyOnce(installed,
       'hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',

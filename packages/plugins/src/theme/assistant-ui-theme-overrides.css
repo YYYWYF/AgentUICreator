@@ -151,8 +151,8 @@
   border-radius: 6px;
 }
 :is(.agent-ui-root, .agent-ui-conversation)[data-theme] [data-slot="agent-ui-thread-search-clear"]:hover {
-  color: var(--agent-brand);
-  background: var(--agent-brand-selected);
+  color: var(--foreground);
+  background: #EDEDED;
 }
 
 /* Conversation menus share product hooks within the scoped portal boundary. */

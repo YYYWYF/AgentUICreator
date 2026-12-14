@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-runtime",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "description": "Canonical Conversation runtime adapter for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -55,6 +55,7 @@
     "@assistant-ui/react": "0.15.31",
     "@assistant-ui/react-ag-ui": "0.1.13",
     "@assistant-ui/react-langgraph": "0.14.29",
+    "core-js-pure": "3.47.0",
     "rxjs": "7.8.1",
     "@assistant-ui/core": "0.3.38",
     "@ag-ui/core": "1.0.3",
@@ -63,7 +64,7 @@
     "@za38.03/agent-ui-renderer": "workspace:*"
   },
   "peerDependencies": {
-    "@za38.03/agent-ui-core": "0.0.17",
+    "@za38.03/agent-ui-core": "0.0.18",
     "react": ">=18 <20",
     "react-dom": ">=18 <20"
   },
@@ -1364,6 +1365,130 @@
                   "version": "0.0.18",
                   "summary": "Creator 与生产工程使用独立新版 Node，旧宿主保留 React 16 和 Node 16；React 接入通过 DOM 配置与原生事件加载独立 JS。",
                   "kind": "feature"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-14-0.0.18",
+          "publishedAt": "2026-12-14T07:17:24.316Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.18",
+              "requires": {},
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "context-json-snapshot",
+                  "version": "0.0.18",
+                  "summary": "发送业务上下文时按标准 JSON 规则生成独立副本，支持可序列化的业务对象。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.18",
+              "requires": {},
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "drawer-viewport-height",
+                  "version": "0.0.18",
+                  "summary": "在不支持动态视口高度的浏览器中，抽屉也能按页面可用高度显示。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.18",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.18",
+                "@za38.03/agent-ui-renderer": "0.0.18"
+              },
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "browser-api-fallbacks",
+                  "version": "0.0.18",
+                  "summary": "为缺少结构化克隆、随机标识和数组反向查找能力的浏览器提供兼容处理。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "streaming-dictation-input",
+                  "version": "0.0.18",
+                  "summary": "语音输入支持流式识别，录音过程中可持续接收识别结果。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.18",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.18",
+                "@za38.03/agent-ui-renderer": "0.0.18",
+                "@za38.03/agent-ui-runtime": "0.0.18"
+              },
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "task-group-header",
+                  "version": "0.0.18",
+                  "summary": "任务标题和专家名共享一行，自动分配宽度。悬停可查看各自的全文，卡片不再显示耗时。",
+                  "kind": "fix",
+                  "pluginId": "task-group"
+                },
+                {
+                  "id": "task-group-collapsed-results",
+                  "version": "0.0.18",
+                  "summary": "收起任务时一并收起执行结果，子任务失败时保留提示。",
+                  "kind": "fix",
+                  "pluginId": "task-group"
+                },
+                {
+                  "id": "conversation-long-title",
+                  "version": "0.0.18",
+                  "summary": "鼠标悬停或键盘聚焦时，过长的会话标题会滚动显示。",
+                  "kind": "feature",
+                  "pluginId": "conversation-thread-list"
+                },
+                {
+                  "id": "compact-navigation-tooltip",
+                  "version": "0.0.18",
+                  "summary": "侧栏菜单收起时才显示悬浮提示，展开后直接显示菜单文字。",
+                  "kind": "fix",
+                  "pluginId": "navigation-menu"
+                },
+                {
+                  "id": "browser-style-fallbacks",
+                  "version": "0.0.18",
+                  "summary": "改善 Chrome 94 环境下主题颜色、布局和滚动条的显示，补充样式分层和视口高度的兼容处理。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.18",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.18",
+                "@za38.03/agent-ui-plugins": "0.0.18",
+                "@za38.03/agent-ui-runtime": "0.0.18"
+              },
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "creator-workbench-compatibility",
+                  "version": "0.0.18",
+                  "summary": "改善旧版浏览器中工作台、更新页面和悬浮窗口的显示，修复工作区恢复时的取消和超时处理。",
+                  "kind": "fix"
                 }
               ]
             }

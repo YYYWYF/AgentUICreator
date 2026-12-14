@@ -1,5 +1,5 @@
 // 导航菜单的展示适配：连接会话能力与界面组件；外观和组合优先通过 props 调整。
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { CirclePlusIcon, LayoutGridIcon } from 'lucide-react';
 import type { UIPluginComponentProps } from '@za38.03/agent-ui-runtime/contracts';
 import {
@@ -77,13 +77,25 @@ function MenuEntries({ items, toolbar, active, unavailable, select }: {
   unavailable: (item: NavigationMenuItem) => boolean;
   select: (item: NavigationMenuItem) => Promise<void>;
 }) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const panel = menuRef.current?.closest('.app-ui-layout-collapsible-panel');
+    if (!panel) return;
+    const sync = () => setCompact(panel.getAttribute('data-layout-panel-state') === 'compact');
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(panel, { attributeFilter: ['data-layout-panel-state'] });
+    return () => observer.disconnect();
+  }, [toolbar]);
+
   if (toolbar) return <>{items.map(item => <ConversationTooltipIconButton key={item.id} type='button'
     tooltip={item.label} aria-label={item.label} aria-current={active(item) ? 'page' : undefined}
     disabled={unavailable(item)} data-menu-item-id={item.id} data-menu-item-type={item.type}
     className='navigation-menu-toolbar-button' onClick={() => void select(item)}>
     <span className='navigation-menu-icon' aria-hidden='true'>{item.icon ?? <LayoutGridIcon />}</span>
   </ConversationTooltipIconButton>)}</>;
-  return <TooltipProvider><div className='navigation-menu-items'>{items.map(item => <Tooltip key={item.id}>
+  return <TooltipProvider><div ref={menuRef} className='navigation-menu-items'>{items.map(item => <Tooltip key={item.id} disabled={!compact}>
     <TooltipTrigger render={<Button type='button' variant='ghost' className='navigation-menu-item'
       aria-label={item.label} aria-current={active(item) ? 'page' : undefined}
       disabled={unavailable(item)} aria-disabled={unavailable(item) || undefined}

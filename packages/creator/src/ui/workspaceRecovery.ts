@@ -15,10 +15,19 @@ function retryableRequest(error: unknown): boolean {
       error.code === "CREATOR_COMMAND_BUSY"));
 }
 
+// Chrome 94 exposes aborted and the abort event, but has no reason or throwIfAborted.
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason === undefined ? new DOMException("", "AbortError") : signal.reason;
+}
+
+function checkAborted(signal: AbortSignal): void {
+  if (signal.aborted) throw abortReason(signal);
+}
+
 function delay(ms: number, signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted();
+  checkAborted(signal);
   return new Promise((resolve, reject) => {
-    const abort = () => { clearTimeout(timer); reject(signal.reason); };
+    const abort = () => { clearTimeout(timer); reject(abortReason(signal)); };
     const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, ms);
     signal.addEventListener("abort", abort, { once: true });
   });
@@ -33,17 +42,17 @@ export async function recoverWorkspace(
 ): Promise<CreatorWorkspacePublicState> {
   const controller = new AbortController();
   const abort = () => controller.abort(signal.reason);
-  signal.throwIfAborted();
+  checkAborted(signal);
   signal.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(() => controller.abort(new Error(messages.creatorWorkbench.workspaceRecoveryFailed)), RECOVERY_TIMEOUT_MS);
   try {
     for (let attempt = 0; ; attempt += 1) {
       try {
         let state = await getWorkspaceState(messages, controller.signal);
-        controller.signal.throwIfAborted();
+        checkAborted(controller.signal);
         if (state.status === "none" && previousPath !== null) {
           state = await selectWorkspaceProject(previousPath, messages, controller.signal);
-          controller.signal.throwIfAborted();
+          checkAborted(controller.signal);
         }
         if (state.status !== "ready" || state.runtime.status === "ready") return state;
         if (state.runtime.status === "unavailable") {
@@ -51,17 +60,22 @@ export async function recoverWorkspace(
           // Failed startup has already disposed its worker. Re-select the
           // current server project, never an older browser-stored project.
           state = await selectWorkspaceProject(state.workspace.displayPath, messages, controller.signal);
-          controller.signal.throwIfAborted();
+          checkAborted(controller.signal);
           if (state.status !== "ready" || state.runtime.status === "ready") return state;
           if (state.runtime.status === "unavailable" && !TRANSIENT_START_ERRORS.has(state.runtime.code)) return state;
         }
         if (attempt >= RETRY_DELAYS.length) throw new Error(messages.creatorWorkbench.workspaceRecoveryFailed);
       } catch (error) {
-        controller.signal.throwIfAborted();
+        checkAborted(controller.signal);
         if (attempt >= RETRY_DELAYS.length || !retryableRequest(error)) throw error;
       }
       await delay(RETRY_DELAYS[attempt]!, controller.signal);
     }
+  } catch (error) {
+    if (controller.signal.aborted && !signal.aborted && controller.signal.reason === undefined) {
+      throw new Error(messages.creatorWorkbench.workspaceRecoveryFailed);
+    }
+    throw error;
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", abort);

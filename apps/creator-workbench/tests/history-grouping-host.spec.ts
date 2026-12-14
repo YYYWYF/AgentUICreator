@@ -22,6 +22,67 @@ async function visibleGroups(list: Locator) {
   });
 }
 
+test('overflowing history titles scroll to the end on hover or keyboard focus', async ({ page }) => {
+  const fixture = await createEmptyHistoryHost();
+  const records = [
+    { id: 'long', title: '历史：已完成前端工具调用，查看最终结果' },
+    { id: 'short', title: '历史：基础会话' },
+  ];
+  try {
+    await page.route(`${fixture.hostOrigin}history/**`, route => route.fulfill({ json: historyListResponse(records) }));
+    await page.goto(fixture.hostOrigin);
+    const titles = page.locator('[data-slot="aui_thread-list-item-title"]');
+    const long = titles.filter({ hasText: records[0]!.title });
+    const short = titles.filter({ hasText: records[1]!.title });
+    const animationsAfterLayout = (title: Locator) => title.evaluate(async element => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return element.getAnimations({ subtree: true }).length;
+    });
+    const offset = () => long.evaluate(element => {
+      return element.getBoundingClientRect().left - element.firstElementChild!.getBoundingClientRect().left;
+    });
+    await expect(long).toBeVisible();
+    await long.hover();
+    const overflow = await long.evaluate(element => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeGreaterThan(0);
+    await expect.poll(() => animationsAfterLayout(long)).toBe(1);
+    // 让动画自然滚完，逐帧确认文字没有回跳或突然移到末尾。
+    const positions = await long.evaluate(async element => {
+      const text = element.firstElementChild!;
+      const animation = text.getAnimations()[0]!;
+      const frames: number[] = [];
+      do {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        frames.push(element.getBoundingClientRect().left - text.getBoundingClientRect().left);
+      } while (animation.playState === 'running' && frames.length < 1200);
+      return frames;
+    });
+    expect(positions.length).toBeGreaterThan(10);
+    for (let i = 1; i < positions.length; i++) {
+      const step = positions[i]! - positions[i - 1]!;
+      expect(step).toBeGreaterThanOrEqual(-0.1);
+      expect(step).toBeLessThan(overflow / 4);
+    }
+    expect(Math.abs(await offset() - overflow)).toBeLessThan(1);
+    await short.hover();
+    await expect.poll(offset).toBe(0);
+    expect(await animationsAfterLayout(short)).toBe(0);
+
+    const trigger = page.locator('[data-slot="aui_thread-list-item-trigger"]').filter({ has: long });
+    await page.keyboard.press('Tab');
+    await trigger.focus();
+    await expect.poll(offset).toBeGreaterThan(0);
+    await trigger.blur();
+    await expect.poll(offset).toBe(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await long.hover();
+    expect(await animationsAfterLayout(long)).toBe(0);
+  } finally {
+    await page.goto('about:blank');
+    await fixture.close();
+  }
+});
+
 test('group headers toggle across the full row and keep other groups independent', async ({ page }) => {
   const fixture = await createEmptyHistoryHost();
   const screenshots = path.join(repository, 'artifacts/history-group-collapse-20261205');

@@ -38,7 +38,8 @@ export const zhCN = {
     nextSteps: "工程文件已生成。请自行安装前端依赖，再运行原有 dev 脚本；在另一个终端运行 dev:creator，从前端页面打开 Creator。",
     directoryExists: "目录已存在，未覆盖已有文件：{0}",
     createFailed: "创建未完成：{0}\n已生成的文件已保留，请检查后重试。原因：{1}",
-    unknownCommand: "不支持的 za38 命令：{0}。当前仅支持 create；后端启动命令待接入。",
+    rootHelp: "请运行 agent-ui-creator --help 查看 Creator 的用法。",
+    unknownCommand: "不支持的 za38 命令：{0}。",
     readme: "# 项目使用说明\n\n前端工程目录为 `{1}`，使用 `{0}` 模板。它包含依赖声明、页面入口、构建配置、样式及原有 Creator 开发接入；UI 源码仍在前端工程内部的 `src/agent-ui/`。\n\ncreate 只生成文件。进入 `{1}` 后，由你自行安装依赖，再使用原有的 `dev`、`dev:creator`、`typecheck`、`test` 和 `build` 脚本。Creator 配置始终从总工程根目录的 `.agent-ui/creator/.env.local` 读取；前端可独立构建、部署和运行。\n\n对话接口位于 `{2}`。默认 `/chat`；创建时通过 `--backend-config` 指定已有后端 YAML，会使用唯一顶层名称替换，例如 `personal_agent` 对应 `/personal_agent`，不追加 `/chat`、`/run` 等路径，也不改变历史等其他接口。YAML 中的模型地址、提示词和密钥不会复制到前端。\n\n仅前端或仅后端时，工程文件直接生成到目标目录；前后端都选时分别放在 `frontend/` 和 `backend/`。实际目录记录在 `.agent-ui/workspace.json` 中。后端创建和启动命令尚待接入。\n",
   },
   creatorAgent: {

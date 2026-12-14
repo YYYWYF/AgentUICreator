@@ -138,7 +138,7 @@
   --aui-duration-fast: 120ms;
   --aui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
-/* Chrome 108 uses the reviewed dark palette; modern themes keep variable color mixing. */
+/* Chrome 94 uses the reviewed dark palette; modern themes keep variable color mixing. */
 
 @supports not (color: color-mix(in srgb, black, white)) {
   :is(.agent-ui-root, .agent-ui-conversation)[data-color-scheme="dark"] {

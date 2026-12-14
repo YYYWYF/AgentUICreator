@@ -1,9 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import postcss from "postcss";
-import { compileBrowserCss, browserCssPlugin } from "./browser-css-compat.mjs";
+import { compileBrowserCss, browserCssPlugin, browserCssTarget, compileLayerFallback } from "./browser-css-compat.mjs";
 
-test("converts palette colors, prefixes masks and flattens CSS for Chrome 108", () => {
+test("keeps modern layers and supplies ordered, scoped rules for Chrome 94", () => {
+  assert.equal(browserCssTarget, "chrome94");
+  const styles = `
+    @layer theme, base, utilities;
+    @layer utilities {
+      .flex { display: flex; }
+      .icon { translate: var(--tw-translate-x) var(--tw-translate-y); }
+      @media (min-width: 600px) { .panel { display: grid; } }
+    }
+    @layer base { :is(.agent-ui-root, .agent-ui-conversation) { margin: 0; } }
+    @layer theme { :root { --spacing: .25rem; } }
+    .outside { color: red; }
+  `;
+  const output = compileBrowserCss(styles);
+  assert.match(output, /@layer utilities/u);
+  assert.equal(compileBrowserCss(output), output);
+  const legacy = compileLayerFallback(styles);
+  assert.doesNotMatch(legacy, /@layer|\.outside/u);
+  assert.match(legacy, /@supports not \(color: revert-layer\)/u);
+  assert.match(legacy, /--spacing:[\s\S]*margin: 0[\s\S]*display: flex/u);
+  assert.match(legacy, /:where\(\.agent-ui-root, \.agent-ui-conversation\) \.panel/u);
+  assert.match(legacy, /transform: translate\(var\(--tw-translate-x, 0\), var\(--tw-translate-y, 0\)\)/u);
+});
+
+test("converts palette colors, prefixes masks and flattens CSS for Chrome 94", () => {
   for (const filename of ["C:\\Agent UI\\主题\\styles.css", "/Agent UI/主题/styles.css"]) {
     const output = compileBrowserCss('.root { --brand: oklch(.6 .2 280); mask: url("star.svg") center / contain no-repeat; & > .child { color: var(--brand, oklch(.6 .2 280)); } }', filename);
     assert.match(output, /-webkit-mask:/u);

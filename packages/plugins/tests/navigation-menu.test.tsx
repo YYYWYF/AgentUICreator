@@ -56,3 +56,28 @@ it('guards pending actions and presents localized action failures without changi
     expect(button.getAttribute('aria-disabled')).toBeNull();
   } finally { await act(async () => root.unmount()); }
 });
+
+it('shows sidebar menu tooltips only while the panel is compact', async () => {
+  const panel = document.createElement('div');
+  panel.className = 'app-ui-layout-collapsible-panel';
+  panel.dataset.layoutPanelState = 'expanded';
+  document.body.append(panel);
+  const root = createRoot(panel);
+  const tooltip = () => document.querySelector('[data-slot="tooltip-content"]');
+  try {
+    await act(async () => root.render(<AgentUILocaleProvider locale='zh-CN'>
+      <NavigationMenu onNewConversation={() => {}} />
+    </AgentUILocaleProvider>));
+    const button = panel.querySelector<HTMLButtonElement>('[data-menu-item-id="new-chat"]')!;
+    await act(async () => button.focus());
+    expect(tooltip()).toBeNull();
+    await act(async () => { button.blur(); panel.dataset.layoutPanelState = 'compact'; });
+    await act(async () => button.focus());
+    expect(tooltip()?.textContent).toBe('新建会话');
+    await act(async () => { panel.dataset.layoutPanelState = 'expanded'; });
+    expect(tooltip()).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    panel.remove();
+  }
+});

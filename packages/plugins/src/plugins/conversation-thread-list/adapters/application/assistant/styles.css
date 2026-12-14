@@ -49,6 +49,7 @@
 .agent-ui-root .conversation-thread-list-popover {
   display: flex;
   width: min(20rem, calc(100vw - 5rem));
+  max-height: min(24rem, calc(100vh - 10rem));
   max-height: min(24rem, calc(100dvh - 10rem));
   flex-direction: column;
   padding: 12px;

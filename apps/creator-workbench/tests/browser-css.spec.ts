@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, normalizePath, type ViteDevServer } from "vite";
@@ -20,6 +20,8 @@ test.beforeAll(async ({ browser }) => {
     expect(browser.version().split(".")[0]).toBe(process.env.AGENT_UI_BROWSER_MAJOR);
   }
   fixture = await mkdtemp(path.resolve(".browser-css-e2e-"));
+  await cp(path.join(workspace, "packages/creator/dist/browser"), path.join(fixture, "public"), { recursive: true });
+  await writeFile(path.join(fixture, "dock-host.html"), '<meta charset="utf-8"><script src="/dock-client.js"></script>');
   for (const mode of modes) {
     const source = `/@fs/${normalizePath(path.join(workspace, "examples", hosts[mode], "src/agent-ui/index.ts"))}`;
     const history = `/@fs/${normalizePath(path.join(workspace, "examples", hosts[mode], "src/agent-ui/services/conversations.ts"))}`;
@@ -96,7 +98,18 @@ for (const mode of modes) for (const theme of ["light", "dark", "violet"] as con
     });
     expect(colors.background).not.toMatch(/oklch|oklab/u);
     expect(colors.foreground).toMatch(/^rgb/u);
-    if (process.env.AGENT_UI_BROWSER_MAJOR === "108") expect(colors.selected).not.toContain("color-mix(");
+    if (!await page.evaluate(() => CSS.supports("color", "color-mix(in srgb, black, white)"))) {
+      expect(colors.selected).not.toContain("color-mix(");
+    }
+    await expect(page.locator(".aui-thread-root").first()).toHaveCSS("display", "flex");
+    if (mode === "platform") {
+      const offset = await page.locator('[data-slot="aui_thread-list-search-icon"]').evaluate(icon => {
+        const a = icon.getBoundingClientRect();
+        const b = icon.parentElement!.querySelector("input")!.getBoundingClientRect();
+        return Math.abs(a.y + a.height / 2 - b.y - b.height / 2);
+      });
+      expect(offset).toBeLessThan(1);
+    }
     if (mode !== "platform") {
       const decoration = await welcome.evaluate(heading => {
         const root = heading.parentElement!;
@@ -113,15 +126,21 @@ for (const mode of modes) for (const theme of ["light", "dark", "violet"] as con
       });
       expect(centers).toBeLessThan(1);
       await page.getByRole("button", { name: "历史会话", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "历史会话", exact: true })).toBeVisible();
+      const history = page.getByRole("dialog", { name: "历史会话", exact: true });
+      await expect(history).toBeVisible();
+      await history.click({ trial: true });
       await page.keyboard.press("Escape");
     }
     const input = page.getByRole("textbox", { name: "消息输入框", exact: true });
-    await input.fill("Chrome 108\n输入框验证\n第三行");
-    await expect(input).toHaveValue("Chrome 108\n输入框验证\n第三行");
+    await input.fill("Chrome 94\n输入框验证\n第三行");
+    await expect(input).toHaveValue("Chrome 94\n输入框验证\n第三行");
     const size = await input.boundingBox();
     expect(size?.height).toBeGreaterThan(40);
     await page.screenshot({ path: info.outputPath(`${mode}-${theme}.png`) });
+    if (theme === "violet") {
+      await page.getByRole("button", { name: "发送消息", exact: true }).click();
+      await expect(page.locator(".aui-md").last()).toContainText("生命周期投影相关实现。");
+    }
     expect(errors).toEqual([]);
   });
 }
@@ -132,11 +151,13 @@ test("standalone Web Component preserves its themed Shadow DOM on the minimum br
   await page.goto(`${origin}web-component.html`);
   await expect(page.getByRole("heading", { name: "您好，有什么可以帮您？", exact: true })).toBeVisible();
   const input = page.getByRole("textbox", { name: "消息输入框", exact: true });
-  await input.fill("Shadow DOM Chrome 108");
-  await expect(input).toHaveValue("Shadow DOM Chrome 108");
+  await input.fill("Shadow DOM Chrome 94");
+  await expect(input).toHaveValue("Shadow DOM Chrome 94");
   const star = await page.getByRole("heading", { name: "您好，有什么可以帮您？", exact: true }).evaluate(heading => getComputedStyle(heading.parentElement!, "::after").getPropertyValue("-webkit-mask-image"));
   expect(star).toContain("data:image/svg+xml");
   await page.screenshot({ path: info.outputPath("web-component.png") });
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.locator(".aui-md").last()).toContainText("生命周期投影相关实现。");
   expect(errors).toEqual([]);
 });
 
@@ -166,9 +187,25 @@ test("Generative UI retains muted text, error surfaces and card borders", async 
     return { caption: caption.color, background: error.backgroundColor, border: card.borderTopWidth };
   });
   expect(await page.evaluate(value => CSS.supports("color", value), colors.caption)).toBe(true);
-  if (process.env.AGENT_UI_BROWSER_MAJOR === "108") expect(colors.caption).toMatch(/^rgb/u);
+  if (!await page.evaluate(() => CSS.supports("color", "oklch(50% 0.1 30)"))) expect(colors.caption).toMatch(/^rgb/u);
   expect(colors.background).not.toBe("rgba(0, 0, 0, 0)");
   expect(colors.border).toBe("1px");
+});
+
+test("packaged Creator dock reads the workspace and opens its project menu", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/__agent-ui/creator/workspace", route => route.fulfill({ json: { status: "none" } }));
+  await page.goto(`${origin}dock-host.html`);
+  await page.locator("#agent-ui-creator-dock button").click();
+  const frame = page.frameLocator("#agent-ui-creator-frame");
+  await expect(frame.locator(".creator-panel-empty[aria-busy=false]")).toBeVisible();
+  await expect(frame.locator(".creator-panel-empty--error")).toHaveCount(0);
+  await expect(frame.locator(".creator-workspace-browse")).toBeVisible();
+  await frame.locator(".creator-workspace-trigger").click();
+  await expect(frame.locator(".creator-workspace-menu")).toBeHidden();
+  expect((await page.locator("#agent-ui-creator-frame").boundingBox())?.height).toBeGreaterThan(500);
+  expect(errors).toEqual([]);
 });
 
 test("Creator controls retain colors and textarea rows without field-sizing", async ({ page }, info) => {

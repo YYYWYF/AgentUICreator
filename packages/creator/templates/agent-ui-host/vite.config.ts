@@ -19,6 +19,7 @@ export default defineConfig(async ({ command }) => {
   const backend: { endpoint: string; origin?: string } = connection;
   return {
     plugins,
+    build: { target: "chrome94", cssTarget: "chrome94" },
     server: {
       host: "127.0.0.1",
       ...(backend.origin ? { proxy: { [backend.endpoint]: { target: backend.origin, changeOrigin: true } } } : {}),

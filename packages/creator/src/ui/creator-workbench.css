@@ -12,6 +12,7 @@
   --creator-panel-width: 420px;
   display: grid;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   grid-template-columns: minmax(0,1fr) var(--creator-panel-width);
   overflow: hidden;
@@ -275,7 +276,9 @@
   top: calc(100% + 8px);
   bottom: auto;
   left: auto;
+  width: min(320px, calc(100% - 32px));
   width: min(320px, calc(100cqw - 32px));
+  max-height: min(70vh, 560px);
   max-height: min(70dvh, 560px);
 }
 
@@ -366,23 +369,23 @@
   display: none;
 }
 
-.creator-panel-body:has(> .creator-tool-header) .creator-mock-panel > header {
+.creator-workbench[data-creator-mock-open="true"] .creator-mock-panel > header {
   display: none;
 }
 
-.creator-panel-body:has(> .creator-tool-header) .creator-mock-panel {
+.creator-workbench[data-creator-mock-open="true"] .creator-mock-panel {
   padding-top: 12px;
 }
 
-.creator-panel-body:has(> .creator-tool-header) .creator-mock-service {
+.creator-workbench[data-creator-mock-open="true"] .creator-mock-service {
   margin-top: 0;
 }
 
-.creator-panel-body:has(> .creator-tool-header) .creator-mock-error {
+.creator-workbench[data-creator-mock-open="true"] .creator-mock-error {
   margin-top: 0;
 }
 
-.creator-panel-body:has(> .creator-tool-header) .creator-mock-error + .creator-mock-service {
+.creator-workbench[data-creator-mock-open="true"] .creator-mock-error + .creator-mock-service {
   margin-top: 12px;
 }
 
@@ -500,6 +503,7 @@
   left: 0;
   display: grid;
   gap: 16px;
+  max-height: min(70vh,480px);
   max-height: min(70dvh,480px);
   padding: 16px;
   overflow: auto;
@@ -1503,6 +1507,7 @@
   width: 100%;
   min-width: 0;
   min-height: 78px;
+  max-height: min(180px,25vh);
   max-height: min(180px,25dvh);
   resize: none;
   padding: 14px;
@@ -2046,6 +2051,7 @@
 }
 
 .creator-update-page {
+  max-height: 65vh;
   max-height: 65dvh;
   overflow: auto;
   padding: 0 0 16px;
@@ -2318,7 +2324,7 @@
 
 /* Let the update view use the available panel body instead of leaving a gap. */
 
-.creator-plugin-updates:has(.creator-update-page) {
+.creator-plugin-updates[data-page-open="true"] {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -2540,6 +2546,7 @@
 .creator-workspace-menu {
   gap: 16px;
   padding: 16px;
+  max-height: min(70vh, 560px);
   max-height: min(70dvh, 560px);
 }
 
@@ -3077,7 +3084,7 @@
 .creator-update-warning-text, .creator-update-blocked > summary { color: #92400e; }
 .creator-upgrade-plan pre { background: #eef2f6; border: 1px solid var(--update-border); border-radius: 6px; padding: 10px; }
 @container creator-panel (max-width: 380px) {
-  .creator-plugin-updates:has(.creator-update-page) { padding: 16px 12px; }
+  .creator-plugin-updates[data-page-open="true"] { padding: 16px 12px; }
   .creator-package-heading { flex-wrap: wrap; gap: 2px 8px; }
   .creator-package-row, .creator-package-plan { padding: 12px; }
   .creator-update-plugin-heading { grid-template-columns: minmax(0, 1fr); }
@@ -3209,7 +3216,7 @@
 .creator-tool-update-trigger[data-creator-ui-button]:hover { color: #1d4ed8; background: #dbeafe; }
 /* Bridge the pointer path from the trigger to the details beneath the header. */
 .creator-tool-update-trigger::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 20px; }
-.creator-tool-update-tooltip { position: absolute; top: calc(100% - 5px); left: 16px; z-index: 60; width: min(300px, calc(100cqw - 32px)); padding: 12px 14px; border: 1px solid #dbe4f0; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px #0f172a14; color: #475569; font-size: 12px; line-height: 1.7; white-space: normal; }
+.creator-tool-update-tooltip { position: absolute; top: calc(100% - 5px); left: 16px; z-index: 60; width: min(300px, calc(100% - 32px)); width: min(300px, calc(100cqw - 32px)); padding: 12px 14px; border: 1px solid #dbe4f0; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px #0f172a14; color: #475569; font-size: 12px; line-height: 1.7; white-space: normal; }
 .creator-tool-update-tooltip strong { display: block; color: #0f172a; font-size: 12px; font-weight: 600; }
 .creator-tool-update-tooltip p { margin: 4px 0 0; }
 @container creator-panel (max-width: 320px) {

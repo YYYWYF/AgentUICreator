@@ -54,7 +54,7 @@ export const ThreadListSearch = forwardRef<
           size='icon'
           data-slot='agent-ui-thread-search-clear'
           aria-label={clearLabel}
-          className='absolute end-1 top-1/2 size-7 -translate-y-1/2'
+          className='absolute end-1 top-1/2 size-7 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2'
           onClick={() => {
             onValueChange('');
             searchRef.current?.focus();

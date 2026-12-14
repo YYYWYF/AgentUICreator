@@ -1,5 +1,6 @@
 /* Compact geometry is shared; palette values stay on each themed root. */
-.agent-ui-root[data-theme]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
+:is(.agent-ui-root[data-theme]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
+    .agent-ui-root[data-theme] :where(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .agent-ui-conversation[data-theme] {
   --agent-compact-panel-border: var(--border);
   --agent-compact-panel-shadow: 0 24px 64px rgb(0 0 0 / 13%), 0 4px 16px rgb(0 0 0 / 5%);
@@ -22,12 +23,14 @@
 }
 
 /* Shared assistant/embedded template presentation. Default geometry ships with Plugins; projects override public tokens and selectors. */
-.agent-ui-root[data-theme]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)) {
+:is(.agent-ui-root[data-theme]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
+    .agent-ui-root[data-theme] :where(.agent-ui-assistant-shell, .agent-ui-embedded-shell)) {
   /* Set the actual boundary font: AgentUIRoot captures it for Plugin mounts. */
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-.agent-ui-root[data-theme="violet"]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
+:is(.agent-ui-root[data-theme="violet"]:has(:is(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
+    .agent-ui-root[data-theme="violet"] :where(.agent-ui-assistant-shell, .agent-ui-embedded-shell)),
 :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .agent-ui-conversation[data-theme="violet"] {
   --agent-brand: #7863d8;
   --agent-brand-solid: #6850cb;
@@ -280,6 +283,6 @@
   }
 }
 
-/* Chrome 108 scrollbar styling uses the WebKit pseudo-elements. */
+/* Chrome 94 scrollbar styling uses the WebKit pseudo-elements. */
 .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) [data-slot="aui_thread-viewport"]::-webkit-scrollbar { width: 6px; height: 6px; }
 .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) [data-slot="aui_thread-viewport"]::-webkit-scrollbar-thumb { background: var(--agent-compact-scrollbar); border-radius: 9999px; }

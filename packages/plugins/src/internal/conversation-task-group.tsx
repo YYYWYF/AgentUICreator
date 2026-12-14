@@ -20,7 +20,7 @@ import {
   formatUnknownValue, offersInterruptAction,
 } from "./adapters-generated/assistant-ui/components/assistant-ui/elements/tool-fallback.aui.js";
 import {
-  TASK_PAGE_SIZE, formatElapsed, taskLabel, taskMeta, taskStateOf, useTaskElapsed,
+  TASK_PAGE_SIZE, taskLabel, taskMeta, taskStateOf,
 } from "./vendor-generated/assistant-ui/components/assistant-ui/utils/task.js";
 import { cn } from "./vendor-generated/assistant-ui/lib/utils.js";
 import { mono } from "./vendor-generated/assistant-ui/components/assistant-ui/elements/surfaces.js";
@@ -139,8 +139,6 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
       changeDisclosure.current?.(false);
     }
   }, []);
-  const elapsed = useTaskElapsed(part.timing,
-    part.status.type === "running" || part.status.type === "requires-action");
   const showError = part.status.type === "incomplete" && part.status.error != null;
   const approvalPending = part.approval == null ||
     (part.approval.approved === undefined && part.approval.resolution === undefined);
@@ -166,7 +164,6 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
       label={taskLabel(part.toolName, part.args)}
       meta={taskMeta(part.args)}
       state={state}
-      elapsed={elapsed === undefined ? undefined : formatElapsed(elapsed)}
       actions={actions}
       summary={!disclosure.open && (state === "failed" || childFailed)
         ? <p data-agent-ui-owned="" data-slot="agent-ui-task-child-error" role="status" className="m-0 text-destructive">{labels.childFailed}</p>

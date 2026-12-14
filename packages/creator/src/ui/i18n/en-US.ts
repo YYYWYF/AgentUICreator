@@ -38,7 +38,8 @@ export const enUS = {
     nextSteps: "Project files generated. Install frontend dependencies yourself, then use the existing dev script. Run dev:creator in another terminal and open Creator from the frontend page.",
     directoryExists: "Directory already exists; existing files were preserved: {0}",
     createFailed: "Creation did not finish: {0}\nGenerated files were preserved. Inspect them before retrying. Reason: {1}",
-    unknownCommand: "Unsupported za38 command: {0}. Only create is available; backend startup integration is pending.",
+    rootHelp: "Run agent-ui-creator --help for Creator usage.",
+    unknownCommand: "Unsupported za38 command: {0}.",
     readme: "# Project guide\n\nThe frontend project is in `{1}`, using the `{0}` template. It includes dependency declarations, page entries, build configuration, styles, and the existing Creator development integration. UI source remains in `src/agent-ui/` inside the frontend project.\n\ncreate only generates files. Enter `{1}`, install dependencies yourself, and use its existing `dev`, `dev:creator`, `typecheck`, `test`, and `build` scripts. Creator always reads `.agent-ui/creator/.env.local` at the overall project root. The frontend builds, deploys, and runs independently.\n\nThe chat endpoint is in `{2}`. It defaults to `/chat`. Passing an existing backend YAML with `--backend-config` replaces it with the sole top-level name: `personal_agent` becomes `/personal_agent`, without a `/chat` or `/run` suffix. Other endpoints, including history, remain unchanged. Model URLs, prompts, and credentials from the YAML are not copied into the frontend.\n\nA frontend-only or backend-only project is generated directly in the target directory. Selecting both creates `frontend/` and `backend/` children. The actual directories are recorded in `.agent-ui/workspace.json`. Backend creation and startup commands are pending.\n",
   },
   creatorAgent: {

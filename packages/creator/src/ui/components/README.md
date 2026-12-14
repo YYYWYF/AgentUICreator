@@ -33,7 +33,7 @@ variables and animation names. Tailwind preflight is omitted and the small reset
 is scoped to `.creator-ui-scope`. These styles belong only to Creator, not
 generated Agent Apps.
 
-Chrome 108 is the browser floor. Normalize regenerated CSS with
+Chrome 94 is the browser floor. Normalize regenerated CSS with
 `scripts/browser-css-compat.mjs` before checking it in. The package build applies
 the same conversion to shipped styles. Textareas keep an explicit row count
 for browsers without `field-sizing`; existing caller-supplied rows take priority.

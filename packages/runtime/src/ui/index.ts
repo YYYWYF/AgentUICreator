@@ -1,3 +1,4 @@
+import "../compatibility/browser-apis.js";
 export { AgentApplication, type AgentProps } from "./application/Agent.js";
 export { AgentUIApplication, type AgentUIApplicationProps } from "./application/AgentUIApplication.js";
 export { AgentUIProjectProvider, type AgentUIProjectOptions, type AgentUIShellProps } from "./project-context.js";

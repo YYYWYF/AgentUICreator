@@ -139,6 +139,35 @@ function ConfiguredThreadListItem({
   }), [id, title, status, lastMessageAt, custom, isActive, isRunning]);
   const labels = useLocale('threadList');
   const [isRenaming, setIsRenaming] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focusVisible, setFocusVisible] = useState(false);
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const revealTitle = !isRenaming && (hovered || focusVisible);
+  useEffect(() => {
+    const text = titleRef.current;
+    const viewport = text?.parentElement;
+    if (!revealTitle || !text?.animate || !viewport || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // 固定外层裁剪区域，只平移完整文字，避免逐帧改变文字排版和测量宽度。
+    text.style.width = 'max-content';
+    let animation: Animation | undefined;
+    const observer = new ResizeObserver(() => {
+      animation?.cancel();
+      const overflow = text.offsetWidth - viewport.clientWidth;
+      if (overflow <= 0 || !viewport.clientWidth) return;
+      animation = text.animate(
+        [{ transform: 'translateX(0)' }, { transform: `translateX(-${overflow}px)` }],
+        { delay: 500, duration: Math.max(1500, (overflow / 24) * 1000), easing: 'linear', fill: 'forwards' },
+      );
+    });
+    observer.observe(viewport);
+    observer.observe(text);
+    return () => {
+      observer.disconnect();
+      animation?.cancel();
+      text.style.removeProperty('width');
+    };
+  }, [revealTitle, title]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   useEffect(() => {
@@ -147,14 +176,18 @@ function ConfiguredThreadListItem({
     triggerRef.current?.focus();
   }, [isRenaming]);
   const defaultTitle = (
-    <span data-agent-ui-owned='' data-slot='aui_thread-list-item-title' className='min-w-0 flex-1 truncate'>
-      <ThreadListItemPrimitive.Title fallback={labels.newChat} />
+    <span data-agent-ui-owned='' data-slot='aui_thread-list-item-title' className='min-w-0 flex-1 overflow-hidden'>
+      <span ref={titleRef} data-agent-ui-owned='' className='block truncate'>
+        <ThreadListItemPrimitive.Title fallback={labels.newChat} />
+      </span>
     </span>
   );
   return (
     <ThreadListItemPrimitive.Root
       data-agent-ui-owned=''
       data-slot='aui_thread-list-item'
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       className='group/thread-list-item hover:bg-muted focus-visible:bg-muted data-active:bg-muted has-focus-visible:bg-muted has-data-[state=open]:bg-muted relative flex h-8 items-center rounded-md transition-colors focus-visible:outline-none'
     >
       {isRenaming ? (
@@ -169,6 +202,8 @@ function ConfiguredThreadListItem({
       ) : (
         <ThreadListItemPrimitive.Trigger
           ref={triggerRef}
+          onFocus={(event) => setFocusVisible(event.currentTarget.matches(':focus-visible'))}
+          onBlur={() => setFocusVisible(false)}
           onClick={onNavigate}
           data-agent-ui-owned=''
           data-slot='aui_thread-list-item-trigger'

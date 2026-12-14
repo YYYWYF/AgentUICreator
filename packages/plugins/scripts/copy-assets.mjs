@@ -5,7 +5,9 @@ import { cp, mkdir, readdir, rm, copyFile, readFile, writeFile, appendFile } fro
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { compileBrowserCss } from "../../../scripts/browser-css-compat.mjs";
+import { compile } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
+import { compileBrowserCss, compileLayerFallback } from "../../../scripts/browser-css-compat.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = path.join(packageRoot, "src");
@@ -88,6 +90,11 @@ const require = createRequire(import.meta.url);
 await writeFile(path.join(distRoot, "theme/tailwind-theme.css"), compileBrowserCss(
   await readFile(require.resolve("tailwindcss/theme.css"), "utf8"), "tailwind-theme.css",
 ));
+for (const entry of ["styles-base.css", "styles.css"]) {
+  const compiler = await compile(`@import "./${entry}";`, { base: distRoot, onDependency() {} });
+  const candidates = new Scanner({ sources: compiler.sources }).scan();
+  await appendFile(path.join(distRoot, entry), "\n" + compileLayerFallback(compiler.build(candidates)));
+}
 await copyFile(path.join(sourceRoot, "generative-ui.css"), path.join(distRoot, "generative-ui.css"));
 await mkdir(path.join(distRoot, "shared/adapters/presentation/assistant-ui"), { recursive: true });
 await writeFile(path.join(distRoot, "shared/adapters/presentation/assistant-ui/generative-ui-compat.css"), compileBrowserCss(

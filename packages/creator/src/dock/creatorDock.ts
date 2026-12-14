@@ -26,7 +26,7 @@ export function installCreatorDock({ creatorUrl, workspaceId, messages, initiall
     button[data-dragging] { cursor: grabbing; }
     button:hover { background: #f8faff; }
     button:focus-visible { outline: 3px solid #84caff; outline-offset: 3px; }
-    iframe { position: absolute; right: 0; top: 3rem; width: min(27rem, calc(100vw - 1.5rem)); height: min(43rem, calc(100dvh - 4rem)); border: 1px solid #d0d5dd; border-radius: 0.9rem; background: #fff; box-shadow: 0 1rem 3rem rgb(16 24 40 / 22%); }
+    iframe { position: absolute; right: 0; top: 3rem; width: min(27rem, calc(100vw - 1.5rem)); height: min(43rem, calc(100vh - 4rem)); height: min(43rem, calc(100dvh - 4rem)); border: 1px solid #d0d5dd; border-radius: 0.9rem; background: #fff; box-shadow: 0 1rem 3rem rgb(16 24 40 / 22%); }
     iframe[hidden] { display: none; }
   `;
 

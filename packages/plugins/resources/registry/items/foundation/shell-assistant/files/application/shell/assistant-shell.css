@@ -1,7 +1,4 @@
-/* Project-owned shell styles, preserved under the Agent UI root reset. */
-@layer properties, theme, base, components, utilities;
-
-@layer components {
+/* Project-owned shell styles. Keep structural rules outside cascade layers. */
 .agent-ui-assistant-panel {
   --agent-ui-assistant-inset: 10px;
   position: fixed;
@@ -9,6 +6,7 @@
   bottom: 7.5rem;
   z-index: 1000;
   width: min(var(--agent-ui-assistant-panel-width, 26rem), calc(100vw - 3rem));
+  height: min(38rem, calc(100vh - 9rem));
   height: min(38rem, calc(100dvh - 9rem));
   min-height: 0;
   padding: 6px 0 4px;
@@ -159,5 +157,4 @@
   .agent-ui-assistant-trigger:focus-visible {
     outline: 3px solid color-mix(in oklch, var(--ring) 55%, transparent);
   }
-}
 }

@@ -111,8 +111,10 @@
 .app-ui-layout-drawer[data-layout-drawer-mode="modal"][open] {
   box-sizing: border-box;
   width: min(22rem, 100vw);
+  height: 100vh;
   height: 100dvh;
   max-width: 100vw;
+  max-height: 100vh;
   max-height: 100dvh;
   margin: 0 0 0 auto;
   padding: 0.75rem;

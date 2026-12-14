@@ -103,6 +103,39 @@ const user = (id: string): ThreadMessage => ({
 });
 
 describe("Subagent presentation with ToolTimeline", () => {
+  it("omits elapsed time from the task header even when timing is available", async () => {
+    const { container } = await mount([nestedTask({ timing: { startedAt: 1000, completedAt: 4200 } })], true, true);
+    const toggle = container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+    expect(toggle.textContent).toContain("Inspect runtime");
+    expect(toggle.textContent).not.toContain("3.2s");
+  });
+
+  it.each(["title", "expert"] as const)("reveals the full %s on hover without expanding the task", async field => {
+    const task = "对比不同地区的政策变化并整理影响范围".repeat(6);
+    const expert = "InternationalPolicyResearchExpertForFinancialServices";
+    const { container } = await mount([nestedTask({ args: { task, subagent_type: expert } })], true, true);
+    const toggle = container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;
+    const triggers = toggle.querySelectorAll<HTMLElement>('[data-slot="tooltip-trigger"]');
+    expect(triggers).toHaveLength(2);
+    const trigger = triggers[field === "title" ? 0 : 1]!;
+    const expected = field === "title" ? task : expert;
+    expect(trigger.textContent).toBe(expected);
+    expect(trigger.parentElement?.classList.contains("auto-cols-auto")).toBe(true);
+    expect(trigger.classList.contains("truncate")).toBe(true);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        trigger.dispatchEvent(new MouseEvent("mouseenter"));
+        trigger.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(expected);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["en-US", "zh-CN"] as const)("folds reasoning independently of the subagent answer in %s", async locale => {
     const { container } = await mount([nestedTask({ result: "Final answer" })], true, true, undefined, locale);
     const cardToggle = container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;

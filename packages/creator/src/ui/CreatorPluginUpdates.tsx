@@ -199,7 +199,7 @@ export function CreatorPluginUpdates({ workspaceId, busy, modelReady, checkReque
       <span className="cui:sr-only">{inspection?.packageUpdates ? formatLocaleMessage(localeMessages.pluginUpdates.availableUpdates,totalUpdates) : `${localeMessages.pluginUpdates.thereAre} ${updates.length} ${localeMessages.pluginUpdates.pluginsWithUpdates}`}</span>
     </Button>
   </div> : null;
-  return <section className="creator-plugin-updates creator-ui-scope" aria-label={localeMessages.pluginUpdates.pluginUpdates} aria-busy={working}>
+  return <section className="creator-plugin-updates creator-ui-scope" data-page-open={pageOpen} aria-label={localeMessages.pluginUpdates.pluginUpdates} aria-busy={working}>
     {notificationTarget ? createPortal(notification, notificationTarget) : notification}
     {creatorNotificationTarget && inspection?.packageUpdates ? createPortal(<CreatorUpdateNotice key={workspaceId} overview={inspection.packageUpdates}/>, creatorNotificationTarget) : null}
     {working && !pageOpen ? <p className="cui:flex cui:items-center cui:gap-2 cui:py-2 cui:text-xs cui:text-muted-foreground" role="status"><RefreshCw aria-hidden="true" className="cui:size-3.5 cui:animate-spin" />{localeMessages.pluginUpdates.checkingUpdates}</p> : null}

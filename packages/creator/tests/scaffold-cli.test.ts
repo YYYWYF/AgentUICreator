@@ -14,6 +14,11 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, {
 it("preserves the original frontend CLI without adding a create command or forwarding namespace", async () => {
   const original = await execute(process.execPath, [bin("cli"), "--help"]);
   expect(original.stdout).toContain("agent-ui-creator --message");
+  expect(original.stdout).not.toContain("za38 create");
+  const general = await execute(process.execPath, [bin("za38-cli"), "--help"]);
+  expect(general.stdout).not.toContain("za38 create");
+  const explicit = await execute(process.execPath, [bin("za38-cli"), "create", "--help"]);
+  expect(explicit.stdout).toContain("za38 create");
   await expect(execute(process.execPath, [bin("cli"), "create", "unused"])).rejects.toMatchObject({ code: 1 });
   await expect(execute(process.execPath, [bin("za38-cli"), "agent-ui-creator", "--help"])).rejects.toMatchObject({ code: 1 });
 });

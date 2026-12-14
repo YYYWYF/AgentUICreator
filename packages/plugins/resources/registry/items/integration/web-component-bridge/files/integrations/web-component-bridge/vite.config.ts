@@ -17,6 +17,8 @@ export default defineConfig({
   ],
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
+    target: 'chrome94',
+    cssTarget: 'chrome94',
     outDir: 'dist/agent-ui-web-component',
     lib: {
       entry: fileURLToPath(new URL('./register.tsx', import.meta.url)),

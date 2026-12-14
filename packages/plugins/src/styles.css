@@ -144,6 +144,12 @@
   z-index: 0;
 }
 
+@supports not selector(:has(*)) {
+  .agent-ui-root > .agent-ui-portal-root:not(:empty) {
+    z-index: 1100;
+  }
+}
+
 /* Mode-shell panels use 1000/1001 within this same Agent UI boundary.
  * Tooltips and action menus must clear them without leaving the local theme. */
 .agent-ui-root > .agent-ui-portal-root:has(:is(
@@ -225,7 +231,7 @@
  * Empty items must leave flow, otherwise flex gap counts invisible content.
  * Keep this policy inside message composition, not the general Plugin Runtime. */
 .agent-ui-conversation [data-slot="aui_assistant-message-parts"] .app-ui-plugin-instance[data-plugin-renderer="true"]:empty,
-.agent-ui-conversation [data-slot="aui_chain-of-thought"]:not(:has(> :not(:empty))) {
+.agent-ui-conversation [data-slot="aui_chain-of-thought"]:is(:empty, :not(:has(> :not(:empty)))) {
   display: none;
 }
 
