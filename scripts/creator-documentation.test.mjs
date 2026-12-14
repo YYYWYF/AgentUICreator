@@ -66,7 +66,7 @@ async function handoffFixture(t) {
   await writeFile(path.join(root, 'docs/current.md'), '# Current\n## Scope\nCurrent architecture.');
   await mkdir(path.join(root, 'website/docs'), { recursive: true });
   await writeFile(path.join(root, 'website/docs/index.md'), '# Source\n');
-  for (const module of ['core', 'renderer', 'runtime', 'plugins', 'web-component', 'creator']) {
+  for (const module of ['core', 'renderer', 'runtime', 'plugins', 'creator']) {
     const target = path.join(root, 'packages', module);
     await mkdir(target, { recursive: true });
     await writeFile(path.join(target, 'package.json'), JSON.stringify({ name: `@za38.03/agent-ui-${module}`, version: '1.2.3' }));

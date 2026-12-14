@@ -2,15 +2,23 @@
 
 官方 49 个 Plugin 使用唯一无前缀 ID，由一个 `@za38.03/agent-ui-plugins` 包交付运行实现、catalog 和匹配源码快照。准确清单与应用合同来自 `packages/plugins/src/catalog/plugin-delivery.json`，不维护第二份官方身份列表。
 
-六个公开包 Core、Renderer、Runtime、Plugins、Web Component、Creator 独立版本。Creator Agent 位于 `packages/creator/src/agent`，Operator 位于同包 `operator`；用户只安装一个 Creator 开发工具包。Node 目录与源码操作由 Creator `/source-registry`、`/project/*` 提供，生产前端保持独立。见 [TypeScript 发行](../../packages/creator/docs/typescript-distribution.md)。
+五个公开包 Core、Renderer、Runtime、Plugins、Creator 独立版本。Creator Agent 位于 `packages/creator/src/agent`，Operator 位于同包 `operator`；用户只安装一个 Creator 开发工具包。Node 目录与源码操作由 Creator `/source-registry`、`/project/*` 提供，生产前端保持独立。见 [TypeScript 发行](../../packages/creator/docs/typescript-distribution.md)。
 
 全部官方插件已支持默认 npm 实现、项目薄应用层、显式确认后的源码接管及独立实现同步。49 个插件的公开展示 props 已按 [统一约定](plugin-public-props.md)核对。
 
 [统一更新中心](unified-update-center.md)支持只读兼容发现、累计/逐版本变更，以及沿用工程 npm/pnpm/Yarn/Bun 和 workspace 工作流的确认安装。源码合并结果单独确认。Creator 不以工程拓扑或兼容建议拒绝操作，不运行安装前/后的产物或工程验证，不自动回滚；用户自行检查结果。
 
+## 独立源码子工程交付
+
+Vue、HTML 与 React 16/17 宿主使用独立 React Agent UI 子工程。初始化确认计划展示所选插件、版本、依赖与源码维护责任，确认后一次提取所选插件完整实现并记录来源；桥接实现、入口、配置、事件与样式构建脚本也交付为本地源码。此模式是对下文默认 npm 交付的明确例外；原生 React 工程保持原有默认策略，旧项目不自动迁移。
+
+子工程独立安装依赖并使用新版 Node；宿主可以保留 React 16 和 Node 16。Creator 安装在独立新版 Node 工具环境，不进入旧宿主依赖树。子工程的 `dev` 命令同时提供独立预览、监听构建和成功产物同步；`build` 生成含 React 与样式的 ESM JS 并更新已绑定宿主。普通开发与构建无需 Creator。失败、源码已变化、宿主资源手动修改或发布并发时，不覆盖上次成功产物。发布原生路径与逻辑路径分离，保持 Windows 支持。
+
+Core、Renderer、Runtime 与跨插件 Context、Portal、语言层仍使用唯一 npm 实例；本地插件的实现同步继续独立审阅，npm 升级不覆盖实现、应用层或桥接。
+
 ## 1. 通用基础设施与应用配置
 
-保持现有六个公开包，不新增包。Core 提供基础 Agent 契约，Renderer 保持纯布局语言与确定性渲染；Runtime 的独立 `/ui` 入口提供 AppUIModel 校验/编译、插件生命周期、服务注入、Slot 组合、前端工具协调、诊断及应用组装。正式 Conversation Adapter 不导入生成项目，也不因同包交付而接管插件组合职责。Plugins 提供官方能力插件、公开扩展接口和工具资产；Web Component 提供嵌入；Creator 负责开发期生成与受控修改。
+保持现有五个公开包，不新增包。Core 提供基础 Agent 契约，Renderer 保持纯布局语言与确定性渲染；Runtime 的独立 `/ui` 入口提供 AppUIModel 校验/编译、插件生命周期、服务注入、Slot 组合、前端工具协调、诊断及应用组装。正式 Conversation Adapter 不导入生成项目，也不因同包交付而接管插件组合职责。Plugins 提供官方能力插件、公开扩展接口、桥接源码模板和工具资产；Creator 负责开发期生成与受控修改。
 
 Runtime 不依赖 Plugins npm 包，不选择或创建官方插件实现。`Runtime /contracts` 是 Plugin 契约的唯一实现；`/plugin-api` 拥有实例、服务、生命周期、共享会话 Context 和操作端口。旧 Plugins 契约及 Context 入口转导出同一实例，已有接管代码不会因此获得第二份 Context。纯展示组件的私有 Context 可随其完整实现交付。Runtime 自身的文案归 Runtime，其余插件文案归 Plugins；统一语言 Context 仍只有一份。
 

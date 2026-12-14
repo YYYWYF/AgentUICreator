@@ -66,3 +66,8 @@ examples/creator-embedded-host/.agent-ui/mocks/*
 /artifacts/*
 !/artifacts/creator-documentation/
 /docs/verification/
+
+# Disposable independent producer for the Web Component acceptance Host.
+/examples/web-component-vue3/agent-ui/
+/examples/web-component-vue3/.agent-ui/
+/examples/web-component-vue3/public/agent-ui.js

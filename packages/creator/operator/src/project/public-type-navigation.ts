@@ -18,4 +18,4 @@ export function isScalarPublicType(type: Type): boolean {
     TypeFlags.Void | TypeFlags.Never | TypeFlags.Any | TypeFlags.Unknown));
 }
 
-export const PUBLIC_MODULE_PATTERN = /^@za38\.03\/agent-ui-(?:core|renderer|runtime|plugins|web-component)(?:\/[a-z][a-z0-9-]*)*$/u;
+export const PUBLIC_MODULE_PATTERN = /^@za38\.03\/agent-ui-(?:core|renderer|runtime|plugins)(?:\/[a-z][a-z0-9-]*)*$/u;

@@ -15,9 +15,9 @@
 | 国际化 | `audit-ui-copy.mjs`；语言与主题行为由主流程测试和 Web Component 嵌入测试覆盖 |
 | 手动维护 | `audit-packed-plugin-sources.mts`（包内容审计）、`package-repository.mjs`（仓库与静态文档 ZIP 打包） |
 
-Creator 发行使用 `packages/creator` 的 `build` 和 `pnpm pack`。Agent、Operator、契约、提示词及浏览器工作台随同一个 `@za38.03/agent-ui-creator` 包交付，不再生成 Python wheel 或各平台运行包。公开清单共六个独立版本的 API 包。
+Creator 发行使用 `packages/creator` 的 `build` 和 `pnpm pack`。Agent、Operator、契约、提示词及浏览器工作台随同一个 `@za38.03/agent-ui-creator` 包交付，不再生成 Python wheel 或各平台运行包。公开清单共五个独立版本的 API 包。
 
-`pnpm release:version` 一次完成识别改动、升版、提交和自动打标签。命令通过 `pnpm view` 分别查询六个包在 npm 上实际存在的最高稳定版本，沿用仓库 `.npmrc`、scope registry 和凭据；包单独设置 `publishConfig.registry` 时查询该发布源。已发布包的源码指纹决定是否有新改动，默认升一个 patch，并联动需要新依赖版本的公开包。内部数字依赖/peer 和当前模板资源的依赖声明同步为准确版本；`workspace:*` 保留，由 pnpm 打包时转换为准确版本。锁文件通过 `pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile` 更新，不增加工具依赖，也不接入构建、测试或发布流程。
+`pnpm release:version` 一次完成识别改动、升版、提交和自动打标签。命令通过 `pnpm view` 分别查询五个包在 npm 上实际存在的最高稳定版本，沿用仓库 `.npmrc`、scope registry 和凭据；包单独设置 `publishConfig.registry` 时查询该发布源。已发布包的源码指纹决定是否有新改动，默认升一个 patch，并联动需要新依赖版本的公开包。内部数字依赖/peer 和当前模板资源的依赖声明同步为准确版本；`workspace:*` 保留，由 pnpm 打包时转换为准确版本。锁文件通过 `pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile` 更新，不增加工具依赖，也不接入构建、测试或发布流程。
 
 命令将当前包源码、相关脚本、根 TypeScript/包配置和锁文件一起提交，自动创建 `release-时间-提交号` 格式的本地 annotated tag；目录外的无关暂存改动保留。标签标记准备发布的源码，不是发布成功的依据。只推送但没跑流水线时，同一源码复用已有标签；有新源码也保留尚未发布的目标版本。npm 确认该版本已存在后，后续改动才进入下一版本。流水线部分发布时逐包识别已发布/待发布状态，已发布且要求未变化的包不重复升版。通过正常 Git 流程推送该提交及标签（例如 `git push --follow-tags`），再手动运行原流水线。
 
@@ -25,7 +25,7 @@ npm 返回包不存在（404）时按首次发行处理并保留当前初始版�
 
 识别包括已提交、未提交和未忽略的新文件，排除 Git 忽略的生成产物；包内文件、使用的共享脚本、根 TypeScript 配置及根 pnpm 覆盖/引擎配置属于识别范围，单独修改网站或示例不触发包升版。可先执行 `pnpm release:version --dry-run` 查看清单；新增功能或破坏性变更由维护者选择 `--bump minor` / `--bump major`，源码差异本身不能推断 API 兼容性。现有发布流水线继续负责构建、发行资料与发布。
 
-需要手动指定六个公开包的相同版本时，执行 `pnpm release:version:set 0.0.5`；先预览可执行 `pnpm release:version:set 0.0.5 --dry-run`。此命令不查询 npm 发布状态，不暂存、提交、打标签或发布。它更新六个包的 `version`、根目录及 `packages/*` / `apps/*` / `examples/*` 包清单中对这六个包的数字依赖（含 dev、peer、optional），以及 Plugins 当前 `resources/registry/items/**/item.json` 的包依赖；保留 `workspace:` / `file:` / `link:` / `npm:` 等协议声明和第三方依赖。通过现有跨平台 pnpm 助手运行 `install --lockfile-only --ignore-scripts --no-frozen-lockfile` 同步锁文件，不安装 node_modules。锁文件更新失败时恢复本命令写入的清单，锁文件若有变化需检查后重试。插件自身版本、Source Release、历史快照和已审阅兼容记录保持原值；指定包版本不代表完成兼容验证，发行资料仍由原发布流程维护。
+需要手动指定五个公开包的相同版本时，执行 `pnpm release:version:set 0.0.5`；先预览可执行 `pnpm release:version:set 0.0.5 --dry-run`。此命令不查询 npm 发布状态，不暂存、提交、打标签或发布。它更新五个包的 `version`、根目录及 `packages/*` / `apps/*` / `examples/*` 包清单中对这五个包的数字依赖（含 dev、peer、optional），以及 Plugins 当前 `resources/registry/items/**/item.json` 的包依赖；保留 `workspace:` / `file:` / `link:` / `npm:` 等协议声明和第三方依赖。通过现有跨平台 pnpm 助手运行 `install --lockfile-only --ignore-scripts --no-frozen-lockfile` 同步锁文件，不安装 node_modules。锁文件更新失败时恢复本命令写入的清单，锁文件若有变化需检查后重试。插件自身版本、Source Release、历史快照和已审阅兼容记录保持原值；指定包版本不代表完成兼容验证，发行资料仍由原发布流程维护。
 
 `pnpm package:repo [output.zip]` 打包仓库，ZIP 中的 `website/` 固定为完整静态站点；`pnpm docs:zip [output.zip]` 只构建并打包静态 `website/`，默认输出 `../AgentUIWebsite.zip`，不生成 Creator 离线文档。两者保留工作区源码，部署服务器无需 Node.js 或 npm 依赖。
 

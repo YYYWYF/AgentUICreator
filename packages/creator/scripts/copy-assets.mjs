@@ -19,6 +19,7 @@ await writeFile(
   compileBrowserCss(await readFile(new URL("../src/ui/setup/creator-project-setup.css", import.meta.url), "utf8")),
 );
 await chmod(new URL("../dist/cli.js", import.meta.url), 0o755);
+await chmod(new URL("../dist/za38-cli.js", import.meta.url), 0o755);
 
 await copyFile(new URL("../src/mock-agent/builtins/context-retrieval-sample.json", import.meta.url), new URL("../dist/mock-agent/builtins/context-retrieval-sample.json", import.meta.url));
 await copyFile(new URL("../src/mock-agent/builtins/tool-result-content-array-sample.json", import.meta.url), new URL("../dist/mock-agent/builtins/tool-result-content-array-sample.json", import.meta.url));

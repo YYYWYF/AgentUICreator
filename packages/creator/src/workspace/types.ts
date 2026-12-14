@@ -7,7 +7,7 @@ export interface CreatorWorkspaceDescriptor {
   readonly id: string;
   readonly projectRoot: string;
   readonly hostProjectRoot?: string;
-  readonly hostFramework?: "vue";
+  readonly hostFramework?: "vue" | "react" | "html" | "legacy";
   readonly producerRoot?: string;
   readonly name: string;
   readonly displayPath: string;
@@ -44,6 +44,7 @@ export interface CreatorProjectSetupValidation {
     readonly id: string;
     readonly manager: "npm" | "pnpm" | "yarn" | "bun";
     readonly producerRoot: string;
+    readonly sourcePlugins?: readonly string[];
     readonly dependencies: Record<string,string>;
     readonly devDependencies: Record<string,string>;
     readonly advisories?: readonly { readonly name: string; readonly version: string; readonly required: string }[];
@@ -59,7 +60,7 @@ export interface CreatorProjectSetupValidation {
 }
 
 export interface CreatorWorkspaceSetupInfo {
-  readonly hostFramework?: "vue";
+  readonly hostFramework?: "vue" | "react" | "html" | "legacy";
   readonly suggestedSourceRoot: string;
   readonly modes: readonly { readonly id: CreatorProjectMode; readonly title: string; readonly description: string }[];
 }

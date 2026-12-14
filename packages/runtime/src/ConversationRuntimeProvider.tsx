@@ -107,14 +107,12 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
   getRunContext?: ConversationRunContextGetter | undefined;
   /** Built-in file handling, with optional upload service configuration. */
   attachments?: AttachmentConfig | false | undefined;
-  /** Browser speech recognition or a configured transcription service. */
+  /** Streaming ASR; unavailable without a configured WebSocket endpoint. */
   dictation?: DictationConfig | false | undefined;
   /** In-session selection or a configured persistence service. */
   feedback?: FeedbackConfig | false | undefined;
   /** Advanced override of concrete file configuration. */
   attachmentAdapter?: AttachmentAdapter | undefined;
-  /** Speech-to-text belongs to the application-provided upstream adapter. */
-  dictationAdapter?: DictationAdapter | undefined;
   feedbackAdapter?: ConversationFeedbackAdapter | undefined;
   children: ReactNode;
   onError?: ((error: Error) => void) | undefined;
@@ -175,7 +173,6 @@ export function ConversationRuntimeProvider<TState = unknown>({
   dictation,
   feedback: feedbackConfig,
   attachmentAdapter,
-  dictationAdapter,
   feedbackAdapter,
   children,
   onError,
@@ -197,15 +194,14 @@ export function ConversationRuntimeProvider<TState = unknown>({
   const toolkit = useFrontendToolkit(providedToolkit);
   // Compare HTTP options by value, but keep custom implementations out of serialization.
   const attachmentKey = JSON.stringify(attachments && { ...attachments, dataSource: undefined });
-  const dictationKey = JSON.stringify(dictation && { ...dictation, dataSource: undefined });
+  const dictationKey = JSON.stringify(dictation);
   const feedbackKey = JSON.stringify(feedbackConfig && { ...feedbackConfig, dataSource: undefined });
   const attachmentDataSource = attachments ? attachments.dataSource : undefined;
-  const dictationDataSource = dictation ? dictation.dataSource : undefined;
   const feedbackDataSource = feedbackConfig ? feedbackConfig.dataSource : undefined;
   const attachmentTransfers = useRef(new Map<string, AbortController>());
   useEffect(() => () => { for (const controller of attachmentTransfers.current.values()) controller.abort(); attachmentTransfers.current.clear(); }, []);
   const resolvedAttachments = useMemo(() => attachmentAdapter ?? (attachments === false ? undefined : createAttachmentAdapter(attachments ?? {}, serviceMessages, attachmentTransfers.current)), [attachmentAdapter, attachmentKey, attachmentDataSource, serviceMessages]);
-  const resolvedDictation = useMemo(() => dictationAdapter ?? (dictation === false ? undefined : createDictationAdapter(dictation ?? {}, serviceMessages, onError)), [dictationAdapter, dictationKey, dictationDataSource, serviceMessages, onError]);
+  const resolvedDictation = useMemo(() => createDictationAdapter(dictation || undefined, serviceMessages, onError), [dictationKey, serviceMessages, onError]);
   const resolvedFeedback = useMemo(() => feedbackAdapter ?? (feedbackConfig === false ? undefined : createFeedbackAdapter(feedbackConfig ?? {}, serviceMessages)), [feedbackAdapter, feedbackKey, feedbackDataSource, serviceMessages]);
   const presentation = usePresentation();
   const selectedInputFactory = inputControllerFactory ?? presentation.createInputController;

@@ -7,5 +7,5 @@ import type { ConversationRuntimeProviderProps } from "@za38.03/agent-ui-runtime
  */
 export const conversationServices: Pick<ConversationRuntimeProviderProps,
   "attachments" | "dictation" | "feedback" |
-  "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter"
+  "attachmentAdapter" | "feedbackAdapter"
 > = {};

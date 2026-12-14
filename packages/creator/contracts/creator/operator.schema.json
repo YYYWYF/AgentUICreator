@@ -3210,6 +3210,7 @@
           "properties": {
             "framework": {
               "enum": [
+                "react",
                 "vue",
                 "html",
                 "legacy"
@@ -4267,7 +4268,7 @@
         "sharedModule": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^@za38\\.03/agent-ui-(?:core|renderer|runtime|plugins|web-component)(?:/[a-z][a-z0-9-]*)*$"
+          "pattern": "^@za38\\.03/agent-ui-(?:core|renderer|runtime|plugins)(?:/[a-z][a-z0-9-]*)*$"
         }
       }
     },
@@ -4295,7 +4296,7 @@
         "module": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^@za38\\.03/agent-ui-(?:core|renderer|runtime|plugins|web-component)(?:/[a-z][a-z0-9-]*)*$"
+          "pattern": "^@za38\\.03/agent-ui-(?:core|renderer|runtime|plugins)(?:/[a-z][a-z0-9-]*)*$"
         },
         "interpretation": {
           "type": "string",

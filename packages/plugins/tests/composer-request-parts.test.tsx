@@ -1,5 +1,5 @@
 import { HttpAgent, type RunAgentInput } from '@ag-ui/client';
-import { useAui, type AssistantRuntime, type AttachmentAdapter, type CompleteAttachment, type DictationAdapter } from '@assistant-ui/react';
+import { useAui, type AssistantRuntime, type AttachmentAdapter, type CompleteAttachment } from '@assistant-ui/react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AgentRuntimeProvider, AgentUIConversationBinding, AgentUIProvider, ConversationRuntimeProvider, useAgent, useAgentRuntime, useConversationRuntimeBridge, type AgentUIHost, type AgentRuntimeController, type ConversationRuntimeBridge, type ConversationLoadedThread } from '@za38.03/agent-ui-runtime';
@@ -24,7 +24,7 @@ async function until(predicate: () => boolean) {
 }
 type Callback = ComposerRequestAdapter;
 type SharedState = { count?: number; server?: string };
-async function fixture(callback: Callback | undefined, options: { pluginId?: string; hold?: boolean; interrupt?: boolean; history?: ConversationLoadedThread; tools?: AgentFrontendToolSource; attachmentAdapter?: AttachmentAdapter; dictationAdapter?: DictationAdapter } = {}) {
+async function fixture(callback: Callback | undefined, options: { pluginId?: string; hold?: boolean; interrupt?: boolean; history?: ConversationLoadedThread; tools?: AgentFrontendToolSource; attachmentAdapter?: AttachmentAdapter } = {}) {
   const errors = vi.fn();
   const runs: { input: RunAgentInput; emit(event: Record<string, unknown>): void; finish(): void }[] = [];
   let native!: AssistantRuntime, bridge!: ConversationRuntimeBridge;
@@ -85,7 +85,7 @@ async function fixture(callback: Callback | undefined, options: { pluginId?: str
     },
   });
   await act(async () => { tree = create(<AgentUIProvider><ConversationRuntimeProvider inputControllerFactory={controllerFactory} endpoint='http://example.test/agent' threadBinding={binding}
-    attachmentAdapter={options.attachmentAdapter} dictationAdapter={options.dictationAdapter} frontendTools={options.tools} ctx={{ tenant: 'host' }} onError={errors} unstable_agentFactory={factory}>
+    attachmentAdapter={options.attachmentAdapter} frontendTools={options.tools} ctx={{ tenant: 'host' }} onError={errors} unstable_agentFactory={factory}>
     <PluginInstanceProvider instance={{id:'standalone',pluginId:options.pluginId ?? 'test-plugin',enabled:true}}
       actions={{sendMessage:async()=>{},resumeInterrupts:async()=>{},startNewConversation:async()=>{},abortRun(){}}}
       events={{subscribe:()=>()=>{}}}><Environment /></PluginInstanceProvider>
@@ -212,30 +212,12 @@ it('keeps fixed Thread state and draft handles isolated while the Host follows t
   unsubscribe();
 });
 
-it('uses the same configured dictation session from Host and Plugin controls', async () => {
-  const endListeners = new Set<(result: DictationAdapter.Result) => void>();
-  const speechListeners = new Set<(result: DictationAdapter.Result) => void>();
-  const stop = vi.fn(async () => {
-    for (const listener of endListeners) listener({ transcript: 'Recognized speech', isFinal: true });
-  });
-  const adapter: DictationAdapter = {
-    disableInputDuringDictation: true,
-    listen: () => ({
-      status: { type: 'running' }, stop, cancel() {},
-      onSpeechStart: () => () => {},
-      onSpeechEnd: listener => { endListeners.add(listener); return () => { endListeners.delete(listener); }; },
-      onSpeech: listener => { speechListeners.add(listener); return () => { speechListeners.delete(listener); }; },
-    }),
-  };
-  const f = await fixture(undefined, { dictationAdapter: adapter });
-  await act(async () => f.host.composer.startDictation());
-  expect(f.composer.disabled).toBe(true);
-  await act(async () => {
-    for (const listener of speechListeners) listener({ transcript: 'Recognized speech' });
-    f.composer.stopDictation();
-  });
-  expect(stop).toHaveBeenCalledOnce();
-  expect(f.host.composer.getSnapshot()).toMatchObject({ text: 'Recognized speech', disabled: false });
+it('leaves dictation unavailable without a configured speech service', async () => {
+  const f = await fixture(undefined);
+  expect(f.native.thread.getState().capabilities.dictation).toBe(false);
+  await act(async () => { expect(() => f.host.composer.startDictation()).toThrow('Dictation adapter not configured'); });
+  expect(f.composer.disabled).toBe(false);
+  expect(f.host.composer.getSnapshot().text).toBe('');
   expect(f.runs).toHaveLength(0);
 });
 

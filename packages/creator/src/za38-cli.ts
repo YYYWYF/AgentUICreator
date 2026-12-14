@@ -1,0 +1,13 @@
+#!/usr/bin/env node
+import { runCreateCLI } from "./scaffold/create-cli.js";
+import { zhCN } from "./ui/i18n/zh-CN.js";
+
+try {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "create") await runCreateCLI(args);
+  else if (command === undefined || command === "--help" || command === "-h") process.stdout.write(zhCN.scaffold.help + "\n");
+  else throw new Error(zhCN.scaffold.unknownCommand.replace("{0}", command));
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+}

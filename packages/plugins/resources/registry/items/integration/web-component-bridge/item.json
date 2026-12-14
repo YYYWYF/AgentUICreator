@@ -29,12 +29,41 @@
     {
       "source": "files/integrations/web-component-bridge/build-styles.d.mts",
       "target": "integrations/web-component-bridge/build-styles.d.mts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/host.ts",
+      "target": "integrations/web-component-bridge/host.ts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/config.ts",
+      "target": "integrations/web-component-bridge/config.ts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/events.ts",
+      "target": "integrations/web-component-bridge/events.ts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/shadow-properties.ts",
+      "target": "integrations/web-component-bridge/shadow-properties.ts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/publish-host.mjs",
+      "target": "integrations/web-component-bridge/publish-host.mjs"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/publish-host.d.mts",
+      "target": "integrations/web-component-bridge/publish-host.d.mts"
+    },
+    {
+      "source": "files/integrations/web-component-bridge/dev.mjs",
+      "target": "integrations/web-component-bridge/dev.mjs"
     }
   ],
   "packages": {
-    "@za38.03/agent-ui-web-component": "0.0.17",
     "vite": "6.4.5",
     "@vitejs/plugin-react": "4.7.0",
-    "@tailwindcss/vite": "4.3.3"
+    "@tailwindcss/vite": "4.3.3",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
   }
 }

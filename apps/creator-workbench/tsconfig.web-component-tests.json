@@ -1,6 +1,15 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "types": ["node", "vite/client"] },
-  "include": ["tests/web-component.spec.ts", "playwright.web-component.config.ts"],
+  "compilerOptions": {
+    "types": [
+      "node",
+      "vite/client"
+    ]
+  },
+  "include": [
+    "tests/web-component.spec.ts",
+    "playwright.web-component.config.ts",
+    "tests/legacy-react-bridge.spec.ts"
+  ],
   "exclude": []
 }

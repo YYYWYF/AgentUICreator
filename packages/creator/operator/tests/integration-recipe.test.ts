@@ -130,41 +130,28 @@ test("Vue CLI gets a Vue 2 lifecycle wrapper without React or setup syntax", asy
   expect((await applyIntegrationRecipe(root, planned)).status).toBe("passed");
 });
 
-test("clean Vue uses Host distribution without installing producer dependencies", async () => {
+test("a missing static asset requires building the local producer, with no default package fallback", async () => {
   const root = await fixture();
   await rm(path.join(root, "public"), { recursive: true });
-  const initial = await relativeEntries(root);
-  const plan = await planIntegrationRecipe(root, { targetFile: "src/App.vue" });
-  if (plan.status !== "planned") throw new Error(plan.status);
-  expect(plan.integrationRecipe.integration.moduleSpecifier).toBe("/agent-ui.js");
-  expect(plan.integrationRecipe.edits[0]!.after).toContain('new URL("/agent-ui.js", window.location.href)');
-  expect(await relativeEntries(root)).toEqual(initial);
+  const before = await readdir(path.join(root, "src"));
+  expect(await planIntegrationRecipe(root, { targetFile: "src/App.vue" })).toMatchObject({ status: "module-required" });
+  expect(await readdir(path.join(root, "src"))).toEqual(before);
+});
+
+test("React 16 gets a DOM bridge and retains its dependency manifest", async () => {
+  const root = await fixture({ react: "16.14.0", "react-dom": "16.14.0" });
+  await writeFile(path.join(root, "src/App.jsx"), "import React from 'react';\nexport default function App() { return <main><h1>Host</h1></main>; }\n");
   const manifest = await readFile(path.join(root, "package.json"), "utf8");
-  const result = await applyIntegrationRecipe(root, plan.integrationRecipe);
-  expect(result).toMatchObject({ status: "passed", changedPaths: ["public/agent-ui.js", "src/components/AgentUIBridge.vue", "src/App.vue"] });
-  expect((await readFile(path.join(root, "public/agent-ui.js"))).length).toBeGreaterThan(30_000);
+  const plan = await planIntegrationRecipe(root, { targetFile: "src/App.jsx" });
+  if (plan.status !== "planned") throw new Error(plan.status);
+  expect(plan.integrationRecipe.edits[0]!.after).toContain("extends React.Component");
+  expect(plan.integrationRecipe.edits[0]!.after).toContain("element.config");
+  expect(plan.integrationRecipe.edits[0]!.after).not.toContain("agent-ui-web-component");
+  expect(await applyIntegrationRecipe(root, plan.integrationRecipe)).toMatchObject({ status: "passed" });
   expect(await readFile(path.join(root, "package.json"), "utf8")).toBe(manifest);
-  expect((await verifyIntegrationRecipe(root, plan.integrationRecipe)).status).toBe("passed");
-  expect((await applyIntegrationRecipe(root, plan.integrationRecipe)).changedPaths).toEqual([]);
+  expect(await readFile(path.join(root, "src/App.jsx"), "utf8")).toContain("<AgentUIBridge />");
 });
 
-test("a failed apply rolls back a newly prepared Bridge asset", async () => {
-  const root = await fixture();
-  await rm(path.join(root, "public"), { recursive: true });
-  const planned = await recipe(root);
-  await mkdir(path.join(root, "src/components"));
-  const staging = path.join(root, `src/components/AgentUIBridge.vue.agent-ui-${planned.id}.tmp`);
-  await writeFile(staging, "existing concurrent staging file");
-  await expect(applyIntegrationRecipe(root, planned)).rejects.toMatchObject({ code: "EEXIST" });
-  await expect(readFile(path.join(root, "public/agent-ui.js"))).rejects.toMatchObject({ code: "ENOENT" });
-  expect(await readFile(path.join(root, "src/App.vue"), "utf8")).toBe(planned.edits[1]!.before);
-});
-
-async function cleanManualFixture() {
-  const root = await fixture();
-  await rm(path.join(root, "public"), { recursive: true });
-  return root;
-}
 async function relativeEntries(root: string, prefix = ""): Promise<string[]> {
   const files: string[] = [];
   for (const entry of await readdir(path.join(root, ...prefix.split("/")), { withFileTypes: true })) {
@@ -174,57 +161,3 @@ async function relativeEntries(root: string, prefix = ""): Promise<string[]> {
   }
   return files.sort();
 }
-
-async function snapshot(root: string) {
-  const result: Record<string, string> = {};
-  for (const file of (await relativeEntries(root)).sort()) {
-    const absolute = path.join(root, file);
-    if ((await stat(absolute)).isFile()) result[file] = (await readFile(absolute)).toString("base64");
-  }
-  return result;
-}
-test("clean manual guide describes the missing compiled asset and only two code edits, without writes", async () => {
-  const root = await cleanManualFixture();
-  const before = await snapshot(root);
-  const response = await handleUIOperatorRequest({ operation: "plan_agent_ui_integration", input: { targetFile: "src/App.vue" } }, root);
-  expect(response).toMatchObject({ ok: true, result: { status: "planned", integrationRecipe: {
-    manualPrerequisites: [{ id: "compiled-bridge", kind: "compiled-asset", target: "public/agent-ui.js", status: "missing", hostPreparable: true }],
-  } } });
-  const planned = await recipe(root);
-  expect(planned.edits.map(edit => edit.file)).toEqual(["src/components/AgentUIBridge.vue", "src/App.vue"]);
-  expect(JSON.stringify(planned).length).toBeLessThan(40_000);
-  expect(await snapshot(root)).toEqual(before);
-});
-test("manual asset preparation writes only the compiled asset and is idempotent", async () => {
-  const root = await cleanManualFixture();
-  const planned = await recipe(root);
-  const before = await snapshot(root);
-  const prepare = () => handleUIOperatorRequest({ operation: "prepare_agent_ui_integration_asset", input: { recipe: planned } }, root);
-  expect(await prepare()).toMatchObject({ ok: true, result: { status: "ready", recipeId: planned.id, target: "public/agent-ui.js", changedPaths: ["public/agent-ui.js"] } });
-  const after = await snapshot(root);
-  const { "public/agent-ui.js": asset, ...unchanged } = after;
-  expect(asset).toBeTruthy();
-  expect(unchanged).toEqual(before);
-  expect((await recipe(root)).manualPrerequisites?.[0]?.status).toBe("ready");
-  expect(await prepare()).toMatchObject({ ok: true, result: { changedPaths: [] } });
-  expect(await snapshot(root)).toEqual(after);
-  expect((await verifyIntegrationRecipe(root, planned)).status).toBe("failed");
-});
-test("canonical manual edits verify with the original missing-asset recipe, with zero verify writes", async () => {
-  const root = await cleanManualFixture();
-  const original = await recipe(root);
-  expect(original.manualPrerequisites?.[0]?.status).toBe("missing");
-  expect(await handleUIOperatorRequest({ operation: "prepare_agent_ui_integration_asset", input: { recipe: original } }, root)).toMatchObject({ ok: true });
-  for (const edit of original.edits) {
-    await mkdir(path.dirname(path.join(root, edit.file)), { recursive: true });
-    await writeFile(path.join(root, edit.file), edit.after);
-  }
-  const before = await snapshot(root);
-  expect(await handleUIOperatorRequest({ operation: "verify_agent_ui_integration", input: { recipe: original } }, root)).toMatchObject({ ok: true, result: { status: "passed", recipeId: original.id, changedPaths: [] } });
-  expect(await snapshot(root)).toEqual(before);
-  // Existing conversations can keep recipes created before manualPrerequisites.
-  const { id: _id, manualPrerequisites: _prerequisites, ...body } = original;
-  const legacy = { id: createHash("sha256").update(JSON.stringify(body)).digest("hex"), ...body };
-  expect((await verifyIntegrationRecipe(root, legacy)).status).toBe("passed");
-  expect(await snapshot(root)).toEqual(before);
-});

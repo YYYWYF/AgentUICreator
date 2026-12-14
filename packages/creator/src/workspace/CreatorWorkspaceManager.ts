@@ -177,13 +177,13 @@ export class CreatorWorkspaceManager {
   }
 
   suggestSourceRoot(): Promise<string> {
-    return this.#exclusive(() => { const workspace = this.#requireUninitialized(); return workspace.hostFramework === "vue" ? Promise.resolve("agent-ui") : this.#suggestSourceRoot(workspace.projectRoot); });
+    return this.#exclusive(() => { const workspace = this.#requireUninitialized(); return Boolean(workspace.hostFramework) ? Promise.resolve("agent-ui") : this.#suggestSourceRoot(workspace.projectRoot); });
   }
 
   validateSetup(input: CreatorWorkspaceInitializeInput): Promise<CreatorProjectSetupValidation> {
     return this.#exclusive(async () => {
       const projectRoot = this.#requireUninitialized().projectRoot;
-      const result = this.#state.status !== "none" && this.#state.workspace.hostFramework === "vue"
+      const result = this.#state.status !== "none" && Boolean(this.#state.workspace.hostFramework)
         ? await planCompatibilityProject({ ...input, projectRoot }) : await this.#validateSetup({ ...input, projectRoot });
       return result.valid ? {
         ...result,
@@ -196,7 +196,7 @@ export class CreatorWorkspaceManager {
     return this.#exclusive(async () => {
       let workspace = this.#requireUninitialized();
       try {
-        if (workspace.hostFramework === "vue") {
+        if (Boolean(workspace.hostFramework)) {
           const result = await initializeCompatibilityProject({ ...input, projectRoot: workspace.hostProjectRoot ?? workspace.projectRoot });
           workspace = { ...workspace, projectRoot: result.projectRoot, producerRoot: result.producerRoot };
           this.#state = { status: "uninitialized", workspace };
@@ -267,9 +267,10 @@ export class CreatorWorkspaceManager {
         name: path.basename(canonicalRoot),
         displayPath: canonicalRoot,
       };
-      if (this.#compatibility && (await inspectIntegrationHost(canonicalRoot)).framework === "vue") {
+      const host = this.#compatibility ? await inspectIntegrationHost(canonicalRoot) : undefined;
+      if (host?.recommendedResource === "web-component-bridge") {
         const binding = await readCompatibilityBinding(canonicalRoot);
-        workspace = { ...workspace, hostProjectRoot: canonicalRoot, hostFramework: "vue",
+        workspace = { ...workspace, hostProjectRoot: canonicalRoot, hostFramework: host.framework as "vue" | "react" | "html" | "legacy",
           ...(binding ? { projectRoot: binding.projectRoot, producerRoot: binding.producerRoot } : {}) };
       }
       return this.#inspectCurrent(workspace);
@@ -278,7 +279,7 @@ export class CreatorWorkspaceManager {
 
   buildCompatibility(): Promise<unknown> {
     const state = this.#state;
-    if (state.status !== "ready" || state.workspace.hostFramework !== "vue") return Promise.reject(new CreatorWorkspaceError("AGENT_UI_COMPATIBILITY_BINDING_INVALID", "AGENT_UI_COMPATIBILITY_BINDING_INVALID"));
+    if (state.status !== "ready" || !state.workspace.hostFramework) return Promise.reject(new CreatorWorkspaceError("AGENT_UI_COMPATIBILITY_BINDING_INVALID", "AGENT_UI_COMPATIBILITY_BINDING_INVALID"));
     return this.runProjectOperation(state.workspace.id, root => buildCompatibilityProject(root), { mutation: true });
   }
 

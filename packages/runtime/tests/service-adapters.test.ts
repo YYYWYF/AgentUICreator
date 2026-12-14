@@ -88,48 +88,14 @@ describe("feedback configuration", () => {
 });
 
 describe("dictation configuration", () => {
-  it("leaves browser dictation unavailable on unsupported platforms", () => {
-    vi.stubGlobal("SpeechRecognition", undefined); vi.stubGlobal("webkitSpeechRecognition", undefined);
-    expect(createDictationAdapter({}, messages)).toBeUndefined();
+  it("does not fall back to browser recognition without a WebSocket endpoint", () => {
+    const recognition = vi.fn();
+    vi.stubGlobal("SpeechRecognition", recognition); vi.stubGlobal("webkitSpeechRecognition", recognition);
+    expect(createDictationAdapter(undefined, messages)).toBeUndefined();
+    expect(createDictationAdapter({ websocketUrl: " " }, messages)).toBeUndefined();
+    expect(recognition).not.toHaveBeenCalled();
   });
-  it("uses the browser implementation when supported", () => {
-    vi.stubGlobal("SpeechRecognition", class {});
-    expect(createDictationAdapter({ language: "zh-CN" }, messages)?.listen).toBeTypeOf("function");
-  });
-  it("records, releases tracks and sends audio to a configured transcription service", async () => {
-    const track = { stop: vi.fn() };
-    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track] })) } });
-    class Recorder extends EventTarget {
-      state = "inactive"; mimeType = "audio/webm";
-      start() { this.state = "recording"; }
-      stop() { this.state = "inactive"; const data = new Event("dataavailable"); Object.assign(data, { data: new Blob(["audio"]) }); this.dispatchEvent(data); this.dispatchEvent(new Event("stop")); }
-    }
-    vi.stubGlobal("MediaRecorder", Recorder);
-    const request = vi.fn(async () => Response.json({ body: { transcript: "识别结果" } })); vi.stubGlobal("fetch", request);
-    const session = createDictationAdapter({ url: "/api/transcribe", fieldName: "audio", textField: "body.transcript", language: "zh-CN" }, messages)!.listen();
-    const speech = vi.fn(); const end = vi.fn(); session.onSpeech(speech); session.onSpeechEnd(end);
-    await vi.waitFor(() => expect(session.status.type).toBe("running"));
-    await session.stop();
-    expect(speech).toHaveBeenCalledWith({ transcript: "识别结果", isFinal: true });
-    expect(end).toHaveBeenCalledWith({ transcript: "识别结果", isFinal: true });
-    expect(track.stop).toHaveBeenCalled();
-    const [, init] = request.mock.calls[0]! as unknown as [string, RequestInit];
-    expect((init.body as FormData).get("audio")).toBeInstanceOf(File);
-    expect((init.body as FormData).get("language")).toBe("zh-CN");
-  });
-  it("cancels even while microphone permission is pending and releases late tracks", async () => {
-    const track = { stop: vi.fn() }; let grant!: (value: unknown) => void;
-    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise(resolve => { grant = resolve; }) } });
-    vi.stubGlobal("MediaRecorder", class {}); const request = vi.fn(); vi.stubGlobal("fetch", request);
-    const session = createDictationAdapter({ url: "/api/transcribe" }, messages)!.listen();
-    session.cancel(); grant({ getTracks: () => [track] }); await Promise.resolve(); await session.stop();
-    expect(session.status).toEqual({ type: "ended", reason: "cancelled" });
-    expect(track.stop).toHaveBeenCalled(); expect(request).not.toHaveBeenCalled();
-  });
-  it("reports microphone failures and ends the session", async () => {
-    vi.stubGlobal("MediaRecorder", class {}); vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => { throw new Error("permission"); } } });
-    const onError = vi.fn(); const session = createDictationAdapter({ url: "/api/transcribe" }, messages, onError)!.listen();
-    await vi.waitFor(() => expect(session.status.type).toBe("ended"));
-    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: messages.dictationFailed }));
+  it("exposes the streaming adapter for a configured endpoint", () => {
+    expect(createDictationAdapter({ websocketUrl: "wss://speech.test/ws/asr" }, messages)?.listen).toBeTypeOf("function");
   });
 });

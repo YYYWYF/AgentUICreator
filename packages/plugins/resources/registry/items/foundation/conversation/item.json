@@ -3,7 +3,7 @@
   "kind": "foundation",
   "description": "Generic Conversation bridge sources backed by the public Agent UI packages",
   "packages": {
-    "@za38.03/agent-ui-plugins": "0.0.17",
+    "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-runtime": "0.0.17"
   },
   "files": [

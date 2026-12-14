@@ -1,7 +1,8 @@
-import { WebSpeechDictationAdapter, type AttachmentAdapter, type DictationAdapter, type PendingAttachment } from "@assistant-ui/react";
+import type { AttachmentAdapter, DictationAdapter, PendingAttachment } from "@assistant-ui/react";
 import type { AgentUILocaleMessages } from "./locale.js";
 import type { AttachmentConfig, DictationConfig, FeedbackConfig, ServiceRequestConfig } from "./service-config.js";
 import type { ConversationFeedbackAdapter } from "./feedback.js";
+import { startStreamingDictation } from "./streaming-dictation.js";
 
 type Messages = AgentUILocaleMessages["serviceAdapters"];
 const DEFAULT_MAX_SIZE = 20 * 1024 * 1024;
@@ -119,83 +120,8 @@ export function createFeedbackAdapter(config: FeedbackConfig, messages: Messages
   } };
 }
 
-export function createDictationAdapter(config: DictationConfig, messages: Messages, onError?: (error: Error) => void): DictationAdapter | undefined {
-  if (config.dataSource || config.url) return { listen: () => startRecording(config, messages, onError) };
-  const browser = globalThis as typeof globalThis & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
-  if (!browser.SpeechRecognition && !browser.webkitSpeechRecognition) return undefined;
-  return new WebSpeechDictationAdapter(config.language ? { language: config.language } : {});
-}
-
-function startRecording(config: DictationConfig, messages: Messages, onError?: (error: Error) => void): DictationAdapter.Session {
-  const startListeners = new Set<() => void>();
-  const speechListeners = new Set<(result: DictationAdapter.Result) => void>();
-  const endListeners = new Set<(result: DictationAdapter.Result) => void>();
-  const controller = new AbortController();
-  let recorder: MediaRecorder | undefined;
-  let media: MediaStream | undefined;
-  let cancelled = false;
-  let stopping = false;
-  let stopResolve: () => void;
-  const stopped = new Promise<void>(resolve => { stopResolve = resolve; });
-  const release = () => { media?.getTracks().forEach(track => track.stop()); };
-  const finish = (reason: "stopped" | "cancelled" | "error", transcript = "") => {
-    if (session.status.type === "ended") return;
-    session.status = { type: "ended", reason };
-    release();
-    for (const listener of endListeners) listener({ transcript, isFinal: true });
-    stopResolve();
-  };
-  const fail = (cause: unknown) => {
-    if (cancelled) return;
-    const error = new Error(messages.dictationFailed, { cause });
-    try { onError?.(error); } finally { finish("error"); }
-  };
-  const subscribe = <T,>(listeners: Set<T>, listener: T) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-  const session: DictationAdapter.Session = {
-    status: { type: "starting" },
-    async stop() { stopping = true; if (recorder?.state === "recording") recorder.stop(); return stopped; },
-    cancel() { cancelled = true; controller.abort(); if (recorder?.state === "recording") recorder.stop(); finish("cancelled"); },
-    onSpeechStart: listener => subscribe(startListeners, listener),
-    onSpeech: listener => subscribe(speechListeners, listener),
-    onSpeechEnd: listener => subscribe(endListeners, listener),
-  };
-  void (async () => {
-    try {
-      if (typeof MediaRecorder === "undefined" || !globalThis.navigator?.mediaDevices?.getUserMedia) throw new Error(messages.recordingUnavailable);
-      media = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (cancelled) { release(); return; }
-      if (stopping) { finish("stopped"); return; }
-      recorder = new MediaRecorder(media);
-      const chunks: Blob[] = [];
-      recorder.addEventListener("dataavailable", event => { if (event.data.size) chunks.push(event.data); });
-      recorder.addEventListener("error", fail);
-      recorder.addEventListener("stop", () => { void (async () => {
-        release();
-        if (cancelled || session.status.type === "ended") return;
-        try {
-          const mimeType = recorder?.mimeType || chunks[0]?.type || "audio/webm";
-          const extension = ({ "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3" } as Record<string, string>)[mimeType.split(";", 1)[0]!] ?? "webm";
-          const blob = new Blob(chunks, { type: mimeType });
-          let transcript: unknown;
-          if (config.dataSource) {
-            transcript = await config.dataSource.transcribe(new File([blob], `recording.${extension}`, { type: mimeType }),
-              { signal: controller.signal, language: config.language });
-          } else {
-            const body = new FormData(); body.append(config.fieldName ?? "file", blob, `recording.${extension}`);
-            if (config.language) body.append("language", config.language);
-            const json = await jsonRequest(config.url!, { method: "POST", body, headers: multipartHeaders(config),
-              credentials: config.credentials ?? "same-origin", signal: controller.signal }, messages);
-            transcript = field(json, config.textField ?? "text");
-          }
-          checkAbort(controller.signal);
-          if (typeof transcript !== "string") throw new Error(messages.invalidResponse);
-          for (const listener of speechListeners) listener({ transcript, isFinal: true });
-          finish("stopped", transcript);
-        } catch (error) { fail(error); }
-      })(); });
-      recorder.start(); session.status = { type: "running" };
-      for (const listener of startListeners) listener();
-    } catch (error) { fail(error); }
-  })();
-  return session;
+export function createDictationAdapter(config: DictationConfig | undefined, messages: Messages, onError?: (error: Error) => void): DictationAdapter | undefined {
+  const url = config?.websocketUrl;
+  if (!url?.trim()) return undefined;
+  return { listen: () => startStreamingDictation(url, messages, onError) };
 }

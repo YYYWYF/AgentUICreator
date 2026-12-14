@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, shallowRef } from "vue";
 import AgentUIWrapper from "./AgentUIWrapper.vue";
-import type { AgentUIConfig } from "@za38.03/agent-ui-web-component";
+import type { AgentUIConfig } from "../types";
 const config = shallowRef<AgentUIConfig>({ endpoint: "/agent", locale: "zh-CN", theme: "violet" });
 const threadId = ref("");
 const error = ref("");

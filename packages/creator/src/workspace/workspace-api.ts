@@ -73,7 +73,7 @@ export async function handleCreatorWorkspaceRequest(
       sendJson(response, 200, {
         suggestedSourceRoot: await manager.suggestSourceRoot(),
         modes: SETUP_MODES,
-        ...(state.status !== "none" && state.workspace.hostFramework === "vue" ? { hostFramework: "vue" as const } : {}),
+        ...(state.status !== "none" && state.workspace.hostFramework ? { hostFramework: state.workspace.hostFramework } : {}),
       } satisfies CreatorWorkspaceSetupInfo);
       return;
     }

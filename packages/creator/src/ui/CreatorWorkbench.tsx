@@ -2364,7 +2364,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                 <CreatorProjectIntegrationGuide key={workspaceState.workspace.id} mode={workspaceState.project.mode}
                   sourceRoot={workspaceState.project.sourceRoot}
                   hostFramework={workspaceState.workspace.hostFramework}
-                  onBuild={workspaceState.workspace.hostFramework === "vue" ? () => buildCompatibilityProjectRequest(localeMessages) : undefined}
+                  onBuild={workspaceState.workspace.hostFramework ? () => buildCompatibilityProjectRequest(localeMessages) : undefined}
                   buildDisabled={isRunning || commandBusy || workspaceBusy} />
               ) : null}
               {(workspaceState === null || workspaceState.status === "none") && workspaceError !== null ? (

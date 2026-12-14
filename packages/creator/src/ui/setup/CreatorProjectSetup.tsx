@@ -87,7 +87,7 @@ export function CreatorProjectSetup({
     .filter(group => group.entries.length > 0) : [];
   const packageCount = packageGroups.reduce((count, group) => count + group.entries.length, 0);
   const fileNameOffset = dependencyPlan ? Math.max(dependencyPlan.packageJsonPath.lastIndexOf("/"), dependencyPlan.packageJsonPath.lastIndexOf("\\")) + 1 : 0;
-  const compatibility = infoState.info?.hostFramework === "vue";
+  const compatibility = Boolean(infoState.info?.hostFramework);
   const validTarget = validation.status === "valid" ? validation.result.sourceRoot.targetState : null;
   const targetPath = validation.status === "valid"
     ? validation.result.sourceRoot.absolutePath ?? validation.result.sourceRoot.normalized
@@ -142,6 +142,8 @@ export function CreatorProjectSetup({
             {validation.status === "valid" && validation.result.compatibilityPlan ? <details>
               <summary>{localeMessages.setup.vueDependencyPlan}</summary>
               <p>{validation.result.compatibilityPlan.manager} · {validation.result.compatibilityPlan.producerRoot}</p>
+              <p>{localeMessages.setup.localPluginSources}</p>
+              <ul>{validation.result.compatibilityPlan.sourcePlugins?.map(id => <li key={id}><code>{id}</code></li>)}</ul>
               <ul>{Object.entries({ ...validation.result.compatibilityPlan.dependencies, ...validation.result.compatibilityPlan.devDependencies }).map(([name, version]) => <li key={name}><code>{name} {version}</code></li>)}</ul>
             </details> : null}
             {dependencyPlan ? <section className="creator-dependency-plan" aria-label={localeMessages.setup.dependencyPlanTitle}>

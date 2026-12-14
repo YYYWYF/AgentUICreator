@@ -9,13 +9,6 @@ import { ensureExampleHost, exampleHosts } from "./prepare-example-host.mjs";
 await prepareTypeScriptAuthoring();
 prepareHostPackages({ force: true, withMock: true });
 for (const mode of Object.keys(exampleHosts)) await ensureExampleHost(mode);
-// Vue and plain HTML consumers read the bridge's built public declarations.
-const bridge = spawnPnpmSync(["--filter", "@za38.03/agent-ui-web-component", "build"], {
-  cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "inherit",
-  env: { ...process.env },
-});
-if (bridge.error) throw bridge.error;
-if (bridge.status !== 0) throw new Error("Web Component declaration preparation failed");
 process.exitCode = await (async () => {
   const result = spawnPnpmSync(["-r", "--workspace-concurrency=1", "--no-bail", "--if-present", "typecheck"], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),

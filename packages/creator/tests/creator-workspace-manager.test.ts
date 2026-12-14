@@ -407,17 +407,17 @@ it("does not install a control plane when selecting or refreshing an uninitializ
   expect(ensureOperator).not.toHaveBeenCalled();
 });
 
-it("routes a bound Vue workspace to its producer while retaining the host identity", async () => {
+it.each(["vue", "react"] as const)("routes a bound %s workspace to its producer while retaining the host identity", async framework => {
   const host = await root(); const producer = path.join(host, "agent-ui");
   await mkdir(path.join(host, ".agent-ui")); await mkdir(producer);
-  await writeFile(path.join(host, "package.json"), JSON.stringify({ dependencies: { vue: "3.5.42" } }));
+  await writeFile(path.join(host, "package.json"), JSON.stringify({ dependencies: framework === "vue" ? { vue: "3.5.42" } : { react: "16.14.0", "react-dom": "16.14.0" }, engines: { node: "16" } }));
   await writeFile(path.join(host, ".agent-ui/producer.json"), JSON.stringify({ schemaVersion: 1, producerRoot: "agent-ui" }));
   const createRuntimeManager = vi.fn(() => ({ ensureStarted: async () => {}, dispose: async () => {} }) as unknown as CreatorProcessManager);
   const manager = new CreatorWorkspaceManager({ ...setupDependencies(), compatibility: true, createRuntimeManager, ensureOperator: vi.fn(async () => []),
     inspectProject: async () => ({ status: "ready", projectConfig: { mode: "embedded", sourceRoot: "src/agent-ui" }, paths: { sourceRoot: "src/agent-ui" } }),
   });
   const state = await manager.selectProject(host);
-  expect(state).toMatchObject({ status: "ready", workspace: { projectRoot: producer, hostProjectRoot: host, hostFramework: "vue", displayPath: host } });
+  expect(state).toMatchObject({ status: "ready", workspace: { projectRoot: producer, hostProjectRoot: host, hostFramework: framework, displayPath: host } });
   expect(createRuntimeManager).toHaveBeenCalledWith(producer);
   if (state.status !== "ready") throw new Error("not ready");
   expect(await manager.runProjectOperation(state.workspace.id, async target => target)).toBe(producer);

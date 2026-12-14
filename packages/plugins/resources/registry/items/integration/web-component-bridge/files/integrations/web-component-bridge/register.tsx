@@ -1,4 +1,4 @@
-import { createAgentUIElement } from '@za38.03/agent-ui-web-component/host';
+import { createAgentUIElement } from './host';
 import { AgentUICompatibilityRoot } from '../../application/AgentUICompatibilityRoot';
 import './styles.css';
 
@@ -11,3 +11,8 @@ const Element = createAgentUIElement({
 if (!customElements.get('agent-ui')) {
   customElements.define('agent-ui', Element);
 }
+
+export type { AgentUIConfig } from "./config";
+export type { AgentUIEventDetails } from "./events";
+export type AgentUIElement = InstanceType<typeof Element>;
+declare global { interface HTMLElementTagNameMap { "agent-ui": AgentUIElement } }

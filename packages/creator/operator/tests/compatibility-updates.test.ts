@@ -49,6 +49,13 @@ it("validates release identities and keeps dependency combinations advisory",()=
  const r=release();r.packages[0]!.requires={[name("plugins")]:">=2.0.0"};expect(parseCompatibilityManifest({schemaVersion:1,releases:[r]}).releases).toHaveLength(1);
  expect(()=>parseCompatibilityManifest({schemaVersion:1,releases:[{...release(),command:"npm install"}]})).toThrow();
 });
+it("rejects the removed package identity in releases and dependency records",()=>{
+ const retired=name("web-component");
+ const retiredRelease=release();retiredRelease.packages[0]!.name=retired;
+ expect(()=>parseCompatibilityManifest({schemaVersion:1,releases:[retiredRelease]})).toThrow("Unknown official package");
+ const dependencyRelease=release();dependencyRelease.packages[0]!.requires={[retired]:"1.0.8"};
+ expect(()=>parseCompatibilityManifest({schemaVersion:1,releases:[dependencyRelease]})).toThrow("Unknown official package");
+});
 it("uses real bounded HTTP, coalesces checks and keeps stale results explicitly cached after failure",async()=>{
  const f=await feed();const provider=new HttpCompatibilityReleaseProvider(f.url);
  const [a,b]=await Promise.all([provider.check(),provider.check()]);expect(f.hits()).toBe(1);expect(a).toEqual(b);expect(a.status).toBe("online");
@@ -128,7 +135,7 @@ it("rejects a production package depending on development tools",()=>{
 });
 
 it("keeps the single Creator tool independently versioned from the five frontend packages", () => {
- expect(officialPackageNames).toEqual(["core", "renderer", "runtime", "plugins", "web-component", "creator"].map(name));
+ expect(officialPackageNames).toEqual(["core", "renderer", "runtime", "plugins", "creator"].map(name));
  const candidate = release();
  const creator = candidate.packages.find(pkg => pkg.name === name("creator"))!;
  creator.version = "1.1.0";

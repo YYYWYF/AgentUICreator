@@ -359,85 +359,124 @@
       "topic": "开发文档",
       "path": "development/react.md",
       "title": "React 工程接入",
-      "summary": "先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。",
-      "sha256": "879f67b7ad5eb1027618e1a008c648f35d4827d061e999189f5b2a35e9bba3b2",
+      "summary": "先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。 React 16/17 或需要保留 Node 16 的宿主，请使用独立源码子工程接入。",
+      "sha256": "51038086a1ecad7d366aafa7c1488c823e202d8de9ff42309130b1613ce172d7",
       "sections": [
         {
           "id": "s1",
           "title": "React 工程接入",
           "level": 1,
           "start": 0,
-          "end": 5202
+          "end": 5279
         },
         {
-          "id": "s7",
+          "id": "s9",
           "title": "第 1 步：挂载到业务页面 \\{#挂载到业务页面}",
           "level": 2,
-          "start": 157,
-          "end": 714
+          "start": 234,
+          "end": 791
         },
         {
-          "id": "s27",
+          "id": "s29",
           "title": "第 2 步：核对工程依赖与样式入口 \\{#工程依赖与样式}",
           "level": 2,
-          "start": 714,
-          "end": 1123
+          "start": 791,
+          "end": 1200
+        },
+        {
+          "id": "s37",
+          "title": "第 3 步：按构建工具配置样式 \\{#按构建工具配置样式}",
+          "level": 2,
+          "start": 1200,
+          "end": 4251
+        },
+        {
+          "id": "s44",
+          "title": "Vite 样式配置 \\{#vite-样式配置}",
+          "level": 3,
+          "start": 1305,
+          "end": 1686
+        },
+        {
+          "id": "s61",
+          "title": "Rsbuild 样式配置 \\{#rsbuild-样式配置}",
+          "level": 3,
+          "start": 1686,
+          "end": 2058
+        },
+        {
+          "id": "s79",
+          "title": "Webpack 5 样式配置 \\{#webpack-5-样式配置}",
+          "level": 3,
+          "start": 2058,
+          "end": 3039
+        },
+        {
+          "id": "s121",
+          "title": "CRACO / CRA 样式配置 \\{#craco--cra-样式配置}",
+          "level": 3,
+          "start": 3039,
+          "end": 4251
+        },
+        {
+          "id": "s157",
+          "title": "第 4 步：检查页面与生产构建 \\{#验证}",
+          "level": 2,
+          "start": 4251,
+          "end": 5279
+        },
+        {
+          "id": "s168",
+          "title": "构建工具官方文档参考",
+          "level": 3,
+          "start": 4605,
+          "end": 4944
+        },
+        {
+          "id": "s177",
+          "title": "下一步",
+          "level": 3,
+          "start": 4944,
+          "end": 5279
+        }
+      ]
+    },
+    {
+      "id": "public:development/legacy-react",
+      "source": "public",
+      "topic": "开发文档",
+      "path": "development/legacy-react.md",
+      "title": "旧版 React / Node 宿主",
+      "summary": "React 16/17 和 Node 16 工程可以通过本地构建的 <agent-ui> 使用 Agent UI。业务工程保留现有依赖；Creator 与独立 Agent UI 工程使用另一套受支持的新版 Node。",
+      "sha256": "ebd33034f93f9820646560e68b5de00ce4dd0eb0c1867543c2e59bdcdd5505c4",
+      "sections": [
+        {
+          "id": "s1",
+          "title": "旧版 React / Node 宿主",
+          "level": 1,
+          "start": 0,
+          "end": 1503
+        },
+        {
+          "id": "s5",
+          "title": "安装开发工具",
+          "level": 2,
+          "start": 134,
+          "end": 830
+        },
+        {
+          "id": "s29",
+          "title": "创建独立工程",
+          "level": 2,
+          "start": 830,
+          "end": 1174
         },
         {
           "id": "s35",
-          "title": "第 3 步：按构建工具配置样式 \\{#按构建工具配置样式}",
+          "title": "日常开发",
           "level": 2,
-          "start": 1123,
-          "end": 4174
-        },
-        {
-          "id": "s42",
-          "title": "Vite 样式配置 \\{#vite-样式配置}",
-          "level": 3,
-          "start": 1228,
-          "end": 1609
-        },
-        {
-          "id": "s59",
-          "title": "Rsbuild 样式配置 \\{#rsbuild-样式配置}",
-          "level": 3,
-          "start": 1609,
-          "end": 1981
-        },
-        {
-          "id": "s77",
-          "title": "Webpack 5 样式配置 \\{#webpack-5-样式配置}",
-          "level": 3,
-          "start": 1981,
-          "end": 2962
-        },
-        {
-          "id": "s119",
-          "title": "CRACO / CRA 样式配置 \\{#craco--cra-样式配置}",
-          "level": 3,
-          "start": 2962,
-          "end": 4174
-        },
-        {
-          "id": "s155",
-          "title": "第 4 步：检查页面与生产构建 \\{#验证}",
-          "level": 2,
-          "start": 4174,
-          "end": 5202
-        },
-        {
-          "id": "s166",
-          "title": "构建工具官方文档参考",
-          "level": 3,
-          "start": 4528,
-          "end": 4867
-        },
-        {
-          "id": "s175",
-          "title": "下一步",
-          "level": 3,
-          "start": 4867,
-          "end": 5202
+          "start": 1174,
+          "end": 1503
         }
       ]
     },
@@ -448,77 +487,77 @@
       "path": "development/vue.md",
       "title": "Vue 工程接入",
       "summary": "Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、传入配置和监听事件；助理的组件实现和定制在提供该 Web Component 的 React 工程中维护。 按是否需要定制选择接入方式：",
-      "sha256": "cf6f2535ff14b70fe0c2efe6f7414ee9f65abf38d8cc8aac5f41fcee5b7da2a1",
+      "sha256": "e92530dd8130927961e4f171dfe017a2457bc3dd1abc091f5d156016d8346284",
       "sections": [
         {
           "id": "s1",
           "title": "Vue 工程接入",
           "level": 1,
           "start": 0,
-          "end": 5190
+          "end": 4759
         },
         {
-          "id": "s13",
+          "id": "s12",
           "title": "Creator 工程创建与定制",
           "level": 2,
-          "start": 486,
-          "end": 2307
+          "start": 416,
+          "end": 2287
         },
         {
-          "id": "s17",
+          "id": "s16",
           "title": "1. Creator 启动与工程选择",
           "level": 3,
-          "start": 625,
-          "end": 963
+          "start": 555,
+          "end": 893
         },
         {
-          "id": "s23",
+          "id": "s22",
           "title": "2. 关联 Agent UI 工程创建",
           "level": 3,
-          "start": 963,
-          "end": 1437
+          "start": 893,
+          "end": 1411
         },
         {
-          "id": "s36",
+          "id": "s35",
           "title": "3. Vue 页面挂载",
           "level": 3,
-          "start": 1437,
-          "end": 1921
+          "start": 1411,
+          "end": 1895
         },
         {
-          "id": "s49",
+          "id": "s48",
           "title": "4. 定制产物更新",
           "level": 3,
-          "start": 1921,
-          "end": 2307
+          "start": 1895,
+          "end": 2287
         },
         {
-          "id": "s57",
-          "title": "安装官方默认界面",
-          "level": 2,
-          "start": 2307,
-          "end": 2576
-        },
-        {
-          "id": "s67",
+          "id": "s56",
           "title": "Vue 3 组件示例",
           "level": 2,
-          "start": 2576,
-          "end": 3539
+          "start": 2287,
+          "end": 3312
         },
         {
-          "id": "s94",
+          "id": "s84",
           "title": "定制 React 产物接入",
           "level": 2,
-          "start": 3539,
-          "end": 4952
+          "start": 3312,
+          "end": 4144
         },
         {
-          "id": "s127",
+          "id": "s110",
+          "title": "本地开发与更新",
+          "level": 2,
+          "start": 4144,
+          "end": 4648
+        },
+        {
+          "id": "s124",
           "title": "更新与验证",
           "level": 2,
-          "start": 4952,
-          "end": 5190
+          "start": 4648,
+          "end": 4759
         }
       ]
     },
@@ -528,50 +567,36 @@
       "topic": "开发文档",
       "path": "development/web-component.md",
       "title": "HTML 与其他框架嵌入",
-      "summary": "独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。 接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见各模板的说明。",
-      "sha256": "4b6db00a07fd37388877255f0f1dceed33ede6ce5453df967f45d057481d0da1",
+      "summary": "Agent UI 在独立 React 工程中开发，构建为包含 React、Runtime、插件与 Shadow DOM 样式的 ESM 文件 agent-ui.js。业务页面只加载此文件，无需编译 React 源码。",
+      "sha256": "bfda4a80e26edb19315fb448666c5c2d85214a7f44944410aedf92cfd8f78f4f",
       "sections": [
         {
           "id": "s1",
           "title": "HTML 与其他框架嵌入",
           "level": 1,
           "start": 0,
-          "end": 3158
+          "end": 1602
         },
         {
-          "id": "s7",
-          "title": "安装与公开入口",
+          "id": "s5",
+          "title": "本地工程",
           "level": 2,
-          "start": 233,
-          "end": 1360
+          "start": 128,
+          "end": 416
         },
         {
-          "id": "s29",
-          "title": "加载独立脚本",
+          "id": "s11",
+          "title": "加载本地构建资源",
           "level": 2,
-          "start": 1360,
-          "end": 2167
+          "start": 416,
+          "end": 1197
         },
         {
-          "id": "s61",
-          "title": "更新官方资源与定制资源",
+          "id": "s35",
+          "title": "开发、发布与升级",
           "level": 2,
-          "start": 2167,
-          "end": 2420
-        },
-        {
-          "id": "s67",
-          "title": "配置与事件",
-          "level": 2,
-          "start": 2420,
-          "end": 3093
-        },
-        {
-          "id": "s83",
-          "title": "样式与定制",
-          "level": 2,
-          "start": 3093,
-          "end": 3158
+          "start": 1197,
+          "end": 1602
         }
       ]
     },
@@ -1238,49 +1263,49 @@
       "path": "development/service-integration.md",
       "title": "业务服务接入总览",
       "summary": "各项业务服务的接入入口、鉴权方式与能力边界说明。",
-      "sha256": "e4620ba708ad46c2c57060694237bdd8e8e51e2096fcf68fd2303bff316a8e31",
+      "sha256": "a5a1a8aea306a97e033eb0d301b49b2e97469e31fadb0507bda2aa4165f910d5",
       "sections": [
         {
           "id": "s1",
           "title": "业务服务接入总览",
           "level": 1,
           "start": 0,
-          "end": 5400
+          "end": 5626
         },
         {
           "id": "s5",
           "title": "服务接入入口",
           "level": 2,
           "start": 62,
-          "end": 2560
+          "end": 2786
         },
         {
-          "id": "s19",
+          "id": "s20",
           "title": "组合多项服务",
           "level": 2,
-          "start": 2560,
-          "end": 3000
+          "start": 2786,
+          "end": 3226
         },
         {
-          "id": "s40",
+          "id": "s41",
           "title": "服务鉴权配置 \\{#服务鉴权配置}",
           "level": 2,
-          "start": 3000,
-          "end": 3354
+          "start": 3226,
+          "end": 3580
         },
         {
-          "id": "s48",
+          "id": "s49",
           "title": "Vue / HTML 的服务适配位置 \\{#vue--html-服务适配位置}",
           "level": 2,
-          "start": 3354,
-          "end": 4245
+          "start": 3580,
+          "end": 4471
         },
         {
-          "id": "s73",
+          "id": "s74",
           "title": "各服务能力边界",
           "level": 2,
-          "start": 4245,
-          "end": 5400
+          "start": 4471,
+          "end": 5626
         }
       ]
     },
@@ -1462,16 +1487,44 @@
       "source": "public",
       "topic": "开发文档",
       "path": "development/speech-to-text.md",
-      "title": "语音转写服务（开发中）",
-      "summary": "业务语音转写服务接入开发中，暂不提供接口配置、请求与响应协议或适配器教程。 当前可用的是语音按钮的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。",
-      "sha256": "d4a293828c4936c6268f2eefbe7a96c6037d0d1c63938f7fc1e535e7449bac29",
+      "title": "语音转写服务",
+      "summary": "给现有语音按钮配置 dictation.websocketUrl，即可连接使用 Start / Stop 协议的流式 ASR 服务。识别文字实时写入草稿，停止听写后仍需用户点击发送，才会提交 Agent 对话请求。",
+      "sha256": "c489b1ef2454a1c250033e4e7925384af6f29c01e7dc0b009d1973f278e8722e",
       "sections": [
         {
           "id": "s1",
-          "title": "语音转写服务（开发中）",
+          "title": "语音转写服务",
           "level": 1,
           "start": 0,
-          "end": 167
+          "end": 2931
+        },
+        {
+          "id": "s5",
+          "title": "配置连接",
+          "level": 2,
+          "start": 155,
+          "end": 1053
+        },
+        {
+          "id": "s35",
+          "title": "入参",
+          "level": 2,
+          "start": 1053,
+          "end": 1770
+        },
+        {
+          "id": "s45",
+          "title": "发送和接收规则",
+          "level": 2,
+          "start": 1770,
+          "end": 2348
+        },
+        {
+          "id": "s54",
+          "title": "错误和联调",
+          "level": 2,
+          "start": 2348,
+          "end": 2931
         }
       ]
     },
@@ -3639,79 +3692,79 @@
       "source": "public",
       "topic": "插件库",
       "path": "plugins/dictation-action.md",
-      "title": "语音输入（开发中）",
+      "title": "语音输入",
       "summary": "",
-      "sha256": "3a05f2ec476013465130eddf3c037fcafa792138db8842a263b65e993f2f5a02",
+      "sha256": "fd39b950294d8ece6b9a2d5396b7c8252841997f702c6f6d0494b183635c8813",
       "sections": [
         {
           "id": "s1",
-          "title": "语音输入（开发中）",
+          "title": "语音输入",
           "level": 1,
           "start": 0,
-          "end": 3799
+          "end": 3815
         },
         {
           "id": "s3",
           "title": "功能与效果",
           "level": 2,
-          "start": 13,
-          "end": 379
+          "start": 8,
+          "end": 366
         },
         {
           "id": "s12",
           "title": "开始与停止听写",
           "level": 3,
-          "start": 236,
-          "end": 379
+          "start": 232,
+          "end": 366
         },
         {
           "id": "s18",
           "title": "与 Composer 联动",
           "level": 2,
-          "start": 379,
-          "end": 915
+          "start": 366,
+          "end": 902
         },
         {
           "id": "s40",
           "title": "常见定制",
           "level": 2,
-          "start": 915,
-          "end": 1845
+          "start": 902,
+          "end": 1861
         },
         {
           "id": "s46",
           "title": "开始和停止使用不同样式 \\{#开始和停止使用不同样式}",
           "level": 3,
-          "start": 928,
-          "end": 1486
+          "start": 915,
+          "end": 1502
         },
         {
           "id": "s63",
           "title": "禁用语音输入 \\{#禁用语音入口}",
           "level": 3,
-          "start": 1486,
-          "end": 1845
+          "start": 1502,
+          "end": 1861
         },
         {
           "id": "s79",
           "title": "属性与 API",
           "level": 2,
-          "start": 1845,
-          "end": 3799
+          "start": 1861,
+          "end": 3815
         },
         {
           "id": "s83",
           "title": "API",
           "level": 3,
-          "start": 1859,
-          "end": 3799
+          "start": 1875,
+          "end": 3815
         },
         {
           "id": "s97",
           "title": "子按钮属性",
           "level": 4,
-          "start": 2673,
-          "end": 3799
+          "start": 2689,
+          "end": 3815
         }
       ]
     },
@@ -7081,49 +7134,49 @@
       "path": "reference/index.md",
       "title": "API 参考",
       "summary": "Agent UI 公开组件、业务页面 Hooks 与插件 Hooks 完整参考，以及 npm 导入路径速查。",
-      "sha256": "bd51c846191a603924ea4c8e20047662122740337e40cc34e296b99b086e6517",
+      "sha256": "ca70607a72c0f52e5eb38f184210eba0c4c29819486915b304a78ff8fb3d42a4",
       "sections": [
         {
           "id": "s1",
           "title": "API 参考",
           "level": 1,
           "start": 0,
-          "end": 8117
+          "end": 7535
         },
         {
           "id": "s5",
           "title": "导入路径速查",
           "level": 2,
           "start": 92,
-          "end": 4506
+          "end": 3924
         },
         {
-          "id": "s18",
+          "id": "s17",
           "title": "组件",
           "level": 2,
-          "start": 4506,
-          "end": 5069
+          "start": 3924,
+          "end": 4487
         },
         {
-          "id": "s26",
+          "id": "s25",
           "title": "业务页面 Hooks",
           "level": 2,
-          "start": 5069,
-          "end": 5856
+          "start": 4487,
+          "end": 5274
         },
         {
-          "id": "s36",
+          "id": "s35",
           "title": "插件 Hooks",
           "level": 2,
-          "start": 5856,
-          "end": 7262
+          "start": 5274,
+          "end": 6680
         },
         {
-          "id": "s51",
+          "id": "s50",
           "title": "插件契约与速查字典",
           "level": 2,
-          "start": 7262,
-          "end": 8117
+          "start": 6680,
+          "end": 7535
         }
       ]
     },
@@ -7289,70 +7342,70 @@
       "path": "reference/web-component.md",
       "title": "<agent-ui>",
       "summary": "在 Vue、原生 HTML 或微前端页面中嵌入 Agent UI 的 Web Component 标签、config 属性与 DOM 事件参考。",
-      "sha256": "4251cd09a5512797b24aaea7bc5e43fffdbf78f09712e20e8d39c7e6ba7b91c7",
+      "sha256": "df0c2ffd3f81394e19a5205551c7b7bf9856fcc5bf4d574dc469efb92e964e21",
       "sections": [
         {
           "id": "s1",
           "title": "`<agent-ui>`",
           "level": 1,
           "start": 0,
-          "end": 3790
+          "end": 3853
         },
         {
           "id": "s5",
-          "title": "导入与签名 \\{#配置与事件类型}",
+          "title": "本地源码与类型 \\{#配置与事件类型}",
           "level": 2,
           "start": 101,
-          "end": 299
+          "end": 295
         },
         {
-          "id": "s16",
+          "id": "s9",
           "title": "最小示例",
           "level": 2,
-          "start": 299,
-          "end": 634
+          "start": 295,
+          "end": 609
         },
         {
-          "id": "s31",
+          "id": "s24",
           "title": "Attributes 与 `config` 优先级 \\{#attributes-与优先级}",
           "level": 2,
-          "start": 634,
-          "end": 1970
+          "start": 609,
+          "end": 1945
         },
         {
-          "id": "s48",
+          "id": "s41",
           "title": "CustomEvent 列表 \\{#事件}",
           "level": 2,
-          "start": 1970,
-          "end": 2929
+          "start": 1945,
+          "end": 2904
         },
         {
-          "id": "s59",
+          "id": "s52",
           "title": "高频实战用法",
           "level": 2,
-          "start": 2929,
-          "end": 3649
+          "start": 2904,
+          "end": 3712
         },
         {
-          "id": "s61",
+          "id": "s54",
           "title": "1. 动态更新主题或注入 `beforeRequest`",
           "level": 3,
-          "start": 2940,
-          "end": 3293
+          "start": 2915,
+          "end": 3312
         },
         {
-          "id": "s76",
+          "id": "s70",
           "title": "2. 多助手模式下通过 `element.agents` 触发提问",
           "level": 3,
-          "start": 3293,
-          "end": 3649
+          "start": 3312,
+          "end": 3712
         },
         {
-          "id": "s88",
+          "id": "s83",
           "title": "相关链接",
           "level": 2,
-          "start": 3649,
-          "end": 3790
+          "start": 3712,
+          "end": 3853
         }
       ]
     },
@@ -8423,21 +8476,21 @@
       "path": "reference/locale-reference.md",
       "title": "文案字段参考",
       "summary": "查找可覆盖的界面文案字段及其中英文默认值。配置步骤和代码示例见语言与文案。 按功能查找下面的字段，再构造 Agent.locales 覆盖对象。当前项目安装版本的 AgentUILocaleOverrides 类型是可用字段的依据，编辑器可以补全字段并检查拼写；网站清单对应当前文档版本。",
-      "sha256": "ae87ba0594a84459f32b3f47a50a34ba9cd78b3b6896d221a4d0e5941a4741b9",
+      "sha256": "f1f2ece83ee82fb92ba3964ee9bdd37d08702ab74506ff4bfa4e06c39db91873",
       "sections": [
         {
           "id": "s1",
           "title": "文案字段参考",
           "level": 1,
           "start": 0,
-          "end": 116502
+          "end": 118308
         },
         {
           "id": "s7",
           "title": "界面文案",
           "level": 2,
           "start": 193,
-          "end": 63881
+          "end": 65687
         },
         {
           "id": "s17",
@@ -8451,63 +8504,63 @@
           "title": "输入、附件与语音服务",
           "level": 3,
           "start": 12305,
-          "end": 29092
+          "end": 30898
         },
         {
-          "id": "s162",
+          "id": "s170",
           "title": "工具、任务与人工确认",
           "level": 3,
-          "start": 29092,
-          "end": 48973
+          "start": 30898,
+          "end": 50779
         },
         {
-          "id": "s269",
+          "id": "s277",
           "title": "搜索与检索",
           "level": 3,
-          "start": 48973,
-          "end": 51645
+          "start": 50779,
+          "end": 53451
         },
         {
-          "id": "s292",
+          "id": "s300",
           "title": "图片、音视频与文件",
           "level": 3,
-          "start": 51645,
-          "end": 54467
+          "start": 53451,
+          "end": 56273
         },
         {
-          "id": "s318",
+          "id": "s326",
           "title": "主题、语言与通用控件",
           "level": 3,
-          "start": 54467,
-          "end": 57620
+          "start": 56273,
+          "end": 59426
         },
         {
-          "id": "s349",
+          "id": "s357",
           "title": "工作台侧栏",
           "level": 3,
-          "start": 57620,
-          "end": 59344
+          "start": 59426,
+          "end": 61150
         },
         {
-          "id": "s368",
+          "id": "s376",
           "title": "登录与账号",
           "level": 3,
-          "start": 59344,
-          "end": 61059
+          "start": 61150,
+          "end": 62865
         },
         {
-          "id": "s384",
+          "id": "s392",
           "title": "运行状态与错误",
           "level": 3,
-          "start": 61059,
-          "end": 63881
+          "start": 62865,
+          "end": 65687
         },
         {
-          "id": "s405",
+          "id": "s413",
           "title": "示例与演示页面",
           "level": 2,
-          "start": 63881,
-          "end": 116502
+          "start": 65687,
+          "end": 118308
         }
       ]
     },
@@ -9893,14 +9946,14 @@
       "path": "updates/release-notes.md",
       "title": "插件更新",
       "summary": "",
-      "sha256": "9161e1477e7934892bcc9727aff2b7d7b288c612ab84809f68175c4e06d8ffcb",
+      "sha256": "3c769245655bf1400cc02c94accbadd80edf3d163651c36c2c3a3fd67b76f5b6",
       "sections": [
         {
           "id": "s1",
           "title": "插件更新",
           "level": 1,
           "start": 0,
-          "end": 2753
+          "end": 2642
         },
         {
           "id": "s3",
@@ -9914,35 +9967,35 @@
           "title": "0.0.15 版本说明",
           "level": 2,
           "start": 841,
-          "end": 1406
+          "end": 1353
         },
         {
-          "id": "s35",
+          "id": "s34",
           "title": "0.0.14 版本说明",
           "level": 2,
-          "start": 1406,
-          "end": 1973
+          "start": 1353,
+          "end": 1862
         },
         {
-          "id": "s49",
+          "id": "s47",
           "title": "如何更新插件",
           "level": 2,
-          "start": 1973,
-          "end": 2753
+          "start": 1862,
+          "end": 2642
         },
         {
-          "id": "s63",
+          "id": "s61",
           "title": "已接管源码的插件",
           "level": 3,
-          "start": 2333,
-          "end": 2560
+          "start": 2222,
+          "end": 2449
         },
         {
-          "id": "s73",
+          "id": "s71",
           "title": "版本建议与 Creator 提醒",
           "level": 3,
-          "start": 2560,
-          "end": 2753
+          "start": 2449,
+          "end": 2642
         }
       ]
     },
@@ -9985,70 +10038,70 @@
       "topic": "职责与所有权",
       "summary": "当前架构：Creator、AppUIModel、Plugin、Runtime、AG-UI、Service 和交付边界。",
       "title": "Agent UI Plugin Creator 架构与执行边界",
-      "sha256": "14a76d5085fb78fcd7d59a02b36f9766909ccb5b74d0920430fa942db4cced49",
+      "sha256": "b9624523cb1e7a26eb9a14fbcf6c94145759c64db8b95cd4958f521362bda328",
       "sections": [
         {
           "id": "s1",
           "title": "Agent UI Plugin Creator 架构与执行边界",
           "level": 1,
           "start": 0,
-          "end": 4912
+          "end": 4898
         },
         {
           "id": "s5",
           "title": "职责与交付",
           "level": 2,
           "start": 126,
-          "end": 855
+          "end": 841
         },
         {
           "id": "s20",
           "title": "AppUIModel 与布局",
           "level": 2,
-          "start": 855,
-          "end": 1822
+          "start": 841,
+          "end": 1808
         },
         {
           "id": "s32",
           "title": "项目应用层、实现与 Shell",
           "level": 2,
-          "start": 1822,
-          "end": 2318
+          "start": 1808,
+          "end": 2304
         },
         {
           "id": "s40",
           "title": "Plugin Services",
           "level": 2,
-          "start": 2318,
-          "end": 3169
+          "start": 2304,
+          "end": 3155
         },
         {
           "id": "s55",
           "title": "会话与 Agent 交互",
           "level": 2,
-          "start": 3169,
-          "end": 3710
+          "start": 3155,
+          "end": 3696
         },
         {
           "id": "s63",
           "title": "Creator 执行",
           "level": 2,
-          "start": 3710,
-          "end": 4161
+          "start": 3696,
+          "end": 4147
         },
         {
           "id": "s73",
           "title": "修改、验证与恢复",
           "level": 2,
-          "start": 4161,
-          "end": 4631
+          "start": 4147,
+          "end": 4617
         },
         {
           "id": "s83",
           "title": "语言、平台与更新",
           "level": 2,
-          "start": 4631,
-          "end": 4912
+          "start": 4617,
+          "end": 4898
         }
       ]
     },
@@ -10059,98 +10112,105 @@
       "topic": "职责与所有权",
       "summary": "npm 默认交付、项目薄应用层、源码接管授权、当前源码与目标新版合并、来源版本与更新保护。",
       "title": "统一 Plugins 包、内置源码目录与按需源码托管",
-      "sha256": "bea72e8b4da5563b5d55ec795c2f7138fe33276ba3ac4f56267bba6f79163916",
+      "sha256": "dda5706c1aec11f879d19cedf7448785f85e8fc5089ee3c133431dace634222e",
       "sections": [
         {
           "id": "s1",
           "title": "统一 Plugins 包、内置源码目录与按需源码托管",
           "level": 1,
           "start": 0,
-          "end": 20476
+          "end": 20975
         },
         {
           "id": "s11",
+          "title": "独立源码子工程交付",
+          "level": 2,
+          "start": 742,
+          "end": 1267
+        },
+        {
+          "id": "s19",
           "title": "1. 通用基础设施与应用配置",
           "level": 2,
-          "start": 756,
-          "end": 8371
+          "start": 1267,
+          "end": 8870
         },
         {
-          "id": "s61",
+          "id": "s69",
           "title": "2. 项目外壳",
           "level": 2,
-          "start": 8371,
-          "end": 9840
-        },
-        {
-          "id": "s73",
-          "title": "3. 项目应用层",
-          "level": 2,
-          "start": 9840,
-          "end": 10365
+          "start": 8870,
+          "end": 10339
         },
         {
           "id": "s81",
+          "title": "3. 项目应用层",
+          "level": 2,
+          "start": 10339,
+          "end": 10864
+        },
+        {
+          "id": "s89",
           "title": "4. Canonical 实现、元数据与构建",
           "level": 2,
-          "start": 10365,
-          "end": 11537
+          "start": 10864,
+          "end": 12036
         },
         {
-          "id": "s101",
+          "id": "s109",
           "title": "5. 应用层的组件配置与 Slot 组合",
           "level": 2,
-          "start": 11537,
-          "end": 13089
+          "start": 12036,
+          "end": 13588
         },
         {
-          "id": "s119",
+          "id": "s127",
           "title": "6. 首次源码接管",
           "level": 2,
-          "start": 13089,
-          "end": 15694
+          "start": 13588,
+          "end": 16193
         },
         {
-          "id": "s151",
+          "id": "s159",
           "title": "7. 当前源码与来源记录",
           "level": 2,
-          "start": 15694,
-          "end": 16282
+          "start": 16193,
+          "end": 16781
         },
         {
-          "id": "s161",
+          "id": "s169",
           "title": "8. 按当前实现同步",
           "level": 2,
-          "start": 16282,
-          "end": 16945
+          "start": 16781,
+          "end": 17444
         },
         {
-          "id": "s173",
+          "id": "s181",
           "title": "9. 默认组合与正式插件",
           "level": 2,
-          "start": 16945,
-          "end": 18349
+          "start": 17444,
+          "end": 18848
         },
         {
-          "id": "s187",
+          "id": "s195",
           "title": "10. 模板与业务示例",
           "level": 2,
-          "start": 18349,
-          "end": 19492
-        },
-        {
-          "id": "s200",
-          "title": "11. 验证与当前支持范围",
-          "level": 2,
-          "start": 19492,
-          "end": 19994
+          "start": 18848,
+          "end": 19991
         },
         {
           "id": "s208",
+          "title": "11. 验证与当前支持范围",
+          "level": 2,
+          "start": 19991,
+          "end": 20493
+        },
+        {
+          "id": "s216",
           "title": "Hook 读取与订阅",
           "level": 2,
-          "start": 19994,
-          "end": 20476
+          "start": 20493,
+          "end": 20975
         }
       ]
     },
@@ -10543,14 +10603,14 @@
       "topic": "Host 与接入",
       "summary": "Host 负责服务实现与业务调用；官方应用模板、Provider 生命周期和清理。",
       "title": "Host-owned Integration Recipe",
-      "sha256": "5ef27a0a3fc80aea8aaade9203bf3259908233ac8b07cadc8c4c697e77068633",
+      "sha256": "3188ad721add5b8f677c413ad0f6cce6e608d97f43b42a0d2383755db8701919",
       "sections": [
         {
           "id": "s1",
           "title": "Host-owned Integration Recipe",
           "level": 1,
           "start": 0,
-          "end": 1867
+          "end": 1888
         },
         {
           "id": "s5",
@@ -10564,21 +10624,21 @@
           "title": "React producer 与消费者",
           "level": 2,
           "start": 596,
-          "end": 1093
+          "end": 1132
         },
         {
           "id": "s21",
           "title": "Web Component",
           "level": 2,
-          "start": 1093,
-          "end": 1526
+          "start": 1132,
+          "end": 1547
         },
         {
           "id": "s29",
           "title": "验证",
           "level": 2,
-          "start": 1526,
-          "end": 1867
+          "start": 1547,
+          "end": 1888
         }
       ]
     },
@@ -11274,7 +11334,7 @@
       "topic": "更新与开发工具",
       "summary": "兼容清单、独立包版本、只读发现、具体升级确认、安装恢复与源码同步。",
       "title": "统一更新中心与版本建议",
-      "sha256": "7042e7c6406afbe912241dba016cff2ecf03f04aa75dbb30598e6329fa7c94c1",
+      "sha256": "a5a159942b17d7bf51ff8c671d14fc626c2a08f4c6b372f4f23e7c694775f863",
       "sections": [
         {
           "id": "s1",
@@ -11553,14 +11613,14 @@
       "topic": "更新与开发工具",
       "summary": "项目测试入口、类型检查、构建和真实运行证据。",
       "title": "主流程测试",
-      "sha256": "a66a6e40435d8157e97028de07a93bd137080e9cfe1f7d7e01ec070feeff6a45",
+      "sha256": "c467eb7db9a4650f2c4c8c621b31ef6d21794377da3eac1d138b75c5e5739402",
       "sections": [
         {
           "id": "s1",
           "title": "主流程测试",
           "level": 1,
           "start": 0,
-          "end": 2094
+          "end": 2084
         },
         {
           "id": "s15",
@@ -11574,14 +11634,14 @@
           "title": "专项验证",
           "level": 2,
           "start": 1051,
-          "end": 1863
+          "end": 1853
         },
         {
           "id": "s46",
           "title": "保留与删除标准",
           "level": 2,
-          "start": 1863,
-          "end": 2094
+          "start": 1853,
+          "end": 2084
         }
       ]
     },
@@ -11592,21 +11652,21 @@
       "topic": "更新与开发工具",
       "summary": "Creator TypeScript 单包发行、离线文档交接、Node 与 Windows 安装和运行边界。",
       "title": "Creator TypeScript 发行",
-      "sha256": "1d41a7777e2c2e382fe98f452ea7e4bf517b20e0d25804734f6cd768941a399e",
+      "sha256": "830e5ef35d7d9785b0de48e7ba2a8c5f6f400ff131fe853365cb12ad4a312945",
       "sections": [
         {
           "id": "s1",
           "title": "Creator TypeScript 发行",
           "level": 1,
           "start": 0,
-          "end": 7504
+          "end": 7490
         },
         {
           "id": "s85",
           "title": "版本建议与工具更新",
           "level": 2,
-          "start": 7130,
-          "end": 7504
+          "start": 7116,
+          "end": 7490
         }
       ]
     }

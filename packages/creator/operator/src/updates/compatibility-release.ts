@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { valid, validRange, compare, prerelease } from "semver";
 
-export const officialPackageNames = ["core", "renderer", "runtime", "plugins", "web-component", "creator"].map(id => `@za38.03/agent-ui-${id}`);
+export const officialPackageNames = ["core", "renderer", "runtime", "plugins", "creator"].map(id => `@za38.03/agent-ui-${id}`);
 const exact = z.string().max(100).refine(value => valid(value) === value, "Invalid exact version");
 const range = z.string().max(200).refine(value => validRange(value) !== null, "Invalid version range");
 const packageName = z.string().refine(value => officialPackageNames.includes(value), "Unknown official package");

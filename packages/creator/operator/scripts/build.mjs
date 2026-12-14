@@ -18,7 +18,7 @@ const result = await build({
   bundle: true, platform: "node", format: "esm", target: "node20",
   // TypeScript 7's parser uses its native executable. Resolve it from this
   // tool package, never from the user's Host or production dependencies.
-  external: ["typescript", "typescript/*", "prettier", "@za38.03/agent-ui-plugins/catalog"],
+  external: ["typescript", "typescript/*", "typescript-ui-audit", "prettier", "@za38.03/agent-ui-plugins/catalog"],
   alias: {
     "@za38.03/agent-ui-creator/bootstrap": `${root}packages/creator/operator/src/bootstrap/index.ts`,
   },

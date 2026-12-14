@@ -35,7 +35,7 @@ run(process.execPath, [
   "scripts/ensure-workspace-dependencies.test.mjs",
   "scripts/workspace-build-cache.test.mjs",
   "scripts/development-cache.test.mjs",
-  "scripts/web-component-preparation.test.mjs",
+  "scripts/web-component-publish.test.mjs",
   "scripts/prepare-example-host.test.mjs",
   "scripts/plugin-presentation-usage.test.mjs",
   "scripts/package-build-integrity.test.mjs",

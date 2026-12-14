@@ -87,7 +87,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { "dry-run": { type: "boolean", default: false } } });
   if (positionals.length !== 1) throw new Error("Usage: pnpm release:version:set <x.y.z> [--dry-run]");
   const result = await setPackageVersions({ version: positionals[0], dryRun: values["dry-run"] });
-  console.log(`${values["dry-run"] ? "Preview" : "Set"}: six public packages -> ${result.version}`);
+  console.log(`${values["dry-run"] ? "Preview" : "Set"}: public packages -> ${result.version}`);
   for (const file of result.files) console.log(file);
   console.log(values["dry-run"] ? "No files changed; execution will also update pnpm-lock.yaml." : "Lockfile updated. No Git staging, commit, tag or publication performed.");
 }

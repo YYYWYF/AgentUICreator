@@ -2,7 +2,9 @@ import { readFile, writeFile, mkdir, rename, unlink, readdir, lstat } from "node
 import path from "node:path";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { minVersion, satisfies, valid, validRange } from "semver";
+import { minVersion, validRange, valid, satisfies } from "semver";
+import { z } from "zod";
+import { initializeCompatibilityPluginSources } from "./takeover-plugin-source";
 import { createDefaultAgentUIPresetRegistry, agentUIModeRegistry, initializeAgentUIProject, validateAgentUIProjectSetup, type AgentUIMode } from "../bootstrap/index.js";
 import { parseAppUIModel } from "../framework/contracts/app-ui-model";
 import { loadAgentUISourceRegistry } from "../source-catalog/index.js";
@@ -16,10 +18,6 @@ import { ownPackageIdentity, readPackageIdentity } from "../updates/package-iden
 import { digest, optionalText, readCompatibilityBinding, resolveCompatibilityConsumer, safeCompatibilityPath, compatibilityError } from "./compatibility-binding";
 
 const SOURCE_ROOT = "src/agent-ui";
-interface BridgePackageManifest {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-}
 interface CompatibilityVersionAdvisory { name: string; version: string; required: string }
 
 export async function planCompatibilityProject(input: { projectRoot: string; sourceRoot: string; mode: AgentUIMode }) {
@@ -34,45 +32,46 @@ export async function planCompatibilityProject(input: { projectRoot: string; sou
   const items = resolveAgentUISourceItems(registry, [...preset.sourceItems ?? [], "integration/web-component-bridge"]);
   const requirements: Record<string, string> = {};
   for (const item of items) for (const [name, version] of Object.entries(item.packages ?? {})) {
-    if (requirements[name] && requirements[name] !== version) compatibilityError("AGENT_UI_COMPATIBILITY_DEPENDENCY_CONFLICT");
+    const previous = requirements[name];
+    if (previous && previous !== version) {
+      if (valid(previous) && satisfies(previous, version)) continue;
+      if (!valid(version) || !satisfies(version, previous)) compatibilityError("AGENT_UI_COMPATIBILITY_DEPENDENCY_CONFLICT");
+    }
     requirements[name] = version;
   }
-  // This new React producer uses the installed bridge's production baseline.
-  // Registry peer ranges describe compatibility, not an exact install target.
+  // New producer dependencies resolve independently from the legacy Host.
   const creator = await ownPackageIdentity("@za38.03/agent-ui-creator");
-  const bridgeName = "@za38.03/agent-ui-web-component";
-  const bridge = await readPackageIdentity(creator.root, bridgeName);
-  if (!bridge) compatibilityError("AGENT_UI_COMPATIBILITY_DEPENDENCY_CONFLICT");
-  const bridgePackage = JSON.parse(await readFile(path.join(bridge.root, "package.json"), "utf8")) as BridgePackageManifest;
-  const react = bridgePackage.dependencies?.react ?? requirements.react ?? "";
-  const reactDom = bridgePackage.dependencies?.["react-dom"] ?? requirements["react-dom"] ?? react;
-  const tailwind = bridgePackage.devDependencies?.tailwindcss ?? requirements.tailwindcss ?? "";
-  const advisories: CompatibilityVersionAdvisory[] = [];
-  for (const [name, version] of [[bridgeName, bridge.version], ["react", react], ["react-dom", reactDom], ["tailwindcss", tailwind]] as const) {
-    const required = requirements[name];
-    if (required && (!valid(version) || !satisfies(version, required))) advisories.push({ name, version, required });
+  const plugins = await readPackageIdentity(creator.root, "@za38.03/agent-ui-plugins");
+  if (!plugins) compatibilityError("PLUGIN_SOURCE_UNAVAILABLE");
+  const catalogSource = await readFile(path.join(plugins.root, "dist/catalog.json"), "utf8");
+  const catalog = z.object({ plugins: z.array(z.object({ id: z.string(), takeover: z.object({ requiredDependencies: z.record(z.string(), z.string()) }).optional() })) }).parse(JSON.parse(catalogSource));
+  const sourcePlugins = (preset.sourceItems ?? []).filter(id => id.startsWith("plugin/")).map(id => id.slice("plugin/".length)).sort();
+  for (const id of sourcePlugins) {
+    const snapshot = catalog.plugins.find(plugin => plugin.id === id)?.takeover;
+    if (!snapshot) compatibilityError("PLUGIN_SOURCE_UNAVAILABLE");
+    for (const [name, version] of Object.entries(snapshot.requiredDependencies)) requirements[name] ??= version;
   }
-  if (reactDom !== react) advisories.push({ name: "react-dom", version: reactDom, required: react });
-  requirements[bridgeName] = bridge.version;
-  requirements.react = react;
-  requirements["react-dom"] = reactDom;
-  requirements.tailwindcss = tailwind;
-  const require = createRequire(import.meta.url);
-  const typescript = JSON.parse(await readFile(require.resolve("typescript/package.json"), "utf8")).version as string;
+  const advisories: CompatibilityVersionAdvisory[] = [];
+  for (const name of ["react", "react-dom"]) {
+    const identity = await readPackageIdentity(creator.root, name);
+    if (identity && !valid(requirements[name] ?? "")) requirements[name] = identity.version;
+  }
   const devNames = new Set(["vite", "@vitejs/plugin-react", "@tailwindcss/vite", "tailwindcss"]);
   const dependencies = Object.fromEntries(Object.entries(requirements).filter(([name]) => !devNames.has(name)));
-  const devDependencies: Record<string, string> = { ...Object.fromEntries(Object.entries(requirements).filter(([name]) => devNames.has(name))), typescript, "@types/node": ">=20 <27" };
-  for (const [name, declaration] of [["@types/react", react], ["@types/react-dom", reactDom]] as const) {
+  const require = createRequire(import.meta.url);
+  const typescript = JSON.parse(await readFile(require.resolve("typescript/package.json"), "utf8")) as { version: string };
+  const devDependencies: Record<string, string> = { ...Object.fromEntries(Object.entries(requirements).filter(([name]) => devNames.has(name))), typescript: typescript.version, "@types/node": ">=20 <27" };
+  for (const [name, declaration] of [["@types/react", requirements.react ?? ""], ["@types/react-dom", requirements["react-dom"] ?? ""]] as const) {
     const major = validRange(declaration) ? minVersion(declaration)?.major : undefined;
     const version = major === undefined ? (await readPackageIdentity(creator.root, name))?.version : `^${major}.0.0`;
     if (version) devDependencies[name] = version;
   }
   const manager = await detectResourcePackageManager(input.projectRoot);
   const manifest = { name: "agent-ui-frontend", private: true, type: "module", scripts: {
-    dev: "vite --host 127.0.0.1", typecheck: "node scripts/typecheck.mjs --noEmit", test: "node scripts/typecheck.mjs --noEmit", build: "node scripts/build.mjs",
+    dev: "node src/agent-ui/integrations/web-component-bridge/dev.mjs", typecheck: "node scripts/typecheck.mjs --noEmit", test: "node scripts/typecheck.mjs --noEmit", build: "node scripts/build.mjs",
   }, dependencies, devDependencies };
   const context = { registryHash: digest(await optionalText(path.join(input.projectRoot, ".npmrc")) ?? ""), hostPackage: await optionalText(path.join(input.projectRoot, "package.json")), hostLock: await optionalText(path.join(input.projectRoot, manager === "npm" ? "package-lock.json" : "pnpm-lock.yaml")) };
-  const plan = { producerRoot: input.sourceRoot, sourceRoot: SOURCE_ROOT, mode: input.mode, manager, dependencies, devDependencies, advisories };
+  const plan = { producerRoot: input.sourceRoot, sourceRoot: SOURCE_ROOT, mode: input.mode, manager, dependencies, devDependencies, advisories, sourcePlugins, catalogHash: digest(catalogSource) };
   return { ...validation, compatibilityPlan: { ...plan, id: digest(JSON.stringify({ projectRoot: path.resolve(input.projectRoot), plan, manifest, context })) } };
 }
 export type CompatibilityPlan = NonNullable<Awaited<ReturnType<typeof planCompatibilityProject>>["compatibilityPlan"]>;
@@ -97,19 +96,25 @@ export async function initializeCompatibilityProject(input: { projectRoot: strin
     await mkdir(path.join(producer, "src"), { recursive: true });
     await mkdir(path.join(producer, "scripts"));
     await writeFile(path.join(producer, "scripts/typecheck.mjs"), 'import {createRequire} from "node:module";import path from "node:path";import {pathToFileURL} from "node:url";const require=createRequire(import.meta.url);await import(pathToFileURL(path.join(path.dirname(require.resolve("typescript/package.json")),"lib/tsc.js")).href);\n', { flag: "wx" });
-    const manifest = { name: "agent-ui-frontend", private: true, type: "module", scripts: { dev: "vite --host 127.0.0.1", typecheck: "node scripts/typecheck.mjs --noEmit", test: "node scripts/typecheck.mjs --noEmit", build: "node scripts/build.mjs" }, dependencies: plan.dependencies, devDependencies: plan.devDependencies };
+    const manifest = { name: "agent-ui-frontend", private: true, type: "module", scripts: { dev: "node src/agent-ui/integrations/web-component-bridge/dev.mjs", typecheck: "node scripts/typecheck.mjs --noEmit", test: "node scripts/typecheck.mjs --noEmit", build: "node scripts/build.mjs" }, dependencies: plan.dependencies, devDependencies: plan.devDependencies };
     await writeFile(path.join(producer, "package.json"), JSON.stringify(manifest, null, 2), { flag: "wx" });
+    if (plan.manager === "pnpm") await writeFile(path.join(producer, "pnpm-workspace.yaml"), "packages:\n  - '.'\n", { flag: "wx" });
+    if (plan.manager === "yarn") await writeFile(path.join(producer, "yarn.lock"), "", { flag: "wx" });
+    await writeFile(path.join(producer, ".nvmrc"), "22\n", { flag: "wx" });
     // Reuse registry credentials without persisting them into the producer.
     const npmrc = await optionalText(path.join(input.projectRoot, ".npmrc"));
     try { await run(producer, plan.manager, ["install", ...(npmrc !== undefined ? plan.manager === "pnpm" ? [`--config.userconfig=${path.join(input.projectRoot, ".npmrc")}`] : ["--userconfig", path.join(input.projectRoot, ".npmrc")] : [])]); }
     catch { compatibilityError("AGENT_UI_COMPATIBILITY_INSTALL_FAILED"); }
-    await writeFile(path.join(producer, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "Bundler", jsx: "react-jsx", strict: true, skipLibCheck: false, noEmit: true, resolveJsonModule: true, esModuleInterop: true, types: ["node"] }, include: ["src"] }, null, 2));
+    await writeFile(path.join(producer, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "Bundler", jsx: "react-jsx", strict: true, skipLibCheck: true, noEmit: true, resolveJsonModule: true, esModuleInterop: true, types: ["node"] }, include: ["src"] }, null, 2));
     await writeFile(path.join(producer, "index.html"), '<html><head><meta charset="utf-8"><style>body{margin:0}#root{height:100dvh}</style></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>');
     await writeFile(path.join(producer, "src/main.tsx"), 'import {createRoot} from "react-dom/client";\nimport {Agent} from "./agent-ui";\ncreateRoot(document.getElementById("root")!).render(<Agent />);\n');
     await writeFile(path.join(producer, "vite.config.ts"), 'import {defineConfig} from "vite";import react from "@vitejs/plugin-react";import tailwindcss from "@tailwindcss/vite";export default defineConfig({plugins:[react(),tailwindcss()],...(process.platform === "darwin" && process.versions.node.startsWith("20.") && Number(process.versions.node.split(".")[1]) < 12?{server:{watch:{usePolling:true}}}:{})});\n');
-    await writeFile(path.join(producer, "scripts/build.mjs"), 'import {spawnSync} from "node:child_process";import {createRequire} from "node:module";import path from "node:path";const require=createRequire(import.meta.url);for(const [pkg,bin,args] of [["typescript","lib/tsc.js",["--noEmit"]],["vite","bin/vite.js",["build","--config","src/agent-ui/integrations/web-component-bridge/vite.config.ts"]]]){const script=path.join(path.dirname(require.resolve(pkg+"/package.json")),bin);const result=spawnSync(process.execPath,[script,...args],{stdio:"inherit"});if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);}\n');
+    await writeFile(path.join(producer, "scripts/build.mjs"), "import {spawnSync} from \"node:child_process\";\nimport {createRequire} from \"node:module\";\nimport {fileURLToPath} from \"node:url\";\nimport path from \"node:path\";\nimport {build} from \"vite\";\nimport {publishHost,sourceDigest} from \"../src/agent-ui/integrations/web-component-bridge/publish-host.mjs\";\nconst root=fileURLToPath(new URL(\"../\",import.meta.url));\nconst require=createRequire(import.meta.url);\nconst before=await sourceDigest(root);\nconst result=spawnSync(process.execPath,[path.join(path.dirname(require.resolve(\"typescript/package.json\")),\"lib/tsc.js\"),\"--noEmit\"],{cwd:root,stdio:\"inherit\"});\nif(result.error)throw result.error;\nif(result.status!==0)process.exit(result.status??1);\nawait build({root,configFile:path.join(root,\"src/agent-ui/integrations/web-component-bridge/vite.config.ts\")});\nconst published=await publishHost(root,before);\nif(published.status===\"stale\")throw new Error(\"AGENT_UI_COMPATIBILITY_BUILD_STALE\");\n", { flag: "wx" });
     await initializeAgentUIProject({ projectRoot: producer, mode: plan.mode, sourceRoot: SOURCE_ROOT }, createAgentUIInitializationHost());
     await installOptionalAgentUIResource(producer, "integration/web-component-bridge");
+    // The initialization confirmation includes these exact Plugins and their
+    // complete source recipes. Reuse the existing per-Plugin transaction.
+    await initializeCompatibilityPluginSources(producer, plan.sourcePlugins);
     // Commit reciprocal development-only links after successful initialization.
     await atomicWrite(path.join(input.projectRoot, ".agent-ui/producer.json"), JSON.stringify({ schemaVersion: 1, producerRoot: plan.producerRoot }, null, 2));
     await atomicWrite(path.join(producer, ".agent-ui/consumer.json"), JSON.stringify({ schemaVersion: 1, hostRelativePath: path.relative(producer, input.projectRoot).split(path.sep).join("/") }, null, 2));
@@ -127,8 +132,8 @@ async function sourceDigest(root: string): Promise<string> {
     else if (info.isFile()) entries.push([relative, digest(await readFile(absolute))]);
   }
   await walk("src");
-  for (const name of ["package.json", "package-lock.json", "pnpm-lock.yaml", "tsconfig.json", "vite.config.ts", "scripts/build.mjs", ...(await readdir(root)).filter(name => /^\.env(?:\.|$)/.test(name))]) {
-    const source = await optionalText(path.join(root, name)); if (source !== undefined) entries.push([name, digest(source)]);
+  for (const name of ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "npm-shrinkwrap.json", "tsconfig.json", "vite.config.ts", "scripts/build.mjs", ...(await readdir(root)).filter(name => /^\.env(?:\.|$)/.test(name)).sort()]) {
+    const source = await readFile(path.join(root, name)).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; }); if (source !== undefined) entries.push([name, digest(source)]);
   }
   return digest(JSON.stringify(entries));
 }
@@ -146,7 +151,9 @@ export async function buildCompatibilityProject(projectRoot: string, run: Update
     const bytes = await readFile(output);
     if (!bytes.length) compatibilityError("AGENT_UI_COMPATIBILITY_BUILD_EMPTY");
     const target = await safeCompatibilityPath(binding.hostRoot, "public/agent-ui.js");
+    const latestBinding = await readCompatibilityBinding(binding.hostRoot);
     const existing = await optionalText(target);
+    if (latestBinding?.publishedHash === digest(bytes) && existing !== undefined && digest(existing) === digest(bytes)) return { status: "passed", bundleHash: digest(bytes), target: "public/agent-ui.js" };
     if (existing !== undefined && digest(existing) !== binding.publishedHash) compatibilityError("AGENT_UI_COMPATIBILITY_ASSET_CONFLICT");
     await atomicWrite(target, bytes);
     await atomicWrite(path.join(binding.hostRoot, ".agent-ui/producer.json"), JSON.stringify({ schemaVersion: 1, producerRoot: binding.producerRoot, publishedHash: digest(bytes) }, null, 2));

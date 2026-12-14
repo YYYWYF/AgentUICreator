@@ -14,7 +14,7 @@ title: "文案字段参考"
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、479 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 39 个命名空间、487 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -148,6 +148,14 @@ title: "文案字段参考"
 | `serviceAdapters.fileTypeRejected` | <code>"不支持选择此类型的文件。"</code> | <code>"This file type is not accepted."</code> |
 | `serviceAdapters.fileTooLarge` | <code>"文件超过配置的大小限制。"</code> | <code>"The file exceeds the configured size limit."</code> |
 | `serviceAdapters.dictationFailed` | <code>"语音识别失败。"</code> | <code>"Speech recognition failed."</code> |
+| `serviceAdapters.dictationTimeout` | <code>"语音识别等待超时，请重试。"</code> | <code>"Speech recognition timed out. Please try again."</code> |
+| `serviceAdapters.dictationDisconnected` | <code>"语音识别连接在完成前断开。"</code> | <code>"The speech recognition connection closed before completion."</code> |
+| `serviceAdapters.dictationBacklog` | <code>"音频未能及时发送，请检查网络连接。"</code> | <code>"Audio could not be sent in time. Please check your connection."</code> |
+| `serviceAdapters.dictationInvalidStart` | <code>"语音识别服务拒绝了开始请求。"</code> | <code>"The speech recognition service rejected the start request."</code> |
+| `serviceAdapters.dictationUnavailable` | <code>"语音识别服务不可用，请检查服务配置。"</code> | <code>"The speech recognition service is unavailable. Please check the service configuration."</code> |
+| `serviceAdapters.dictationIdle` | <code>"语音识别因长时间无音频而结束，请重新开始。"</code> | <code>"Speech recognition ended after a period of inactivity. Please start again."</code> |
+| `serviceAdapters.dictationBusy` | <code>"语音识别服务繁忙，请稍后重试。"</code> | <code>"The speech recognition service is busy. Please try again later."</code> |
+| `serviceAdapters.dictationUnauthorized` | <code>"语音识别鉴权失败，请检查服务端凭据。"</code> | <code>"Speech recognition authentication failed. Please check the server credentials."</code> |
 | `serviceAdapters.recordingUnavailable` | <code>"当前浏览器不支持录音。"</code> | <code>"Audio recording is unavailable in this browser."</code> |
 | `skills.title` | <code>"技能选择"</code> | <code>"Skill selection"</code> |
 | `skills.more` | <code>"更多"</code> | <code>"More"</code> |

@@ -60,7 +60,7 @@ try {
   const dependencies = {};
   // Pack the actual publishable files; never symlink a workspace package or its node_modules.
   const packageNames = ["core", "renderer", "runtime"];
-  if (checkReactCompatibility) packageNames.push("plugins", "creator", "web-component");
+  if (checkReactCompatibility) packageNames.push("plugins", "creator");
   for (const name of packageNames) {
     const destination = path.join(archives, name);
     await mkdir(destination);
@@ -225,21 +225,13 @@ const adapter: NonNullable<ConversationRuntimeProviderProps["attachmentAdapter"]
       content: [{ type: "image", image: "https://example.test/image.png" }] };
   },
 };
-const dictationAdapter: NonNullable<ConversationRuntimeProviderProps["dictationAdapter"]> = {
-  listen() {
-    return {
-      status: { type: "running" }, stop: async () => {}, cancel: () => {},
-      onSpeechStart: () => () => {}, onSpeechEnd: () => () => {}, onSpeech: () => () => {},
-    };
-  },
-};
 const props: ConversationRuntimeProviderProps = {
   endpoint: "https://example.test/agent", threadBinding: binding,
   ctx,
   attachments: { uploadUrl: "/api/files", urlField: "body.url", maxSizeBytes: 1024 },
-  dictation: { url: "/api/transcribe", textField: "body.text" },
+  dictation: { websocketUrl: "wss://example.test/ws/asr" },
   feedback: { url: "/api/feedback", headers: { Authorization: "Bearer user-token" } },
-  attachmentAdapter: adapter, dictationAdapter, children: null,
+  attachmentAdapter: adapter, children: null,
   getRunContext: ({ messages, runConfig }) => [{ description: "page", value: JSON.stringify({ count: messages.length, custom: runConfig?.custom }) }],
 };
 const contextGetter: ConversationRunContextGetter = () => [{ description: "selectedRecord", value: "record-1" }];
@@ -249,9 +241,11 @@ const asyncContext: ConversationRunContextGetter = async () => [];
 const invalidContext: ConversationRunContextGetter = () => [{ description: "page", value: {} }];
 // @ts-expect-error upstream adapter contract must not become an untyped seam
 const invalid: ConversationRuntimeProviderProps["attachmentAdapter"] = { accept: "image/*" };
-// @ts-expect-error dictation must provide the official listen method
-const invalidDictation: ConversationRuntimeProviderProps["dictationAdapter"] = { accept: "audio/*" };
-void [AgentUiRuntimeBusyError, ConversationRuntimeProvider, UnsupportedAgentInputError, props, invalid, invalidDictation, contextGetter, asyncContext, invalidContext];
+// @ts-expect-error the legacy dictation adapter override is not public configuration
+const invalidDictationOverride: ConversationRuntimeProviderProps = { ...props, dictationAdapter: {} };
+// @ts-expect-error dictation only accepts a WebSocket endpoint
+const invalidDictation: NonNullable<ConversationRuntimeProviderProps["dictation"]> = { url: "/api/transcribe" };
+void [AgentUiRuntimeBusyError, ConversationRuntimeProvider, UnsupportedAgentInputError, props, invalid, invalidDictation, invalidDictationOverride, contextGetter, asyncContext, invalidContext];
 `);
   if (checkReactCompatibility) {
     await writeFile(path.join(consumerRoot, "runtime-smoke.mjs"),

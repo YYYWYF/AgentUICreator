@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
-const modules = ["core", "renderer", "runtime", "plugins", "creator", "web-component"];
+const modules = ["core", "renderer", "runtime", "plugins", "creator"];
 const receiptName = "build-integrity.json";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = async file => JSON.parse(await readFile(file, "utf8"));

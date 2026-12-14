@@ -1,12 +1,13 @@
 {
   "name": "@za38.03/agent-ui-creator",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "description": "TypeScript Creator Agent, Operator tools and development workbench in one npm package",
   "type": "module",
   "engines": {
     "node": "^20.0.0 || ^22.0.0 || ^24.22.1"
   },
   "bin": {
+    "za38": "./dist/za38-cli.js",
     "agent-ui-creator": "./dist/cli.js"
   },
   "exports": {
@@ -112,6 +113,7 @@
   },
   "files": [
     "dist",
+    "templates/agent-ui-host/**",
     "skills/**/*.md",
     "docs/**/*.md",
     "docs/images/*.jpg"
@@ -128,33 +130,34 @@
   "dependencies": {
     "@ag-ui/client": "1.0.3",
     "@ag-ui/core": "1.0.3",
+    "@langchain/core": "1.3.0",
+    "@langchain/langgraph": "1.5.2",
+    "@langchain/openai": "1.5.8",
     "@radix-ui/react-popover": "1.1.23",
     "@radix-ui/react-slot": "1.3.3",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
-    "html-to-image": "1.11.13",
-    "lucide-react": "1.41.0",
-    "react-markdown": "10.1.0",
-    "remark-gfm": "4.0.1",
-    "tailwind-merge": "3.6.0",
     "@za38.03/agent-ui-core": "workspace:*",
-    "@za38.03/agent-ui-web-component": "workspace:*",
-    "typescript": "7.0.2",
-    "postcss": "8.5.28",
-    "zod": "4.5.4",
     "@za38.03/agent-ui-plugins": "workspace:*",
-    "semver": "7.8.5",
-    "langchain": "1.5.19",
-    "@langchain/core": "1.3.0",
-    "@langchain/openai": "1.5.8",
-    "@langchain/langgraph": "1.5.2",
+    "@za38.03/agent-ui-runtime": "workspace:*",
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1",
-    "picomatch": "4.0.7",
-    "@za38.03/agent-ui-runtime": "workspace:*",
-    "prettier": "3.6.2",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "dotenv": "16.6.1",
-    "import-meta-resolve": "4.2.0"
+    "html-to-image": "1.11.13",
+    "import-meta-resolve": "4.2.0",
+    "langchain": "1.5.19",
+    "lucide-react": "1.41.0",
+    "picomatch": "4.0.7",
+    "postcss": "8.5.28",
+    "prettier": "3.6.2",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "semver": "7.8.5",
+    "tailwind-merge": "3.6.0",
+    "typescript": "7.0.2",
+    "typescript-ui-audit": "npm:typescript@5.9.3",
+    "yaml": "2.9.1",
+    "zod": "4.5.4"
   },
   "peerDependencies": {
     "react": ">=18 <20",
@@ -173,28 +176,28 @@
     }
   },
   "devDependencies": {
+    "@assistant-ui/generative-ui": "0.0.13",
+    "@assistant-ui/react": "0.15.31",
+    "@tailwindcss/vite": "4.3.3",
     "@types/node": "26.6.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/react-test-renderer": "19.1.0",
+    "@types/semver": "7.7.1",
+    "@vitejs/plugin-react": "4.7.0",
+    "@za38.03/agent-ui-renderer": "workspace:*",
+    "esbuild": "0.25.12",
     "jsdom": "26.1.0",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "tailwindcss": "4.3.3",
-    "tw-animate-css": "1.4.0",
-    "vite": "6.4.5",
-    "vitest": "4.1.8",
-    "@assistant-ui/react": "0.15.31",
-    "rxjs": "7.8.1",
-    "esbuild": "0.25.12",
-    "@za38.03/agent-ui-renderer": "workspace:*",
-    "tsx": "4.20.6",
     "react-test-renderer": "19.1.1",
-    "@types/react-test-renderer": "19.1.0",
-    "@types/semver": "7.7.1",
-    "@tailwindcss/vite": "4.3.3",
-    "@vitejs/plugin-react": "4.7.0",
+    "rxjs": "7.8.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.20.6",
+    "tw-animate-css": "1.4.0",
     "typescript": "7.0.2",
-    "@assistant-ui/generative-ui": "0.0.13"
+    "vite": "6.4.5",
+    "vitest": "4.1.8"
   },
   "publishConfig": {
     "access": "public"
@@ -275,27 +278,8 @@
               "version": "0.0.9",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.9",
-                "@za38.03/agent-ui-web-component": "0.0.9",
                 "@za38.03/agent-ui-plugins": "0.0.9",
                 "@za38.03/agent-ui-runtime": "0.0.9"
-              },
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.9",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.9",
-                "@za38.03/agent-ui-runtime": "0.0.9",
-                "@za38.03/agent-ui-core": "0.0.9",
-                "@za38.03/agent-ui-renderer": "0.0.9"
               },
               "changes": [
                 {
@@ -423,7 +407,6 @@
               "version": "0.0.10",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.10",
-                "@za38.03/agent-ui-web-component": "0.0.10",
                 "@za38.03/agent-ui-plugins": "0.0.10",
                 "@za38.03/agent-ui-runtime": "0.0.10"
               },
@@ -452,25 +435,6 @@
                   "version": "0.0.10",
                   "summary": "同步项目自有历史服务、前端工具与工作台模板；补充保留完整对话子树的侧栏移除说明和相关开发文档。",
                   "kind": "feature"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.10",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.10",
-                "@za38.03/agent-ui-runtime": "0.0.10",
-                "@za38.03/agent-ui-core": "0.0.10",
-                "@za38.03/agent-ui-renderer": "0.0.10"
-              },
-              "historyFrom": "0.0.9",
-              "changes": [
-                {
-                  "id": "explicit-agent-endpoint",
-                  "version": "0.0.10",
-                  "summary": "Web Component 不再隐式使用 /agent；浏览器请求需显式 endpoint，自定义 fetch 可独立提供目标，多 Agent 配置遵循同一规则。",
-                  "kind": "breaking"
                 }
               ]
             }
@@ -531,7 +495,6 @@
               "version": "0.0.11",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-web-component": "0.0.11",
                 "@za38.03/agent-ui-plugins": "0.0.11",
                 "@za38.03/agent-ui-runtime": "0.0.11"
               },
@@ -544,18 +507,6 @@
                   "kind": "fix"
                 }
               ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11",
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11"
-              },
-              "historyFrom": "0.0.10",
-              "changes": []
             }
           ]
         },
@@ -609,7 +560,6 @@
               "version": "0.0.11",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-web-component": "0.0.11",
                 "@za38.03/agent-ui-plugins": "0.0.11",
                 "@za38.03/agent-ui-runtime": "0.0.11"
               },
@@ -627,17 +577,6 @@
                   "kind": "fix"
                 }
               ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11",
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11"
-              },
-              "changes": []
             }
           ]
         },
@@ -769,7 +708,6 @@
               "version": "0.0.12",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.12",
-                "@za38.03/agent-ui-web-component": "0.0.12",
                 "@za38.03/agent-ui-plugins": "0.0.12",
                 "@za38.03/agent-ui-runtime": "0.0.12"
               },
@@ -791,25 +729,6 @@
                   "id": "navigation-and-plugin-guidance",
                   "version": "0.0.12",
                   "summary": "同步导航菜单、Stack 布局、插件注册、消息身份与输入数据接入说明，并更新随包离线文档。",
-                  "kind": "feature"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.12",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.12",
-                "@za38.03/agent-ui-runtime": "0.0.12",
-                "@za38.03/agent-ui-core": "0.0.12",
-                "@za38.03/agent-ui-renderer": "0.0.12"
-              },
-              "historyFrom": "0.0.11",
-              "changes": [
-                {
-                  "id": "before-request-config",
-                  "version": "0.0.12",
-                  "summary": "Web Component 配置支持 beforeRequest，接入 Runtime 的异步发送前请求准备能力。",
                   "kind": "feature"
                 }
               ]
@@ -936,7 +855,6 @@
               "version": "0.0.13",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.13",
-                "@za38.03/agent-ui-web-component": "0.0.13",
                 "@za38.03/agent-ui-plugins": "0.0.13",
                 "@za38.03/agent-ui-runtime": "0.0.13"
               },
@@ -977,25 +895,6 @@
                   "version": "0.0.13",
                   "summary": "更新插件配置、工具卡片定制、消息身份、会话分页及接入说明，并同步随包离线文档。",
                   "kind": "feature"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.13",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.13",
-                "@za38.03/agent-ui-runtime": "0.0.13",
-                "@za38.03/agent-ui-core": "0.0.13",
-                "@za38.03/agent-ui-renderer": "0.0.13"
-              },
-              "historyFrom": "0.0.12",
-              "changes": [
-                {
-                  "id": "bundled-agent-ui-updates",
-                  "version": "0.0.13",
-                  "summary": "随独立 Web Component 构建纳入本次 Runtime 与 Plugins 的工具展示、消息身份及会话交互更新。",
-                  "kind": "fix"
                 }
               ]
             }
@@ -1063,7 +962,6 @@
               "version": "0.0.14",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.14",
-                "@za38.03/agent-ui-web-component": "0.0.14",
                 "@za38.03/agent-ui-plugins": "0.0.14",
                 "@za38.03/agent-ui-runtime": "0.0.14"
               },
@@ -1085,25 +983,6 @@
                   "id": "creator-documentation-consistency",
                   "version": "0.0.14",
                   "summary": "补齐随包文案参考中的会话列表“加载更多”字段，并同步文档示例与打包验证。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.14",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.14",
-                "@za38.03/agent-ui-runtime": "0.0.14",
-                "@za38.03/agent-ui-core": "0.0.14",
-                "@za38.03/agent-ui-renderer": "0.0.14"
-              },
-              "historyFrom": "0.0.13",
-              "changes": [
-                {
-                  "id": "bundled-composer-and-conversation-fixes",
-                  "version": "0.0.14",
-                  "summary": "独立 Web Component 构建纳入输入框高度恢复和会话日期分组修复。",
                   "kind": "fix"
                 }
               ]
@@ -1199,7 +1078,6 @@
               "version": "0.0.15",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.15",
-                "@za38.03/agent-ui-web-component": "0.0.15",
                 "@za38.03/agent-ui-plugins": "0.0.15",
                 "@za38.03/agent-ui-runtime": "0.0.15"
               },
@@ -1228,25 +1106,6 @@
                   "version": "0.0.15",
                   "summary": "重新整理 React、Web Component、协议、API 与文案参考，更新组件定制和随包离线文档。",
                   "kind": "feature"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.15",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.15",
-                "@za38.03/agent-ui-runtime": "0.0.15",
-                "@za38.03/agent-ui-core": "0.0.15",
-                "@za38.03/agent-ui-renderer": "0.0.15"
-              },
-              "historyFrom": "0.0.14",
-              "changes": [
-                {
-                  "id": "bundled-layout-and-plugin-updates",
-                  "version": "0.0.15",
-                  "summary": "独立 Web Component 构建纳入本次 Panel 布局、会话列表和导航菜单更新；导航菜单旧参数迁移要求同 Plugins。",
-                  "kind": "fix"
                 }
               ]
             }
@@ -1404,7 +1263,6 @@
               "version": "0.0.16",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.16",
-                "@za38.03/agent-ui-web-component": "0.0.16",
                 "@za38.03/agent-ui-plugins": "0.0.16",
                 "@za38.03/agent-ui-runtime": "0.0.16"
               },
@@ -1432,25 +1290,6 @@
                   "id": "service-read-declaration-inspection",
                   "version": "0.0.16",
                   "summary": "插件应用生成和服务依赖检查仅使用 provides、inject，不再生成或解析 optionalInject；普通服务读取无需声明依赖，与 Runtime 的服务读取及激活规则保持一致。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-web-component",
-              "version": "0.0.16",
-              "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.16",
-                "@za38.03/agent-ui-runtime": "0.0.16",
-                "@za38.03/agent-ui-core": "0.0.16",
-                "@za38.03/agent-ui-renderer": "0.0.16"
-              },
-              "historyFrom": "0.0.15",
-              "changes": [
-                {
-                  "id": "bundled-browser-and-conversation-updates",
-                  "version": "0.0.16",
-                  "summary": "独立 Web Component 构建纳入本次共享状态、草稿操作和会话列表更新，并提供 Chrome 108 兼容样式；列表旧参数迁移要求同 Plugins。",
                   "kind": "fix"
                 }
               ]
@@ -1545,7 +1384,6 @@
               "version": "0.0.17",
               "requires": {
                 "@za38.03/agent-ui-core": "0.0.17",
-                "@za38.03/agent-ui-web-component": "0.0.17",
                 "@za38.03/agent-ui-plugins": "0.0.17",
                 "@za38.03/agent-ui-runtime": "0.0.17"
               },
@@ -1564,23 +1402,88 @@
                   "kind": "fix"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-10-local-source-producer",
+          "publishedAt": "2026-12-10T08:21:27.270Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.17",
+              "requires": {},
+              "changes": []
             },
             {
-              "name": "@za38.03/agent-ui-web-component",
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.17",
+              "requires": {},
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
               "version": "0.0.17",
               "requires": {
-                "@za38.03/agent-ui-plugins": "0.0.17",
-                "@za38.03/agent-ui-runtime": "0.0.17",
                 "@za38.03/agent-ui-core": "0.0.17",
                 "@za38.03/agent-ui-renderer": "0.0.17"
               },
-              "historyFrom": "0.0.16",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.18",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-renderer": "0.0.17",
+                "@za38.03/agent-ui-runtime": "0.0.17"
+              },
+              "historyFrom": "0.0.17",
               "changes": [
                 {
-                  "id": "bundled-conversation-context-updates",
-                  "version": "0.0.17",
-                  "summary": "独立 Web Component 构建纳入本次会话状态、消息归属、工具上下文、嵌套任务与历史列表更新；列表定制迁移要求同 Plugins。",
-                  "kind": "fix"
+                  "id": "local-web-component-bridge-source",
+                  "version": "0.0.18",
+                  "summary": "提供完整本地 Web Component 桥接、事件、配置、Shadow 样式构建与监听发布脚本，普通开发和构建由独立工程完成。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "safe-local-producer-publication",
+                  "version": "0.0.18",
+                  "summary": "监听发布跳过过期源码，构建失败保留宿主旧产物，并保留路径范围、并发发布与宿主手动修改保护。",
+                  "kind": "feature"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.18",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.17",
+                "@za38.03/agent-ui-plugins": "0.0.18",
+                "@za38.03/agent-ui-runtime": "0.0.17"
+              },
+              "historyFrom": "0.0.17",
+              "changes": [
+                {
+                  "id": "local-producer-delivery",
+                  "version": "0.0.18",
+                  "summary": "Vue、HTML 与旧版 React 宿主通过独立源码工程构建并加载 Agent UI 静态资源；插件与桥接源码由本地工程维护。",
+                  "kind": "breaking"
+                },
+                {
+                  "id": "local-compatibility-producer",
+                  "version": "0.0.18",
+                  "summary": "Vue、HTML 与 React 16/17 宿主可创建独立 Agent UI 工程，确认计划后交付所选插件完整实现与桥接源码；单个 dev 命令提供独立预览、监听构建和成功产物同步。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "legacy-host-node-isolation",
+                  "version": "0.0.18",
+                  "summary": "Creator 与生产工程使用独立新版 Node，旧宿主保留 React 16 和 Node 16；React 接入通过 DOM 配置与原生事件加载独立 JS。",
+                  "kind": "feature"
                 }
               ]
             }

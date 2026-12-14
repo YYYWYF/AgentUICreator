@@ -1,85 +1,43 @@
 # HTML 与其他框架嵌入
 
-独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。
+Agent UI 在独立 React 工程中开发，构建为包含 React、Runtime、插件与 Shadow DOM 样式的 ESM 文件 `agent-ui.js`。业务页面只加载此文件，无需编译 React 源码。
 
-接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见[各模板的说明](/start/index.md#选择模板和源码位置)。
+## 本地工程
 
-## 安装与公开入口
+通过 Creator 创建关联工程，确认所选插件源码和依赖后，插件实现、桥接与构建配置保存在用户本地。默认位置是 `agent-ui/`。已有 React Agent UI 工程可以安装 `web-component-bridge` 资源；添加方式见 [Vue 工程](/development/vue.md#定制-react-产物接入)。
 
-`agent-ui.js` 随 `@za38.03/agent-ui-web-component` 包发布。先在接入工程安装该包，包管理器沿用工程现有配置：
+Creator 和独立工程使用受支持的新版 Node。Vue、HTML 或旧版 React 宿主可以保留自己的 Node 与框架版本，见[旧版宿主](/development/legacy-react.md)。
 
-```sh
-pnpm add @za38.03/agent-ui-web-component
-```
+## 加载本地构建资源
 
-| 使用场景                                    | 公开引用路径                                        | 包内文件                                                              |
-| --------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- |
-| Vite、Webpack 等模块工程，导入后自动注册 `<agent-ui>` | `@za38.03/agent-ui-web-component/register`    | `dist/agent-ui.es.js`（ESM）                                        |
-| 提取独立脚本，交给静态服务器部署                        | `@za38.03/agent-ui-web-component/agent-ui.js` | `dist/agent-ui.js`（classic script）                                |
-| 读取组件类型                                  | `@za38.03/agent-ui-web-component`             | 自动解析声明文件，类型导入示例见 [`<agent-ui>` API](/reference/web-component.md)。 |
-
-模块工程在客户端入口导入一次即可，构建工具会将资源纳入业务产物：
-
-```ts
-import '@za38.03/agent-ui-web-component/register';
-```
-
-`dist/` 是包内文件位置；业务代码使用上表公开入口。浏览器的 `<script src>` 需要可访问的 HTTP 资源地址，**不能直接填写 npm 包名**。
-
-## 加载独立脚本
-
-纯 HTML 或采用静态资源接入的工程，**先把已安装包的脚本复制到业务静态目录**。在工程根目录新建 `scripts/copy-agent-ui.mjs`：
-
-```js
-import { mkdir, copyFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-await mkdir('public', { recursive: true });
-await copyFile(
-  require.resolve('@za38.03/agent-ui-web-component/agent-ui.js'),
-  'public/agent-ui.js',
-);
-```
-
-在工程根目录运行，或将它接入现有构建流程：
-
-```sh
-node scripts/copy-agent-ui.mjs
-```
-
-示例使用 Vite 等工程常见的 `public/` 静态目录；其他宿主将目标改为自己的静态目录。将文件随业务页面部署后，通过 classic script 加载：
+构建得到 `dist/agent-ui-web-component/agent-ui.js`。关联工程会更新宿主的 `public/agent-ui.js`，其他部署方式将文件放到自己的静态目录。
 
 ```html
-<script src="/agent-ui.js"></script>
+<script type="module" src="/agent-ui.js"></script>
 <style>agent-ui { display: block; height: 520px; }</style>
 <agent-ui endpoint="/api/agent" locale="zh-CN" theme="light"></agent-ui>
 ```
 
-`/agent-ui.js` 对应复制后部署在站点根目录的文件。子目录部署按实际 URL 修改 `src`；React 和样式已包含在脚本中。
+子目录部署时调整资源 URL。同一页面加载一份实现。宿主控制挂载区域大小；展示形态来自独立工程选择的 Shell。
 
-## 更新官方资源与定制资源
-
-使用官方默认界面时，按[更新中心](/updates/index.md)选择兼容版本并升级依赖。模块接入重新构建和部署业务工程；静态接入还需重新执行复制脚本，并按业务的资源版本或缓存策略发布新文件。**只升级 npm 包不会替换已部署的静态文件**。
-
-定制布局或组件后，按[React 工程产物接入](/development/vue.md#定制-react-产物接入)构建并部署自己的 ESM 资源，使用 `type="module"` 或动态 import 加载。
-
-## 配置与事件
+需要监听首次就绪事件或传对象配置时，在模块加载后先绑定监听，再插入元素：
 
 ```js
-// 已加载上面的脚本；在宿主页面的空容器中挂载一份组件。
+await import('/agent-ui.js');
 const element = document.createElement('agent-ui');
-const onReady = event => console.log(event.detail.threadId);
-element.addEventListener('agent-ready', onReady);
-element.config = { endpoint: '/api/agent' };
+element.addEventListener('agent-ready', event => console.log(event.detail.threadId));
+element.config = { endpoint: '/api/agent', locale: 'zh-CN' };
 document.querySelector('#assistant-container').append(element);
-// 业务页面卸载时移除监听并 element.remove()。
 ```
 
-页面先准备 `<div id="assistant-container" style="height: 520px"></div>`，使用这段代码时替换前面的静态 `<agent-ui>` 标签，避免挂载两份。先绑定监听再插入元素，才能可靠收到首次就绪事件；对已显示的元素再绑定，不会补发过去的事件。TypeScript 类型见 [`<agent-ui>` API](/reference/web-component.md#配置与事件类型)。
+页面需先准备带宽高的 `#assistant-container`。业务页面卸载时移除监听并调用 `element.remove()`。
 
-配置优先级、更新及卸载行为见 [`<agent-ui>` Attributes 与优先级](/reference/web-component.md#attributes-与优先级)。
+## 开发、发布与升级
 
-## 样式与定制
+在新版 Node 终端进入独立工程，运行 `dev` 脚本（例如 `pnpm dev`）。同一个进程提供独立预览、监听构建和成功产物同步；源码修改后不需要重复点击构建。构建失败时宿主继续使用上一次成功的文件，源码已变化或宿主文件被手改时不会覆盖。
 
-CSS 随脚本进入 Shadow Root，业务页面控制组件高度和继承的字体；默认高度为 `100dvh`。
+正式发布运行独立工程的 `build` 脚本，然后按宿主原有流程发布静态资源。普通开发和构建无需 Creator。生产发布沿用宿主的资源版本与缓存策略；仅升级 npm 包不会替换线上文件。
+
+升级 Core、Renderer、Runtime、Plugins 后，单独审阅本地插件实现的同步；应用层、桥接、业务配置与 Shell 保留。
+
+配置与事件见 [`<agent-ui>` API](/reference/web-component.md)。组件要求现代 Custom Elements 与 Shadow DOM 浏览器能力。

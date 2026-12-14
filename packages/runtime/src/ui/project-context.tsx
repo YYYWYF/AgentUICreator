@@ -29,7 +29,7 @@ export interface AgentUIProjectOptions {
   appFrontendTools: readonly AppFrontendToolDefinition[];
   appEventSchemas: AppEventSchemas;
   baseConversationToolkit: ConversationToolkit;
-  conversationServices: Pick<ConversationRuntimeProviderProps, "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter">;
+  conversationServices: Pick<ConversationRuntimeProviderProps, "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "feedbackAdapter">;
   /** Organizes suggestion items; all default copy comes from the resolved locale. */
   getConversationStarterSuggestions(locale: AgentUILocaleCode, messages: AgentUILocaleMessages["starterSuggestions"]): readonly ConversationStarterSuggestion[];
   defaultLocale: AgentUILocaleCode;

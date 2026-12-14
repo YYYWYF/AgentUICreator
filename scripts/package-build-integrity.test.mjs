@@ -10,7 +10,7 @@ import { syncPackageReleaseMetadata } from "./sync-package-release-metadata.mjs"
 import { spawnPnpmSync } from "./pnpm-process.mjs";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const modules = ["core", "renderer", "runtime", "plugins", "creator", "web-component"];
+const modules = ["core", "renderer", "runtime", "plugins", "creator"];
 const template = "resources/registry/items/foundation/core/item.json";
 async function fixture(run) {
   const root = await mkdtemp(path.join(tmpdir(), "agent-ui publish 中文 space-"));
@@ -20,7 +20,7 @@ async function fixture(run) {
     await writeFile(target, typeof value === "string" ? value : JSON.stringify(value));
   };
   const read = async file => JSON.parse(await readFile(path.join(root, ...file.split("/")), "utf8"));
-  const versions = { core: "1.2.3", renderer: "2.0.1", runtime: "3.1.4", plugins: "0.0.6", creator: "0.2.5", "web-component": "4.0.2" };
+  const versions = { core: "1.2.3", renderer: "2.0.1", runtime: "3.1.4", plugins: "0.0.6", creator: "0.2.5" };
   async function emit(id) {
     const pkg = await read(`packages/${id}/package.json`);
     await put(`packages/${id}/dist/index.js`, `export const version = ${JSON.stringify(pkg.version)};\n`);

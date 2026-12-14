@@ -35,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
       createRoot(document.getElementById("root")!).render(<Agent endpoint="/agent" locale="zh-CN" theme={theme} conversationDataSource={conversationDataSource} />);
     `);
   }
-  await writeFile(path.join(fixture, "web-component.html"), `<style>agent-ui{display:block;width:680px;height:900px}</style><script type="module" src="/@fs/${normalizePath(path.join(workspace, "packages/web-component/dist/agent-ui.es.js"))}"></script><agent-ui endpoint="/agent" locale="zh-CN" theme="violet"></agent-ui>`);
+  await writeFile(path.join(fixture, "web-component.html"), `<style>agent-ui{display:block;width:680px;height:900px}</style><script type="module" src="/@fs/${normalizePath(path.join(workspace, "examples/web-component-vue3/public/agent-ui.js"))}"></script><agent-ui endpoint="/agent" locale="zh-CN" theme="violet"></agent-ui>`);
   await writeFile(path.join(fixture, "generative-ui.html"), '<div id="root"></div><script type="module" src="/generative-ui.tsx"></script>');
   const plugins = `/@fs/${normalizePath(path.join(workspace, "packages/plugins/dist"))}`;
   await writeFile(path.join(fixture, "generative-ui.tsx"), `

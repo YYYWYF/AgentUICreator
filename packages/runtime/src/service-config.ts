@@ -9,15 +9,6 @@ export interface AttachmentDataSource {
   upload(file: File, options?: ServiceDataSourceOptions): Promise<string>;
 }
 
-export interface DictationDataSourceOptions extends ServiceDataSourceOptions {
-  language?: string | undefined;
-}
-
-export interface DictationDataSource {
-  /** Return the decoded transcript; recording and Composer integration remain built in. */
-  transcribe(audio: File, options?: DictationDataSourceOptions): Promise<string>;
-}
-
 export type FeedbackDataSource = ConversationFeedbackAdapter;
 
 /** Browser requests use user-scoped credentials; server secrets belong behind a gateway. */
@@ -39,16 +30,10 @@ export interface AttachmentConfig extends ServiceRequestConfig {
   urlField?: string | undefined;
 }
 
-/** Without dataSource or url, use browser speech recognition when supported. */
-export interface DictationConfig extends ServiceRequestConfig {
-  /** Custom transcription implementation; takes precedence over url and HTTP options. */
-  dataSource?: DictationDataSource | undefined;
-  url?: string | undefined;
-  language?: string | undefined;
-  /** Multipart field name. Default: file. */
-  fieldName?: string | undefined;
-  /** Dotted path to the transcript in the JSON response. Default: text. */
-  textField?: string | undefined;
+/** Streaming ASR only. Without configuration, built-in dictation is unavailable. */
+export interface DictationConfig {
+  /** ASR endpoint, e.g. wss://host/ws/asr. Uses Start/Stop and 16 kHz mono PCM. */
+  websocketUrl: string;
 }
 
 /** Without dataSource or url, feedback stays in the current conversation UI only. */

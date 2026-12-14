@@ -1,6 +1,5 @@
 export type {
-  AttachmentConfig, AttachmentDataSource, DictationConfig, DictationDataSource,
-  DictationDataSourceOptions, FeedbackConfig, FeedbackDataSource,
+  AttachmentConfig, AttachmentDataSource, DictationConfig, FeedbackConfig, FeedbackDataSource,
   ServiceDataSourceOptions, ServiceRequestConfig,
 } from "./service-config.js";
 import type { AttachmentConfig, DictationConfig, FeedbackConfig, ServiceRequestConfig } from "./service-config.js";
@@ -28,7 +27,7 @@ import type {
   AgentUIContext,
 } from "@za38.03/agent-ui-core";
 import type { AbstractAgent, HttpAgentConfig } from "@ag-ui/client";
-import type { AttachmentAdapter, DictationAdapter } from "@assistant-ui/core";
+import type { AttachmentAdapter } from "@assistant-ui/core";
 import {
   ConversationRuntimeProvider as InternalConversationRuntimeProvider,
   type ConversationAgentFactory as InternalConversationAgentFactory,
@@ -90,14 +89,12 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
   getRunContext?: ConversationRunContextGetter | undefined;
   /** Built-in Base64 file handling, optionally backed by an upload URL. */
   attachments?: AttachmentConfig | false | undefined;
-  /** Browser speech recognition or a configured transcription URL. */
+  /** Streaming ASR; unavailable without a configured WebSocket endpoint. */
   dictation?: DictationConfig | false | undefined;
   /** Local UI selection, optionally submitted to a feedback URL. */
   feedback?: FeedbackConfig | false | undefined;
   /** Advanced adapter override, preferred over attachments configuration. */
   attachmentAdapter?: AttachmentAdapter | undefined;
-  /** Official assistant-ui adapter; the application owns speech-to-text. */
-  dictationAdapter?: DictationAdapter | undefined;
   feedbackAdapter?: ConversationFeedbackAdapter | undefined;
   children: ReactNode;
   onError?: ((error: Error) => void) | undefined;

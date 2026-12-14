@@ -628,7 +628,7 @@ describe("assistant-ui upgrade drill", () => {
       pnpm: { overrides: { "@assistant-ui/core": "0.3.27", react: "19.1.1" } },
     }));
     const historical = await writeFixtureFile(root, "docs/verification/consumer/package.json", JSON.stringify({ dependencies: { "@assistant-ui/core": "0.3.27" } }));
-    await writeFixtureFile(root, "packages/web-component/.generated/package.json", JSON.stringify({ dependencies: { "@assistant-ui/core": "0.3.27" } }));
+    await writeFixtureFile(root, "examples/web-component-vue3/agent-ui/.generated/package.json", JSON.stringify({ dependencies: { "@assistant-ui/core": "0.3.27" } }));
     const packages = { "@assistant-ui/core": "0.3.29" };
     expect(await packageManifestMismatches(root, packages)).toHaveLength(2);
     await updatePackageManifests(root, packages);

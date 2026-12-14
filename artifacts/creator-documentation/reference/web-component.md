@@ -2,16 +2,9 @@
 
 `<agent-ui>` 是 Agent UI 发布的标准自定义元素，用于在 Vue、原生 HTML 或跨框架微前端页面中零 React 侵入地嵌入完整 AI 助理。
 
-## 导入与签名 \{#配置与事件类型}
+## 本地源码与类型 \{#配置与事件类型}
 
-```ts
-import '@za38.03/agent-ui-web-component/register';
-import type {
-  AgentUIConfig,
-  AgentUIElement,
-  AgentUIEventDetails,
-} from '@za38.03/agent-ui-web-component';
-```
+`agent-ui.js` 来自用户自己的 React 子工程。桥接类型 `AgentUIConfig`、`AgentUIElement` 和 `AgentUIEventDetails` 位于该工程的 `integrations/web-component-bridge/`；独立构建入口导出这些类型。宿主通过 DOM 配置和事件接入。
 
 ## 最小示例
 
@@ -19,7 +12,7 @@ import type {
 <agent-ui endpoint="/api/agent" locale="zh-CN" theme="light"></agent-ui>
 
 <script type="module">
-  import '@za38.03/agent-ui-web-component/register';
+  await import('/agent-ui.js');
 
   const el = document.querySelector('agent-ui');
   el.addEventListener('agent-ready', event => {
@@ -61,7 +54,8 @@ import type {
 ### 1. 动态更新主题或注入 `beforeRequest`
 
 ```ts
-import type { AgentUIElement } from '@za38.03/agent-ui-web-component';
+// 在独立 React 工程内，类型可从本地桥接入口导入。
+import type { AgentUIElement } from './integrations/web-component-bridge/register';
 
 const element = document.querySelector<AgentUIElement>('agent-ui');
 if (element) {
@@ -76,7 +70,8 @@ if (element) {
 ### 2. 多助手模式下通过 `element.agents` 触发提问
 
 ```ts
-import type { AgentUIElement } from '@za38.03/agent-ui-web-component';
+// 在独立 React 工程内，类型可从本地桥接入口导入。
+import type { AgentUIElement } from './integrations/web-component-bridge/register';
 
 export async function askAssistant(element: AgentUIElement, prompt: string) {
   const host = element.agents?.agent('customer-service');

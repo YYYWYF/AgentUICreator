@@ -21,7 +21,7 @@ export function PackageUpdatesOverview({ overview, sourcePlugins = [], pluginNam
   const messages = locale.pluginUpdates;
   const planRegion = useRef<HTMLElement>(null);
   useEffect(() => { if (plan) { planRegion.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); planRegion.current?.focus({ preventScroll: true }); } }, [plan?.id]);
-  const label = (name: string) => ({ plugins: messages.componentsLabel, runtime: messages.runtimeLabel, core: messages.coreLabel, renderer: messages.rendererLabel, creator: "Creator", "web-component": messages.embedLabel }[shortName(name)] ?? shortName(name));
+  const label = (name: string) => ({ plugins: messages.componentsLabel, runtime: messages.runtimeLabel, core: messages.coreLabel, renderer: messages.rendererLabel, creator: "Creator" }[shortName(name)] ?? shortName(name));
   const advice = (issue: PackageUpdateOverview["advisories"][number]["issues"][number]) =>
     issue.code === "application" || issue.code === "shared-api"
       ? formatLocaleMessage(messages.versionApplicationNotice, label(issue.name))

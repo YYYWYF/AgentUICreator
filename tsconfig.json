@@ -29,9 +29,6 @@
       "path": "./packages/creator"
     },
     {
-      "path": "./packages/web-component"
-    },
-    {
       "path": "./apps/creator-workbench"
     },
     {

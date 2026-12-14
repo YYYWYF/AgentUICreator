@@ -12,17 +12,17 @@ Host 通过 plan_agent_ui_integration、apply_agent_ui_integration、prepare_age
 
 ## React producer 与消费者
 
-独立 npm/pnpm Vue Host 的初始化准备单独的 React producer（默认 agent-ui/），先展示实际安装与依赖方案。producer 拥有自己的依赖、AppUIModel、Plugin 源码和 dev/test/typecheck/build 脚本。
+Vue、HTML 与 React 16/17 Host 的初始化准备单独的 React producer（默认 agent-ui/），先展示实际安装与依赖方案。producer 拥有自己的依赖、AppUIModel、Plugin 源码和 dev/test/typecheck/build 脚本。
 
 Host 的 .agent-ui/producer.json 与 producer 的 .agent-ui/consumer.json 记录相互绑定。Creator Dock 保留 Host workspace 身份，但插件编辑、更新和源码所有权针对 React producer。凭据沿用 Host 实际配置，不复制进应用源码。
 
-显式 Build and update host 操作构建 producer，再将其 dist/agent-ui-web-component/agent-ui.js 发布到已绑定消费者的 public/agent-ui.js。发布检查源输入、旧产物 hash 和当前绑定，不覆盖消费者其他修改。普通源码编辑不自动发布编译包。
+producer 的 `dev` 命令提供独立预览、监听源码并串行构建；成功后将 `dist/agent-ui-web-component/agent-ui.js` 自动更新到已绑定消费者的 `public/agent-ui.js`。也可显式执行 Build and update host。发布检查源输入、旧产物 hash 和当前绑定，不覆盖消费者手动修改；构建失败时保留上次成功产物。
 
 ## Web Component
 
-公开入口由 `@za38.03/agent-ui-web-component` 提供，包含 register、agent-ui.js 和 producer 用 host 工厂。消费者只载入编译 JavaScript，不安装 producer 的 React 构建依赖。
+桥接工厂、配置、事件与注册入口保存在 producer 的 `integrations/web-component-bridge/`，由本地源码构建 `agent-ui.js`。消费者只载入编译 JavaScript，不安装 producer 的 React 构建依赖。
 
-保留已有 React composition、Plugin、Services 和 Shadow Root。Portal 留在拥有它的主题容器内，不创建第二个 Agent Runtime。未绑定自定义 producer 的消费者使用方案明确选择的官方编译产物，不冒充已定制版本。
+保留已有 React composition、Plugin、Services 和 Shadow Root。Portal 留在拥有它的主题容器内，不创建第二个 Agent Runtime。消费者使用已绑定 producer 的本地构建产物。
 
 theme、locale、地址和事件沿用当前公开合同。省略主题时使用默认且允许内部切换；Host 受控 theme 时通过 theme-change/onThemeChange 接受 UI 请求。尺寸由实际 Host 容器和产品 Shell 决定，不强制改为另一种产品形态。
 

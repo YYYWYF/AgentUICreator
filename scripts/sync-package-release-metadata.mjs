@@ -4,7 +4,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import path from "node:path";
 import {publicPackageTypes} from "./public-package-types.mjs";
 const repositoryRoot=fileURLToPath(new URL("..",import.meta.url));
-const modules=["core","renderer","runtime","plugins","creator","web-component"];
+const modules=["core","renderer","runtime","plugins","creator"];
 export async function syncPackageReleaseMetadata(id,root=repositoryRoot,{publishing=false,checkOnly=false}={}){
  if(!modules.includes(id))throw new Error("Unknown public package");
  const file=path.join(root,"packages",id,"package.json");

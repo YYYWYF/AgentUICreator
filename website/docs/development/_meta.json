@@ -22,6 +22,11 @@
       },
       {
         "type": "custom-link",
+        "label": "旧版 React / Node 宿主",
+        "link": "/development/legacy-react"
+      },
+      {
+        "type": "custom-link",
         "label": "Vue 接入",
         "link": "/development/vue"
       },

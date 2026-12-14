@@ -18,6 +18,7 @@ import { projectRelativePath } from "./agent-ui-project-paths";
 import { runResourcePackageCommand, type ResourcePackageRunner } from "./ensure-resource-packages";
 import { inspectPluginSourceDependencies, installPluginSourceDependencies } from "./plugin-source-dependencies";
 import { readCurrentPluginSource } from "./current-plugin-source";
+import ts from "typescript-ui-audit";
 
 const pluginId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/u);
 export const planPluginSourceInputSchema = z.strictObject({ pluginId });
@@ -53,7 +54,7 @@ async function stateHash(root: string, includeDependencies = true) {
   return hash.digest("hex");
 }
 
-async function prepare(root: string, id: string, sync = false) {
+async function prepare(root: string, id: string, sync = false, rewriteImport = switchApplicationImport) {
   planPluginSourceInputSchema.parse({ pluginId: id });
   const context = await resourcePaths(root);
   const { paths } = context;
@@ -117,7 +118,7 @@ async function prepare(root: string, id: string, sync = false) {
       const destination = path.join(paths.pluginsRoot, id, file);
       const current = await readFile(destination).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; });
       if (current) {
-        const next = await switchApplicationImport(destination, `@za38.03/agent-ui-plugins/${id}`, `./source/${entry}`);
+        const next = await rewriteImport(destination, `@za38.03/agent-ui-plugins/${id}`, `./source/${entry}`);
         if (!current.equals(next)) applicationEdits.set(file, next);
       }
     }
@@ -140,6 +141,72 @@ export async function planPluginSourceTakeover(root: string, input: {pluginId: s
  * to the model. A stale plan never silently becomes approval for a new plan. */
 export async function takeoverPluginSource(root: string, raw: z.infer<typeof takeoverPluginSourceInputSchema>, run: ResourcePackageRunner = runResourcePackageCommand) {
   return applySource(root, raw, run);
+}
+
+/** A newly confirmed compatibility producer owns all of its selected source.
+ * Extract the same checked recipes in one transaction and generate its Registry
+ * once. This entry is internal to initialization, never an ordinary takeover API.
+ */
+export async function initializeCompatibilityPluginSources(root: string, ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  const before = await stateHash(root);
+  const prepared = [];
+  // These applications have just been generated from checked templates. Parse
+  // their imports without opening a full dependency project for every file.
+  const rewriteInitialImport = async (file: string, from: string, to: string): Promise<Buffer> => {
+    const source = await readFile(file, "utf8");
+    const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const edits: { start: number; end: number }[] = [];
+    for (const node of parsed.statements) {
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+      const specifier = node.moduleSpecifier;
+      if (!specifier || !ts.isStringLiteral(specifier) || specifier.text !== from) continue;
+      const start = specifier.end - 1 - from.length;
+      if (source.slice(start, specifier.end - 1) !== from) fail("PLUGIN_APPLICATION_IMPORT_UNSUPPORTED", "Generated import requires review.");
+      edits.push({ start, end: specifier.end - 1 });
+    }
+    let result = source;
+    for (const edit of edits.reverse()) result = result.slice(0, edit.start) + to + result.slice(edit.end);
+    return Buffer.from(result);
+  };
+  for (const id of [...new Set(ids)].sort()) {
+    const next = await prepare(root, id, false, rewriteInitialImport);
+    if (!next.application || next.plan.overwriteDirectory || next.ownership.plugins[id]) fail("PLUGIN_SOURCE_INITIALIZATION_CONFLICT", "Initial source extraction requires a new application without an existing implementation.");
+    if (next.dependencies.changes.length) fail("PLUGIN_SOURCE_DEPENDENCIES_REQUIRED", "Install the confirmed producer dependencies before extracting source.");
+    prepared.push(next);
+  }
+  const first = prepared[0]!;
+  const { context: { paths, config }, ownership, model } = first;
+  const mutations: { target: string; content: Buffer }[] = [];
+  for (const next of prepared) {
+    const { pluginId: id } = next.plan;
+    mutations.push(...[...next.files].map(([file, content]) => ({ target: `plugins/${id}/source/${file}`, content })));
+    mutations.push(...[...next.applicationEdits].map(([file, content]) => ({ target: `plugins/${id}/${file}`, content })));
+    ownership.plugins[id] = { pluginId: id, directory: id, implementationRoot: "source",
+      applicationContractHash: next.applicationContractHash,
+      package: { name: "@za38.03/agent-ui-plugins", version: next.plan.package.version },
+      pluginVersion: next.plan.pluginVersion, catalogHash: next.plan.catalogHash, approvedPlanHash: next.plan.planHash,
+      origins: Object.fromEntries(Object.entries(next.plan.origins).map(([file, origin]) => [`source/${file}`, origin])),
+      sharedDependencies: next.plan.sharedDependencies, compatibility: next.plan.compatibility };
+  }
+  const ownershipBytes = Buffer.from(JSON.stringify(ownership, null, 2) + "\n");
+  const staged = await mkdtemp(path.join(tmpdir(), "agent-ui-initial-source-"));
+  try {
+    await cp(root, staged, { recursive: true, filter: source => !["node_modules", ".git", "dist"].includes(projectRelativePath(root, source).split("/")[0]!) && !isCreatorMetadataPath(root, source) });
+    await symlink(path.join(root, "node_modules"), path.join(staged, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+    const stage = await resourcePaths(staged);
+    for (const mutation of mutations) {
+      const destination = path.join(stage.paths.sourceRoot, ...mutation.target.split("/"));
+      await mkdir(path.dirname(destination), { recursive: true });
+      await writeFile(destination, mutation.content);
+    }
+    await writeFile(path.join(stage.paths.metadataRoot, PLUGIN_OWNERSHIP_FILE), ownershipBytes);
+    const generated = await generatePluginRegistry(staged, model, stage);
+    mutations.push({ target: path.relative(paths.sourceRoot, paths.generatedPluginRegistryPath).split(path.sep).join("/"), content: Buffer.from(generated.capabilityCatalog.source) });
+    if (await stateHash(root) !== before) fail("PLUGIN_SOURCE_PLAN_STALE", "Producer changed while preparing initial source.");
+    const lock = await readAgentUISourceLock(root, config);
+    await commitAgentUISourceTransaction(root, config, "takeover_plugin_source", mutations, serializeAgentUISourceLock(lock.lock), { nextOwnership: ownershipBytes });
+  } finally { await rm(staged, { recursive: true, force: true }); }
 }
 
 async function prepareDependencies(root: string, id: string, sync: boolean, prepared: Awaited<ReturnType<typeof prepare>>, run: ResourcePackageRunner) {

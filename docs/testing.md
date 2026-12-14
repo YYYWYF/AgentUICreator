@@ -33,12 +33,12 @@ pnpm typecheck
 
 - `pnpm check:build`：构建完成后，检查依赖精确版本、Core/Renderer/Plugins/Runtime/Creator 的兼容元数据、Plugins 交付资源与服务声明，以及 Runtime 公开类型边界；不重新构建或安装消费者依赖。
 - `pnpm check:dependency-pins`：单独审计依赖精确版本，不再作为安装前置步骤。
-- `pnpm check:release-metadata`：检查全部六个公开包的兼容元数据，需要先构建对应包。
+- `pnpm check:release-metadata`：检查全部五个公开包的兼容元数据，需要先构建对应包。
 - `pnpm check:examples`：检查维护示例的工程状态、模板 Mode 和源码目录；日常启动只初始化缺失工程，不审计已有工程。
 - `pnpm --filter @za38.03/agent-ui-runtime check:consumer-types`：发布包的隔离安装与严格消费者类型检查，需要访问 npm registry 或使用本地缓存。
 - `pnpm check:react-compat`：按支持的 React 版本运行隔离消费者检查。
 - `pnpm verify:package`：实际 tarball、公开入口与独立消费者。
-- `pnpm test:web-component`：Web Component 发行、安装、类型和浏览器嵌入。
+- `pnpm test:web-component`：本地桥接构建、安装、类型和浏览器嵌入。
 - `pnpm verify:assistant-ui-upgrade`：上游升级契约及宿主隔离。
 - `pnpm --filter @za38.03/agent-ui-creator-workbench test:e2e`：Creator 命令与独立生成工程。
 - 同包的 `test:e2e:agent-connection` 和 `test:e2e:theme-commands`：独立生成工程的连接、插件启用/同步与主题操作。

@@ -28,6 +28,8 @@
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
     "vite": "6.4.5",
-    "@za38.03/agent-ui-creator": "workspace:*"
+    "@za38.03/agent-ui-creator": "workspace:*",
+    "react16": "npm:react@16.14.0",
+    "react-dom16": "npm:react-dom@16.14.0"
   }
 }

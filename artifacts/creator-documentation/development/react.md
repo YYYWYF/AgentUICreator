@@ -4,6 +4,8 @@
 
 **按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。**
 
+React 16/17 或需要保留 Node 16 的宿主，请使用[独立源码子工程接入](/development/legacy-react.md)。
+
 ## 第 1 步：挂载到业务页面 \{#挂载到业务页面}
 
 新建 `src/AssistantPage.tsx`，再在业务页面（如 `src/App.tsx`）中导入并渲染 `<AssistantPage />`：

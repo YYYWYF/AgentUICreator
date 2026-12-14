@@ -11,7 +11,6 @@ Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、
 | 需求 | 接入方式 |
 | --- | --- |
 | 用 Creator 创建并持续定制助理 | [创建关联的 Agent UI 工程](#creator-工程创建与定制) |
-| 直接使用官方默认界面 | [安装官方默认界面](#安装官方默认界面) |
 | 已有自己维护的 React Agent UI 工程 | [构建并接入定制产物](#定制-react-产物接入) |
 
 ## Creator 工程创建与定制
@@ -31,9 +30,9 @@ Creator 检测到 Vue 后，会显示创建独立 React Agent UI 工程的说明
 1. 选择工作台、助手或嵌入式形态。
 2. 在 **独立 Agent UI 工程目录** 中填写相对于 Vue 工程的目录，默认为 `agent-ui`。使用尚不存在或为空的目录；这一步选择的是完整工程的位置，保留 Vue 工程原有的 `src/`。
 3. 展开 **查看将安装到独立工程的依赖**，核对包管理器、目录及依赖清单。
-4. 确认后点击 **创建工程、安装依赖并构建**，等待完成。
+4. 确认后点击 **创建工程并安装依赖**，等待完成。
 
-Creator 会在该目录安装依赖、生成助理源码并完成首次构建，将产物更新到 Vue 工程的 `public/agent-ui.js`。以默认目录为例，后续的组件和布局修改位于 `agent-ui/src/agent-ui/`。Vue 工程的依赖保持原有配置。
+Creator 会在该目录安装依赖并生成助理源码。然后在新版 Node 终端进入该独立工程，运行它的 `dev` 脚本（例如 `pnpm dev`），首次构建成功后会更新 Vue 工程的 `public/agent-ui.js`。以默认目录为例，后续的组件和布局修改位于 `agent-ui/src/agent-ui/`。Vue 工程的依赖保持原有配置。
 
 安装或构建失败时，已创建的目录会保留。按面板提示检查网络、registry、依赖或构建错误，再处理重试；失败提示不代表文件已自动回退。
 
@@ -54,19 +53,9 @@ await import(/* @vite-ignore */ moduleUrl);
 
 按[模型与工具配置](/guide/configuration)配置 Creator，再描述要修改的布局、组件或文案。Creator 的助理界面修改保存在关联的 React 工程中。
 
-修改完成后，等待当前任务结束，在 **查看接入方法 → Vue / 其他框架** 点击 **构建并更新到宿主**。显示“已更新宿主产物”后，刷新 Vue 页面检查效果。仅修改源码不会自动替换 Vue 页面加载的文件。
+修改完成后，等待当前任务结束，在 **查看接入方法 → Vue / 其他框架** 点击 **构建并更新到宿主**。显示“已更新宿主产物”后，刷新 Vue 页面检查效果。也可以启动下方的本地开发命令，让后续修改自动构建并更新宿主。
 
 以后仍在 Creator 中打开同一个 Vue 工程，工具会读取关联记录并定位到对应的 Agent UI 工程。保留生成的独立工程及两边的 `.agent-ui` 关联记录，便于继续定制和更新。正式发布时，将更新后的 `public/agent-ui.js` 随 Vue 工程正常构建和部署；线上运行无需启动 Creator。
-
-## 安装官方默认界面
-
-在 Vue 工程安装生产依赖，包管理器沿用工程现有配置：
-
-```sh
-pnpm add @za38.03/agent-ui-web-component
-```
-
-下面示例通过公开入口 `@za38.03/agent-ui-web-component/register` 加载并注册组件。构建工具会把脚本和样式纳入业务产物，Vue 工程无需安装用于编译 React 源码的依赖。包内文件和独立脚本复制方法见 [Web Component 接入](/development/web-component)。
 
 ## Vue 3 组件示例
 
@@ -80,7 +69,8 @@ let disposed = false;
 let element: HTMLElement | undefined;
 onMounted(async () => {
   try {
-    await import('@za38.03/agent-ui-web-component/register');
+    const moduleUrl = new URL('/agent-ui.js', window.location.origin).href;
+    await import(/* @vite-ignore */ moduleUrl);
     if (disposed || !container.value) return;
     element = document.createElement('agent-ui');
     element.setAttribute('endpoint', '/api/agent');
@@ -121,15 +111,20 @@ const moduleUrl = new URL('/agent-ui.js', window.location.origin).href;
 await import(/* @vite-ignore */ moduleUrl);
 ```
 
-| 资源 | 来源与加载方式 |
-| --- | --- |
-| `/agent-ui.js` | 自己的 React 工程构建出的 ESM 资源，包含该工程的定制；复制后随业务工程发布。部署到子目录时调整实际 URL。 |
-| `@za38.03/agent-ui-web-component/agent-ui.js` | 官方包的 classic script，加载方式见 [Web Component 接入](/development/web-component#加载独立脚本)。 |
+## 本地开发与更新
 
-使用定制资源时，**移除官方包的注册导入**，避免同时加载两份实现。
+初始化确认计划会列出所选插件和依赖。确认后，插件完整实现位于各插件的 `source/` 子目录，桥接实现位于 `integrations/web-component-bridge/`。以后可以直接编辑；本地源码更新需另外审阅，npm 升级不会覆盖它们。
+
+在新版 Node 终端进入关联的 `agent-ui/` 工程，运行它的 `dev` 脚本，例如：
+
+```sh
+pnpm dev
+```
+
+这一条命令同时启动独立预览和监听构建。修改后，构建成功且源码仍是当前版本时，自动更新宿主的 `public/agent-ui.js`。宿主开发服务器若监听该静态文件会刷新页面；其他服务器请手动刷新。构建失败时保留上一次成功的宿主文件。若用户手动修改了宿主 JS，自动发布会报冲突，避免覆盖。
+
+正式发布前，在独立工程运行 `build` 脚本，再按 Vue 工程原有流程构建和部署。独立工程使用自己的依赖；普通开发和构建无需 Creator。宿主可保留原有 Node 环境，参见[旧版 React / Node 宿主](./legacy-react)。
 
 ## 更新与验证
 
-使用 npm 入口时，升级兼容版本后重新构建和部署 Vue 工程。通过 Creator 关联工程时，按上方[定制后的更新步骤](#4-定制产物更新)重新构建并更新宿主。自行维护 React 工程时，修改 AppUIModel 或组件后，**重新构建、复制并发布 Web Component 资源**，保留 Vue 页面的业务布局和配置。
-
-事件与重建规则见 [`<agent-ui>` API](/reference/web-component)。
+在关联的 React 工程升级实际使用的 Agent UI 包，审阅本地插件源码变化，然后重新构建发布。保留两边的 `.agent-ui` 关联记录。已有项目不会因 npm 升级自动迁移为此交付方式。

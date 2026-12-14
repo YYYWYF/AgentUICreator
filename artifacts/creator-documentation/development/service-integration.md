@@ -14,7 +14,8 @@
 | [前端工具与页面操作](/development/frontend-tools.md)         | `<Agent toolkit={...} />` / `frontendTools`                                             | 渲染交互表单收集用户输入，或执行页面方法                                                          |
 | [传递业务参数](/development/business-context.md)          | `<Agent ctx={...} getRunContext={...} />`                                               | 随请求附带业务 JSON 或页面上下文                                                           |
 | [自定义 AG-UI 事件](/development/custom-ag-ui-events.md) | 项目插件的 `index.tsx` 与 `definition.ts`                                                     | 将自定义事件渲染为业务消息卡片                                                               |
-| 语音转写 / 一号通登录（开发中）                                   | [语音转写](/development/speech-to-text.md) · [一号通登录](/development/auth-service.md)          | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入                                  |
+| [语音转写](/development/speech-to-text.md)              | `<Agent dictation={{ websocketUrl }} />`                                                | WebSocket 流式 PCM 转写，识别结果写入草稿                                                  |
+| 一号通登录（开发中）                                          | [一号通登录](/development/auth-service.md)                                                   | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入                                  |
 
 ## 组合多项服务
 

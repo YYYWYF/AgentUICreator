@@ -21,7 +21,7 @@ it('queries npm latest using each project registry context, coalesces checks, an
  await provider.check(false,'/another-project');expect(r.calls).toHaveLength(officialPackageNames.length * 2);
 });
 it('still reports Creator latest when an unrelated package or source history is unavailable',async()=>{
- const r=registry();r.metadata.delete('@za38.03/agent-ui-web-component');
+ const r=registry();r.metadata.delete('@za38.03/agent-ui-renderer');
  for(const pkg of r.metadata.values())delete (pkg as any).agentUI;
  const result=await new NpmCompatibilityReleaseProvider({run:r.run}).check();
  expect(result.status).toBe('online');

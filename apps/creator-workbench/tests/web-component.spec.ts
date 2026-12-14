@@ -140,16 +140,14 @@ test("a compiled project producer with its history service loads and switches pe
   let consumer: Awaited<ReturnType<typeof createServer>> | undefined;
   try {
     const repository = fileURLToPath(new URL("../../../", import.meta.url));
-    for (const name of ["vite", "@vitejs/plugin-react", "@za38.03/agent-ui-web-component"]) {
+    for (const name of ["vite", "@vitejs/plugin-react"]) {
       const target = path.join(fixture.hostRoot, "node_modules", name);
       await mkdir(path.dirname(target), { recursive: true });
-      const source = name.startsWith("@za38.03/") ? path.join(repository, "packages/web-component") : fileURLToPath(new URL(`../node_modules/${name}`, import.meta.url));
+      const source = fileURLToPath(new URL(`../node_modules/${name}`, import.meta.url));
       await symlink(source, target, process.platform === "win32" ? "junction" : "dir");
     }
     const manifestFile = path.join(fixture.hostRoot, "package.json");
     const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
-    const bridge = JSON.parse(await readFile(path.join(repository, "packages/web-component/package.json"), "utf8"));
-    manifest.dependencies[bridge.name] = bridge.version;
     for (const name of ["vite", "@vitejs/plugin-react"]) {
       manifest.devDependencies[name] = JSON.parse(await readFile(path.join(fixture.hostRoot, "node_modules", name, "package.json"), "utf8")).version;
     }

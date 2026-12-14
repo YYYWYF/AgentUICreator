@@ -26,7 +26,7 @@
     "check:react-compat": "node packages/runtime/scripts/check-consumer-types.mjs --react-matrix",
     "check:i18n": "node scripts/audit-ui-copy.mjs",
     "audit:ui-copy": "node scripts/audit-ui-copy.mjs --output docs/i18n/ui-copy-audit.json",
-    "test:web-component": "pnpm --filter @za38.03/agent-ui-web-component build && pnpm --filter @za38.03/agent-ui-web-component test && pnpm --filter @za38.03/agent-ui-web-component test:distribution && pnpm --filter @za38.03/agent-ui-web-component test:installation && pnpm --filter @za38.03/agent-ui-creator-workbench exec tsc --noEmit -p tsconfig.web-component-tests.json && pnpm --filter @za38.03/agent-ui-creator-workbench exec playwright test -c playwright.web-component.config.ts",
+    "test:web-component": "node scripts/prepare-web-component-demo.mjs && pnpm --filter @za38.03/agent-ui-plugins exec vitest run tests/web-component-element.test.tsx && node --test scripts/shadow-styles.test.mjs scripts/web-component-publish.test.mjs scripts/web-component-watch.test.mjs && node scripts/web-component-installation.test.mjs && pnpm --filter @za38.03/agent-ui-creator-workbench exec tsc --noEmit -p tsconfig.web-component-tests.json && pnpm --filter @za38.03/agent-ui-creator-workbench exec playwright test -c playwright.web-component.config.ts",
     "check:dependency-pins": "node scripts/check-dependency-pins.mjs",
     "check:build": "node scripts/check-build.mjs",
     "check:release-metadata": "node scripts/sync-package-release-metadata.mjs --check",

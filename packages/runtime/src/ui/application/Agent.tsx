@@ -26,7 +26,7 @@ import { type AgentUser } from "./host-user.js";
 
 
 export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
-  "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "dictationAdapter" | "feedbackAdapter" | "request" | "fetch" | "ctx" | "beforeRequest" | "conversationTitle"> {
+  "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "feedbackAdapter" | "request" | "fetch" | "ctx" | "beforeRequest" | "conversationTitle"> {
   appEventSchemas?: AppEventSchemas | undefined;
   locales?: Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>> | undefined;
   /** Initial language for uncontrolled internal switching. */
@@ -204,7 +204,7 @@ export function AgentApplication({ project, ...props }: AgentProps & { project: 
   }), [project.serviceOverrides, props.services]);
   const resolved = useMemo<AgentUIProjectOptions>(() => {
     const conversationServices = { ...project.conversationServices };
-    for (const key of ["attachments", "dictation", "feedback", "attachmentAdapter", "dictationAdapter", "feedbackAdapter"] as const) {
+    for (const key of ["attachments", "dictation", "feedback", "attachmentAdapter", "feedbackAdapter"] as const) {
       if (props[key] !== undefined) Object.assign(conversationServices, { [key]: props[key] });
     }
     return { ...project, locales, conversationServices, serviceOverrides,
@@ -216,6 +216,6 @@ export function AgentApplication({ project, ...props }: AgentProps & { project: 
   }, [project, locales, serviceOverrides, props.appEventSchemas, props.assistantPanelWidth,
     props.locale, props.defaultLocale, props.services, props.toolkit,
     props.attachments, props.dictation, props.feedback,
-    props.attachmentAdapter, props.dictationAdapter, props.feedbackAdapter]);
+    props.attachmentAdapter, props.feedbackAdapter]);
   return <AgentUIProjectProvider value={resolved}><Agent {...props} /></AgentUIProjectProvider>;
 }

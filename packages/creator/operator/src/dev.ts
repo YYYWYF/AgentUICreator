@@ -44,6 +44,8 @@ export { NpmCompatibilityReleaseProvider } from "./updates/npm-release-provider.
 
 export { planCompatibilityProject, initializeCompatibilityProject, buildCompatibilityProject } from "./project/compatibility-project";
 export { planReactAgentUIProject, initializeReactAgentUIProject } from "./project/react-project-initialization";
+export { scaffoldReactAgentUIProject } from "./project/scaffold-react-project.js";
+export type { ScaffoldReactProjectInput, ScaffoldAgentUIConnection } from "./project/scaffold-react-project.js";
 export { readCompatibilityBinding, resolveCompatibilityConsumer } from "./project/compatibility-binding";
 
 export { preparePluginEnablement, completePluginEnablement } from "./project/plugin-enablement";

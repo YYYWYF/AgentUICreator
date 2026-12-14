@@ -18,7 +18,6 @@ description: Agent UI 公开组件、业务页面 Hooks 与插件 Hooks 完整�
 | `@za38.03/agent-ui-plugins` | 插件内部 | [`useConversation`](./use-conversation)、[`useConversationEvent`](./use-conversation#订阅前端运行时事件)、[`useComposer`](./use-composer)、[`useResponse`](./use-response)、[`usePluginActions`](./use-plugin-actions)、[`usePluginInstance`](./use-plugin-actions)、[`usePluginService`](./use-plugin-service)、[`usePluginEvents`](./use-plugin-events)、[`useLocale` / `useLocaleCode`](./use-locale) |
 | `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义 | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest` |
 | `@za38.03/agent-ui-plugins/<插件ID>` | 插件薄入口（按需打包） | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer` |
-| `@za38.03/agent-ui-web-component` | Vue / 原生 HTML 页面 | [`<agent-ui>`](./web-component)、`AgentUIConfig`、`AgentUIElement`、`AgentUIEventDetails` |
 
 ## 组件
 

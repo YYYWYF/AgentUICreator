@@ -22,7 +22,7 @@ pnpm --filter @za38.03/agent-ui-creator typecheck
 
 仅交付源码时，Plugin 必须在 Host 的源码目录中可发现且通过当前修订的静态验证；不为满足 Runtime 目录检查而新增 AppUIModel 实例。Runtime 目录仍只包括已经选中的 Plugin，完整应用交付仍要求真实组合与相应运行验证。失败或停止后，已保存的修改通过回执保留撤销入口。
 
-生成的 Agent 前端继续独立构建和部署。Creator 不进入其生产依赖或浏览器模块图。Core、Renderer、Runtime、Plugins 与 Web Component 继续独立版本；公开 API 包总数为六个，Operator 不再单独发布。
+生成的 Agent 前端继续独立构建和部署。Creator 不进入其生产依赖或浏览器模块图。Core、Renderer、Runtime 与 Plugins 继续独立版本；公开 API 包总数为五个，Operator 不再单独发布。
 
 常见组件修改可使用只读 `inspect_ui_edit_context` 聚合 owner 定位、应用源码与样式读取、安装版本 API 和使用指导。普通插件检查与文件工具仍然可用。源码采用同一套读取范围和 hash 证据，不能凭缓存摘要编辑，也不提供新的开发或源码接管授权。
 

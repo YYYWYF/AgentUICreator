@@ -83,13 +83,13 @@ React 新工程只需先安装 Creator，不必手动列出 Agent UI 运行依�
 - **React 工程**：直接在页面中使用生成的 `<Agent />`；需要业务按钮控制助手时，查看 Provider 示例。
 - **Vue / 其他框架**：通过 Web Component 嵌入。当前提供 Vue 接入指引，其他框架需要先检查支持情况。
 
-Vue 首次初始化会创建独立的 React Agent UI 工程（默认目录 `agent-ui/`），展示依赖计划，确认后在新工程目录调用现有包管理器安装依赖并生成源码。Vue 工程保留原有依赖与入口。沿用宿主选择的 npm/pnpm/Yarn/Bun，不因共享 workspace 拒绝创建。初始化后不自动运行工程检查或构建。
+Vue、HTML 和 React 16/17 宿主首次初始化会创建独立的 React Agent UI 工程（默认目录 `agent-ui/`），展示依赖计划，确认后在新工程目录调用现有包管理器安装依赖并生成源码。宿主保留原有依赖与入口。初始化确认同时包括所选插件的本地源码交付，桥接实现也生成到独立工程。沿用宿主选择的 npm/pnpm/Yarn/Bun，不因共享 workspace 拒绝创建。初始化后不自动运行工程检查或构建。
 
 Vue 用户可以把引导中的示例请求发给 Creator，并补充希望展示助手的页面和区域。Creator 会检查工程、确认当前 Agent UI 的构建产物，并展示接入方案；你确认后再执行。也可以展开“手动接入”，让 Creator 只提供步骤和代码，由你修改，完成后再请它检查。
 
 Vue 嵌入后，可以在助手里正常聊天。但目前没有现成接口让业务按钮替助手发消息、停止回答，或读取它是否正在回复；在 Vue 外面套一个 Provider 也不能直接实现。这些功能可以通过修改 Agent UI 的接入源码来补充，再重新构建，并不是 Vue 本身做不到。
 
-Creator 会将定制修改保存在关联的 React Agent UI 工程。修改后点击“构建并更新到宿主”，会构建该工程并更新 Vue 的 `public/agent-ui.js`；刷新开发页面查看效果。部署时再运行 Vue 工程自己的构建命令，将更新后的资源包含在部署产物中。
+Creator 会将定制修改保存在关联的 React Agent UI 工程。在新版 Node 环境进入独立工程运行其 `dev` 脚本，修改后会自动构建并更新宿主。也可点击“构建并更新到宿主”，会构建该工程并更新 Vue 的 `public/agent-ui.js`；刷新开发页面查看效果。部署时再运行 Vue 工程自己的构建命令，将更新后的资源包含在部署产物中。
 
 关联信息保存在开发配置 `.agent-ui/producer.json`，不会成为生产依赖。更新会检查源码与产物是否匹配；宿主资源被手动修改时会停止，不能静默覆盖或改用官方默认界面。独立 Agent UI 工程可使用自己的 dev、test、typecheck 和 build 脚本；生产构建不需要 Creator。上面的 React 示例不适用于 Vue 页面。
 
@@ -153,3 +153,5 @@ Creator Agent and Operator ship together as `@za38.03/agent-ui-creator`. Agent c
 Public Node entry points include `/project`, `/project/dev`, `/project/protocol`, `/project/host`, `/project/resources`, `/project/updates`, `/project/commands`, `/bootstrap`, `/source-registry`, and `/mock-agent`. Production frontends remain independent of Creator and its Agent, tools and update services.
 
 `pnpm --filter @za38.03/agent-ui-creator build` builds the complete development tool. Run its `typecheck`, `test:operator` or `typecheck:operator` scripts for the corresponding checks. Product behavior requires separate validation through live browser scenarios.
+
+React 16 / Node 16 宿主使用另一套新版 Node 安装和启动 Creator；工具依赖放在独立目录，业务工程继续使用原有环境。详见 website/docs/development/legacy-react.md。

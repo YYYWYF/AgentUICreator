@@ -54,12 +54,12 @@ export function agentProviderIntegrationSnippet(sourceRoot: string, localeMessag
 export function CreatorProjectIntegrationGuide({ sourceRoot, mode, hostFramework, onBuild, buildDisabled = false }: {
   sourceRoot: string;
   mode: CreatorProjectMode;
-  hostFramework?: "vue" | undefined;
+  hostFramework?: "vue" | "react" | "html" | "legacy" | undefined;
   onBuild?: (() => Promise<unknown>) | undefined;
   buildDisabled?: boolean;
 }) {
   const localeMessages = useCreatorLocale();
-  const [framework, setFramework] = useState<"react" | "bridge">(hostFramework === "vue" ? "bridge" : "react");
+  const [framework, setFramework] = useState<"react" | "bridge">(hostFramework ? "bridge" : "react");
   const [expanded, setExpanded] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [bridgeCopyState, setBridgeCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -102,9 +102,9 @@ export function CreatorProjectIntegrationGuide({ sourceRoot, mode, hostFramework
       {expanded ? (
         <div className="creator-project-integration-guide-body">
           <div className="creator-integration-frameworks" role="group" aria-label={localeMessages.integration.frameworkChoice}>
-            <Button size="sm" variant={framework === "react" ? "default" : "outline"} type="button" aria-pressed={framework === "react"} onClick={() => setFramework("react")}>
+            {!hostFramework ? <Button size="sm" variant={framework === "react" ? "default" : "outline"} type="button" aria-pressed={framework === "react"} onClick={() => setFramework("react")}>
               {localeMessages.integration.reactIntegration}
-            </Button>
+            </Button> : null}
             <Button size="sm" variant={framework === "bridge" ? "default" : "outline"} type="button" aria-pressed={framework === "bridge"} onClick={() => setFramework("bridge")}>
               {localeMessages.integration.bridgeIntegration}
             </Button>

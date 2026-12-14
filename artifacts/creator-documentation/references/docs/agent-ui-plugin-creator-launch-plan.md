@@ -13,7 +13,7 @@
 | Conversation Runtime | 会话、消息、Composer、Tool、Reasoning、历史与运行交互 |
 | AG-UI | 每个 Thread 所属业务 Agent 的消息、状态、工具和运行事件 |
 
-六个独立版本公开包为 Core、Renderer、Runtime、Plugins、Web Component 和 Creator，使用 `@za38.03/agent-ui-*` 包名。Operator 是 Creator 内部模块。Plugins 同时交付运行组件、catalog 和精确源码快照。
+五个独立版本公开包为 Core、Renderer、Runtime、Plugins 和 Creator，使用 `@za38.03/agent-ui-*` 包名。Operator 是 Creator 内部模块。Plugins 同时交付运行组件、catalog 和精确源码快照。
 
 Creator、Operator、Node 文件工具及更新服务不进入生产前端。项目自行拥有 UI 库、样式和所需依赖。当前交付结构见 [插件所有权](architecture/npm-default-plugin-source-ownership.md)；Conversation Domain 的具体职责见 [Conversation Runtime 架构](architecture/p3r-0-assistant-ui-conversation-domain-rebaseline.md)。
 

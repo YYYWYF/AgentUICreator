@@ -646,6 +646,8 @@ url: /development/react.md
 
 **按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。**
 
+React 16/17 或需要保留 Node 16 的宿主，请使用[独立源码子工程接入](/development/legacy-react.md)。
+
 ## 第 1 步：挂载到业务页面 \{#挂载到业务页面}
 
 新建 `src/AssistantPage.tsx`，再在业务页面（如 `src/App.tsx`）中导入并渲染 `<AssistantPage />`：
@@ -826,6 +828,54 @@ style: {
 
 
 ---
+url: /development/legacy-react.md
+---
+
+# 旧版 React / Node 宿主
+
+React 16/17 和 Node 16 工程可以通过本地构建的 `<agent-ui>` 使用 Agent UI。业务工程保留现有依赖；Creator 与独立 Agent UI 工程使用另一套受支持的新版 Node。
+
+## 安装开发工具
+
+在单独终端使用 Node 22，在业务工程之外创建工具目录，再安装 Creator 及其工具端依赖，例如：
+
+```sh
+mkdir agent-ui-tools
+cd agent-ui-tools
+npm init -y
+npm install @za38.03/agent-ui-creator react@19.1.1 react-dom@19.1.1 vite@6.4.5
+npx agent-ui-creator --project /path/to/legacy-host --port 47833
+```
+
+将 `/path/to/legacy-host` 换成实际路径；Windows 使用本机路径并给含空格的参数加引号。使用的新版 Node 需在安装、启动 Creator 和构建 Agent UI 时持续生效。业务终端继续使用 Node 16。无需把 Creator 安装到旧宿主，也无需用新版 Node 重装宿主依赖。
+
+在宿主开发页面的 HTML 中加入以下开发期脚本，即可打开独立 Creator 提供的面板：
+
+```html
+<script src="http://127.0.0.1:47833/dock-client.js"
+        data-creator-url="http://127.0.0.1:47833"
+        data-creator-locale="zh-CN"></script>
+```
+
+只在开发环境加载它，生产页面不依赖本地 Creator。若宿主有 CSP，按业务规则允许该本地开发资源。
+
+## 创建独立工程
+
+在 Creator 中选择宿主目录。React 16/17、Vue 和 HTML 宿主会使用独立 Agent UI 子工程流程，默认目录 `agent-ui/`。核对所选插件源码及依赖后确认创建。插件完整实现、Shell、应用层和桥接均保存在本地；Core、Renderer、Runtime 和共享 Context 保留 npm 唯一实例。
+
+在新版 Node 终端进入独立工程并运行其 `dev` 脚本，等待首次构建完成，再点击接入指引，选择页面并确认方案。React 16 的包装组件使用普通 DOM property 和原生事件，不要求 Hooks 或 React 19 自定义元素支持。它加载 `/agent-ui.js`，不会把子工程源码加入宿主编译。
+
+## 日常开发
+
+在新版 Node 终端进入 `agent-ui/`，运行其 `dev` 脚本，例如 `npm run dev`。一个命令提供 Agent UI 独立预览、监听构建和自动更新宿主 JS。业务页面继续用自己的旧版 Node 启动。业务服务器是否自动刷新取决于它是否监听静态资源；未监听时刷新页面即可。
+
+正式发布在独立工程运行 `build` 脚本，再随业务工程部署更新后的 `public/agent-ui.js`。浏览器需要现代 Web Component 能力；宿主 React 版本低不代表支持旧浏览器。
+
+仅消费别人构建好的 JS 时，宿主无需安装新版 Node；要在本地运行 Creator 或重新构建源码时才需要新版 Node。
+
+
+
+---
 url: /development/vue.md
 ---
 
@@ -838,7 +888,6 @@ Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、
 | 需求                        | 接入方式                                  |
 | ------------------------- | ------------------------------------- |
 | 用 Creator 创建并持续定制助理       | [创建关联的 Agent UI 工程](#creator-工程创建与定制) |
-| 直接使用官方默认界面                | [安装官方默认界面](#安装官方默认界面)                 |
 | 已有自己维护的 React Agent UI 工程 | [构建并接入定制产物](#定制-react-产物接入)           |
 
 ## Creator 工程创建与定制
@@ -858,9 +907,9 @@ Creator 检测到 Vue 后，会显示创建独立 React Agent UI 工程的说明
 1. 选择工作台、助手或嵌入式形态。
 2. 在 **独立 Agent UI 工程目录** 中填写相对于 Vue 工程的目录，默认为 `agent-ui`。使用尚不存在或为空的目录；这一步选择的是完整工程的位置，保留 Vue 工程原有的 `src/`。
 3. 展开 **查看将安装到独立工程的依赖**，核对包管理器、目录及依赖清单。
-4. 确认后点击 **创建工程、安装依赖并构建**，等待完成。
+4. 确认后点击 **创建工程并安装依赖**，等待完成。
 
-Creator 会在该目录安装依赖、生成助理源码并完成首次构建，将产物更新到 Vue 工程的 `public/agent-ui.js`。以默认目录为例，后续的组件和布局修改位于 `agent-ui/src/agent-ui/`。Vue 工程的依赖保持原有配置。
+Creator 会在该目录安装依赖并生成助理源码。然后在新版 Node 终端进入该独立工程，运行它的 `dev` 脚本（例如 `pnpm dev`），首次构建成功后会更新 Vue 工程的 `public/agent-ui.js`。以默认目录为例，后续的组件和布局修改位于 `agent-ui/src/agent-ui/`。Vue 工程的依赖保持原有配置。
 
 安装或构建失败时，已创建的目录会保留。按面板提示检查网络、registry、依赖或构建错误，再处理重试；失败提示不代表文件已自动回退。
 
@@ -881,19 +930,9 @@ await import(/* @vite-ignore */ moduleUrl);
 
 按[模型与工具配置](/guide/configuration.md)配置 Creator，再描述要修改的布局、组件或文案。Creator 的助理界面修改保存在关联的 React 工程中。
 
-修改完成后，等待当前任务结束，在 **查看接入方法 → Vue / 其他框架** 点击 **构建并更新到宿主**。显示“已更新宿主产物”后，刷新 Vue 页面检查效果。仅修改源码不会自动替换 Vue 页面加载的文件。
+修改完成后，等待当前任务结束，在 **查看接入方法 → Vue / 其他框架** 点击 **构建并更新到宿主**。显示“已更新宿主产物”后，刷新 Vue 页面检查效果。也可以启动下方的本地开发命令，让后续修改自动构建并更新宿主。
 
 以后仍在 Creator 中打开同一个 Vue 工程，工具会读取关联记录并定位到对应的 Agent UI 工程。保留生成的独立工程及两边的 `.agent-ui` 关联记录，便于继续定制和更新。正式发布时，将更新后的 `public/agent-ui.js` 随 Vue 工程正常构建和部署；线上运行无需启动 Creator。
-
-## 安装官方默认界面
-
-在 Vue 工程安装生产依赖，包管理器沿用工程现有配置：
-
-```sh
-pnpm add @za38.03/agent-ui-web-component
-```
-
-下面示例通过公开入口 `@za38.03/agent-ui-web-component/register` 加载并注册组件。构建工具会把脚本和样式纳入业务产物，Vue 工程无需安装用于编译 React 源码的依赖。包内文件和独立脚本复制方法见 [Web Component 接入](/development/web-component.md)。
 
 ## Vue 3 组件示例
 
@@ -907,7 +946,8 @@ let disposed = false;
 let element: HTMLElement | undefined;
 onMounted(async () => {
   try {
-    await import('@za38.03/agent-ui-web-component/register');
+    const moduleUrl = new URL('/agent-ui.js', window.location.origin).href;
+    await import(/* @vite-ignore */ moduleUrl);
     if (disposed || !container.value) return;
     element = document.createElement('agent-ui');
     element.setAttribute('endpoint', '/api/agent');
@@ -948,18 +988,23 @@ const moduleUrl = new URL('/agent-ui.js', window.location.origin).href;
 await import(/* @vite-ignore */ moduleUrl);
 ```
 
-| 资源                                            | 来源与加载方式                                                                             |
-| --------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `/agent-ui.js`                                | 自己的 React 工程构建出的 ESM 资源，包含该工程的定制；复制后随业务工程发布。部署到子目录时调整实际 URL。                        |
-| `@za38.03/agent-ui-web-component/agent-ui.js` | 官方包的 classic script，加载方式见 [Web Component 接入](/development/web-component.md#加载独立脚本)。 |
+## 本地开发与更新
 
-使用定制资源时，**移除官方包的注册导入**，避免同时加载两份实现。
+初始化确认计划会列出所选插件和依赖。确认后，插件完整实现位于各插件的 `source/` 子目录，桥接实现位于 `integrations/web-component-bridge/`。以后可以直接编辑；本地源码更新需另外审阅，npm 升级不会覆盖它们。
+
+在新版 Node 终端进入关联的 `agent-ui/` 工程，运行它的 `dev` 脚本，例如：
+
+```sh
+pnpm dev
+```
+
+这一条命令同时启动独立预览和监听构建。修改后，构建成功且源码仍是当前版本时，自动更新宿主的 `public/agent-ui.js`。宿主开发服务器若监听该静态文件会刷新页面；其他服务器请手动刷新。构建失败时保留上一次成功的宿主文件。若用户手动修改了宿主 JS，自动发布会报冲突，避免覆盖。
+
+正式发布前，在独立工程运行 `build` 脚本，再按 Vue 工程原有流程构建和部署。独立工程使用自己的依赖；普通开发和构建无需 Creator。宿主可保留原有 Node 环境，参见[旧版 React / Node 宿主](/development/legacy-react.md)。
 
 ## 更新与验证
 
-使用 npm 入口时，升级兼容版本后重新构建和部署 Vue 工程。通过 Creator 关联工程时，按上方[定制后的更新步骤](#4-定制产物更新)重新构建并更新宿主。自行维护 React 工程时，修改 AppUIModel 或组件后，**重新构建、复制并发布 Web Component 资源**，保留 Vue 页面的业务布局和配置。
-
-事件与重建规则见 [`<agent-ui>` API](/reference/web-component.md)。
+在关联的 React 工程升级实际使用的 Agent UI 包，审阅本地插件源码变化，然后重新构建发布。保留两边的 `.agent-ui` 关联记录。已有项目不会因 npm 升级自动迁移为此交付方式。
 
 
 
@@ -969,89 +1014,47 @@ url: /development/web-component.md
 
 # HTML 与其他框架嵌入
 
-独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。
+Agent UI 在独立 React 工程中开发，构建为包含 React、Runtime、插件与 Shadow DOM 样式的 ESM 文件 `agent-ui.js`。业务页面只加载此文件，无需编译 React 源码。
 
-接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见[各模板的说明](/start/index.md#选择模板和源码位置)。
+## 本地工程
 
-## 安装与公开入口
+通过 Creator 创建关联工程，确认所选插件源码和依赖后，插件实现、桥接与构建配置保存在用户本地。默认位置是 `agent-ui/`。已有 React Agent UI 工程可以安装 `web-component-bridge` 资源；添加方式见 [Vue 工程](/development/vue.md#定制-react-产物接入)。
 
-`agent-ui.js` 随 `@za38.03/agent-ui-web-component` 包发布。先在接入工程安装该包，包管理器沿用工程现有配置：
+Creator 和独立工程使用受支持的新版 Node。Vue、HTML 或旧版 React 宿主可以保留自己的 Node 与框架版本，见[旧版宿主](/development/legacy-react.md)。
 
-```sh
-pnpm add @za38.03/agent-ui-web-component
-```
+## 加载本地构建资源
 
-| 使用场景                                    | 公开引用路径                                        | 包内文件                                                              |
-| --------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- |
-| Vite、Webpack 等模块工程，导入后自动注册 `<agent-ui>` | `@za38.03/agent-ui-web-component/register`    | `dist/agent-ui.es.js`（ESM）                                        |
-| 提取独立脚本，交给静态服务器部署                        | `@za38.03/agent-ui-web-component/agent-ui.js` | `dist/agent-ui.js`（classic script）                                |
-| 读取组件类型                                  | `@za38.03/agent-ui-web-component`             | 自动解析声明文件，类型导入示例见 [`<agent-ui>` API](/reference/web-component.md)。 |
-
-模块工程在客户端入口导入一次即可，构建工具会将资源纳入业务产物：
-
-```ts
-import '@za38.03/agent-ui-web-component/register';
-```
-
-`dist/` 是包内文件位置；业务代码使用上表公开入口。浏览器的 `<script src>` 需要可访问的 HTTP 资源地址，**不能直接填写 npm 包名**。
-
-## 加载独立脚本
-
-纯 HTML 或采用静态资源接入的工程，**先把已安装包的脚本复制到业务静态目录**。在工程根目录新建 `scripts/copy-agent-ui.mjs`：
-
-```js
-import { mkdir, copyFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-await mkdir('public', { recursive: true });
-await copyFile(
-  require.resolve('@za38.03/agent-ui-web-component/agent-ui.js'),
-  'public/agent-ui.js',
-);
-```
-
-在工程根目录运行，或将它接入现有构建流程：
-
-```sh
-node scripts/copy-agent-ui.mjs
-```
-
-示例使用 Vite 等工程常见的 `public/` 静态目录；其他宿主将目标改为自己的静态目录。将文件随业务页面部署后，通过 classic script 加载：
+构建得到 `dist/agent-ui-web-component/agent-ui.js`。关联工程会更新宿主的 `public/agent-ui.js`，其他部署方式将文件放到自己的静态目录。
 
 ```html
-<script src="/agent-ui.js"></script>
+<script type="module" src="/agent-ui.js"></script>
 <style>agent-ui { display: block; height: 520px; }</style>
 <agent-ui endpoint="/api/agent" locale="zh-CN" theme="light"></agent-ui>
 ```
 
-`/agent-ui.js` 对应复制后部署在站点根目录的文件。子目录部署按实际 URL 修改 `src`；React 和样式已包含在脚本中。
+子目录部署时调整资源 URL。同一页面加载一份实现。宿主控制挂载区域大小；展示形态来自独立工程选择的 Shell。
 
-## 更新官方资源与定制资源
-
-使用官方默认界面时，按[更新中心](/updates/index.md)选择兼容版本并升级依赖。模块接入重新构建和部署业务工程；静态接入还需重新执行复制脚本，并按业务的资源版本或缓存策略发布新文件。**只升级 npm 包不会替换已部署的静态文件**。
-
-定制布局或组件后，按[React 工程产物接入](/development/vue.md#定制-react-产物接入)构建并部署自己的 ESM 资源，使用 `type="module"` 或动态 import 加载。
-
-## 配置与事件
+需要监听首次就绪事件或传对象配置时，在模块加载后先绑定监听，再插入元素：
 
 ```js
-// 已加载上面的脚本；在宿主页面的空容器中挂载一份组件。
+await import('/agent-ui.js');
 const element = document.createElement('agent-ui');
-const onReady = event => console.log(event.detail.threadId);
-element.addEventListener('agent-ready', onReady);
-element.config = { endpoint: '/api/agent' };
+element.addEventListener('agent-ready', event => console.log(event.detail.threadId));
+element.config = { endpoint: '/api/agent', locale: 'zh-CN' };
 document.querySelector('#assistant-container').append(element);
-// 业务页面卸载时移除监听并 element.remove()。
 ```
 
-页面先准备 `<div id="assistant-container" style="height: 520px"></div>`，使用这段代码时替换前面的静态 `<agent-ui>` 标签，避免挂载两份。先绑定监听再插入元素，才能可靠收到首次就绪事件；对已显示的元素再绑定，不会补发过去的事件。TypeScript 类型见 [`<agent-ui>` API](/reference/web-component.md#配置与事件类型)。
+页面需先准备带宽高的 `#assistant-container`。业务页面卸载时移除监听并调用 `element.remove()`。
 
-配置优先级、更新及卸载行为见 [`<agent-ui>` Attributes 与优先级](/reference/web-component.md#attributes-与优先级)。
+## 开发、发布与升级
 
-## 样式与定制
+在新版 Node 终端进入独立工程，运行 `dev` 脚本（例如 `pnpm dev`）。同一个进程提供独立预览、监听构建和成功产物同步；源码修改后不需要重复点击构建。构建失败时宿主继续使用上一次成功的文件，源码已变化或宿主文件被手改时不会覆盖。
 
-CSS 随脚本进入 Shadow Root，业务页面控制组件高度和继承的字体；默认高度为 `100dvh`。
+正式发布运行独立工程的 `build` 脚本，然后按宿主原有流程发布静态资源。普通开发和构建无需 Creator。生产发布沿用宿主的资源版本与缓存策略；仅升级 npm 包不会替换线上文件。
+
+升级 Core、Renderer、Runtime、Plugins 后，单独审阅本地插件实现的同步；应用层、桥接、业务配置与 Shell 保留。
+
+配置与事件见 [`<agent-ui>` API](/reference/web-component.md)。组件要求现代 Custom Elements 与 Shadow DOM 浏览器能力。
 
 
 
@@ -2507,7 +2510,8 @@ url: /development/service-integration.md
 | [前端工具与页面操作](/development/frontend-tools.md)         | `<Agent toolkit={...} />` / `frontendTools`                                             | 渲染交互表单收集用户输入，或执行页面方法                                                          |
 | [传递业务参数](/development/business-context.md)          | `<Agent ctx={...} getRunContext={...} />`                                               | 随请求附带业务 JSON 或页面上下文                                                           |
 | [自定义 AG-UI 事件](/development/custom-ag-ui-events.md) | 项目插件的 `index.tsx` 与 `definition.ts`                                                     | 将自定义事件渲染为业务消息卡片                                                               |
-| 语音转写 / 一号通登录（开发中）                                   | [语音转写](/development/speech-to-text.md) · [一号通登录](/development/auth-service.md)          | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入                                  |
+| [语音转写](/development/speech-to-text.md)              | `<Agent dictation={{ websocketUrl }} />`                                                | WebSocket 流式 PCM 转写，识别结果写入草稿                                                  |
+| 一号通登录（开发中）                                          | [一号通登录](/development/auth-service.md)                                                   | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入                                  |
 
 ## 组合多项服务
 
@@ -3117,11 +3121,76 @@ export function withRemoveNotice(
 url: /development/speech-to-text.md
 ---
 
-# 语音转写服务（开发中）
+# 语音转写服务
 
-业务语音转写服务接入**开发中**，暂不提供接口配置、请求与响应协议或适配器教程。
+给现有[语音按钮](/plugins/dictation-action.md)配置 `dictation.websocketUrl`，即可连接使用 `Start / Stop` 协议的流式 ASR 服务。识别文字实时写入草稿，停止听写后仍需用户点击发送，才会提交 Agent 对话请求。
 
-当前可用的是[语音按钮](/plugins/dictation-action.md)的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。
+## 配置连接
+
+```tsx
+import { Agent } from './agent-ui';
+
+export function AssistantPage() {
+  return (
+    <Agent
+      endpoint="/api/agent"
+      dictation={{ websocketUrl: 'wss://your-host/api/ws/asr' }}
+      onError={error => console.error('AGENT_UI_SERVICE_ERROR', error)}
+    />
+  );
+}
+```
+
+地址由业务提供，后端路由为 `${prefix}/ws/asr`。没有前缀时使用 `/ws/asr`；前缀为 `/api` 时使用 `/api/ws/asr`。HTTPS 页面使用 `wss://`。
+
+也可把配置写在生成项目的 `src/agent-ui/application/conversation-services.ts` 中，保留文件已有的其他配置：
+
+```ts
+export const conversationServices = {
+  dictation: { websocketUrl: 'wss://your-host/api/ws/asr' },
+};
+```
+
+浏览器需要安全上下文（HTTPS 或 localhost）、麦克风权限，以及 Web Audio / AudioWorklet 支持。使用内容安全策略（CSP）的站点还需允许 ASR 的 `connect-src`，以及通过 `blob:` 加载 AudioWorklet 模块。
+
+上游 `apikey` 由后端保管和注入，前端不发送。浏览器原生 WebSocket 不支持自定义 HTTP 请求头；此配置不提供 `headers` / `credentials`，也不继承 `Agent.request` 的鉴权配置。登录态应由业务 WebSocket 网关校验，例如使用浏览器按站点规则携带的 Cookie。
+
+## 入参
+
+| 参数                       | 类型                         | 必填 / 默认     | 作用                                          |
+| ------------------------ | -------------------------- | ----------- | ------------------------------------------- |
+| `dictation.websocketUrl` | `string`                   | 启用时必填，无默认地址 | ASR WebSocket 地址，如 `wss://your-host/ws/asr` |
+| `dictation`              | `DictationConfig \| false` | 可省略，默认不启用   | 传入地址配置启用内置听写；`false` 或省略则不启用                |
+| `onError`                | `(error: Error) => void`   | 可选          | 复用 Agent 已有的错误回调，接收语音错误                     |
+
+`DictationConfig` 只有 `websocketUrl` 一个字段。采样率、声道、PCM 格式和帧大小遵循协议固定值；`Start.filename` 自动生成，`convert` 固定为 `false`，无需业务配置。
+
+## 发送和接收规则
+
+1. 建立 WebSocket 后，第一条为文本 JSON：`{ "action": "Start", "filename": "随机标识", "convert": false }`。不发送 `apikey`、`reqId`、`send_time` 或 `convert_args`。
+2. 收到 `TranscribeStarted` 后，开始发送二进制音频。格式为 16kHz、单声道、signed Int16 little-endian 裸 PCM，无 WAV 文件头。按实际 `AudioContext.sampleRate` 重采样，每帧 3200 字节，约每 100ms 发送一帧。
+3. `ResultUpdated` 根据 `sentence_index` 覆盖当前句；`EndOfSentence` 锁定该句。多句按编号排列、以换行分隔，重复的中间结果不会堆叠。
+4. 点击停止后，结束采集、补齐最后不足一帧的音频并发完队列，再发送 `{ "action": "Stop" }`。前端继续接收尾句和 `TranscribeCompleted`，让后端正常关闭连接。
+
+等待连接及开始确认各有 15 秒超时；Stop 后等待完成最多 10 秒。网络阻塞导致音频明显积压时结束本次录入并报告错误，避免持续堆积延迟。
+
+## 错误和联调
+
+`TaskFailed.payload.status_code` 会通过 `onError` 报告，对应本地化提示：
+
+| 状态码 | 含义            |
+| --- | ------------- |
+| 400 | 服务拒绝 Start 请求 |
+| 503 | 服务不可用或后端配置缺失  |
+| 504 | 长时间无音频，需重新开始  |
+| 507 | 服务繁忙或并发超限     |
+| 509 | 后端上游鉴权失败      |
+
+错误的 `cause` 保留原始 `TaskFailed` 报文，便于业务排查。没有收到 `TranscribeCompleted` 就断连时，会报告连接未完成；即使关闭码是 1000，也不会当作成功。
+
+联调时先确认后端路由已挂载、上游地址和密钥已配置。浏览器开发者工具的 WebSocket 消息中应依次看到 Start、确认后的 3200 字节二进制帧、Stop，以及最后的识别结果和完成事件。前端协议测试通过不代表真实 ASR 服务或凭据已验证。
+
+内置接入仅使用上述 WebSocket 协议，不保留浏览器自带识别、录完 HTTP 上传和 `dataSource.transcribe()`。需要自定义交互或业务行为时，修改项目的语音输入插件；不提供独立的听写适配器配置入口。
 
 
 
@@ -7435,7 +7504,7 @@ export function Example(props: ComponentProps<typeof CanonicalConversationLexica
 url: /plugins/dictation-action.md
 ---
 
-# 语音输入（开发中）
+# 语音输入
 
 ## 功能与效果
 
@@ -7444,13 +7513,13 @@ url: /plugins/dictation-action.md
 
 输入区中的语音入口；支持的环境下可开始听写，录音时切换为停止听写。
 
-在已有语音能力可用时，开始听写并将识别结果写入当前草稿；录音期间显示停止听写入口。默认使用受支持的浏览器语音识别，需要麦克风权限和可用设备。业务转写服务接入仍在开发中，见[语音转写服务](/development/speech-to-text.md)。
+配置 WebSocket 流式 ASR 服务后，开始听写并将识别结果写入当前草稿；录音期间显示停止听写入口。需要麦克风权限和可用设备，未配置服务时不启用内置听写。配置方法见[语音转写服务](/development/speech-to-text.md)。
 
 ### 开始与停止听写
 
 按钮根据当前能力与录音状态切换，不需要用户自己配置两个按钮的显示条件。停止听写只结束语音录入；用户仍可以编辑文字，再通过原有发送入口提交。
 
-实际入口是否显示取决于当前 Runtime 的听写能力。样式配置不启用浏览器不支持的识别服务，也不替代麦克风授权。
+实际入口是否显示取决于当前 Runtime 的听写能力。样式配置不替代服务地址配置和麦克风授权。
 
 ## 与 Composer 联动
 
@@ -7483,7 +7552,7 @@ url: /plugins/dictation-action.md
 ### 开始和停止使用不同样式 \{#开始和停止使用不同样式}
 
 
-两种状态的按钮分别配置；示例不提供语音转写服务，现有开发状态不变。
+两种状态的按钮分别配置；服务地址按[语音转写服务](/development/speech-to-text.md)另行配置。
 
 ```tsx fold height=180
 import type { ComponentProps } from 'react';
@@ -12679,14 +12748,13 @@ url: /reference/index.md
 
 写代码不确定该从哪个包导入时，直接按场景查下表：
 
-| 导入路径                                  | 适用位置             | 核心导出                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./agent-ui`（项目生成目录）                  | 业务页面             | [`<Agent />`](/reference/agent.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@za38.03/agent-ui-runtime`           | 业务页面 / 插件        | [`<AgentUIProvider />`](/reference/agent-ui-provider.md)、[`useAgent`](/reference/use-agent.md)、[`useOptionalAgent`](/reference/use-agent.md)、[`useAgents`](/reference/use-agents.md)、[`useAgentIdentity`](/reference/use-agents.md)、[`useAgentEvent`](/reference/use-agent-events.md)、[`useAgentAppEvent`](/reference/use-agent-events.md)、[`useHostUser`](/reference/use-agent-events.md)、[`useAgentRuntime`](/reference/use-agent-runtime.md)                                                     |
-| `@za38.03/agent-ui-plugins`           | 插件内部             | [`useConversation`](/reference/use-conversation.md)、[`useConversationEvent`](/reference/use-conversation.md#订阅前端运行时事件)、[`useComposer`](/reference/use-composer.md)、[`useResponse`](/reference/use-response.md)、[`usePluginActions`](/reference/use-plugin-actions.md)、[`usePluginInstance`](/reference/use-plugin-actions.md)、[`usePluginService`](/reference/use-plugin-service.md)、[`usePluginEvents`](/reference/use-plugin-events.md)、[`useLocale` / `useLocaleCode`](/reference/use-locale.md) |
-| `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义          | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest`                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `@za38.03/agent-ui-plugins/<插件ID>`    | 插件薄入口（按需打包）      | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@za38.03/agent-ui-web-component`     | Vue / 原生 HTML 页面 | [`<agent-ui>`](/reference/web-component.md)、`AgentUIConfig`、`AgentUIElement`、`AgentUIEventDetails`                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 导入路径                                  | 适用位置        | 核心导出                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./agent-ui`（项目生成目录）                  | 业务页面        | [`<Agent />`](/reference/agent.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@za38.03/agent-ui-runtime`           | 业务页面 / 插件   | [`<AgentUIProvider />`](/reference/agent-ui-provider.md)、[`useAgent`](/reference/use-agent.md)、[`useOptionalAgent`](/reference/use-agent.md)、[`useAgents`](/reference/use-agents.md)、[`useAgentIdentity`](/reference/use-agents.md)、[`useAgentEvent`](/reference/use-agent-events.md)、[`useAgentAppEvent`](/reference/use-agent-events.md)、[`useHostUser`](/reference/use-agent-events.md)、[`useAgentRuntime`](/reference/use-agent-runtime.md)                                                     |
+| `@za38.03/agent-ui-plugins`           | 插件内部        | [`useConversation`](/reference/use-conversation.md)、[`useConversationEvent`](/reference/use-conversation.md#订阅前端运行时事件)、[`useComposer`](/reference/use-composer.md)、[`useResponse`](/reference/use-response.md)、[`usePluginActions`](/reference/use-plugin-actions.md)、[`usePluginInstance`](/reference/use-plugin-actions.md)、[`usePluginService`](/reference/use-plugin-service.md)、[`usePluginEvents`](/reference/use-plugin-events.md)、[`useLocale` / `useLocaleCode`](/reference/use-locale.md) |
+| `@za38.03/agent-ui-plugins/contracts` | 自定义插件定义     | `UIPluginDefinition`、`UIPluginComponentProps`、`UIPluginObservableService`、`parseUIPluginManifest`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@za38.03/agent-ui-plugins/<插件ID>`    | 插件薄入口（按需打包） | 单个官方插件实现，如 `@za38.03/agent-ui-plugins/composer`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## 组件
 
@@ -12971,16 +13039,9 @@ url: /reference/web-component.md
 
 `<agent-ui>` 是 Agent UI 发布的标准自定义元素，用于在 Vue、原生 HTML 或跨框架微前端页面中零 React 侵入地嵌入完整 AI 助理。
 
-## 导入与签名 \{#配置与事件类型}
+## 本地源码与类型 \{#配置与事件类型}
 
-```ts
-import '@za38.03/agent-ui-web-component/register';
-import type {
-  AgentUIConfig,
-  AgentUIElement,
-  AgentUIEventDetails,
-} from '@za38.03/agent-ui-web-component';
-```
+`agent-ui.js` 来自用户自己的 React 子工程。桥接类型 `AgentUIConfig`、`AgentUIElement` 和 `AgentUIEventDetails` 位于该工程的 `integrations/web-component-bridge/`；独立构建入口导出这些类型。宿主通过 DOM 配置和事件接入。
 
 ## 最小示例
 
@@ -12988,7 +13049,7 @@ import type {
 <agent-ui endpoint="/api/agent" locale="zh-CN" theme="light"></agent-ui>
 
 <script type="module">
-  import '@za38.03/agent-ui-web-component/register';
+  await import('/agent-ui.js');
 
   const el = document.querySelector('agent-ui');
   el.addEventListener('agent-ready', event => {
@@ -13030,7 +13091,8 @@ import type {
 ### 1. 动态更新主题或注入 `beforeRequest`
 
 ```ts
-import type { AgentUIElement } from '@za38.03/agent-ui-web-component';
+// 在独立 React 工程内，类型可从本地桥接入口导入。
+import type { AgentUIElement } from './integrations/web-component-bridge/register';
 
 const element = document.querySelector<AgentUIElement>('agent-ui');
 if (element) {
@@ -13045,7 +13107,8 @@ if (element) {
 ### 2. 多助手模式下通过 `element.agents` 触发提问
 
 ```ts
-import type { AgentUIElement } from '@za38.03/agent-ui-web-component';
+// 在独立 React 工程内，类型可从本地桥接入口导入。
+import type { AgentUIElement } from './integrations/web-component-bridge/register';
 
 export async function askAssistant(element: AgentUIElement, prompt: string) {
   const host = element.agents?.agent('customer-service');
@@ -14811,7 +14874,7 @@ url: /reference/locale-reference.md
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、479 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 39 个命名空间、487 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -14881,84 +14944,92 @@ url: /reference/locale-reference.md
 
 ### 输入、附件与语音服务
 
-| 字段路径                                   | 默认中文（zh-CN）                                   | 默认英文（en-US）                                                                                                               |
-| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `composer.awaitingReply`               | <code>"当前任务正在等待你的回复，请先回答上方的问题，再发送新消息。"</code> | <code>"The current task is waiting for your reply. Please answer the question above before sending a new message."</code> |
-| `composer.placeholder`                 | <code>"发送消息…"</code>                          | <code>"Send a message..."</code>                                                                                          |
-| `composer.input`                       | <code>"消息输入框"</code>                          | <code>"Message input"</code>                                                                                              |
-| `composer.addAttachment`               | <code>"添加附件"</code>                           | <code>"Add Attachment"</code>                                                                                             |
-| `composer.voiceInput`                  | <code>"语音输入"</code>                           | <code>"Voice input"</code>                                                                                                |
-| `composer.startVoice`                  | <code>"开始语音输入"</code>                         | <code>"Start voice input"</code>                                                                                          |
-| `composer.stopDictation`               | <code>"停止听写"</code>                           | <code>"Stop dictation"</code>                                                                                             |
-| `composer.stopVoice`                   | <code>"停止语音输入"</code>                         | <code>"Stop voice input"</code>                                                                                           |
-| `composer.send`                        | <code>"发送消息"</code>                           | <code>"Send message"</code>                                                                                               |
-| `composer.agentSendFailed`             | <code>"未能发送给该助手，已保留你的草稿。"</code>              | <code>"Could not send to this assistant. Your draft has been kept."</code>                                                |
-| `composer.stop`                        | <code>"停止生成"</code>                           | <code>"Stop generating"</code>                                                                                            |
-| `composer.cancelSend`                  | <code>"取消发送"</code>                           | <code>"Cancel sending"</code>                                                                                             |
-| `conversationTriggers.suggestions`     | <code>"输入建议"</code>                           | <code>"Input suggestions"</code>                                                                                          |
-| `conversationTriggers.back`            | <code>"返回"</code>                             | <code>"Back"</code>                                                                                                       |
-| `conversationTriggers.empty`           | <code>"没有匹配项"</code>                          | <code>"No matching items"</code>                                                                                          |
-| `conversationTriggers.loading`         | <code>"加载中…"</code>                           | <code>"Loading…"</code>                                                                                                   |
-| `conversationTriggers.searchFailed`    | <code>"无法加载候选项"</code>                        | <code>"Could not load suggestions"</code>                                                                                 |
-| `conversationTriggers.retry`           | <code>"重试"</code>                             | <code>"Retry"</code>                                                                                                      |
-| `conversationTriggers.commandFailed`   | <code>"命令执行失败"</code>                         | <code>"Could not execute command"</code>                                                                                  |
-| `conversationTriggers.invalidItem`     | <code>"无法插入此候选项"</code>                       | <code>"This item cannot be inserted"</code>                                                                               |
-| `conversationTriggers.newConversation` | <code>"新建会话"</code>                           | <code>"New conversation"</code>                                                                                           |
-| `triggers.noItems`                     | <code>"没有可用项"</code>                          | <code>"No items available"</code>                                                                                         |
-| `triggers.noResults`                   | <code>"没有找到结果"</code>                         | <code>"No results found"</code>                                                                                           |
-| `triggers.suggestions`                 | <code>"输入建议"</code>                           | <code>"Suggestions"</code>                                                                                                |
-| `triggers.back`                        | <code>"返回"</code>                             | <code>"Back"</code>                                                                                                       |
-| `triggers.empty`                       | <code>"没有结果"</code>                           | <code>"No results"</code>                                                                                                 |
-| `triggers.loading`                     | <code>"正在加载"</code>                           | <code>"Loading"</code>                                                                                                    |
-| `triggers.searchFailed`                | <code>"搜索失败"</code>                           | <code>"Search failed"</code>                                                                                              |
-| `triggers.retry`                       | <code>"重试"</code>                             | <code>"Retry"</code>                                                                                                      |
-| `triggers.commandFailed`               | <code>"指令执行失败"</code>                         | <code>"Command failed"</code>                                                                                             |
-| `triggers.invalidItem`                 | <code>"不可用"</code>                            | <code>"Unavailable"</code>                                                                                                |
-| `triggers.items`                       | <code>"选项"</code>                             | <code>"Items"</code>                                                                                                      |
-| `attachments.previewNamed`             | <code>"预览 \{name}"</code>                     | <code>"Preview \{name}"</code>                                                                                            |
-| `attachments.removeNamed`              | <code>"移除 \{name}"</code>                     | <code>"Remove \{name}"</code>                                                                                             |
-| `attachments.tileNamed`                | <code>"\{type}附件 \{name}"</code>              | <code>"\{type} attachment \{name}"</code>                                                                                 |
-| `attachments.named`                    | <code>"\{label}"</code>                       | <code>"\{label}"</code>                                                                                                   |
-| `attachments.namedUploading`           | <code>"\{label}，上传中"</code>                   | <code>"\{label}, uploading"</code>                                                                                        |
-| `attachments.namedFailed`              | <code>"\{label}，上传失败"</code>                  | <code>"\{label}, upload failed"</code>                                                                                    |
-| `attachments.preview`                  | <code>"附件预览"</code>                           | <code>"Attachment preview"</code>                                                                                         |
-| `attachments.previewFailed`            | <code>"无法加载图片预览。"</code>                      | <code>"The image preview could not be loaded."</code>                                                                     |
-| `attachments.imagePreview`             | <code>"图片附件预览"</code>                         | <code>"Image Attachment Preview"</code>                                                                                   |
-| `attachments.uploadFailed`             | <code>"上传失败"</code>                           | <code>"Upload failed"</code>                                                                                              |
-| `attachments.unavailable`              | <code>"附件功能不可用。"</code>                       | <code>"Attachments are unavailable."</code>                                                                               |
-| `attachments.remove`                   | <code>"移除文件"</code>                           | <code>"Remove file"</code>                                                                                                |
-| `attachments.imageType`                | <code>"图片"</code>                             | <code>"Image"</code>                                                                                                      |
-| `attachments.documentType`             | <code>"文档"</code>                             | <code>"Document"</code>                                                                                                   |
-| `attachments.fileType`                 | <code>"文件"</code>                             | <code>"File"</code>                                                                                                       |
-| `attachments.tile`                     | <code>"\{type}附件"</code>                      | <code>"\{type} attachment"</code>                                                                                         |
-| `attachments.tileUploading`            | <code>"\{type}附件，正在上传"</code>                 | <code>"\{type} attachment, uploading"</code>                                                                              |
-| `attachments.tileFailed`               | <code>"\{type}附件，上传失败"</code>                 | <code>"\{type} attachment, upload failed"</code>                                                                          |
-| `attachments.demoSizeExceeded`         | <code>"示例附件每个文件不能超过 5 MiB。"</code>            | <code>"Demo attachments are limited to 5 MiB per file."</code>                                                            |
-| `attachments.demoPdfOnly`              | <code>"示例 PDF 附件只接受 PDF 文件。"</code>           | <code>"Demo PDF attachments accept only PDF files."</code>                                                                |
-| `attachments.demoReadAborted`          | <code>"附件读取已取消"</code>                        | <code>"Attachment read aborted"</code>                                                                                    |
-| `attachments.demoExpectedDataUrl`      | <code>"未能获取文件数据地址。"</code>                    | <code>"Expected a file data URL."</code>                                                                                  |
-| `attachments.demoReadFailed`           | <code>"无法读取示例附件。"</code>                      | <code>"Could not read demo attachment."</code>                                                                            |
-| `serviceAdapters.requestFailed`        | <code>"服务请求失败。"</code>                        | <code>"The service request failed."</code>                                                                                |
-| `serviceAdapters.invalidResponse`      | <code>"服务返回的数据格式不正确。"</code>                  | <code>"The service returned an invalid response."</code>                                                                  |
-| `serviceAdapters.invalidUploadUrl`     | <code>"上传响应中需要包含有效的文件 URL。"</code>            | <code>"The upload response must contain a valid file URL."</code>                                                         |
-| `serviceAdapters.invalidConfig`        | <code>"附件配置不正确。"</code>                       | <code>"The file settings are invalid."</code>                                                                             |
-| `serviceAdapters.fileTypeRejected`     | <code>"不支持选择此类型的文件。"</code>                   | <code>"This file type is not accepted."</code>                                                                            |
-| `serviceAdapters.fileTooLarge`         | <code>"文件超过配置的大小限制。"</code>                   | <code>"The file exceeds the configured size limit."</code>                                                                |
-| `serviceAdapters.dictationFailed`      | <code>"语音识别失败。"</code>                        | <code>"Speech recognition failed."</code>                                                                                 |
-| `serviceAdapters.recordingUnavailable` | <code>"当前浏览器不支持录音。"</code>                    | <code>"Audio recording is unavailable in this browser."</code>                                                            |
-| `skills.title`                         | <code>"技能选择"</code>                           | <code>"Skill selection"</code>                                                                                            |
-| `skills.more`                          | <code>"更多"</code>                             | <code>"More"</code>                                                                                                       |
-| `skills.search`                        | <code>"搜索技能或操作"</code>                        | <code>"Search skills or actions"</code>                                                                                   |
-| `skills.skills`                        | <code>"技能"</code>                             | <code>"Skills"</code>                                                                                                     |
-| `skills.workflows`                     | <code>"操作"</code>                             | <code>"Actions"</code>                                                                                                    |
-| `skills.start`                         | <code>"执行"</code>                             | <code>"Run"</code>                                                                                                        |
-| `skills.starting`                      | <code>"执行中"</code>                            | <code>"Running"</code>                                                                                                    |
-| `skills.remove`                        | <code>"移除技能"</code>                           | <code>"Remove skill"</code>                                                                                               |
-| `skills.empty`                         | <code>"没有匹配的技能或操作"</code>                     | <code>"No matching skills or actions"</code>                                                                              |
-| `skills.unavailable`                   | <code>"暂无可用技能或操作"</code>                      | <code>"No skills or actions available"</code>                                                                             |
-| `skills.hint`                          | <code>"为当前输入选择技能。"</code>                     | <code>"Choose a skill for the current input."</code>                                                                      |
-| `skills.selectionFailed`               | <code>"无法选择此技能，请重试。"</code>                   | <code>"Unable to select this skill. Please try again."</code>                                                             |
-| `skills.startFailed`                   | <code>"操作执行失败，请重试。"</code>                    | <code>"Unable to run this action. Please try again."</code>                                                               |
+| 字段路径                                    | 默认中文（zh-CN）                                   | 默认英文（en-US）                                                                                                               |
+| --------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `composer.awaitingReply`                | <code>"当前任务正在等待你的回复，请先回答上方的问题，再发送新消息。"</code> | <code>"The current task is waiting for your reply. Please answer the question above before sending a new message."</code> |
+| `composer.placeholder`                  | <code>"发送消息…"</code>                          | <code>"Send a message..."</code>                                                                                          |
+| `composer.input`                        | <code>"消息输入框"</code>                          | <code>"Message input"</code>                                                                                              |
+| `composer.addAttachment`                | <code>"添加附件"</code>                           | <code>"Add Attachment"</code>                                                                                             |
+| `composer.voiceInput`                   | <code>"语音输入"</code>                           | <code>"Voice input"</code>                                                                                                |
+| `composer.startVoice`                   | <code>"开始语音输入"</code>                         | <code>"Start voice input"</code>                                                                                          |
+| `composer.stopDictation`                | <code>"停止听写"</code>                           | <code>"Stop dictation"</code>                                                                                             |
+| `composer.stopVoice`                    | <code>"停止语音输入"</code>                         | <code>"Stop voice input"</code>                                                                                           |
+| `composer.send`                         | <code>"发送消息"</code>                           | <code>"Send message"</code>                                                                                               |
+| `composer.agentSendFailed`              | <code>"未能发送给该助手，已保留你的草稿。"</code>              | <code>"Could not send to this assistant. Your draft has been kept."</code>                                                |
+| `composer.stop`                         | <code>"停止生成"</code>                           | <code>"Stop generating"</code>                                                                                            |
+| `composer.cancelSend`                   | <code>"取消发送"</code>                           | <code>"Cancel sending"</code>                                                                                             |
+| `conversationTriggers.suggestions`      | <code>"输入建议"</code>                           | <code>"Input suggestions"</code>                                                                                          |
+| `conversationTriggers.back`             | <code>"返回"</code>                             | <code>"Back"</code>                                                                                                       |
+| `conversationTriggers.empty`            | <code>"没有匹配项"</code>                          | <code>"No matching items"</code>                                                                                          |
+| `conversationTriggers.loading`          | <code>"加载中…"</code>                           | <code>"Loading…"</code>                                                                                                   |
+| `conversationTriggers.searchFailed`     | <code>"无法加载候选项"</code>                        | <code>"Could not load suggestions"</code>                                                                                 |
+| `conversationTriggers.retry`            | <code>"重试"</code>                             | <code>"Retry"</code>                                                                                                      |
+| `conversationTriggers.commandFailed`    | <code>"命令执行失败"</code>                         | <code>"Could not execute command"</code>                                                                                  |
+| `conversationTriggers.invalidItem`      | <code>"无法插入此候选项"</code>                       | <code>"This item cannot be inserted"</code>                                                                               |
+| `conversationTriggers.newConversation`  | <code>"新建会话"</code>                           | <code>"New conversation"</code>                                                                                           |
+| `triggers.noItems`                      | <code>"没有可用项"</code>                          | <code>"No items available"</code>                                                                                         |
+| `triggers.noResults`                    | <code>"没有找到结果"</code>                         | <code>"No results found"</code>                                                                                           |
+| `triggers.suggestions`                  | <code>"输入建议"</code>                           | <code>"Suggestions"</code>                                                                                                |
+| `triggers.back`                         | <code>"返回"</code>                             | <code>"Back"</code>                                                                                                       |
+| `triggers.empty`                        | <code>"没有结果"</code>                           | <code>"No results"</code>                                                                                                 |
+| `triggers.loading`                      | <code>"正在加载"</code>                           | <code>"Loading"</code>                                                                                                    |
+| `triggers.searchFailed`                 | <code>"搜索失败"</code>                           | <code>"Search failed"</code>                                                                                              |
+| `triggers.retry`                        | <code>"重试"</code>                             | <code>"Retry"</code>                                                                                                      |
+| `triggers.commandFailed`                | <code>"指令执行失败"</code>                         | <code>"Command failed"</code>                                                                                             |
+| `triggers.invalidItem`                  | <code>"不可用"</code>                            | <code>"Unavailable"</code>                                                                                                |
+| `triggers.items`                        | <code>"选项"</code>                             | <code>"Items"</code>                                                                                                      |
+| `attachments.previewNamed`              | <code>"预览 \{name}"</code>                     | <code>"Preview \{name}"</code>                                                                                            |
+| `attachments.removeNamed`               | <code>"移除 \{name}"</code>                     | <code>"Remove \{name}"</code>                                                                                             |
+| `attachments.tileNamed`                 | <code>"\{type}附件 \{name}"</code>              | <code>"\{type} attachment \{name}"</code>                                                                                 |
+| `attachments.named`                     | <code>"\{label}"</code>                       | <code>"\{label}"</code>                                                                                                   |
+| `attachments.namedUploading`            | <code>"\{label}，上传中"</code>                   | <code>"\{label}, uploading"</code>                                                                                        |
+| `attachments.namedFailed`               | <code>"\{label}，上传失败"</code>                  | <code>"\{label}, upload failed"</code>                                                                                    |
+| `attachments.preview`                   | <code>"附件预览"</code>                           | <code>"Attachment preview"</code>                                                                                         |
+| `attachments.previewFailed`             | <code>"无法加载图片预览。"</code>                      | <code>"The image preview could not be loaded."</code>                                                                     |
+| `attachments.imagePreview`              | <code>"图片附件预览"</code>                         | <code>"Image Attachment Preview"</code>                                                                                   |
+| `attachments.uploadFailed`              | <code>"上传失败"</code>                           | <code>"Upload failed"</code>                                                                                              |
+| `attachments.unavailable`               | <code>"附件功能不可用。"</code>                       | <code>"Attachments are unavailable."</code>                                                                               |
+| `attachments.remove`                    | <code>"移除文件"</code>                           | <code>"Remove file"</code>                                                                                                |
+| `attachments.imageType`                 | <code>"图片"</code>                             | <code>"Image"</code>                                                                                                      |
+| `attachments.documentType`              | <code>"文档"</code>                             | <code>"Document"</code>                                                                                                   |
+| `attachments.fileType`                  | <code>"文件"</code>                             | <code>"File"</code>                                                                                                       |
+| `attachments.tile`                      | <code>"\{type}附件"</code>                      | <code>"\{type} attachment"</code>                                                                                         |
+| `attachments.tileUploading`             | <code>"\{type}附件，正在上传"</code>                 | <code>"\{type} attachment, uploading"</code>                                                                              |
+| `attachments.tileFailed`                | <code>"\{type}附件，上传失败"</code>                 | <code>"\{type} attachment, upload failed"</code>                                                                          |
+| `attachments.demoSizeExceeded`          | <code>"示例附件每个文件不能超过 5 MiB。"</code>            | <code>"Demo attachments are limited to 5 MiB per file."</code>                                                            |
+| `attachments.demoPdfOnly`               | <code>"示例 PDF 附件只接受 PDF 文件。"</code>           | <code>"Demo PDF attachments accept only PDF files."</code>                                                                |
+| `attachments.demoReadAborted`           | <code>"附件读取已取消"</code>                        | <code>"Attachment read aborted"</code>                                                                                    |
+| `attachments.demoExpectedDataUrl`       | <code>"未能获取文件数据地址。"</code>                    | <code>"Expected a file data URL."</code>                                                                                  |
+| `attachments.demoReadFailed`            | <code>"无法读取示例附件。"</code>                      | <code>"Could not read demo attachment."</code>                                                                            |
+| `serviceAdapters.requestFailed`         | <code>"服务请求失败。"</code>                        | <code>"The service request failed."</code>                                                                                |
+| `serviceAdapters.invalidResponse`       | <code>"服务返回的数据格式不正确。"</code>                  | <code>"The service returned an invalid response."</code>                                                                  |
+| `serviceAdapters.invalidUploadUrl`      | <code>"上传响应中需要包含有效的文件 URL。"</code>            | <code>"The upload response must contain a valid file URL."</code>                                                         |
+| `serviceAdapters.invalidConfig`         | <code>"附件配置不正确。"</code>                       | <code>"The file settings are invalid."</code>                                                                             |
+| `serviceAdapters.fileTypeRejected`      | <code>"不支持选择此类型的文件。"</code>                   | <code>"This file type is not accepted."</code>                                                                            |
+| `serviceAdapters.fileTooLarge`          | <code>"文件超过配置的大小限制。"</code>                   | <code>"The file exceeds the configured size limit."</code>                                                                |
+| `serviceAdapters.dictationFailed`       | <code>"语音识别失败。"</code>                        | <code>"Speech recognition failed."</code>                                                                                 |
+| `serviceAdapters.dictationTimeout`      | <code>"语音识别等待超时，请重试。"</code>                  | <code>"Speech recognition timed out. Please try again."</code>                                                            |
+| `serviceAdapters.dictationDisconnected` | <code>"语音识别连接在完成前断开。"</code>                  | <code>"The speech recognition connection closed before completion."</code>                                                |
+| `serviceAdapters.dictationBacklog`      | <code>"音频未能及时发送，请检查网络连接。"</code>              | <code>"Audio could not be sent in time. Please check your connection."</code>                                             |
+| `serviceAdapters.dictationInvalidStart` | <code>"语音识别服务拒绝了开始请求。"</code>                 | <code>"The speech recognition service rejected the start request."</code>                                                 |
+| `serviceAdapters.dictationUnavailable`  | <code>"语音识别服务不可用，请检查服务配置。"</code>             | <code>"The speech recognition service is unavailable. Please check the service configuration."</code>                     |
+| `serviceAdapters.dictationIdle`         | <code>"语音识别因长时间无音频而结束，请重新开始。"</code>          | <code>"Speech recognition ended after a period of inactivity. Please start again."</code>                                 |
+| `serviceAdapters.dictationBusy`         | <code>"语音识别服务繁忙，请稍后重试。"</code>                | <code>"The speech recognition service is busy. Please try again later."</code>                                            |
+| `serviceAdapters.dictationUnauthorized` | <code>"语音识别鉴权失败，请检查服务端凭据。"</code>             | <code>"Speech recognition authentication failed. Please check the server credentials."</code>                             |
+| `serviceAdapters.recordingUnavailable`  | <code>"当前浏览器不支持录音。"</code>                    | <code>"Audio recording is unavailable in this browser."</code>                                                            |
+| `skills.title`                          | <code>"技能选择"</code>                           | <code>"Skill selection"</code>                                                                                            |
+| `skills.more`                           | <code>"更多"</code>                             | <code>"More"</code>                                                                                                       |
+| `skills.search`                         | <code>"搜索技能或操作"</code>                        | <code>"Search skills or actions"</code>                                                                                   |
+| `skills.skills`                         | <code>"技能"</code>                             | <code>"Skills"</code>                                                                                                     |
+| `skills.workflows`                      | <code>"操作"</code>                             | <code>"Actions"</code>                                                                                                    |
+| `skills.start`                          | <code>"执行"</code>                             | <code>"Run"</code>                                                                                                        |
+| `skills.starting`                       | <code>"执行中"</code>                            | <code>"Running"</code>                                                                                                    |
+| `skills.remove`                         | <code>"移除技能"</code>                           | <code>"Remove skill"</code>                                                                                               |
+| `skills.empty`                          | <code>"没有匹配的技能或操作"</code>                     | <code>"No matching skills or actions"</code>                                                                              |
+| `skills.unavailable`                    | <code>"暂无可用技能或操作"</code>                      | <code>"No skills or actions available"</code>                                                                             |
+| `skills.hint`                           | <code>"为当前输入选择技能。"</code>                     | <code>"Choose a skill for the current input."</code>                                                                      |
+| `skills.selectionFailed`                | <code>"无法选择此技能，请重试。"</code>                   | <code>"Unable to select this skill. Please try again."</code>                                                             |
+| `skills.startFailed`                    | <code>"操作执行失败，请重试。"</code>                    | <code>"Unable to run this action. Please try again."</code>                                                               |
 
 ### 工具、任务与人工确认
 
@@ -17200,14 +17271,13 @@ url: /updates/release-notes.md
 
 ## 0.0.15 版本说明
 
-本版本涵盖 Core、Renderer、Runtime、Plugins、Creator 和 Web Component 六个公开包，npm 版本均为 `0.0.15`；官方插件内部版本保持 `0.0.1`。
+本版本涵盖 Core、Renderer、Runtime、Plugins、Creator 五个公开包，npm 版本均为 `0.0.15`；官方插件内部版本保持 `0.0.1`。
 
 - **布局收起与展开**：Panel 支持 `collapsedWidth`，收起时保留子内容；平台初始化模板将导航与会话列表放入独立 Slot。
 - **会话列表定制**：支持自定义分组、组标题和组内排序，归档列表可使用相同排序配置。
 - **会话滚动**：调整会话与输入区的容器布局，约束滚动边界。
 - **Creator 停止**：用户停止后正常结束，保留已有输出与修改的撤销回执。
 - **Mock 与文档**：新增多媒体工具结果演示，整理接入、协议、API 和组件定制说明，并同步离线文档。
-- **Web Component**：独立构建包含本次布局与插件更新。
 
 :::warning 导航菜单迁移
 `NavigationMenu` 移除了 `header`、`content`、`defaultOpen` 参数和内部侧栏插槽。使用这些功能的应用需改为布局 Panel 与独立语义 Slot 组合。升级 npm 依赖不会自动修改项目的应用层、布局或已接管源码。
@@ -17215,13 +17285,12 @@ url: /updates/release-notes.md
 
 ## 0.0.14 版本说明
 
-本版本涵盖 Core、Renderer、Runtime、Plugins、Creator 和 Web Component 六个公开包。
+本版本涵盖 Core、Renderer、Runtime、Plugins、Creator 五个公开包。
 
 - **Creator Dock**：Rsbuild 改为通过业务工程开发服务器同源加载 Dock 脚本，可直接保留原有 `html.crossorigin` 配置。
 - **局域网 HTTP 兼容性**：会话、消息、运行及业务页面 URL 请求改用兼容的 UUID 生成方式，修复非 HTTPS 局域网环境缺少 `crypto.randomUUID()` 时的报错。
 - **输入框高度自适应**：容器变窄、面板收起再展开或快速重新打开时自动重算高度，同时保留草稿、焦点与选区。
 - **会话日期分组**：固定按「今天 → 昨天 → 更早」分组且同组标题不重复；组内保留接口分页顺序，无有效日期的新建记录置顶显示。
-- **Web Component**：独立构建同步包含本次输入框和会话列表修复。
 
 :::note 升级说明
 本版本无破坏性 API 变更或数据格式迁移要求。已接管 `composer` 或 `conversation-thread-list` 源码的项目，升级依赖后可在「源码更新」中按需同步本地实现，npm 升级不会覆盖本地源码。

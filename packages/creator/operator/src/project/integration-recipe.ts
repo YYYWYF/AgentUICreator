@@ -1,12 +1,11 @@
-import { resolve as resolveModule } from "import-meta-resolve";
+import ts from "typescript-ui-audit";
+import { minVersion } from "semver";
 import { resolveCompatibilityConsumer, readCompatibilityBinding } from "./compatibility-binding";
 import { compatibilityArtifactReady } from "./compatibility-project";
 import { assertCreatorCommitAllowed } from "./creator-cancel-marker";
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { readFile, readdir, realpath, mkdir, writeFile, rename, unlink, lstat, stat, copyFile } from "node:fs/promises";
+import { readFile, readdir, realpath, mkdir, writeFile, rename, unlink, lstat, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { resolveOfficialResource } from "../source-catalog/index.js";
 import { acquireOperatorLock } from "./operator-lock";
@@ -25,7 +24,7 @@ export const integrationEditSchema = z.strictObject({
 });
 export const integrationRecipeSchema = z.strictObject({
   id: z.string(), projectId: z.string(), resourceId: z.literal("web-component-bridge"),
-  host: z.strictObject({ framework: z.enum(["vue", "html", "legacy"]), frameworkVersion: z.string().optional(), toolchain: z.enum(["vite", "vue-cli", "other"]) }),
+  host: z.strictObject({ framework: z.enum(["react", "vue", "html", "legacy"]), frameworkVersion: z.string().optional(), toolchain: z.enum(["vite", "vue-cli", "other"]) }),
   detectedFiles: z.strictObject({ packageJson: z.string().optional(), entryFile: z.string().optional(), targetFile: z.string() }),
   integration: z.strictObject({ mode: z.literal("web-component"), moduleSpecifier: z.string() }),
   options: integrationOptionsSchema, edits: z.array(integrationEditSchema), verification: z.array(z.string()), warnings: z.array(z.string()),
@@ -69,9 +68,12 @@ export async function inspectIntegrationHost(projectRoot: string) {
       try { for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) if (entry.isFile() && entry.name.endsWith(".vue")) candidates.push(`${directory}/${entry.name}`); }
       catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
     }
+  } else if (framework === "react") {
+    for (const file of ["src/App.tsx", "src/App.jsx", "src/App.js"]) if (await read(root, file) !== null) candidates.push(file);
   } else if (await read(root, "index.html") !== null) candidates.push("index.html");
-  return { framework, ...(deps.vue ? { frameworkVersion: deps.vue } : {}), toolchain, ...(source !== null ? { packageJson: "package.json" } : {}), ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true,
-    recommendedResource: framework === "react" ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
+  const nativeReact = framework === "react" && (minVersion(deps.react ?? "")?.major ?? 0) >= 18;
+  return { framework, ...(deps.vue || deps.react ? { frameworkVersion: deps.vue ?? deps.react } : {}), toolchain, ...(source !== null ? { packageJson: "package.json" } : {}), ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true,
+    recommendedResource: nativeReact ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
 }
 
 /** Browser-owned module loading: public URLs never enter the Host bundler module graph. */
@@ -105,6 +107,69 @@ function vueWrapper(options: z.output<typeof integrationOptionsSchema>, major: 2
   const props = `props: { endpoint: { type: String, default: ${literal(options.endpoint)} }, locale: { type: String, default: ${literal(options.locale)} }, theme: { type: String, default: ${literal(options.theme)} }, threadId: String },`;
   return `<template><div ref="container"></div></template>\n<script>\n${registration}\nexport default {\n  name: 'AgentUIBridge',\n  ${props}\n  ${major === 3 ? "emits: ['agent-ready', 'thread-change', 'theme-change', 'agent-error']," : ""}\n  async mounted() {\n    ${loadModule}\n    const element = document.createElement('agent-ui');\n    this._agentElement = element;\n    element.config = { ...${config}, endpoint: this.endpoint, locale: this.locale, theme: this.theme, threadId: this.threadId };\n    this._agentListeners = ['agent-ready', 'thread-change', 'theme-change', 'agent-error'].map(name => {\n      const listener = event => this.$emit(name, event.detail);\n      element.addEventListener(name, listener);\n      return [name, listener];\n    });\n    this.$refs.container.append(element);\n  },\n  watch: {\n    endpoint: 'updateAgentConfig', locale: 'updateAgentConfig', theme: 'updateAgentConfig', threadId: 'updateAgentConfig',\n  },\n  methods: {\n    updateAgentConfig() { if (this._agentElement) this._agentElement.config = { endpoint: this.endpoint, locale: this.locale, theme: this.theme, threadId: this.threadId }; },\n    disposeAgentElement() {\n      this._agentDisposed = true;\n      if (!this._agentElement) return;\n      for (const [name, listener] of this._agentListeners) this._agentElement.removeEventListener(name, listener);\n      this._agentElement.remove();\n      this._agentElement = undefined;\n    },\n  },\n  ${major === 3 ? "beforeUnmount" : "beforeDestroy"}() { this.disposeAgentElement(); },\n};\n</script>\n`;
 }
+function reactWrapper(options: z.output<typeof integrationOptionsSchema>) {
+  const config = literal({ endpoint: options.endpoint, locale: options.locale, theme: options.theme });
+  return `import React from 'react';
+let agentUIModuleLoadFailures = 0;
+export default class AgentUIBridge extends React.Component {
+  constructor(props) { super(props); this.element = undefined; this.disposed = false; this.listeners = []; }
+  async componentDidMount() {
+    try { ${loadPublicModule(options.moduleSpecifier)} }
+    catch (error) { if (!this.disposed && this.props.onError) this.props.onError({ code: 'AGENT_UI_MODULE_LOAD_ERROR', error }); return; }
+    if (this.disposed) return;
+    const element = document.createElement('agent-ui');
+    this.element = element;
+    this.updateConfig();
+    this.listeners = [['agent-ready', 'onReady'], ['thread-change', 'onThreadChange'], ['theme-change', 'onThemeChange'], ['agent-error', 'onError']].map(([name, prop]) => {
+      const listener = event => { if (this.props[prop]) this.props[prop](event.detail); };
+      element.addEventListener(name, listener);
+      return [name, listener];
+    });
+    this.container.appendChild(element);
+  }
+  componentDidUpdate(previous) { if (previous.config !== this.props.config || previous.endpoint !== this.props.endpoint || previous.locale !== this.props.locale || previous.theme !== this.props.theme || previous.threadId !== this.props.threadId) this.updateConfig(); }
+  updateConfig() { if (this.element) this.element.config = { ...${config}, ...this.props.config, ...(this.props.endpoint === undefined ? {} : { endpoint: this.props.endpoint }), ...(this.props.locale === undefined ? {} : { locale: this.props.locale }), ...(this.props.theme === undefined ? {} : { theme: this.props.theme }), ...(this.props.threadId === undefined ? {} : { threadId: this.props.threadId }) }; }
+  componentWillUnmount() { this.disposed = true; if (!this.element) return; for (const [name, listener] of this.listeners) this.element.removeEventListener(name, listener); this.element.remove(); this.element = undefined; }
+  render() { return React.createElement('div', { ref: element => { this.container = element; } }); }
+}
+`;
+}
+function mountReact(before: string, target: string) {
+  if (before.includes('AgentUIBridge')) fail("INTEGRATION_FILE_CONFLICT");
+  const file = ts.createSourceFile(target, before, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let component: ts.Node | undefined = file.statements.find(node =>
+    (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+    node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword));
+  const assignment = file.statements.find(ts.isExportAssignment);
+  if (!component && assignment) {
+    if (ts.isIdentifier(assignment.expression)) {
+      const name = assignment.expression.text;
+      component = file.statements.find(node =>
+        (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name?.text === name);
+      if (!component) {
+        for (const node of file.statements) {
+          if (!ts.isVariableStatement(node)) continue;
+          component = node.declarationList.declarations.find(declaration => ts.isIdentifier(declaration.name) && declaration.name.text === name)?.initializer;
+          if (component) break;
+        }
+      }
+    } else if (ts.isArrowFunction(assignment.expression) || ts.isFunctionExpression(assignment.expression)) component = assignment.expression;
+  }
+  if (!component) fail("INTEGRATION_TARGET_FORMAT_UNSUPPORTED");
+  if (ts.isClassDeclaration(component)) component = component.members.find(node => ts.isMethodDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'render');
+  if (!component) fail("INTEGRATION_TARGET_FORMAT_UNSUPPORTED");
+  let root: ts.JsxElement | ts.JsxFragment | undefined;
+  const visit = (node: ts.Node): void => {
+    if (!root && (ts.isJsxElement(node) || ts.isJsxFragment(node))) { root = node; return; }
+    ts.forEachChild(node, visit);
+  };
+  visit(component);
+  if (!root) fail("INTEGRATION_TARGET_FORMAT_UNSUPPORTED");
+  const closing = ts.isJsxElement(root) ? root.closingElement.getStart(file) : root.closingFragment.getStart(file);
+  const specifier = path.posix.relative(path.posix.dirname(target), "src/components/AgentUIBridge.jsx");
+  return `import AgentUIBridge from ${JSON.stringify(specifier.startsWith('.') ? specifier : `./${specifier}`)};\n` + before.slice(0, closing) + '<AgentUIBridge />' + before.slice(closing);
+}
+
 function mountVue(before: string, target: string, major: 2 | 3) {
   if ((before.match(/<template(?:\s[^>]*)?>/gu) ?? []).length !== 1 || !before.includes("</template>")) fail("INTEGRATION_TARGET_FORMAT_UNSUPPORTED");
   const specifier = path.posix.relative(path.posix.dirname(target), "src/components/AgentUIBridge.vue");
@@ -137,15 +202,15 @@ export async function planIntegrationRecipe(projectRoot: string, input: Integrat
   // Resolve the same official resource used by /install; never add a Vue installer.
   resolveOfficialResource("web-component-bridge");
   const host = await inspectIntegrationHost(root);
-  if (host.framework === "react" || host.framework === "nuxt") return { status: host.framework === "react" ? "canonical-react" : "unsupported", host } as const;
-  if (host.framework !== "vue" && host.toolchain !== "vite" && !input.moduleSpecifier) return { status: "module-required", host } as const;
+  if (host.recommendedResource === "canonical-react" || host.framework === "nuxt") return { status: host.framework === "react" ? "canonical-react" : "unsupported", host } as const;
+  if (!["vue", "react"].includes(host.framework) && host.toolchain !== "vite" && !input.moduleSpecifier) return { status: "module-required", host } as const;
   if (await compatibilityArtifactReady(root) === false) return { status: "module-required", host } as const;
   if (!options.targetFile) return { status: "target-required", host } as const;
   if (!host.candidates.includes(options.targetFile)) fail("INTEGRATION_TARGET_NOT_DISCOVERED");
-  if (!/^(?:@za38\.03\/agent-ui-web-component\/register|\.{1,2}\/[^\s'"<>]+\.m?js|\/[^\s'"<>]+\.m?js)$/u.test(options.moduleSpecifier)) fail("INTEGRATION_MODULE_INVALID");
+  if (!/^(?:\.{1,2}\/[^\s'"<>]+\.m?js|\/[^\s'"<>]+\.m?js)$/u.test(options.moduleSpecifier)) fail("INTEGRATION_MODULE_INVALID");
   // Planning is read-only: confirm the Host distribution before offering apply.
   if (host.framework === "vue" && options.moduleSpecifier === "/agent-ui.js" &&
-      !await existingAsset(root, "public/agent-ui.js") && !await officialBridgeAsset()) {
+      !await existingAsset(root, "public/agent-ui.js")) {
     return { status: "module-required", host } as const;
   }
   const edits: IntegrationRecipe["edits"] = [];
@@ -164,6 +229,18 @@ export async function planIntegrationRecipe(projectRoot: string, input: Integrat
       return template;
     });
     await add(options.targetFile, "mount_component", before => mountVue(before ?? fail("INTEGRATION_TARGET_MISSING"), options.targetFile!, major));
+  } else if (host.framework === "react") {
+    await add("src/components/AgentUIBridge.jsx", "create_file", before => {
+      const template = reactWrapper(options);
+      if (before !== null && before !== template) fail("INTEGRATION_FILE_CONFLICT");
+      return template;
+    });
+    await add("src/components/AgentUIBridge.d.ts", "create_file", before => {
+      const template = "import { Component } from 'react';\nexport interface AgentUIBridgeProps { config?: object; endpoint?: string; locale?: string; theme?: string; threadId?: string; onReady?: (detail: unknown) => void; onThreadChange?: (detail: unknown) => void; onThemeChange?: (detail: unknown) => void; onError?: (detail: unknown) => void; }\nexport default class AgentUIBridge extends Component<AgentUIBridgeProps> {}\n";
+      if (before !== null && before !== template) fail("INTEGRATION_FILE_CONFLICT");
+      return template;
+    });
+    await add(options.targetFile, "mount_component", before => mountReact(before ?? fail("INTEGRATION_TARGET_MISSING"), options.targetFile!));
   } else {
     const moduleFile = "agent-ui-integration.js";
     await add(moduleFile, "create_file", before => {
@@ -178,7 +255,7 @@ export async function planIntegrationRecipe(projectRoot: string, input: Integrat
     });
   }
   const recipe = { projectId: hash(root), resourceId: "web-component-bridge" as const,
-    host: { framework: host.framework as "vue" | "html" | "legacy", ...(host.frameworkVersion ? { frameworkVersion: host.frameworkVersion } : {}), toolchain: host.toolchain as "vite" | "vue-cli" | "other" },
+    host: { framework: host.framework as "react" | "vue" | "html" | "legacy", ...(host.frameworkVersion ? { frameworkVersion: host.frameworkVersion } : {}), toolchain: host.toolchain as "vite" | "vue-cli" | "other" },
     detectedFiles: { ...(host.packageJson ? { packageJson: host.packageJson } : {}), ...(host.entryFile ? { entryFile: host.entryFile } : {}), targetFile: options.targetFile },
     integration: { mode: "web-component" as const, moduleSpecifier: options.moduleSpecifier }, options, edits,
     verification: ["expected-edits", "module-resolvable", "consumer-boundary"],
@@ -206,18 +283,6 @@ async function validateRecipe(root: string, input: IntegrationRecipe) {
   if (JSON.stringify({ id: hash(JSON.stringify(canonical)), ...canonical }) !== JSON.stringify(recipe)) fail("INTEGRATION_RECIPE_INVALID");
   return recipe;
 }
-// Resolve only from the development Host's installed official distribution.
-// Never resolve/install the producer Source Item in the consumer workspace.
-async function officialBridgeAsset() {
-  try {
-    const file = fileURLToPath(resolveModule("@za38.03/agent-ui-web-component/register", import.meta.url));
-    const info = await stat(file);
-    return info.isFile() && info.size > 0 ? file : undefined;
-  } catch (error) {
-    if (["ENOENT", "ERR_MODULE_NOT_FOUND"].includes((error as NodeJS.ErrnoException).code ?? "")) return undefined;
-    throw error;
-  }
-}
 async function existingAsset(root: string, file: string) {
   try { const info = await stat(await safePath(root, file)); return info.isFile() && info.size > 0; }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
@@ -228,15 +293,7 @@ async function prepareIntegrationAsset(root: string, recipe: IntegrationRecipe, 
   const ready = await compatibilityArtifactReady(root);
   if (ready === false) fail("INTEGRATION_COMPILED_MODULE_REQUIRED");
   if (await existingAsset(root, target)) return false;
-  const source = await officialBridgeAsset();
-  if (!source) fail("INTEGRATION_COMPILED_MODULE_REQUIRED");
-  const file = await safePath(root, target);
-  await integrationCommitAllowed(root, cancelMarker);
-  await mkdir(path.dirname(file), { recursive: true });
-  await integrationCommitAllowed(root, cancelMarker);
-  // Exclusive copy preserves an existing or concurrently supplied distribution.
-  await copyFile(source, file, constants.COPYFILE_EXCL);
-  return true;
+  fail("INTEGRATION_COMPILED_MODULE_REQUIRED");
 }
 export async function prepareIntegrationRecipeAsset(projectRoot: string, input: IntegrationRecipe, locked = false, cancelMarker?: string) {
   const root = await integrationRoot(projectRoot);
@@ -250,21 +307,8 @@ export async function prepareIntegrationRecipeAsset(projectRoot: string, input: 
 }
 async function moduleResolvable(root: string, recipe: IntegrationRecipe) {
   const specifier = recipe.integration.moduleSpecifier;
-  if (specifier === "@za38.03/agent-ui-web-component/register") {
-    // Check the ESM registration entry, without executing consumer code.
-    for (let directory = root; ; directory = path.dirname(directory)) {
-      try {
-        const packageRoot = path.join(directory, "node_modules/@za38.03/agent-ui-web-component");
-        const manifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
-        const entry = manifest.exports?.["./register"];
-        const file = typeof entry === "string" ? entry : entry?.import;
-        if (typeof file === "string" && file.startsWith("./")) { return (await stat(path.resolve(packageRoot, file))).isFile(); }
-      } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-      if (directory === path.dirname(directory)) return false;
-    }
-  }
   const moduleFile = recipe.edits.find(edit => edit.operation === "create_file")!.file;
-  const file = specifier.startsWith("/") ? `${recipe.host.toolchain === "vite" || recipe.host.framework === "vue" ? "public" : ""}${specifier}`.replace(/^\//u, "") : path.posix.normalize(path.posix.join(path.posix.dirname(moduleFile), specifier));
+  const file = specifier.startsWith("/") ? `${recipe.host.toolchain === "vite" || ["vue", "react"].includes(recipe.host.framework) ? "public" : ""}${specifier}`.replace(/^\//u, "") : path.posix.normalize(path.posix.join(path.posix.dirname(moduleFile), specifier));
   try { return (await stat(await safePath(root, file))).isFile(); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
 }
@@ -276,7 +320,7 @@ export async function verifyIntegrationRecipe(projectRoot: string, input: Integr
   checks.push({ id: "module-resolvable", passed: await moduleResolvable(root, recipe) });
   const manifest = JSON.parse(await read(root, "package.json") ?? "{}");
   const deps = { ...manifest.dependencies, ...manifest.devDependencies };
-  checks.push({ id: "consumer-boundary", passed: !deps["@assistant-ui/vue"] && !deps["@vitejs/plugin-react"] });
+  checks.push({ id: "consumer-boundary", passed: !deps["@assistant-ui/vue"] && (recipe.host.framework === "react" || !deps["@vitejs/plugin-react"]) });
   return { status: checks.every(check => check.passed) ? "passed" : "failed", recipeId: recipe.id, checks, changedPaths: [] as string[] };
 }
 export async function applyIntegrationRecipe(projectRoot: string, input: IntegrationRecipe, locked = false, cancelMarker?: string) {
@@ -293,18 +337,13 @@ export async function applyIntegrationRecipe(projectRoot: string, input: Integra
     }
     const manifest = JSON.parse(await read(root, "package.json") ?? "{}");
     const dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
-    if (dependencies["@assistant-ui/vue"] || dependencies["@vitejs/plugin-react"]) fail("INTEGRATION_CONSUMER_BOUNDARY_CONFLICT");
-    const prepareAsset = recipe.host.framework === "vue" && recipe.integration.moduleSpecifier === "/agent-ui.js" && !await moduleResolvable(root, recipe);
-    const assetSource = prepareAsset ? await officialBridgeAsset() : undefined;
-    if (!await moduleResolvable(root, recipe) && !assetSource) fail("INTEGRATION_COMPILED_MODULE_REQUIRED");
+    if (dependencies["@assistant-ui/vue"] || (recipe.host.framework !== "react" && dependencies["@vitejs/plugin-react"])) fail("INTEGRATION_CONSUMER_BOUNDARY_CONFLICT");
+    if (!await moduleResolvable(root, recipe)) fail("INTEGRATION_COMPILED_MODULE_REQUIRED");
     await integrationCommitAllowed(root, cancelMarker);
     const committed: IntegrationRecipe["edits"] = [];
     let assetCreated = false;
     const assetFile = await safePath(root, "public/agent-ui.js");
     try {
-      if (assetSource) {
-        assetCreated = await prepareIntegrationAsset(root, recipe, cancelMarker);
-      }
       for (const edit of pending) {
         await integrationCommitAllowed(root, cancelMarker);
         const file = await safePath(root, edit.file);

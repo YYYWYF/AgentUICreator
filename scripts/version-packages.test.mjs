@@ -60,8 +60,7 @@ async function fixture(run) {
     const dependencies = {
       plugins: { [name("core")]: "workspace:*" },
       runtime: { [name("plugins")]: "workspace:*", [name("renderer")]: "workspace:*" },
-      "web-component": { [name("runtime")]: "workspace:*" },
-      creator: { [name("web-component")]: "workspace:*" },
+      creator: { [name("runtime")]: "workspace:*" },
     };
     for (const id of publicModules) {
       await put(`packages/${id}/src/index.ts`, `export const id = ${JSON.stringify(id)};\n`);
@@ -71,7 +70,6 @@ async function fixture(run) {
         dependencies: dependencies[id] ?? {},
         ...(id === "plugins" ? { peerDependencies: { [name("renderer")]: "2.3.4" } } : {}),
         ...(id === "plugins" ? { devDependencies: { [name("renderer")]: "2.3.4" } } : {}),
-        ...(id === "web-component" ? { devDependencies: { [name("creator")]: "workspace:*" } } : {}),
       }, null, 2) + "\n");
     }
     await run({ root, put, read, publish, registry, recordPublished });
@@ -80,7 +78,7 @@ async function fixture(run) {
 
 test("first release, preview and no source changes after publication", () => fixture(async ({ root, put, read, publish }) => {
   const preview = await versionPackages({ root, dryRun: true });
-  assert.equal(preview.length, 6);
+  assert.equal(preview.length, 5);
   assert.equal((await read("packages/core/package.json")).version, "0.0.1");
   const releases = await versionPackages({ root, updateLockfile: false });
   assert.equal(releases.find(release => release.name === name("renderer")).to, "2.3.4");
@@ -93,7 +91,7 @@ test("first release, preview and no source changes after publication", () => fix
   assert.deepEqual(await versionPackages({ root, updateLockfile: false }), []);
 }));
 
-test("explicit versions update all six packages, consumers and resource requirements without touching Git or history", () => fixture(async ({ root, put, read, publish }) => {
+test("explicit versions update all five packages, consumers and resource requirements without touching Git or history", () => fixture(async ({ root, put, read, publish }) => {
   const resource = "packages/plugins/resources/registry/items/foundation/core/item.json";
   await put(resource, JSON.stringify({ id: "foundation/core", packages: { [name("core")]: "0.0.1", react: "19.1.1" } }));
   const consumer = "examples/custom-host/package.json";
@@ -166,7 +164,7 @@ test("changes since the last publication propagate without a dev cycle or repeat
   publish();
   await rm(path.join(root, "packages", "core", "src", "index.ts"));
   releases = await versionPackages({ root, bump: "minor", updateLockfile: false });
-  assert.deepEqual(new Set(releases.map(release => release.name)), new Set(["core", "plugins", "runtime", "web-component", "creator"].map(name)));
+  assert.deepEqual(new Set(releases.map(release => release.name)), new Set(["core", "plugins", "runtime", "creator"].map(name)));
   assert.equal(releases.find(release => release.name === name("core")).to, "0.1.0");
   assert.equal(releases.find(release => release.name === name("creator")).to, "0.1.1");
   const before = await read("packages/creator/package.json");
@@ -185,7 +183,7 @@ test("committed changes and shared helpers imported from package scripts are det
   await put("scripts/helper.mjs", "export const helper = 2;\n");
   execFileSync("git", ["add", "."], { cwd: root });
   execFileSync("git", ["-c", "user.name=Version Test", "-c", "user.email=version@example.test", "commit", "--quiet", "-m", "Change source"], { cwd: root });
-  assert.equal((await versionPackages({ root, updateLockfile: false })).length, 6);
+  assert.equal((await versionPackages({ root, updateLockfile: false })).length, 5);
 }));
 
 test("the real lockfile update keeps workspace references and records the new peers", () => fixture(async ({ root, put, read, publish }) => {
@@ -203,12 +201,12 @@ test("the real lockfile update keeps workspace references and records the new pe
 
 test("published template requirements follow package versions and propagate a Plugins release", () => fixture(async ({ root, put, read, publish }) => {
   const file = "packages/plugins/resources/registry/items/integration/bridge/item.json";
-  await put(file, JSON.stringify({ id: "integration/bridge", packages: { [name("web-component")]: "0.0.1", react: "19.1.1" } }));
+  await put(file, JSON.stringify({ id: "integration/bridge", packages: { [name("renderer")]: "2.3.4", react: "19.1.1" } }));
   publish();
-  await put("packages/web-component/src/new.ts", "export const bridge = true;\n");
+  await put("packages/renderer/src/new.ts", "export const bridge = true;\n");
   const releases = await versionPackages({ root, updateLockfile: false });
-  assert.deepEqual(new Set(releases.map(release => release.name)), new Set(["web-component", "plugins", "runtime", "creator"].map(name)));
-  assert.equal((await read(file)).packages[name("web-component")], "0.0.2");
+  assert.deepEqual(new Set(releases.map(release => release.name)), new Set(["renderer", "plugins", "runtime", "creator"].map(name)));
+  assert.equal((await read(file)).packages[name("renderer")], "2.3.5");
   assert.equal((await read(file)).packages.react, "19.1.1");
   assert.deepEqual((await versionPackages({ root, updateLockfile: false })).map(({ name, from, to }) => ({ name, from, to })), releases.map(({ name, from, to }) => ({ name, from, to })));
 }));
@@ -255,11 +253,11 @@ test("the release command commits source and versions, tags them and preserves u
 
 test("the first release stays unpublished until npm records it, with source metadata surviving prepack", () => fixture(async ({ root, put, read, recordPublished }) => {
   const { tag, releases } = await versionAndTagPackages({ root, updateLockfile: false });
-  assert.equal(releases.length, 6);
+  assert.equal(releases.length, 5);
   assert.ok(tag);
   const pending = await versionAndTagPackages({ root, updateLockfile: false });
   assert.equal(pending.tag, tag);
-  assert.equal(pending.releases.length, 6);
+  assert.equal(pending.releases.length, 5);
   await put("releases/compatibility.json", JSON.stringify({ schemaVersion: 1, releases: [] }));
   const fingerprint = (await read("packages/creator/package.json")).agentUISource;
   await syncPackageReleaseMetadata("creator", root);
@@ -290,13 +288,13 @@ test("pushing a prepared tag without publishing reuses its version until npm con
 }));
 
 test("partially published cycles retain the remaining versions without bumping published packages again", () => fixture(async ({ root, put, read, publish, recordPublished }) => {
-  await put("packages/plugins/resources/registry/items/integration/bridge/item.json", JSON.stringify({ packages: { [name("runtime")]: "0.0.1", [name("web-component")]: "0.0.1" } }));
+  await put("packages/plugins/resources/registry/items/integration/bridge/item.json", JSON.stringify({ packages: { [name("runtime")]: "0.0.1" } }));
   publish();
   await put("packages/core/src/new.ts", "export const changed = true;\n");
   await versionAndTagPackages({ root, updateLockfile: false });
   recordPublished(["core", "plugins"]);
   const pending = await versionPackages({ root, updateLockfile: false });
-  assert.deepEqual(new Set(pending.map(release => release.name)), new Set(["runtime", "web-component", "creator"].map(name)));
+  assert.deepEqual(new Set(pending.map(release => release.name)), new Set(["runtime", "creator"].map(name)));
   assert.ok(pending.every(release => release.to === "0.0.2"));
   assert.equal((await read("packages/plugins/package.json")).version, "0.0.2");
 }));

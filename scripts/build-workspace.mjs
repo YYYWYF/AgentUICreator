@@ -6,7 +6,7 @@ import { ensureExampleHost, exampleHosts } from "./prepare-example-host.mjs";
 const workspaceRoot = fileURLToPath(new URL("..", import.meta.url));
 // Always prepare this invocation, even if the caller inherited a Host skip flag.
 prepareHostPackages({ force: true });
-for (const name of ["@za38.03/agent-ui-creator", "@za38.03/agent-ui-web-component", "@za38.03/agent-ui-web-component-vue3-demo"]) {
+for (const name of ["@za38.03/agent-ui-creator", "@za38.03/agent-ui-web-component-vue3-demo"]) {
   const result = spawnPnpmSync(["--filter", name, "build"], {
     cwd: workspaceRoot,
     stdio: "inherit",

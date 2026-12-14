@@ -11,9 +11,10 @@
 
 - [开发文档](/development/index.md): 面向前端研发的开发指南：修改入口、场景索引与常用 API 速查。
 - [工程结构与修改入口](/development/project-structure.md): 初始化后，Agent UI 相关代码会生成在工程源码目录下（默认为 src/agent-ui/），随业务工程一并开发、构建与部署。
-- [React 工程接入](/development/react.md): 先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。
+- [React 工程接入](/development/react.md): 先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。 React 16/17 或需要保留 Node 16 的宿主，请使用独立源码子工程接入。
+- [旧版 React / Node 宿主](/development/legacy-react.md): React 16/17 和 Node 16 工程可以通过本地构建的 <agent-ui> 使用 Agent UI。业务工程保留现有依赖；Creator 与独立 Agent UI 工程使用另一套受支持的新版 Node。
 - [Vue 工程接入](/development/vue.md): Vue 页面通过 Web Component 显示 Agent UI。Vue 工程负责放置组件、传入配置和监听事件；助理的组件实现和定制在提供该 Web Component 的 React 工程中维护。 按是否需要定制选择接入方式：
-- [HTML 与其他框架嵌入](/development/web-component.md): 独立 Web Component 将 React、Runtime 与所选 Plugin 构建到部署资源中。业务页面无需编译 TSX，但需要现代 Custom Elements、Shadow DOM 等浏览器能力。 接入自己生成的定制产物时，展示形态沿用 React 工程初始化时选择的模板。工作台和嵌入式需要宿主提供宽高，助手自带悬浮入口；尺寸和放置方式见各模板的说明。
+- [HTML 与其他框架嵌入](/development/web-component.md): Agent UI 在独立 React 工程中开发，构建为包含 React、Runtime、插件与 Shadow DOM 样式的 ESM 文件 agent-ui.js。业务页面只加载此文件，无需编译 React 源码。
 - [连接 AG-UI 服务](/development/connect-agent.md): 配置 endpoint、Token/Cookie 鉴权、beforeRequest、自定义 fetch 与多工作流路由。
 - [Agent 参数与配置](/development/agent-options.md): 常用参数直接传给 <Agent />，完整 Props 列表见 <Agent /> API 参考。
 - [布局与插件组合](/development/layout-and-composition.md): 布局结构、区域尺寸及插件启停在 src/agent-ui/app-ui.json 中配置。 组件样式、Props 与文案定制则在 plugins/<id>/index.tsx 中完成（见定制官方插件）。 app-ui.json 包含两个顶层字段： root：页面布局树，定义界面分区与各区域承载的插件。applicationPlugins：应用级插件列表，用于注册不直接占据布局区域的后台服务与消息渲染器（如主题、语言、会话服务、图表渲染器等）。
@@ -28,7 +29,7 @@
 - [接入历史会话服务](/development/history-backend.md): 接入历史会话后，界面可展示历史列表、点击回看聊天记录，并支持删除、重命名与归档。编辑 src/agent-ui/services/conversations/data-source.ts 对接业务接口，或通过 <Agent conversationDataSource={...} /> 按实例传入数据源即可；聊天记录由后端在对话时保存，前端只负责读取与管理。
 - [展示消息发言者的名称与头像](/development/message-speaker.md): 在同一会话中展示不同专家的身份，接入实时 AG-UI 事件与历史消息，并通过 useConversation 读取。
 - [附件上传服务](/development/attachment-upload.md): 未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 <Agent attachments={...} /> 配置即可。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
-- [语音转写服务（开发中）](/development/speech-to-text.md): 业务语音转写服务接入开发中，暂不提供接口配置、请求与响应协议或适配器教程。 当前可用的是语音按钮的浏览器识别方式，是否可用取决于浏览器、麦克风权限和部署环境。它把识别结果填入草稿，由用户确认后发送；不等于已经接通自己的转写服务。
+- [语音转写服务](/development/speech-to-text.md): 给现有语音按钮配置 dictation.websocketUrl，即可连接使用 Start / Stop 协议的流式 ASR 服务。识别文字实时写入草稿，停止听写后仍需用户点击发送，才会提交 Agent 对话请求。
 - [回复评价服务](/development/feedback-service.md): 默认点赞／点踩只保留当前会话界面的选择。需要保存到业务系统时，通过 feedback 配置。配置不会自动在历史加载时恢复服务端的评价选择。
 - [一号通登录（开发中）](/development/auth-service.md): 一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
 - [提及搜索与快捷命令](/development/composer-sources.md): 输入框输入 @ 搜索业务对象（员工、文档等），输入 / 唤起快捷命令菜单。使用前请先在 app-ui.json 启用 mention-trigger，或 slash-command-trigger + conversation-command-source（见启用插件）。
@@ -59,7 +60,7 @@
 - [@ 提及搜索（mention-trigger）](/plugins/mention-trigger.md)
 - [/ 快捷命令（slash-command-trigger）](/plugins/slash-command-trigger.md)
 - [输入标签展示（lexical-composer-input）](/plugins/lexical-composer-input.md)
-- [语音输入（开发中）](/plugins/dictation-action.md)
+- [语音输入](/plugins/dictation-action.md)
 - [技能选择（开发中）](/plugins/skills.md)
 - [当前技能预览（开发中）](/plugins/skills-selection.md)
 - [回复操作栏（response-footer）](/plugins/response-footer.md)
