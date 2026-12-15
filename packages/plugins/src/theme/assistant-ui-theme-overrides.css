@@ -479,3 +479,61 @@
   background: var(--agent-brand-border);
   color: var(--foreground);
 }
+
+/* Older Chromium skips the container queries in the application styles.
+ * The presentation adapters set these attributes only on those engines. */
+.agent-ui-root .auth-account-plugin[data-account-compact] .auth-account-trigger {
+  justify-content: center;
+  padding: 4px;
+  min-height: 40px;
+  border-radius: 12px;
+}
+.agent-ui-root .auth-account-plugin[data-account-compact] :is(.auth-account-details, .auth-account-chevron) {
+  display: none;
+}
+.agent-ui-root .auth-account-plugin[data-account-compact] .auth-account-avatar {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.conversation-surface-header-actions[data-header-narrow] ~ .agent-ui-conversation {
+  flex: 1;
+  min-height: 0;
+}
+.conversation-surface-header-actions[data-header-narrow] {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: none;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem 0;
+}
+.conversation-surface-header-actions[data-header-narrow] :is(.app-ui-plugin-slot-width-probe, .app-ui-plugin-slot-content) {
+  flex-wrap: wrap;
+}
+.conversation-surface-header-actions[data-header-empty] {
+  display: none;
+}
+
+/* Match the translucent fills in application CSS for existing Hosts too. */
+@supports not (color: color-mix(in srgb, black, white)) {
+  .agent-ui-root[data-theme] .auth-account-avatar {
+    border-color: rgb(var(--agent-ui-rgb-primary) / 18%);
+    background: linear-gradient(145deg, rgb(var(--agent-ui-rgb-primary) / 17%), rgb(var(--agent-ui-rgb-primary) / 5%)), var(--background);
+  }
+  .agent-ui-root[data-theme] .auth-account-sign-out:hover {
+    background: linear-gradient(rgb(var(--agent-ui-rgb-destructive) / 8%) 0 0), var(--background);
+  }
+  .agent-ui-root[data-theme] .conversation-thread-list-plugin [data-slot="aui_thread-list-search"] input {
+    background: linear-gradient(rgb(var(--agent-ui-rgb-muted) / 60%) 0 0), var(--sidebar);
+  }
+  .agent-ui-root[data-theme] .workbench-panel .workbench-panel-tab-close:hover {
+    background: rgb(var(--agent-ui-rgb-muted-foreground) / 9%);
+  }
+  .agent-ui-root[data-theme] .agent-ui-context-retrieval-message summary:not(:hover) {
+    background: rgb(var(--agent-ui-rgb-muted) / 55%);
+  }
+}

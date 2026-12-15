@@ -1,5 +1,5 @@
 // 展示会话空白时的欢迎内容；标题与说明使用统一语言文案。
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 export function ConversationWelcome({ title, description }: { title: string; description?: string | undefined }) {
   return (
@@ -19,10 +19,23 @@ export function ConversationWelcome({ title, description }: { title: string; des
   );
 }
 export function ConversationEmptyState({ welcome, suggestions }: { welcome?: ReactNode; suggestions?: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = slot.current;
+    const view = element?.ownerDocument.defaultView;
+    if (!element || !view?.MutationObserver || view.CSS?.supports('selector(:has(*))')) return;
+    // Empty slots retain a wrapper, so :empty cannot identify the contribution.
+    const update = () => element.toggleAttribute('data-has-suggestions',
+      !!element.querySelector('[data-ui-plugin="conversation-suggestions"]'));
+    const observer = new view.MutationObserver(update);
+    observer.observe(element, { childList: true, subtree: true });
+    update();
+    return () => observer.disconnect();
+  }, []);
   return (
     <div className='conversation-empty-state flex w-full flex-col items-center'>
       <div className='conversation-empty-state-welcome w-full'>{welcome}</div>
-      <div className='conversation-empty-state-suggestions w-full'>{suggestions}</div>
+      <div ref={slot} className='conversation-empty-state-suggestions w-full'>{suggestions}</div>
     </div>
   );
 }

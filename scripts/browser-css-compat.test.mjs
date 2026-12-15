@@ -66,3 +66,42 @@ test("preserves layer statement separators when Vite concatenates stylesheets", 
   assert.equal(joined.nodes[0].params, "utilities");
   assert.equal(joined.nodes[1].params, "properties");
 });
+
+test("keeps the opacity of layered and unlayered Tailwind utilities", () => {
+  const css = `@layer utilities {
+    .label { color: var(--foreground);
+      @supports (color: color-mix(in lab, red, red)) {
+        color: color-mix(in oklab, var(--foreground) 35%, transparent);
+      }
+    }
+    @media (hover: hover) {
+      .row:hover { background-color: var(--foreground); }
+      @supports (color: color-mix(in lab, red, red)) {
+        .row:hover { background-color: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
+      }
+    }
+    .overlay { background-color: color-mix(in srgb, #000 50%, transparent) !important;
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--color-black) 50%, transparent) !important;
+      }
+    }
+    .chevron { rotate: calc(90deg * -1); }
+    .press:active { --tw-scale-x: 90%; --tw-scale-y: 90%; scale: var(--tw-scale-x) var(--tw-scale-y); }
+  }`;
+  for (const compile of [compileBrowserCss, compileLayerFallback]) {
+    const output = compile(css);
+    assert.match(output, /transform: rotate\(-90deg\)/u);
+    assert.match(output, /transform: translate.* scale\(\.9\)/u);
+    assert.match(output, /color-mix\(in oklab, var\(--foreground\) 3\.5%, transparent\)/u);
+    const sheet = postcss.parse(output);
+    const legacy = sheet.nodes.find(node => node.params === "not (color: revert-layer)");
+    const layered = sheet.nodes.find(node => node.params === "utilities" && node.nodes) ??
+      sheet.nodes.find(node => node.params?.startsWith("not (color: color-mix"));
+    for (const rules of [legacy, layered]) {
+      assert.match(rules.toString(), /color: rgb\(var\(--agent-ui-rgb-foreground\) \/ calc\(35%/u);
+      assert.match(rules.toString(), /@media \(hover: hover\)[\s\S]*\.row:hover\s*\{\s*background-color: rgb\(var\(--agent-ui-rgb-foreground\) \/ calc\(3\.5%/u);
+      assert.match(rules.toString(), /background-color: #00000080 !important/u);
+    }
+    assert.equal(compileBrowserCss(output), output);
+  }
+});

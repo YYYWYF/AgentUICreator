@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
-import { compileBrowserCss, compileLayerFallback } from "../../../scripts/browser-css-compat.mjs";
+import { compileBrowserCss, compileLayerFallback, compileThemeCss } from "../../../scripts/browser-css-compat.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = path.join(packageRoot, "src");
@@ -80,7 +80,7 @@ await copyFile(
 );
 await cp(path.join(sourceRoot, "theme"), path.join(distRoot, "theme"), { recursive: true, filter: (source) => !source.endsWith(".ts") });
 for (const file of await readdir(path.join(sourceRoot, "theme"))) {
-  if (file.endsWith(".css")) await writeFile(path.join(distRoot, "theme", file), compileBrowserCss(
+  if (file.endsWith(".css")) await writeFile(path.join(distRoot, "theme", file), compileThemeCss(
     await readFile(path.join(sourceRoot, "theme", file), "utf8"), file,
   ));
 }

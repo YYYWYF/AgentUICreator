@@ -262,9 +262,7 @@
 /* The runtime keeps a child Slot host for empty slots, so key separation on
  * the canonical Suggestions contribution rather than on the host wrapper. */
 .agent-ui-conversation
-  .conversation-empty-state-suggestions:has(
-    [data-ui-plugin="conversation-suggestions"]
-  ) {
+  .conversation-empty-state-suggestions:is([data-has-suggestions], :has([data-ui-plugin="conversation-suggestions"])) {
   margin-bottom: 1rem;
 }
 
@@ -343,7 +341,7 @@
 
 @layer utilities {
   .agent-ui-root .agent-ui-sidebar-brand-trigger { position: absolute; right: 8px; top: 16px; }
-  .agent-ui-root .agent-ui-sidebar-frame[data-sidebar-presentation="single"][data-sidebar-mode="inline"] .agent-ui-sidebar-provider:has([data-state="expanded"]) .agent-ui-sidebar-brand { padding-inline-end: 40px; }
+  .agent-ui-root .agent-ui-sidebar-frame[data-sidebar-presentation="single"][data-sidebar-mode="inline"]:not([data-sidebar-active=""]) .agent-ui-sidebar-provider .agent-ui-sidebar-brand { padding-inline-end: 40px; }
   .agent-ui-root .agent-ui-sidebar-frame[data-sidebar-presentation="single"] .agent-ui-sidebar-rail > [data-slot="sidebar-content"]:empty { display: none; }
 }
 

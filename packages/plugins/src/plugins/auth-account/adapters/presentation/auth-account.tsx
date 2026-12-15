@@ -1,5 +1,5 @@
 // 展示当前账号与退出入口，用户资料从认证会话服务读取。
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   ChevronsUpDownIcon as ChevronsUpDown,
@@ -53,13 +53,27 @@ export function CanonicalAuthAccountPlugin({
       {avatarUrl ? <img src={avatarUrl} alt='' /> : <UserRound size={18} />}
     </span>
   );
-  const identity = (
-    <span className='auth-account-details'>
+  // Older Chromium cannot apply the 64px container query. Observe the
+  // account slot itself, which can be narrow even in a wide window.
+  const triggerDetails = useRef<HTMLSpanElement>(null);
+  const interactive = hostUser === undefined && !!user;
+  useLayoutEffect(() => {
+    const account = triggerDetails.current?.closest('.auth-account-plugin');
+    const view = account?.ownerDocument.defaultView;
+    if (!account || !view?.ResizeObserver || view.CSS?.supports('container-type: inline-size')) return;
+    const observer = new view.ResizeObserver(([entry]) => {
+      if (entry) account.toggleAttribute('data-account-compact', entry.contentRect.width <= 64);
+    });
+    observer.observe(account);
+    return () => observer.disconnect();
+  }, [interactive]);
+  const identity = (trigger: boolean) => (
+    <span ref={trigger ? triggerDetails : undefined} className='auth-account-details'>
       <strong>{userName}</strong>
       {userId && <span>{userId}</span>}
     </span>
   );
-  if (hostUser !== undefined || !user) {
+  if (!interactive) {
     return (
       <div
         {...rootProps}
@@ -68,7 +82,7 @@ export function CanonicalAuthAccountPlugin({
       >
         <div className='auth-account-trigger' title={userName}>
           {avatar}
-          {identity}
+          {identity(true)}
         </div>
       </div>
     );
@@ -87,7 +101,7 @@ export function CanonicalAuthAccountPlugin({
           {...buttonProps}
         >
           {avatar}
-          {identity}
+          {identity(true)}
           <ChevronsUpDown className='auth-account-chevron' aria-hidden='true' />
         </AgentUIPopoverTrigger>
         <AgentUIPopoverContent
@@ -101,7 +115,7 @@ export function CanonicalAuthAccountPlugin({
           <div className='auth-account-menu-heading'>{messages.account}</div>
           <div className='auth-account-profile'>
             {avatar}
-            {identity}
+            {identity(false)}
           </div>
           {/* 账号菜单操作区 */}
           <div className='auth-account-menu-actions'>

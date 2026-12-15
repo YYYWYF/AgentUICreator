@@ -7,7 +7,7 @@ import {useLocale} from "../../../../public.js";
 import {isAgentUITheme,AGENT_UI_DEFAULT_THEME} from "../../../../public.js";
 const Surface=(props:ConversationSurfacePresentationProps)=><OwnedSurface {...props} theme={isAgentUITheme(props.theme)?props.theme:AGENT_UI_DEFAULT_THEME}/>;
 function DefaultWelcome(){const messages=useLocale("conversation");return <ConversationWelcome title={messages.welcome} description={messages.welcomeDescription||undefined}/>;}
-import type { ComponentProps, ComponentType, ReactNode } from 'react';
+import { type ComponentProps, type ComponentType, type ReactNode, useLayoutEffect, useRef } from 'react';
 import { MessageIdentityContext, type MessageIdentityOptions } from './message-identity.js';
 export type { MessageSpeaker, MessageIdentityOptions } from './message-identity.js';
 export interface ConversationSurfaceAdapterProps {
@@ -60,6 +60,28 @@ export function CanonicalConversationSurfacePlugin({
   const welcome = renderSlot('emptyWelcome', welcomeContent ?? <DefaultWelcome/>);
   const suggestions = renderSlot('emptySuggestions', suggestionContent ?? null);
   const headerActions = renderSlot('headerActions', null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const surface = header?.parentElement;
+    const view = surface?.ownerDocument.defaultView;
+    if (!header || !surface || !view?.ResizeObserver || view.CSS?.supports('container-type: inline-size')) return;
+    // Mirror the 44rem container query and :has() for dynamically filled slots.
+    const update = () => {
+      const rem = Number.parseFloat(view.getComputedStyle(surface.ownerDocument.documentElement).fontSize);
+      header.toggleAttribute('data-header-narrow', surface.clientWidth <= 44 * rem);
+      header.toggleAttribute('data-header-empty', !header.querySelector('.app-ui-plugin-instance'));
+    };
+    const size = new view.ResizeObserver(update);
+    const content = new view.MutationObserver(update);
+    size.observe(surface);
+    content.observe(header, { childList: true, subtree: true });
+    update();
+    return () => {
+      size.disconnect();
+      content.disconnect();
+    };
+  }, []);
   const composer = renderSlot('composer', composerContent ?? null);
   const renderConversationScopedSlot = (
     slotName: string,
@@ -98,7 +120,7 @@ export function CanonicalConversationSurfacePlugin({
       data-conversation-mode={snapshot?.mode}
       data-ui-plugin='conversation-surface'
     >
-      <div className='conversation-surface-header-actions' data-conversation-surface-slot='headerActions'>
+      <div ref={headerRef} className='conversation-surface-header-actions' data-conversation-surface-slot='headerActions'>
         {headerActions}
       </div>
       <MessageIdentityContext.Provider value={messageIdentity}>

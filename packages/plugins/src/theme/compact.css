@@ -195,8 +195,18 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
+  background-color: rgb(128 98 232 / 8%);
   background-color: color-mix(in srgb, var(--suggestion-accent) 8%, var(--card));
   background-size: 19px;
+}
+
+@supports not (color: color-mix(in srgb, black, white)) {
+  .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion:nth-child(3n + 2)::before {
+    background-color: rgb(57 133 223 / 8%);
+  }
+  .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion:nth-child(3n + 3)::before {
+    background-color: rgb(38 155 136 / 8%);
+  }
 }
 
 .agent-ui-root[data-theme] :is(.agent-ui-assistant-panel, .agent-ui-embedded-shell) .conversation-suggestion::after {
