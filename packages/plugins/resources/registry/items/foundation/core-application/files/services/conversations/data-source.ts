@@ -66,7 +66,8 @@ export function createConversationDataSource({
   endpoint,
   fetch: request = globalThis.fetch.bind(globalThis),
 }: ConversationDataSourceDependencies): ConversationDataSource {
-  const baseUrl = endpoint.trim().replace(/\/+$/, '');
+  // Conversation APIs live beside the chat route, not under the AG-UI endpoint.
+  const baseUrl = endpoint.trim().replace(/\/+$/, '').replace(/\/chat-agui$/, '/chat');
   if (!baseUrl) throw new Error('CONVERSATION_ENDPOINT_REQUIRED');
 
   return {

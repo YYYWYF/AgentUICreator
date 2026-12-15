@@ -9,6 +9,7 @@
 | Tool fallback | run status, error headings, approval receipts and confirmation copy | Handled by guarded product recipes. Agent-provided prompts, options, errors and protocol result constants remain data. Approval callbacks and continuation behavior are unchanged. |
 | Audio/video player | play/pause, seek, default video title | Handled by guarded product recipes for audio play/pause, seek, progress, playback failure and video accessible title. Native video controls retain browser-owned localization. Playback behavior is unchanged. |
 | Encoded or media file presentation | unnamed-file fallback, download labels | Handled by guarded File and media adapters, plus public URL composition. File names and payloads remain data; parsing, byte counts, URL safety and download behavior are unchanged. |
+| AG-UI incomplete stream status | `The connection ended before the answer finished.` | No seam: `@assistant-ui/react-ag-ui` assigns this fixed `MessageStatus.error` when a stream ends before completion, and it is rendered as message status rather than agent data. Keep vendor unchanged; a product-localized replacement requires an upstream prop or an explicit adapter decision. |
 | Upstream-only exported primitives | labels in controls used directly by custom Hosts | Hosts can use public composition/props where supported; untouched vendor exports keep upstream defaults. Audit each adopted control instead of patching all vendor examples. |
 
 Attachment, image, quote, dialog, sidebar and existing product integration labels

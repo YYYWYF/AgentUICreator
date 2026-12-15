@@ -63,3 +63,22 @@ it('passes request cancellation through the project method', async () => {
   controller.abort();
   await expect(source.list({ signal: controller.signal })).rejects.toThrow();
 });
+
+it('normalizes trailing /chat-agui to /chat for conversation APIs', async () => {
+  const fixture: MockConversationFixture = {
+    summary: { id: 'c1', title: 'Chat', status: 'regular' },
+    detail: { id: 'c1', title: 'Chat', history: { format: 'langchain', messages: [] } },
+  };
+  const handler = createMockConversationApiHandler({ endpoint: '/agent/chat', fixtures: [fixture], listDelayMs: 0, detailDelayMs: 0 });
+  const server = createServer((request, response) => {
+    void handler(request, response).then(handled => {
+      if (!handled) { response.statusCode = 404; response.end(); }
+    });
+  });
+  servers.push(server);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('TEST_ADDRESS_REQUIRED');
+  const source = createConversationDataSource({ endpoint: `http://127.0.0.1:${address.port}/agent/chat-agui/` });
+  expect(await source.list()).toEqual([fixture.summary]);
+});
