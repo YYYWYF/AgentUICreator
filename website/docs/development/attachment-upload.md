@@ -4,7 +4,9 @@ title: "附件上传服务"
 
 # 附件上传服务
 
-未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 `<Agent attachments={...} />` 配置即可。
+新建项目的 `src/AgentMount.tsx` 默认接受所有文件类型，使用 `Number.MAX_SAFE_INTEGER` 放开前端单文件大小限制。附件以 Base64 随消息发送，浏览器内存和服务端请求大小限制仍然适用。
+
+要限制类型或大小，在 `<Agent attachments={...} />` 中设置 `accept` 和 `maxSizeBytes`。省略 `maxSizeBytes` 时，Runtime 默认每个文件最多 20 MiB。
 
 <figure className="plugin-preview">
 

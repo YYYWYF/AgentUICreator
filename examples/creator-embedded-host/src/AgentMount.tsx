@@ -1,7 +1,6 @@
 import { development } from './agent-ui/application/environment';
 import { useMemo } from "react";
-import { useLocale, useLocaleCode } from "@za38.03/agent-ui-plugins";
-import { DemoAttachmentAdapter } from "@za38.03/agent-ui-plugins/demo-attachments";
+import { useLocaleCode } from "@za38.03/agent-ui-plugins";
 import { Agent } from "./agent-ui";
 import { createConversationDataSource } from "./agent-ui/services/conversations";
 
@@ -9,13 +8,19 @@ import { createConversationDataSource } from "./agent-ui/services/conversations"
 
 export function AgentMount() {
   const locale = useLocaleCode();
-  const attachmentMessages = useLocale("attachments");
   // Production Hosts supply their own history data source and API credentials.
   const conversationDataSource = useMemo(() => development
     ? createConversationDataSource({ endpoint: "/__agent-ui/mock-data" })
     : undefined, []);
-  const demoAttachmentAdapter = useMemo(() => development ? new DemoAttachmentAdapter(attachmentMessages) : undefined, [attachmentMessages]);
-  return <Agent endpoint="/agent" locale={locale} attachmentAdapter={demoAttachmentAdapter} conversationDataSource={conversationDataSource} onError={reportHostError} />;
+  return (
+    <Agent
+      endpoint="/agent"
+      locale={locale}
+      attachments={{ accept: "*", maxSizeBytes: Number.MAX_SAFE_INTEGER }}
+      conversationDataSource={conversationDataSource}
+      onError={reportHostError}
+    />
+  );
 }
 
 function reportHostError(error: Error) { console.error("AGENT_UI_HOST_ERROR", error); }

@@ -154,7 +154,7 @@ for (const mode of ["platform", "assistant", "embedded"] as const) {
     } finally { await f.close("input-runs"); }
   });
 
-  test(`${mode}: production handles empty, Unicode, multiple, removed and oversized attachments`, async ({ page }) => {
+  test(`${mode}: production handles empty, Unicode, multiple, removed and large attachments`, async ({ page }) => {
     const f = await production(page, mode, stream => complete(stream, "Attachment accepted"));
     try {
       await composer(page).fill("Draft remains while selecting files");
@@ -169,12 +169,12 @@ for (const mode of ["platform", "assistant", "embedded"] as const) {
       await page.locator(".aui-composer-send").click(); await expect(page.locator(".aui-md")).toHaveText("Attachment accepted");
       const wire = JSON.stringify(f.inputs[0]!.messages.at(-1)!.content);
       expect(wire).toContain("空文件.txt"); expect(wire).toContain("报告 ①.txt"); expect(wire).toContain(Buffer.from("报告正文\r\n第二行").toString("base64")); expect(wire).not.toContain("removed.txt"); expect(wire).not.toContain(Buffer.from("DO NOT SEND").toString("base64"));
-      await composer(page).fill("After rejected file");
-      await attach(page, [{ name: "too-large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(20 * 1024 * 1024 + 1) }]);
-      await expect(page.getByRole("alert")).toHaveText("文件超过配置的大小限制。");
-      await expect(composer(page)).toHaveValue("After rejected file"); expect(f.inputs).toHaveLength(1);
+      await composer(page).fill("After removing large file");
+      await attach(page, [{ name: "large.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(20 * 1024 * 1024 + 1) }]);
+      await page.getByRole("button", { name: "移除 large.bin", exact: true }).click();
+      await expect(composer(page)).toHaveValue("After removing large file"); expect(f.inputs).toHaveLength(1);
       await page.locator(".aui-composer-send").click(); await expect.poll(() => f.inputs.length).toBe(2);
-      expect(f.inputs[1]!.messages.at(-1)!.content).toBe("After rejected file");
+      expect(f.inputs[1]!.messages.at(-1)!.content).toBe("After removing large file");
       const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
       await composer(page).evaluate((element, bytes) => {
         const clipboardData = new DataTransfer(); clipboardData.items.add(new File([new Uint8Array(bytes)], "粘贴图片.png", { type: "image/png" }));

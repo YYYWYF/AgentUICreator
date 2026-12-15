@@ -36,7 +36,10 @@ it.each(AGENT_UI_MODES)("copies a complete Host and initializes only the %s shel
     dependencies: { "@za38.03/agent-ui-plugins": expect.any(String) },
   });
   expect(await readFile(path.join(root, "src/App.tsx"), "utf8")).toBe(await readFile(new URL("../templates/agent-ui-host/src/App.tsx", import.meta.url), "utf8"));
-  expect(await readFile(path.join(root, "src/AgentMount.tsx"), "utf8")).toContain('locale="en-US"');
+  const mount = await readFile(path.join(root, "src/AgentMount.tsx"), "utf8");
+  expect(mount).toContain('locale="en-US"');
+  expect(mount).toContain('attachments={{ accept: "*", maxSizeBytes: Number.MAX_SAFE_INTEGER }}');
+  expect(mount).not.toContain("attachmentAdapter=");
   expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/chat" });
 });
 
