@@ -118,6 +118,12 @@ async function handle({ id, method, params, result: reply }) {
         additionalDirectories: session.params.additionalDirectories ?? null,
         fullPrompt,
         editPermission,
+        harnessEnv: {
+          baseUrl: process.env.HARNESS_BASE_URL ?? null,
+          model: process.env.HARNESS_MODEL ?? null,
+          apiKey: process.env.HARNESS_API_KEY ?? null,
+          apiKeyEnv: process.env.HARNESS_API_KEY_ENV ?? null,
+        },
       }));
       result(id, { stopReason: "end_turn" });
       return;

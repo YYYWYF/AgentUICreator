@@ -185,8 +185,15 @@ test.concurrent("falls back to MCP /skills paths without additionalDirectories a
   expect(failed.at(-1)).toMatchObject({ type: "RUN_ERROR", code: "CREATOR_ACP_UNSAFE_MODE" });
 }, 15_000);
 
-test.concurrent("skips Creator MCP, Skills and prompt injection by default when CREATOR_ACP_BARE is unset", async context => {
-  const bare = await fixture(context, "domain-write", false, "static_only", { CREATOR_ACP_BARE: undefined });
+test.concurrent("defaults to ACP bare mode and bridges Creator model config when engine and bare env are unset", async context => {
+  const bare = await fixture(context, "domain-write", false, "static_only", {
+    CREATOR_RUNTIME_ENGINE: undefined,
+    CREATOR_ACP_BARE: undefined,
+    CREATOR_MODEL_BASE_URL: "https://intranet-model.example/v1",
+    CREATOR_MODEL_NAME: "intranet-qwen",
+    CREATOR_MODEL_API_KEY: "creator-token",
+  });
+  expect(await (await fetch(bare.base + "/health", { headers: bare.headers })).json()).toMatchObject({ engine: "acp", runtime: "typescript" });
   const events = await bare.run("bare-run", "bare-inspect");
   expect(events.at(-1)).toMatchObject({ type: "RUN_FINISHED", result: { completion: "success" } });
   const delta = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
@@ -196,11 +203,18 @@ test.concurrent("skips Creator MCP, Skills and prompt injection by default when 
     additionalDirectories: string[] | null;
     fullPrompt: string;
     editPermission: unknown;
+    harnessEnv: { baseUrl: string | null; model: string | null; apiKey: string | null; apiKeyEnv: string | null };
   };
   expect(report.mcpServers).toEqual([]);
   expect(report.additionalDirectories).toBeNull();
   expect(report.fullPrompt).toBe("bare-inspect");
   expect(report.editPermission).toEqual({ outcome: { outcome: "selected", optionId: "approve_thread" } });
+  expect(report.harnessEnv).toEqual({
+    baseUrl: "https://intranet-model.example/v1",
+    model: "intranet-qwen",
+    apiKey: "creator-token",
+    apiKeyEnv: "HARNESS_API_KEY",
+  });
   const mcpList = await bare.post("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" });
   expect(await mcpList.json()).toMatchObject({ error: { code: -32001, message: "CREATOR_MCP_CONTEXT_UNAVAILABLE" } });
 }, 15_000);

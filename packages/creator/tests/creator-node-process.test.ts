@@ -36,6 +36,7 @@ it("keeps a disconnected model task alive, stops it explicitly, and accepts the 
   await process.dispose();
   const logs: string[] = [];
   const runtime = new CreatorProcessManager({ projectRoot: roots.at(-1)!, environment: { ...globalThis.process.env,
+    CREATOR_RUNTIME_ENGINE: "builtin",
     CREATOR_AGENT_MODE: "domain-read", CREATOR_HOT_RELOAD: "false", CREATOR_MODEL_API_KEY: "fixture",
     CREATOR_MODEL_BASE_URL: `http://127.0.0.1:${(model.address() as { port: number }).port}/v1`, CREATOR_MODEL_NAME: "fixture" }, log: message => logs.push(message) });
   try {

@@ -120,6 +120,14 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   async run(input: AgentInput, signal: AbortSignal, publish: Publish, cancelMarker?: string) {
     const { threadId, runId } = input;
     await publish({ type: "RUN_STARTED", threadId, runId });
+    if (this.mode === "echo") {
+      const id = randomUUID();
+      await publish({ type: "TEXT_MESSAGE_START", messageId: id, role: "assistant" });
+      await publish({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: userMessage(input) });
+      await publish({ type: "TEXT_MESSAGE_END", messageId: id });
+      await publish({ type: "RUN_FINISHED", threadId, runId, result: { runtime: "typescript", completion: "success" } });
+      return;
+    }
     const resume = input.forwardedProps?.command?.resume;
     const pending = this.pending.get(threadId);
     let execution = this.#executions.get(threadId);
