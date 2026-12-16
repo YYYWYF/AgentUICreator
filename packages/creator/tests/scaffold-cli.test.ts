@@ -19,6 +19,7 @@ it("preserves the original frontend CLI without adding a create command or forwa
   expect(general.stdout).not.toContain("za38 create");
   const explicit = await execute(process.execPath, [bin("za38-cli"), "create", "--help"]);
   expect(explicit.stdout).toContain("za38 create");
+  expect(explicit.stdout).toContain("--python");
   await expect(execute(process.execPath, [bin("cli"), "create", "unused"])).rejects.toMatchObject({ code: 1 });
   await expect(execute(process.execPath, [bin("za38-cli"), "agent-ui-creator", "--help"])).rejects.toMatchObject({ code: 1 });
 });
@@ -26,9 +27,25 @@ it("preserves the original frontend CLI without adding a create command or forwa
 it.each([{ name: "both", flags: [] }, { name: "backend only", flags: ["--frontend", "none"] }])("checks backend prerequisites without creating files: $name", async ({ flags }) => {
   const parent = await mkdtemp(path.join(tmpdir(), "za38 cli "));
   roots.push(parent);
-  await expect(execute(process.execPath, [bin("za38-cli"), "create", path.join(parent, "app"), "--backend", ...flags, "--locale", "en-US"], { env: { ...process.env, PATH: "" } })).rejects.toMatchObject({
+  await expect(execute(process.execPath, [bin("za38-cli"), "create", path.join(parent, "app"), "--backend", ...flags, "--locale", "en-US"], {
+    env: { ...process.env, PATH: "", VIRTUAL_ENV: "", CONDA_PREFIX: "", ZA38_PYTHON: "" },
+  })).rejects.toMatchObject({
     code: 1,
     stdout: expect.stringMatching(/No usable Python found[\s\S]*Backend package: Pending[\s\S]*Backend installation command[\s\S]*Pending[\s\S]*Backend creation command: Pending/),
+    stderr: expect.stringContaining("No project files were created"),
+  });
+  expect(await readdir(parent)).toEqual([]);
+});
+
+it("reports an invalid explicit interpreter without probing a fallback or recommending reinstallation", async () => {
+  const parent = await mkdtemp(path.join(tmpdir(), "za38 cli "));
+  roots.push(parent);
+  const missing = path.join(parent, "missing python");
+  await expect(execute(process.execPath, [bin("za38-cli"), "create", path.join(parent, "app"), "--backend", "--python", missing, "--locale", "en-US"], {
+    env: { ...process.env, ZA38_PYTHON: "unused-override" },
+  })).rejects.toMatchObject({
+    code: 1,
+    stdout: expect.stringContaining(`The requested interpreter (${missing})`),
     stderr: expect.stringContaining("No project files were created"),
   });
   expect(await readdir(parent)).toEqual([]);

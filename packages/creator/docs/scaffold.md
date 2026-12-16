@@ -84,9 +84,12 @@ za38 create my-app --backend
 za38 create my-backend --frontend none --backend
 ```
 
-第一条选择前端和后端，第二条仅选择后端。首先检查 Python 3.12 或以上，包括 Windows 的 `py` 启动器和已安装的 uv 管理解释器，不下载解释器。没有 Python 或版本过低时，输出对应系统的安装、验证命令，由用户自行执行。
+第一条选择前端和后端，第二条仅选择后端。后端要求 Python 3.12 或以上。
 
-Python 可用后，读取所选解释器环境中的包安装元数据，检查后端脚手架包是否存在；不会导入后端业务代码、执行创建命令或访问包仓库。包未安装时，显示官方安装命令并提示用户自行安装；检查失败时显示无法确认，不把它误报为未安装。已安装时不再显示安装提示。
+- 默认优先使用当前进程 `PATH` 中的第一个 `python`，包括 Windows 的 `.bat` 和 `.cmd`。仅在它不可用或低于 3.12 时，再查找虚拟环境、Conda、其他 PATH 解释器、Windows `py` 启动器、常见安装目录和已安装的 uv 解释器。版本探测使用 `-I -S`，不加载当前目录和用户启动配置，不主动下载解释器。
+- 可用 `za38 create my-app --backend --python /path/to/python` 指定解释器，也可设置 `ZA38_PYTHON`。`--python` 优先。指定命令名时只检查 PATH 中第一个匹配项，指定路径时只检查该路径。终端别名或函数不会传给脚手架，可用 `python -c "import sys; print(sys.executable)"` 查看并指定实际路径。
+- 确定解释器后，只用该解释器的 `-P` 读取发行包元数据，保留虚拟环境和已启用的用户安装目录。找不到包也不会切换环境。只有明确返回 `PackageNotFoundError` 才提示缺包。探测异常时显示无法确认，不提示安装。
+- 配置官方 `pip install ...` 或 `python -m pip install ...` 后，缺包时会显示选定解释器完整路径和 `-m pip install` 参数，Windows 使用 PowerShell 语法。检查过程不执行安装或创建命令，不导入后端业务代码，不访问包仓库。
 
 后端包名、安装命令和创建命令集中预留在 Creator 内部的 `src/scaffold/backend-environment.ts`，当前均为未配置状态，不包含虚构的包名或可执行占位命令。因此当前选择后端会显示待提供的信息，并在创建任何工程文件之前停止；这不影响仅前端创建。实际后端创建、启动入口仍待后续接入。
 

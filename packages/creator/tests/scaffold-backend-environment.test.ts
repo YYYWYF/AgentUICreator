@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { backendScaffoldTool, inspectBackendEnvironment, type BackendToolConfiguration } from "../src/scaffold/backend-environment.js";
+import { backendScaffoldTool, formatBackendCreateCommand, formatBackendInstallCommand, inspectBackendEnvironment, type BackendToolConfiguration } from "../src/scaffold/backend-environment.js";
 import type { PythonEnvironment, PythonInstallation } from "../src/scaffold/python-environment.js";
 
 const python: PythonInstallation = { command: "py", args: ["-3.12"], version: [3, 12, 9], executable: "C:\\工具 目录\\Python\\python.exe" };
@@ -27,10 +27,25 @@ describe("backend prerequisites", () => {
     expect(await inspectBackendEnvironment(configured, { inspectPython: async () => ({ status: "outdated", installation: { ...python, version: [3, 11, 9] } }), probePackage })).toMatchObject({ packageStatus: "skipped", ready: false });
     expect(probePackage).not.toHaveBeenCalled();
   });
-  it("checks the package in the selected interpreter and never executes install/create commands", async () => {
-    const probePackage = vi.fn(async () => "missing" as const);
-    expect(await inspectBackendEnvironment(configured, { inspectPython: readyPython, probePackage })).toMatchObject({ packageStatus: "missing", ready: false });
+  it.each(["missing", "unavailable"] as const)("keeps the selected interpreter when package status is %s", async status => {
+    const probePackage = vi.fn(async () => status);
+    const result = await inspectBackendEnvironment(configured, { inspectPython: readyPython, probePackage });
+    expect(result).toMatchObject({ python: { installation: python }, packageStatus: status, ready: false });
     expect(probePackage.mock.calls).toEqual([[python, "fixture-backend"]]);
+  });
+  it("binds pip instructions to the selected executable while preserving official arguments and non-pip commands", () => {
+    expect(formatBackendInstallCommand(python.executable, "pip install fixture-backend --user", "win32"))
+      .toBe("& 'C:\\工具 目录\\Python\\python.exe' -m pip install fixture-backend --user");
+    expect(formatBackendInstallCommand("/dev/user's env/python", "python3 -m pip install fixture-backend==1", "linux"))
+      .toBe("'/dev/user'\\''s env/python' -m pip install fixture-backend==1");
+    expect(formatBackendInstallCommand(python.executable, "uv tool install fixture-backend", "win32"))
+      .toBe("uv tool install fixture-backend");
+    expect(formatBackendInstallCommand("/env/python", null, "linux")).toBeNull();
+  });
+  it("uses the selected executable in Python creation hints and leaves custom commands intact", () => {
+    expect(formatBackendCreateCommand(python.executable, "python -m fixture create", "win32"))
+      .toBe("& 'C:\\工具 目录\\Python\\python.exe' -m fixture create");
+    expect(formatBackendCreateCommand("/env/python", "custom-tool create")).toBe("custom-tool create");
   });
   it("reports already prepared dependencies as ready without needing an installation hint", async () => {
     expect(await inspectBackendEnvironment({ ...configured, installCommand: null }, { inspectPython: readyPython, probePackage: async () => "ready" })).toMatchObject({ packageStatus: "ready", ready: true });

@@ -7,7 +7,7 @@ import { zhCN } from "../ui/i18n/zh-CN.js";
 import { createWorkspace } from "./create-workspace.js";
 import { pythonInstallCommands } from "./python-environment.js";
 import { BackendConfigError } from "./backend-config.js";
-import { inspectBackendEnvironment } from "./backend-environment.js";
+import { formatBackendCreateCommand, formatBackendInstallCommand, inspectBackendEnvironment } from "./backend-environment.js";
 
 function format(template: string, ...values: string[]) {
   return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
@@ -18,13 +18,14 @@ const templateChoices: Readonly<Record<string, AgentUIMode>> = { "1": "assistant
 export async function runCreateCLI(args: string[]) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, strict: true, options: {
     template: { type: "string" }, frontend: { type: "string" }, backend: { type: "boolean" },
-    "backend-config": { type: "string" }, yes: { type: "boolean", short: "y" },
+    "backend-config": { type: "string" }, python: { type: "string" }, yes: { type: "boolean", short: "y" },
     locale: { type: "string" }, help: { type: "boolean", short: "h" },
   } });
   const messages = values.locale === "en-US" ? enUS.scaffold : zhCN.scaffold;
   const output = (value: string) => process.stdout.write(value + "\n");
   if (values.help) { output(messages.help); return; }
   if (values.locale !== undefined && values.locale !== "en-US" && values.locale !== "zh-CN") throw new Error(messages.invalidLocale);
+  if (values.python !== undefined && !values.python.trim()) throw new Error(messages.invalidPython);
   if (positionals.length > 1) throw new Error(messages.invalidDirectory);
   let frontend = values.frontend ?? "agent-ui";
   let backend = values.backend === true;
@@ -63,21 +64,40 @@ export async function runCreateCLI(args: string[]) {
   // A frontend-only request does not inspect Python or the backend package.
   if (backend) {
     output(messages.checkingEnvironment);
-    const environment = await inspectBackendEnvironment();
+    const explicitPython = values.python?.trim() || process.env.ZA38_PYTHON?.trim();
+    const environment = await inspectBackendEnvironment(undefined, explicitPython ? { explicitPython } : {});
     const python = environment.python;
     if (python.status === "ready") output(format(messages.pythonReady, python.installation.version.join("."), python.installation.executable));
     else {
-      output(python.status === "missing" ? messages.pythonMissing : format(messages.pythonOutdated, python.installation.version.join(".")));
-      output(messages.pythonInstall);
-      for (const command of pythonInstallCommands()) output(`  ${command}`);
+      output(python.status === "missing" ? messages.pythonMissing : format(messages.pythonOutdated, python.installation.version.join("."), python.installation.executable));
+      if (explicitPython) output(format(messages.pythonOverrideFailed, explicitPython));
+      else {
+        output(messages.pythonInstall);
+        for (const command of pythonInstallCommands()) output(`  ${command}`);
+      }
     }
     output(format(messages.backendPackageName, environment.tool.packageName ?? messages.backendValuePending));
-    if (environment.packageStatus !== "ready") output(format(messages.backendInstallCommand, environment.tool.installCommand ?? messages.backendValuePending));
-    output(format(messages.backendCreateCommand, environment.tool.createCommand ?? messages.backendValuePending));
+    if (environment.packageStatus === "missing" && python.status === "ready") {
+      const command = formatBackendInstallCommand(python.installation.executable, environment.tool.installCommand);
+      const usesPowerShell = process.platform === "win32" && Boolean(command?.startsWith("& '"));
+      const label = usesPowerShell ? messages.backendInstallPowerShell : messages.backendInstallCommand;
+      output(format(label, command ?? messages.backendValuePending));
+    } else if (environment.packageStatus === "unconfigured") {
+      output(format(messages.backendInstallCommand, messages.backendValuePending));
+    }
+    const createCommand = python.status === "ready" ? formatBackendCreateCommand(python.installation.executable, environment.tool.createCommand) : null;
+    if (createCommand && environment.packageStatus === "ready") {
+      const usesPowerShell = process.platform === "win32" && createCommand.startsWith("& '");
+      const label = usesPowerShell ? messages.backendCreatePowerShell : messages.backendCreateCommand;
+      output(format(label, createCommand));
+    } else if (!environment.tool.createCommand) {
+      output(format(messages.backendCreateCommand, messages.backendValuePending));
+    }
+    const selectedExecutable = python.status === "ready" ? python.installation.executable : "";
     const packageCopy = {
       ready: messages.backendPackageReady,
-      missing: messages.backendPackageMissing,
-      unavailable: messages.backendPackageUnavailable,
+      missing: format(messages.backendPackageMissing, selectedExecutable),
+      unavailable: format(messages.backendPackageUnavailable, selectedExecutable),
       unconfigured: messages.backendPackageUnconfigured,
       skipped: messages.backendPackageSkipped,
     };

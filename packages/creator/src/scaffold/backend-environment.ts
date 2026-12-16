@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
-import { inspectPythonEnvironment, type PythonEnvironment, type PythonInstallation } from "./python-environment.js";
+import { inspectPythonEnvironment, pythonProbeEnv, type PythonEnvironment, type PythonInstallation } from "./python-environment.js";
 
 export interface BackendToolConfiguration {
   packageName: string | null;
-  /** Display only. Never executed by environment checks. */
+  /** Official pip install command for display only. Never executed by environment checks. */
   installCommand: string | null;
   /** Reserved for the actual backend integration; not used as a probe. */
   createCommand: string | null;
@@ -19,14 +19,64 @@ export const backendScaffoldTool: Readonly<BackendToolConfiguration> = {
 export type BackendPackageStatus = "ready" | "missing" | "unavailable";
 export type BackendPackageProbe = (python: PythonInstallation, packageName: string) => Promise<BackendPackageStatus>;
 
-/** Read distribution metadata in the selected interpreter. Do not import the
- * backend's code, run its creator, access a registry, or install anything. */
+const PACKAGE_PROBE_TIMEOUT_MS = 15_000;
+const PACKAGE_PROBE_MAX_BUFFER = 64 * 1024;
+
+const PACKAGE_MARKER = "__ZA38_PACKAGE_PROBE__";
+const PACKAGE_SCRIPT = `import importlib.metadata, sys
+try:
+    importlib.metadata.distribution(sys.argv[1])
+except importlib.metadata.PackageNotFoundError:
+    print("${PACKAGE_MARKER}missing")
+else:
+    print("${PACKAGE_MARKER}ready")`;
+
+function extractPackageStatus(stdout: string): BackendPackageStatus {
+  const lines = stdout.split(/\r?\n/u);
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index]!;
+    const markerIndex = line.indexOf(PACKAGE_MARKER);
+    if (markerIndex !== -1) {
+      const result = line.slice(markerIndex + PACKAGE_MARKER.length).trim();
+      return result === "ready" || result === "missing" ? result : "unavailable";
+    }
+  }
+  return "unavailable";
+}
+
+/** Only an explicit metadata result is conclusive. Python startup errors can also exit with code 1. */
 export const probeBackendPackage: BackendPackageProbe = (python, packageName) => new Promise(resolve => {
-  const script = "import importlib.metadata, sys\ntry:\n importlib.metadata.distribution(sys.argv[1])\nexcept importlib.metadata.PackageNotFoundError:\n sys.exit(1)\n";
-  execFile(python.executable, ["-I", "-c", script, packageName], {
-    encoding: "utf8", timeout: 3000, windowsHide: true, maxBuffer: 8192,
-  }, error => resolve(!error ? "ready" : error.code === 1 ? "missing" : "unavailable"));
+  // -P keeps user installations visible without prepending the working directory.
+  execFile(python.executable, ["-P", "-c", PACKAGE_SCRIPT, packageName], {
+    env: pythonProbeEnv(), encoding: "utf8", timeout: PACKAGE_PROBE_TIMEOUT_MS, windowsHide: true, maxBuffer: PACKAGE_PROBE_MAX_BUFFER,
+  }, (error, stdout) => {
+    if (error) return resolve("unavailable");
+    resolve(extractPackageStatus(stdout));
+  });
 });
+
+/** Quote only the selected executable. The official arguments are already shell syntax. */
+function pythonLauncher(executable: string, platform: NodeJS.Platform): string {
+  return platform === "win32"
+    ? `& '${executable.replaceAll("'", "''")}'`
+    : `'${executable.replaceAll("'", "'\\''")}'`;
+}
+
+const PYTHON_PREFIX = /^(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3(?:\.\d+)?)?)(?:\.exe)?\s+/iu;
+
+/** Show the official pip arguments with the selected interpreter, or preserve non-pip commands verbatim. */
+export function formatBackendInstallCommand(executable: string, command: string | null, platform: NodeJS.Platform = process.platform): string | null {
+  const trimmed = command?.trim();
+  if (!trimmed) return null;
+  const args = trimmed.replace(PYTHON_PREFIX, "").replace(/^-m\s+/u, "");
+  const pip = /^pip(?:3(?:\.\d+)?)?(?:\.exe)?\s+install\s+(.+)$/iu.exec(args);
+  return pip ? `${pythonLauncher(executable, platform)} -m pip install ${pip[1]}` : trimmed;
+}
+
+/** Bind Python-based creation instructions without running the backend creator. */
+export function formatBackendCreateCommand(executable: string, command: string | null, platform: NodeJS.Platform = process.platform): string | null {
+  return command?.trim().replace(PYTHON_PREFIX, () => `${pythonLauncher(executable, platform)} `) || null;
+}
 
 export interface BackendEnvironment {
   python: PythonEnvironment;
@@ -38,18 +88,25 @@ export interface BackendEnvironment {
 export interface BackendEnvironmentDependencies {
   inspectPython?: () => Promise<PythonEnvironment>;
   probePackage?: BackendPackageProbe;
+  explicitPython?: string;
 }
 
 export async function inspectBackendEnvironment(
   tool: Readonly<BackendToolConfiguration> = backendScaffoldTool,
   dependencies: BackendEnvironmentDependencies = {},
 ): Promise<BackendEnvironment> {
-  const python = await (dependencies.inspectPython ?? inspectPythonEnvironment)();
+  const packageName = tool.packageName?.trim() || undefined;
+  const python = await (dependencies.inspectPython
+    ? dependencies.inspectPython()
+    : inspectPythonEnvironment(process.platform, undefined, {
+      ...(dependencies.explicitPython ? { explicitPython: dependencies.explicitPython } : {}),
+    }));
   let packageStatus: BackendEnvironment["packageStatus"];
-  if (!tool.packageName?.trim()) packageStatus = "unconfigured";
+  if (!packageName) packageStatus = "unconfigured";
   else if (python.status !== "ready") packageStatus = "skipped";
   else {
-    try { packageStatus = await (dependencies.probePackage ?? probeBackendPackage)(python.installation, tool.packageName); }
+    const probe = dependencies.probePackage ?? probeBackendPackage;
+    try { packageStatus = await probe(python.installation, packageName); }
     catch { packageStatus = "unavailable"; }
   }
   return {
