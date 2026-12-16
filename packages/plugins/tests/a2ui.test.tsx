@@ -3,7 +3,9 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { messageGroupBy, taskAwareGroupBy } from '../src/plugins/conversation-surface/adapters/presentation/thread/assistant-message-groups';
-import { a2uiSchema, defineA2uiComponent, createA2uiReadOnlyRenderer, createA2uiRenderer, hasA2uiControls, hasA2uiMixedInputs } from '../src/generative-ui';
+import { a2uiSchema, defineA2uiComponent, createA2uiReadOnlyRenderer, createA2uiRenderer, hasA2uiControls, hasA2uiMixedInputs } from '../src/plugins/a2ui/adapters/presentation/renderer';
+import { CanonicalA2ui } from '../src/plugins/a2ui/adapters/presentation/a2ui';
+import { artifactToolUI, projectToolTimeline } from '../src/internal/tool-timeline-projection';
 
 function surface(component = 'OrderBadge', status: unknown = 'paid') {
   return { toolCallId: 'a2ui:order', args: {}, artifact: { a2ui: [
@@ -23,11 +25,34 @@ const badge = defineA2uiComponent({
 
 it.each([messageGroupBy, taskAwareGroupBy])('displays only the A2UI present card outside the inline Host tool group', groupBy => {
   const present = { type: 'tool-call', toolName: 'present', toolCallId: 'host-card', args: {}, argsText: '', status: { type: 'complete' } } as const;
-  const context = { toolUIs: { present: [{ standalone: false, render: () => null }] } };
+  const context = { toolUIs: { present: [{ standalone: false, render: () => null }],
+    'artifact:present:a2ui': [{ standalone: true, render: () => null }] } };
   const card = { ...present, ...surface() };
   expect(groupBy(present, context)).toEqual(['group-chainOfThought', 'group-tool']);
   expect(groupBy(card, context)).toEqual([]);
+  expect(groupBy(card, { toolUIs: { present: context.toolUIs.present } })).toEqual(['group-chainOfThought', 'group-tool']);
+  expect(groupBy({ ...card, artifact: {} }, context)).toEqual(['group-chainOfThought', 'group-tool']);
   expect(groupBy(card)).toEqual(['group-chainOfThought', 'group-tool']);
+});
+
+it('routes only matching artifacts without claiming the original tool or its fallback', () => {
+  const card = { type: 'tool-call', toolName: 'present', ...surface() };
+  const plain = { ...card, toolCallId: 'host', artifact: undefined };
+  const tools = { 'artifact:present:a2ui': [CanonicalA2ui] };
+  expect(artifactToolUI(card, tools)).toBe(CanonicalA2ui);
+  expect(artifactToolUI(plain, tools)).toBeUndefined();
+  expect(artifactToolUI({ ...card, toolName: 'other' }, tools)).toBeUndefined();
+  expect(projectToolTimeline([card, plain], tools).summarized.map(call => call.toolCallId)).toEqual(['host']);
+  expect(projectToolTimeline([card], {}).summarized).toHaveLength(1);
+});
+
+it('forwards application appearance and accessibility props in read-only mode', () => {
+  const html = renderToStaticMarkup(<CanonicalA2ui {...surface('Text')} readOnly toolName="present" status={{type:'complete'}}
+    className="order" style={{ padding: 8 }} role="region" id="order-panel" aria-label="Order" />);
+  expect(html).toContain('class="order"');
+  expect(html).toContain('style="padding:8px"');
+  expect(html).toContain('aria-label="Order"');
+  expect(html).toContain('id="order-panel"');
 });
 
 it.each(['confirm', { name: 'confirm' }, { event: { name: 'confirm', context: { status: 'paid' }, userMessage: 'Continue', extra: true } }])(
@@ -188,7 +213,7 @@ it('detects mixed custom/input surfaces and keeps ordinary present actions disco
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<>{createA2uiRenderer({}, send)({ toolCallId: 'ordinary', artifact: undefined,
     args: { $type: 'Button', label: 'Continue', $action: { type: 'a2ui:action', name: 'continue', surfaceId: 'order', sourceComponentId: 'root' } } })}</>); });
-  await act(async () => tree.root.findByType('button').props.onClick?.({ preventDefault() {} }));
+  expect(tree.toJSON()).toBeNull();
   expect(send).not.toHaveBeenCalled();
   await act(async () => tree.unmount());
 });

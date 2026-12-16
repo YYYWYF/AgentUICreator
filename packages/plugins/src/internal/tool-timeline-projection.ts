@@ -7,6 +7,7 @@ export interface TimelinePart {
   readonly toolName?: string;
   readonly text?: string;
   readonly args?: unknown;
+  readonly artifact?: unknown;
   readonly result?: unknown;
   readonly status?: { readonly type: string; readonly reason?: string };
   readonly messages?: unknown;
@@ -61,6 +62,16 @@ export function hasPendingToolAction(part: TimelinePart): boolean {
       (approval as { resolution?: unknown }).resolution === undefined) return true;
   return part.interrupt != null && part.status?.type !== "complete" && part.status?.type !== "incomplete";
 }
+/** A named artifact view is opt-in. Plain tool calls keep their native Host UI and grouping. */
+export function artifactToolUI<T>(part: TimelinePart, tools?: Readonly<Record<string, readonly T[] | undefined>>): T | undefined {
+  if (!tools || !part.toolName || !part.toolCallId || !part.artifact || typeof part.artifact !== "object") return;
+  const separator = part.toolCallId.indexOf(":");
+  if (separator <= 0 || separator === part.toolCallId.length - 1) return;
+  const kind = part.toolCallId.slice(0, separator);
+  if (!Object.hasOwn(part.artifact, kind)) return;
+  return tools[`artifact:${part.toolName}:${kind}`]?.[0];
+}
+
 export function projectToolTimeline(parts: readonly TimelinePart[], namedTools: Readonly<Record<string, readonly unknown[] | undefined>> = {}) {
   const seen = new Set<string>();
   const calls: TimelineCall[] = [];
@@ -73,7 +84,7 @@ export function projectToolTimeline(parts: readonly TimelinePart[], namedTools: 
     const protectedCall = status === "incomplete" || hasPendingToolAction(part) || hasToolResultParts(part.result);
     calls.push({ toolCallId: part.toolCallId, toolName: part.toolName ?? "", index, status,
       reason: part.isError ? "error" : part.status?.reason,
-      summarized: part.messages === undefined && !part.mcp && !namedTools[part.toolName ?? ""]?.length,
+      summarized: part.messages === undefined && !part.mcp && !namedTools[part.toolName ?? ""]?.length && !artifactToolUI(part, namedTools),
       protected: protectedCall, target: toolTarget(part) });
   });
   const summarized = calls.filter(call => call.summarized);

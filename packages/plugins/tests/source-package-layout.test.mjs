@@ -203,7 +203,11 @@ it("binds takeover integrity to final runtime entries including appended utility
   ]));
   expect(a2ui.takeover.compatibility).toMatchObject({ pluginSupport: 1, generativeUi: 1 });
   for (const plugin of catalog.plugins) expect(catalog.sharedApis, plugin.id).toMatchObject(plugin.takeover.compatibility);
-  expect(a2ui.application).toMatchObject({ hostApplication: false, files: [], registration: { kind: "tool", name: "present" } });
+  expect(a2ui.application).toMatchObject({ hostApplication: false, files: [], registration: { kind: "tool", name: "artifact:present:a2ui" } });
+  expect(a2ui.takeover.files.map(file => file.target)).toEqual(expect.arrayContaining(["adapters/renderer.ts", "adapters/a2ui.tsx", "style.css"]));
+  const renderer = await readFile(path.join(root, "dist/sources/takeover/a2ui/adapters/renderer.ts"), "utf8");
+  expect(renderer).toContain("function createA2uiRenderer");
+  expect(renderer).toContain("function defineA2uiComponent");
 });
 
 it("owns each Plugin's presentation closure while preserving upstream bytes and npm Context owners", async () => {

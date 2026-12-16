@@ -11,7 +11,6 @@ import { ConversationMessageMetadataContext } from './plugin-api/message-metadat
 import type { ConversationToolResultStore } from './compatibility/conversation-tool-results.js';
 import { ConversationToolOutputContext } from './plugin-api/tool-results.js';
 import { ConversationComposerContext } from './plugin-api/composer.js';
-import type { ConversationA2uiActionSource } from './compatibility/conversation-a2ui-actions.js';
 
 export interface ConversationRuntimeBridge<TState = unknown> {
   agentRuntime: ConversationAgentRuntimeBridge<TState>;
@@ -22,7 +21,6 @@ export interface ConversationRuntimeBridge<TState = unknown> {
   inputSessionId?: string | undefined;
   messageMetadata?: ConversationMessageMetadataStore | undefined;
   toolResults?: ConversationToolResultStore | undefined;
-  a2uiActions?: ConversationA2uiActionSource | undefined;
   frontendTools?: ConversationFrontendToolPort | undefined;
 }
 

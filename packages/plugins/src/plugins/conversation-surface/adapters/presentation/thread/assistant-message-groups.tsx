@@ -5,7 +5,7 @@ import { isTaskPart } from '../../../../../internal/adapters-generated/assistant
 import { ConversationCanonicalToolGroup } from '../../../../tool-group/adapters/presentation/tool-group.js';
 import { groupPartByType, useAuiState } from '@assistant-ui/react';
 import { type FC, type PropsWithChildren } from 'react';
-import { hasPendingToolAction, missingHistoryTaskName } from '../../../../../internal/tool-timeline-projection.js';
+import { artifactToolUI, hasPendingToolAction, missingHistoryTaskName } from '../../../../../internal/tool-timeline-projection.js';
 import { useConversationCommandDecisions } from '../../../../../internal/conversation-command-decisions.js';
 import { type ThreadGroupPart, type ThreadComponents } from './thread-context.js';
 
@@ -21,17 +21,7 @@ export function messageGroupBy(
   part: Parameters<typeof groupByPresentation>[0],
   context?: Parameters<typeof groupByPresentation>[1],
 ): readonly ThreadGroupKey[] {
-  if (
-    part.type === 'tool-call' &&
-    part.toolName === 'present' &&
-    part.toolCallId.startsWith('a2ui:') &&
-    context?.toolUIs?.present?.length &&
-    typeof part.artifact === 'object' &&
-    part.artifact !== null &&
-    'a2ui' in part.artifact &&
-    Array.isArray(part.artifact.a2ui)
-  )
-    return [];
+  if (part.type === 'tool-call' && artifactToolUI(part, context?.toolUIs)?.standalone) return [];
   return groupByPresentation(part, context);
 }
 

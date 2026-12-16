@@ -1,4 +1,5 @@
-import type { AbstractAgent, AgentSubscriber } from '@ag-ui/client';
+import { isA2uiActionContinuation } from './conversation-a2ui-actions.js';
+import type { AbstractAgent, AgentSubscriber, RunAgentInput } from '@ag-ui/client';
 import type { ThreadAssistantMessage, ThreadMessage, ThreadRuntime, ToolCallMessagePart } from '@assistant-ui/react';
 import type { ConversationToolResultMessage } from '../plugin-api/tool-results.js';
 
@@ -15,7 +16,34 @@ export class ConversationToolResultStore {
   private readonly blocked = new Set<string>();
   private bound = new WeakMap<Date, Map<string, ToolResultStream>>();
   private readonly cache = new WeakMap<ConversationToolResultMessage, { revision: number; value: ConversationToolResultMessage }>();
-  private runId: string | undefined;
+  // Provenance only. The native Thread owns aggregation, replacement and removal.
+  private input: RunAgentInput | undefined;
+  private beforeActivity: WeakSet<object> | undefined;
+  private completedActivity = false;
+  private liveArtifacts: WeakSet<object> | undefined;
+
+  isLiveArtifact = (artifact: unknown): boolean =>
+    typeof artifact === 'object' && artifact !== null && this.liveArtifacts?.has(artifact) === true;
+
+  private collectArtifacts(exclude?: WeakSet<object>): WeakSet<object> {
+    const artifacts = new WeakSet<object>();
+    const latest = new Map<string, object>();
+    for (const message of this.thread.getState().messages) {
+      if (message.role !== 'assistant') continue;
+      for (const part of message.content) {
+        if (part.type !== 'tool-call' || typeof part.artifact !== 'object' || part.artifact === null) continue;
+        if (!exclude) artifacts.add(part.artifact);
+        else if (!exclude.has(part.artifact)) latest.set(part.toolCallId, part.artifact);
+      }
+    }
+    return exclude ? new WeakSet(latest.values()) : artifacts;
+  }
+
+  private publishArtifacts(artifacts?: WeakSet<object>): void {
+    if (artifacts === this.liveArtifacts) return;
+    this.liveArtifacts = artifacts;
+    this.notify();
+  }
   private revision = 0;
   private stops: Array<() => void> = [];
 
@@ -57,7 +85,11 @@ export class ConversationToolResultStore {
     if (this.stops.length > 0) return;
     const subscriber: AgentSubscriber = {
       onRunInitialized: ({ input }) => {
-        this.runId = input.runId;
+        this.input = input;
+        this.beforeActivity = undefined;
+        this.completedActivity = false;
+        // Only a failed continuation can retry artifacts from its parent run.
+        if (!isA2uiActionContinuation(input.forwardedProps)) this.publishArtifacts();
         this.active.clear();
         this.blocked.clear();
         this.walk((message, part) => {
@@ -67,7 +99,10 @@ export class ConversationToolResultStore {
         });
       },
       onEvent: ({ event, input }) => {
-        if (this.runId !== input.runId || !this.thread.getState().isRunning) return;
+        if (this.input !== input || !this.thread.getState().isRunning) return;
+        if (event.type === 'ACTIVITY_SNAPSHOT' && event.subagentRunId === undefined) {
+          this.beforeActivity ??= this.collectArtifacts();
+        }
         if (event.type === 'TOOL_CALL_START') {
           const id = event.toolCallId;
           if (typeof id !== 'string' || typeof event.subagentRunId !== 'string' && event.subagentRunId !== undefined) return;
@@ -92,12 +127,25 @@ export class ConversationToolResultStore {
           // History/snapshot content is authoritative; do not replay transient chunks over it.
           for (const stream of this.active.values()) delete stream.text;
           this.bound = new WeakMap();
+          this.beforeActivity = undefined;
+          this.publishArtifacts();
           this.notify();
         }
       },
+      onRunFinishedEvent: result => {
+        if (this.input !== result.input) return;
+        if (result.outcome === 'success' && result.pendingToolCallIds.length === 0) {
+          this.completedActivity = this.beforeActivity !== undefined;
+          this.publishArtifacts();
+        } else if (result.outcome !== 'cancelled') {
+          this.publishArtifacts();
+        }
+      },
       onRunFinalized: ({ input }) => {
-        if (this.runId !== input.runId) return;
-        this.runId = undefined;
+        if (this.input !== input) return;
+        this.input = undefined;
+        if (!this.completedActivity) this.beforeActivity = undefined;
+        this.sync();
         this.active.clear();
       },
     };
@@ -108,7 +156,10 @@ export class ConversationToolResultStore {
   stop(): void {
     for (const stop of this.stops) stop();
     this.stops = [];
-    this.runId = undefined;
+    this.input = undefined;
+    this.beforeActivity = undefined;
+    this.liveArtifacts = undefined;
+    this.completedActivity = false;
     this.active.clear();
   }
 
@@ -128,6 +179,12 @@ export class ConversationToolResultStore {
   }
 
   private sync(): void {
+    // The final native message can be committed after RUN_FINISHED.
+    if (this.completedActivity && !this.input && !this.thread.getState().isRunning) {
+      this.completedActivity = false;
+      this.publishArtifacts(this.collectArtifacts(this.beforeActivity));
+      this.beforeActivity = undefined;
+    }
     let changed = false;
     this.walk((message, part, scope) => {
       const stream = this.active.get(part.toolCallId);

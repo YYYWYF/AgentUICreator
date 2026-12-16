@@ -68,9 +68,7 @@ import type { AgentUIBeforeRequest } from "./before-request.js";
 import { installConversationBeforeRequest } from "./compatibility/conversation-before-request.js";
 import { ConversationMessageMetadataStore } from './compatibility/conversation-message-metadata.js';
 import { ConversationToolResultStore } from './compatibility/conversation-tool-results.js';
-import { ConversationA2uiActions } from './compatibility/conversation-a2ui-actions.js';
 import { withStreamedToolResults } from './tools/streamed-tool-renderer.js';
-import { ComposedPresentContext, readPresentRenderers } from './tools/composed-present-renderer.js';
 
 export interface ConversationAgentFactoryConfig {
   endpoint: string;
@@ -417,8 +415,6 @@ export function ConversationRuntimeProvider<TState = unknown>({
       },
     });
     nativeRuntimeRef.current = runtime;
-    const a2uiActions = useMemo(() => new ConversationA2uiActions(agent, runtime.thread), [agent, runtime]);
-    useLayoutEffect(() => a2uiActions.start(), [a2uiActions]);
     const toolResults = useMemo(() => new ConversationToolResultStore(agent, runtime.thread), [agent, runtime]);
     useLayoutEffect(() => {
       toolResults.start();
@@ -468,9 +464,9 @@ export function ConversationRuntimeProvider<TState = unknown>({
     }), [runtime, ownedBinding, applicationEvents, commandForwarder, toolContinuation]);
     bridgeRef.current = agentRuntime;
     const bridge = useMemo<ConversationRuntimeBridge<TState>>(() => ({
-      agentRuntime, applicationEvents, observation: agentRuntime.observation, threadBinding, inputSessionId: owner.inputSessionId, messageMetadata, toolResults, a2uiActions,
+      agentRuntime, applicationEvents, observation: agentRuntime.observation, threadBinding, inputSessionId: owner.inputSessionId, messageMetadata, toolResults,
       ...(frontendTools === undefined ? {} : { frontendTools: createConversationFrontendToolPort(frontendTools) }),
-    }), [agentRuntime, applicationEvents, threadBinding, frontendTools, runtime, messageMetadata, toolResults, a2uiActions]);
+    }), [agentRuntime, applicationEvents, threadBinding, frontendTools, runtime, messageMetadata, toolResults]);
     useLayoutEffect(() => {
       applicationEvents.start();
       agentRuntime.start();
@@ -525,9 +521,7 @@ export function ConversationRuntimeProvider<TState = unknown>({
     <AssistantRuntimeProvider runtime={assistantRuntime} {...(config === undefined ? {} : { config })}>
       <HostThreadNavigation runtime={assistantRuntime} sessions={sessions} persistence={persistence} />
       <CurrentConversationBridge sessions={sessions} persistence={persistence} threadBinding={threadBinding} transientMessages={transientMessageService} inputController={inputController}>
-        <ComposedPresentContext.Provider value={readPresentRenderers(providedToolkit?.present)}>
-          {children}
-        </ComposedPresentContext.Provider>
+        {children}
       </CurrentConversationBridge>
     </AssistantRuntimeProvider>
   );

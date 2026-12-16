@@ -16,7 +16,7 @@ import {
 import { ToolFallback } from '../../../../../internal/adapters-generated/assistant-ui/components/assistant-ui/elements/tool-fallback.aui.js';
 import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
 import { useContext, type FC } from 'react';
-import { projectToolTimeline } from '../../../../../internal/tool-timeline-projection.js';
+import { artifactToolUI, projectToolTimeline } from '../../../../../internal/tool-timeline-projection.js';
 import { resolveConversationTurnGroup } from '../../../../../internal/conversation-turn.js';
 import { ThreadComponentsContext } from './thread-context.js';
 import { taskAwareGroupBy, messageGroupBy, ToolGroupHost } from './assistant-message-groups.js';
@@ -144,6 +144,8 @@ export const AssistantMessage: FC = () => {
                     if (!part.text.trim() || (ThinkingIndicator && !reasoningVisible)) return null;
                     return <Reasoning {...part} />;
                   case 'tool-call': {
+                    const ArtifactView = artifactToolUI(part, toolUIs)?.render;
+                    if (ArtifactView) return <ArtifactView {...part} />;
                     const call = timeline.calls.find((call) => call.toolCallId === part.toolCallId);
                     if (ToolTimeline && call?.summarized) {
                       const anchor = call.toolCallId === timeline.anchorId;

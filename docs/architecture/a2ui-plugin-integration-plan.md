@@ -1,10 +1,19 @@
 # 通过一个 UI Plugin 启用 A2UI
 
-**B 阶段实现与验证 · 2026-12-02**　A（展示与组件注册）和 B（动作回传）已按用户授权实现。当前能力及验证限制见下文。
+**插件交付与接管 · 2026-12-16**
 
 现有 Plugins 包已增加可选的官方插件 `a2ui`。开发者在 Creator 中添加它，已经能通过 AG-UI 输出 A2UI 的 Agent 就可以在原会话中展示卡片、表单和按钮。使用内置组件时，目标是零额外配置。使用业务组件时，开发者在项目自有的插件入口传入组件表。本方案使用当前锁定依赖，无需新 npm 包、版本调整或项目结构迁移。
 
 展示、组件注册和动作回传通过同一个插件交付。Runtime 通过正式动作端口连接原生续跑，同时兼容纯卡片出站消息切片。下文保留实施设计及已验证的能力边界。
+
+## 当前职责和源码接管
+
+- 项目应用层 `<sourceRoot>/plugins/a2ui/index.tsx` 默认导入 npm 实现。业务组件、`readOnly`、样式和无障碍属性直接在这里配置。只有用户同意接管后，Creator 才会把实现导入切换到本地。
+- 接管后，`source/adapters/a2ui.tsx` 负责决定哪些卡片能交互以及何时提交。`source/adapters/renderer.ts` 负责解析 Surface、校验组件、绑定表单和组装动作。共享的上游转换函数、组件库和样式通过 Plugins 的公开子路径使用。
+- 会话展示插件按 `artifact:<toolName>:<kind>` 查找独立视图。只有调用 ID 为 `<kind>:<id>` 且 artifact 含有同名字段时才匹配。`a2ui` 注册 `artifact:present:a2ui`。普通 `present` 和未注册的卡片沿用宿主工具展示及分组。
+- Runtime 沿用原生 Thread 和 AG-UI 续跑，提供活动来源和动作端口。成功结束且没有待回答问题或审批的实时卡片才能提交。提交失败或取消时原卡可重试，未完成回复里的新卡片保持只读。恢复的历史消息不会获得提交权限。
+
+此前试验分支中已生成的 `toolkit.present` 需要单独迁移插件定义。已接管旧版 `conversation-surface` 的项目还需检查并合并展示分发逻辑。npm 更新不会重写这些项目文件。
 
 ## 当前使用方式与验证结果
 
@@ -31,7 +40,7 @@ const components = {
 
 本地 macOS Chrome 已通过实际 HTTP/SSE 测试服务验证标准输入最新值、自定义按钮、双击单次发送、历史卡片禁用、双 Agent 隔离、普通 present 动作隔离、取消、错误恢复与新会话。该测试服务是隔离工程中的模拟 Agent，正式业务后端和真实 Windows 的验收仍待执行。旧 Runtime 缺少动作导出的情况已用可执行 ESM 验证只读回退。
 
-下文保留实施设计、上游边界与验收细项。B 的动作端口、路由、出站切片和 Composer 续跑兼容已按此范围实现。
+以下内容记录早期实施计划与上游实验。当前交付位置与接管方式以上文为准。
 
 ## B 阶段具体实施计划
 
@@ -52,14 +61,14 @@ const components = {
 | `packages/runtime/src/compatibility/conversation-outgoing-messages.ts` | 对 A2UI 动作续跑使用现有消息增量约定，处理纯卡片历史被上游过滤后的情况。 | 最终请求携带动作；上一条 user 消息不会因位于过滤后的历史末尾而重发。普通消息、工具结果和中断恢复分别回归。 |
 | `packages/plugins/src/composer-data/request-parts.ts` | 在现有请求组装中识别同一类 A2UI 续跑，复用已提交的请求计划和业务参数。 | 带业务参数、引用或附件的上一轮请求可正确继续；当前编辑草稿不会被当成新输入提交。自定义 request adapter 的最终输出也要检查。 |
 | `packages/plugins/src/plugins/a2ui/adapters/presentation/a2ui.tsx` | 增加当前消息和 Thread 的交互判定、动作绑定以及只读呈现。 | 当前卡片、旧卡片、运行中、错误、取消和双 Agent 的状态一致；点击处理器与按钮外观使用同一判定。 |
-| `packages/plugins/src/generative-ui.ts` | 保留 A 的只读渲染入口，添加可交互路径和受控的产品动作上下文。按 Surface 内容选用官方实时 renderer 或保留业务节点的快照转换。 | 普通 `present` 和 A2UI 分别使用自己的渲染实例；标准表单保留 artifact；自定义组件继续校验并保持 React 状态。 |
+| `packages/plugins/src/plugins/a2ui/adapters/presentation/renderer.ts` | 保留 A 的只读渲染入口，添加可交互路径和受控的产品动作上下文。按 Surface 内容选用官方实时 renderer 或保留业务节点的快照转换。 | 普通 `present` 和 A2UI 分别使用自己的渲染实例；标准表单保留 artifact；自定义组件继续校验并保持 React 状态。 |
 | `packages/plugins/src/catalog/public-component-contracts.json`、相关 locale 与测试、`scripts/verify-public-packages.mjs` | 补齐 Creator 可读的使用说明、交互限制和产物检查。需要新增提示时进入统一 locale 层。 | 新旧 Runtime 消费者、当前组件注册示例、类型推断、中英文提示及生产构建通过对应检查。 |
 
 这些改动继续使用现有 Plugin toolkit、会话 Runtime 和中间件顺序。包版本与依赖沿用当前声明。Runtime 的改动范围限定为产品动作端口及 A2UI 续跑兼容，具体补丁须能逐项对应上表。正式实现遇到额外机制调整或新依赖需求时，先说明实际原因再审阅。
 
 ### 卡片交互规则
 
-1. 先验证消息的 `a2ui:<surfaceId>` 标识、可重放的 `artifact.a2ui` 与实际 Surface。动作回调只接收匹配该 Surface 的 `a2ui:action`。普通 `present` 使用纯展示实例。
+1. 先验证消息的 `a2ui:<surfaceId>` 标识、可重放的 `artifact.a2ui` 与实际 Surface。动作回调只接收匹配该 Surface 的 `a2ui:action`。普通 `present` 使用宿主自己的展示逻辑。
 2. Thread 允许响应且空闲时，只有本轮实时收到、仍可见而且尚未被替换的 Surface 能提交。同一轮的卡片可以分布于不同消息。历史卡片保留 Tab 切换，业务按钮和输入控件禁用。
 3. 请求开始后禁用当前卡片的提交。增加点击到运行状态更新之间的防重处理，并在实际运行结束、错误、取消或发送未能启动时恢复正确状态。测试需要覆盖快速双击与键盘触发，避免提交被永久锁住。
 4. 同一 Run 中的更新和删除由现有上游聚合处理。跨 Run 返回的卡片按当前消息历史追加，旧卡片留作记录并设为只读。若后端发权威 `MESSAGES_SNAPSHOT`，按现有合并策略验证其效果。
@@ -175,13 +184,13 @@ A2UI 走正式插件交付路径。旧 integration 仍从发行包中排除，�
 
 出站问题的原因是上游导出历史时过滤 `a2ui:*`，纯卡片 assistant 消息随之消失。项目中间件取历史末尾的 user 消息发送。即使开放 Hook，这个行为仍会发生。建议单独批准针对 A2UI 续跑的最小兼容修正，按既有顺序核对请求路由、出站消息切片、Composer 请求组装。验收以最终请求为准：卡片独占回复和卡片加文本两种情况都只发送一次动作，无旧 user 消息重发，保留原工作流 endpoint、ctx、鉴权、已提交的业务参数和预览路由。普通文本、工具续跑和中断恢复继续通过回归。若严格保持当前请求机制，默认交付只读展示。[出站切片](../../packages/runtime/src/compatibility/conversation-outgoing-messages.ts) · [Thread 请求路由](../../packages/runtime/src/compatibility/conversation-request-routing.ts) · [Composer 请求组装](../../packages/plugins/src/composer-data/request-parts.ts)
 
-**动作只绑定到当前可交互卡片。** 进入展示入口就校验 `a2ui:<surfaceId>`、可重放的 `artifact.a2ui` 和匹配的 Surface。普通 `present` 使用不含 A2UI 动作处理器的独立展示实例。当前卡片的回调仅接收匹配 `payload.surfaceId` 的 `a2ui:action`。显示和回调均使用当前 Thread 的可交互状态：卡片来自本轮实时活动、具备响应能力、Thread 空闲、该卡尚未被替换或删除。历史回看、运行中和缺少端口时显示只读；测试键盘、双击和自定义组件回调，确保按钮禁用与实际发送一致。当宿主已经注册 `present` 时，共存适配分别使用宿主和 A2UI 的渲染器。其他同名注册沿用原有诊断。[toolkit 组合器](../../packages/runtime/src/ui/runtime/plugins/plugin-conversation-toolkit.ts)
+**动作只绑定到当前可交互卡片。** 进入展示入口就校验 `a2ui:<surfaceId>`、可重放的 `artifact.a2ui` 和匹配的 Surface。普通 `present` 继续由宿主处理。当前卡片的回调仅接收匹配 `payload.surfaceId` 的 `a2ui:action`。显示和回调均使用当前 Thread 的可交互状态：卡片来自本轮实时活动、具备响应能力、Thread 空闲、该卡尚未被替换或删除。历史回看、运行中和缺少端口时显示只读；测试键盘、双击和自定义组件回调，确保按钮禁用与实际发送一致。当宿主已经注册 `present` 时，共存适配分别使用宿主和 A2UI 的渲染器。其他同名注册沿用原有诊断。[toolkit 组合器](../../packages/runtime/src/ui/runtime/plugins/plugin-conversation-toolkit.ts)
 
 ## 正式插件的交付位置
 
 | 位置 | 实施项 |
 | --- | --- |
-| `packages/plugins/src/plugins/a2ui/` | 沿用 web-search 的 headless 定义。注册 `toolkit.present` 为 backend、standalone，`Component` 返回 `null`。新增适配器、manifest、变更记录和应用层入口。应用只需添加插件即可加载样式。 |
+| `packages/plugins/src/plugins/a2ui/` | 沿用 web-search 的 headless 定义。注册 `toolkit["artifact:present:a2ui"]` 为 backend、standalone，`Component` 返回 `null`。新增适配器、manifest、变更记录和应用层入口。应用只需添加插件即可加载样式。 |
 | Plugins 的 `package.json` 与 `src/catalog/` | 在现有包增加 `./a2ui` 导出，按已有脚本同步类型入口。补齐 `plugin-delivery.json`、`package-plugins.ts` 的 manifest 表和 `public-component-contracts.json`，让 Creator 能发现组件注册方式、标准根约束与只读条件。 |
 | Plugins 的 `resources/registry/`、`source-layout.json` | 参照同类正式插件增加 `items/plugin/a2ui/item.json`、registry、release 和规范源映射。公开组件、可移植快照与正式资源来自同一份实现。接管使用公开 `/generative-ui` 子路径，业务组件表保留在项目应用层。 |
 | 发现与测试 | 官方资源表已有 `web-search` 等插件映射。按同一入口登记 `a2ui`；将裸 ID 的旧负例改为解析到正式插件的正例，继续断言旧 `integration/a2ui` 不可解析。Creator Mock 面板已接入 a2ui-interactive-order 与 a2ui-form-controls 两个官方场景，统一声明依赖 a2ui 插件并通过现有资源检查与安装入口启用。 |

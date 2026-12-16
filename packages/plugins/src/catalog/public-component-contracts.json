@@ -101,9 +101,9 @@
     },
     "@za38.03/agent-ui-plugins/a2ui": {
       "A2uiPlugin": {
-        "presentation": "Renders A2UI activity and read-only history. Use a standard Card or Column root around custom components.",
+        "presentation": "Renders A2UI activity and read-only history. Use a standard Card or Column root around custom components. Set className, style and accessibility attributes on the plugin root.",
         "composition": "Add the headless a2ui application Plugin. Register components in project application JSX through defineA2uiComponent and a2uiSchema from this subpath. Each registration validates props before rendering.",
-        "interaction": "Live cards from the current Run can submit actions through their current idle conversation. Historical cards, readOnly=true and old Runtime packages render read-only. Tabs remain navigable. Standard inputs use the native live binding. Custom components receive render(props, { action, submit }); submit only sends the node action. Mixed custom/input surfaces remain read-only.",
+        "interaction": "Cards from a successful live Run can submit actions when no questions or approvals are pending. Failed submissions can retry the original card. Historical cards, readOnly=true and old Runtime packages render read-only. Tabs remain navigable. Standard inputs use the native live binding. Custom components receive render(props, { action, submit }); submit only sends the node action. Mixed custom/input surfaces remain read-only.",
         "styles": "Plugin entry automatically imports its scoped stylesheet."
       }
     }

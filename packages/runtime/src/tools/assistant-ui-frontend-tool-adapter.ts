@@ -3,7 +3,6 @@ import { ConversationDefaultTool } from "../presentation.js";
 import { type ConversationToolkit } from "../plugin-api/index.js";
 import type { Toolkit } from "@assistant-ui/react";
 import { createInterruptToolRenderer } from "./interrupt-tool-renderer.js";
-import { readPresentRenderers } from "./composed-present-renderer.js";
 
 /** Only explicit frontend callbacks or an authorized source grant execution. */
 export function createAssistantUiFrontendToolkit(
@@ -32,9 +31,7 @@ export function createAssistantUiFrontendToolkit(
     const interactionType = entry.interaction?.type;
     if (interactionType !== "interrupt" && interactionType !== "command") continue;
     if (entry.type !== "human") throw new Error(`Interactive tool must be human: "${name}"`);
-    if (readPresentRenderers(entry) === undefined) {
-      toolkit[name] = { ...entry, render: createInterruptToolRenderer(entry.render) } as never;
-    }
+    toolkit[name] = { ...entry, render: createInterruptToolRenderer(entry.render) } as never;
   }
   for (const definition of source?.listTools() ?? []) {
     const ui = entries[definition.name];

@@ -3,6 +3,6 @@ import { A2uiPlugin } from './index';
 import manifest from './manifest.json';
 export default {
   manifest: parseUIPluginManifest(manifest),
-  toolkit: { present: { type: 'backend', display: 'standalone', render: A2uiPlugin } },
+  toolkit: { 'artifact:present:a2ui': { type: 'backend', display: 'standalone', render: A2uiPlugin } },
   Component: () => null,
 } satisfies UIPluginDefinition;

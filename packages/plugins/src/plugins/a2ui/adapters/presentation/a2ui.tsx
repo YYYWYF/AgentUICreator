@@ -1,38 +1,65 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as runtimeApi from '@za38.03/agent-ui-runtime/plugin-api';
 import type { ConversationToolCallProps } from '@za38.03/agent-ui-runtime/plugin-api';
-import { useConversation, useConversationCanAnswerToolCall, useLocale } from '@za38.03/agent-ui-plugins';
+import {
+  useConversation,
+  useConversationCanAnswerToolCall,
+  useLocale,
+  type UIPluginElementProps,
+  type ConversationThreadSnapshot,
+} from '@za38.03/agent-ui-plugins';
 import {
   createA2uiRenderer,
   createA2uiReadOnlyRenderer,
   hasA2uiControls,
   hasA2uiMixedInputs,
   type A2uiComponents,
-} from '@za38.03/agent-ui-plugins/generative-ui';
+} from './renderer.js';
 
-type ActionHook = () => (action: Readonly<Record<string, unknown>>) => void;
-type AvailabilityHook = (toolCallId: string, artifact: unknown) => boolean;
+type ActionHook = (artifact: unknown) => (action: Readonly<Record<string, unknown>>) => void;
+type AvailabilityHook = (artifact: unknown) => boolean;
 // Runtime packages are independently versioned. Reflection keeps a missing optional export loadable.
 function readRuntimeExport(name: string): unknown {
   return Reflect.get(runtimeApi, name);
 }
 const rawActionHook = readRuntimeExport('useConversationA2uiAction');
-const rawAvailabilityHook = readRuntimeExport('useConversationA2uiActionAvailable');
+const rawAvailabilityHook = readRuntimeExport('useConversationActivityArtifact');
 const actionHook: ActionHook | undefined =
   typeof rawActionHook === 'function' ? (rawActionHook as ActionHook) : undefined;
 const availabilityHook: AvailabilityHook | undefined =
   typeof rawAvailabilityHook === 'function' ? (rawAvailabilityHook as AvailabilityHook) : undefined;
 
-export interface A2uiPluginProps extends ConversationToolCallProps {
+export interface A2uiPluginProps extends ConversationToolCallProps, UIPluginElementProps {
   components?: A2uiComponents;
   readOnly?: boolean;
+}
+
+function rootProps(props: A2uiPluginProps): UIPluginElementProps {
+  const { className, style, id, role, 'aria-label': label, 'aria-describedby': description, onClick } = props;
+  return { className, style, id, role, 'aria-label': label, 'aria-describedby': description, onClick };
+}
+
+// Never start a new turn while the native assistant is waiting for a tool or approval.
+function canSubmit(thread: ConversationThreadSnapshot, id: string, artifact: unknown): boolean {
+  if (thread.isRunning || thread.isLoading || thread.isDisabled || thread.isSendDisabled) return false;
+  let visible = false;
+  for (let index = thread.messages.length - 1; index >= 0; index--) {
+    const message = thread.messages[index];
+    if (message?.role !== 'assistant') break;
+    if (message.status?.type === 'requires-action') return false;
+    if (
+      message.content.some((part) => part.type === 'tool-call' && part.toolCallId === id && part.artifact === artifact)
+    )
+      visible = true;
+  }
+  return visible;
 }
 
 function ReadOnlyA2ui(props: A2uiPluginProps) {
   const messages = useLocale('a2ui');
   const render = useMemo(() => createA2uiReadOnlyRenderer(props.components), [props.components]);
   return (
-    <div>
+    <div {...rootProps(props)}>
       {hasA2uiControls(props) && <p role='status'>{messages.readOnly}</p>}
       <div className='agent-ui-a2ui'>{render(props)}</div>
     </div>
@@ -40,10 +67,12 @@ function ReadOnlyA2ui(props: A2uiPluginProps) {
 }
 
 function InteractiveA2ui(props: A2uiPluginProps & { useAction: ActionHook; useAvailability: AvailabilityHook }) {
-  const sendAction = props.useAction();
-  const live = props.useAvailability(props.toolCallId, props.artifact);
+  const sendAction = props.useAction(props.artifact);
+  const live = props.useAvailability(props.artifact);
   const conversation = useConversation();
   const running = useConversation((state) => state.thread.isRunning);
+  const ready = useConversation((state) => live && canSubmit(state.thread, props.toolCallId, props.artifact));
+  const decisions = runtimeApi.useConversationCommandDecisions();
   const canAnswer = useConversationCanAnswerToolCall();
   const messages = useLocale('a2ui');
   const [failed, setFailed] = useState(false);
@@ -52,7 +81,7 @@ function InteractiveA2ui(props: A2uiPluginProps & { useAction: ActionHook; useAv
     { toolCallId: props.toolCallId, artifact: props.artifact, args: props.args },
     props.components,
   );
-  const enabled = live && !mixed && canAnswer && !running;
+  const enabled = ready && !mixed && canAnswer && decisions.size === 0;
   const latest = useRef({ enabled, toolCallId: props.toolCallId, artifact: props.artifact });
   latest.current = { enabled, toolCallId: props.toolCallId, artifact: props.artifact };
   useEffect(() => {
@@ -65,13 +94,8 @@ function InteractiveA2ui(props: A2uiPluginProps & { useAction: ActionHook; useAv
       if (
         !current.enabled ||
         submitted.current ||
-        snapshot.isRunning ||
-        !snapshot.messages.some((message) =>
-          message.content.some(
-            (part) =>
-              part.type === 'tool-call' && part.toolCallId === current.toolCallId && part.artifact === current.artifact,
-          ),
-        )
+        current.artifact !== props.artifact ||
+        !canSubmit(snapshot, current.toolCallId, current.artifact)
       )
         return;
       submitted.current = true;
@@ -87,12 +111,12 @@ function InteractiveA2ui(props: A2uiPluginProps & { useAction: ActionHook; useAv
         if (!conversation.getSnapshot().isRunning) submitted.current = false;
       });
     },
-    [conversation, sendAction],
+    [conversation, sendAction, props.artifact],
   );
   const render = useMemo(() => createA2uiRenderer(props.components, submit), [props.components, submit]);
   const readOnly = useMemo(() => createA2uiReadOnlyRenderer(props.components), [props.components]);
   return (
-    <div>
+    <div {...rootProps(props)}>
       {mixed && <p role='status'>{messages.mixedInputs}</p>}
       {!live && !mixed && hasA2uiControls(props) && <p role='status'>{messages.readOnly}</p>}
       {failed && <p role='alert'>{messages.actionFailed}</p>}

@@ -41,14 +41,16 @@ test("official A2UI demos confirm an order, save edited values and keep the old 
       status: "ready", workspace: { id: preview.workspaceId, name: "A2UI demo", displayPath: preview.hostRoot },
       project: { mode: "platform", sourceRoot: "src/agent-ui" }, runtime: { status: "ready" },
     } }));
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(preview.creatorOrigin);
+    const host = page.frameLocator('iframe[title="Host Application"]');
+    const input = host.locator(".aui-composer-root").getByRole("textbox");
+    await expect(input).toBeEditable({ timeout: 45_000 });
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("button", { name: "连接 Agent", exact: true }).click();
     await page.getByRole("button", { name: "使用示例 Agent", exact: true }).click();
     await expect(page.getByText("当前使用：示例 Agent（Mock）", { exact: false })).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
-    const host = page.frameLocator('iframe[title="Host Application"]');
-    const input = host.locator(".aui-composer-root").getByRole("textbox");
     const sendButton = host.locator(".aui-composer-send");
     const select = async (scenarioId: string) => {
       const response = await page.request.post(`${preview.creatorOrigin}__agent-ui/creator/mock/select`, {
@@ -177,6 +179,10 @@ for (const ownership of ["npm", "project source"] as const) {
           const applied = await handleUIOperatorRequest({ operation: "takeover_plugin_source", input: { pluginId: "a2ui", planHash } }, root);
           expect(applied, JSON.stringify(applied)).toMatchObject({ ok: true, result: { ownership: "project_source" } });
           expect(await readFile(wrapper, "utf8")).toContain('from "./source/index"');
+          const rendererPath = path.join(root, "src/agent-ui/plugins/a2ui/source/adapters/renderer.ts");
+          const renderer = await readFile(rendererPath, "utf8");
+          expect(renderer).toContain("function createA2uiRenderer");
+          await writeFile(rendererPath, renderer.replace("'data-aui': 'root'", "'data-aui': 'root', 'data-project-renderer': 'a2ui'"));
           const inspected = await handleUIOperatorRequest({ operation: "inspect_ui_project", input: {} }, root);
           expect(inspected, JSON.stringify(inspected)).toMatchObject({ ok: true });
           expect(JSON.stringify(inspected)).not.toContain("SOURCE_OWNED_PLUGIN_INCOMPATIBLE");
@@ -249,9 +255,13 @@ for (const ownership of ["npm", "project source"] as const) {
       await send(page.locator(".aui-composer-root").getByRole("textbox"), page.locator(".aui-composer-send"), "Show both");
       await expect(page.getByText("End of review", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Review later" })).toBeEnabled();
+      const localCard = page.locator('[data-project-renderer="a2ui"]').filter({ hasText: "Custom A2UI review" });
+      await expect(localCard).toHaveCount(ownership === "project source" ? 1 : 0);
       await expect(page.getByRole("button", { name: "Withdrawn action" })).toHaveCount(0);
       const hostGroup = page.getByRole("button", { name: /1 次工具调用/ });
-      if (!await page.getByText("Host present stays installed").isVisible()) await hostGroup.click();
+      const hostCard = page.getByText("Host present stays installed");
+      await expect(hostCard.or(hostGroup).first()).toBeVisible();
+      if (!await hostCard.isVisible()) await hostGroup.click();
       await expect(page.getByText("Host present stays installed")).toBeVisible();
       await page.getByRole("textbox", { name: "Badge note" }).fill("Unsaved note");
       await page.getByRole("button", { name: "Rebuild toolkit" }).click();
@@ -281,3 +291,57 @@ for (const ownership of ["npm", "project source"] as const) {
     } finally { await preview.close(); }
   });
 }
+
+test("A2UI cannot cancel a pending question or bypass an interrupt", async ({ page }) => {
+  const preview = await createConnectionHostFixture({
+    prepareHost: async root => {
+      await installOfficialAgentUIResource(root, "a2ui");
+      await installOfficialAgentUIResource(root, "ask-user-question");
+      await writeFile(path.join(root, "src/main.tsx"), `
+        import { createRoot } from "react-dom/client";
+        import { Agent } from "./agent-ui";
+        import "./host.css";
+        createRoot(document.getElementById("root")!).render(<Agent endpoint="/pending-test" />);
+      `);
+    },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  let requests = 0;
+  try {
+    await page.goto(preview.hostOrigin);
+    await page.route(`${preview.hostOrigin}pending-test`, async route => {
+      const { threadId, runId } = route.request().postDataJSON() as A2uiRun;
+      requests++;
+      const question = { steps: [{
+        id: "area", question: "Select a region", selectionMode: "single", minSelections: 1, maxSelections: 1,
+        options: [{ id: "east", label: "East" }, { id: "west", label: "West" }],
+      }] };
+      const events = [
+        { type: "RUN_STARTED", threadId, runId },
+        { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "display", replace: true,
+          content: { a2ui_operations: reviewFollowUpOperations } },
+        ...(requests === 1 ? [
+          { type: "TOOL_CALL_START", toolCallId: "pick", toolCallName: "ask_user_question" },
+          { type: "TOOL_CALL_ARGS", toolCallId: "pick", delta: JSON.stringify(question) },
+          { type: "TOOL_CALL_END", toolCallId: "pick" },
+          { type: "RUN_FINISHED", threadId, runId },
+        ] : [
+          { type: "RUN_FINISHED", threadId, runId, outcome: { type: "interrupt", interrupts: [{ id: "approval", reason: "confirm" }] } },
+        ]),
+      ];
+      await route.fulfill({ contentType: "text/event-stream", body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join("") });
+    });
+    for (const turn of [1, 2]) {
+      if (turn === 2) await page.reload();
+      await send(page.locator(".aui-composer-root").getByRole("textbox"), page.locator(".aui-composer-send"), "Review");
+      const card = page.getByRole("button", { name: "Review later" });
+      if (turn === 1) await expect(page.getByText("Select a region")).toBeVisible();
+      await expect(card).toBeDisabled();
+      await card.dispatchEvent("click");
+      if (turn === 1) await expect(page.getByText("East", { exact: true })).toBeVisible();
+      expect(requests).toBe(turn);
+    }
+    expect(errors).toEqual([]);
+  } finally { await preview.close(); }
+});

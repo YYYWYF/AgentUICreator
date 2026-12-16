@@ -26,4 +26,4 @@ export type { AgentUIAgents, AgentUIAgentsSnapshot, AgentUIAgentIdentity, AgentU
 
 export { useOptionalAgent } from "../host/AgentUIProvider.js";
 
-export { useConversationA2uiAction, useConversationA2uiActionAvailable } from './a2ui.js';
+export { useConversationA2uiAction, useConversationActivityArtifact } from './a2ui.js';

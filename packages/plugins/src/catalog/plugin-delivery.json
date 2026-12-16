@@ -1963,7 +1963,8 @@
     "symbol": "a2uiPlugin",
     "support": "pluginSupport",
     "presentation": [
-      "a2ui.tsx"
+      "a2ui.tsx",
+      "renderer.ts"
     ],
     "implementationExports": [
       "CanonicalA2ui",
@@ -1991,7 +1992,7 @@
     "definitionSource": "adapters/package-definition.ts",
     "registration": {
       "kind": "tool",
-      "name": "present"
+      "name": "artifact:present:a2ui"
     },
     "projectFiles": [
       "style.css",

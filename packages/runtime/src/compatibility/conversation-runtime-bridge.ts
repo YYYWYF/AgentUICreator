@@ -311,6 +311,19 @@ export class ConversationAgentRuntimeBridge<TState = unknown>
     this.sync();
   }
 
+  /** Starting a continuation must not auto-cancel the native pending human turn. */
+  canContinue(): boolean {
+    const thread = this.options.runtime.thread.getState();
+    if (this.disposed || this.actionInFlight || thread.isRunning || thread.isLoading || thread.isDisabled ||
+        this.options.runtime.unstable_getPendingInterrupts().length || this.commandDecisionRequests.size) return false;
+    for (let index = thread.messages.length - 1; index >= 0; index--) {
+      const message = thread.messages[index];
+      if (message?.role !== 'assistant') break;
+      if (message.status.type === 'requires-action') return false;
+    }
+    return true;
+  }
+
   recordCancellation(): void {
     this.options.onAbort?.();
     this.options.commandForwarder?.clearNextCommand();

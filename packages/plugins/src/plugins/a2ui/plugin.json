@@ -4,8 +4,7 @@
   "description": "Display A2UI surfaces and submit conversation actions with project-owned React components.",
   "version": "0.0.1",
   "capabilities": [
-    "headless",
-    "a2ui-surface-renderer"
+    "headless"
   ],
   "authoring": {
     "intents": [

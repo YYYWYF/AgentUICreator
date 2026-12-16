@@ -12,8 +12,6 @@ import { createAssistantUiFrontendToolkit } from '../src/tools/assistant-ui-fron
 import { resolvePluginConversationToolkit } from '../src/ui/runtime/plugins/plugin-conversation-toolkit.js';
 import type { AppUIRuntimeModel } from '../src/ui/framework/contracts/app-ui-runtime-model.js';
 import { createPluginRegistry } from '../src/ui/runtime/plugins/PluginRegistry.js';
-import { composePresentEntry, ComposedPresentContext, readPresentRenderers } from '../src/tools/composed-present-renderer.js';
-
 it.each(['a2ui:form', 'host-form'])('retains %s input when the toolkit is rebuilt', async toolCallId => {
   function Form({ toolCallId: id }: ConversationToolCallProps) {
     const [value, setValue] = useState('');
@@ -27,18 +25,19 @@ it.each(['a2ui:form', 'host-form'])('retains %s input when the toolkit is rebuil
     pluginInstances: { a2ui: { id: 'a2ui', pluginId: 'a2ui', enabled: true } },
   };
   const registry = createPluginRegistry([{
-    manifest: { id: 'a2ui', name: 'A2UI', description: 'Test renderer', version: '1.0.0', capabilities: ['a2ui-surface-renderer'] },
-    toolkit: { present: entry }, Component: () => null,
+    manifest: { id: 'a2ui', name: 'A2UI', description: 'Test renderer', version: '1.0.0' },
+    toolkit: { 'artifact:present:a2ui': entry }, Component: () => null,
   }]);
   const renderCard = (changeHost = false) => {
     const toolkit = resolvePluginConversationToolkit(model, registry, changeHost
       ? { present: { ...base.present, render: props => <HostForm {...props} /> } } : { ...base });
-    const Render = withStreamedToolResults(createAssistantUiFrontendToolkit(undefined, toolkit)).present?.render;
+    const key = toolCallId.startsWith('a2ui:') ? 'artifact:present:a2ui' : 'present';
+    const Render = withStreamedToolResults(createAssistantUiFrontendToolkit(undefined, toolkit))[key]?.render;
     if (!Render) throw new Error('Missing present renderer');
-    return <ComposedPresentContext.Provider value={readPresentRenderers(toolkit.present)}>{createElement(Render as unknown as ConversationToolCallComponent, {
+    return createElement(Render as unknown as ConversationToolCallComponent, {
       type: 'tool-call', toolName: 'present', toolCallId, args: {}, argsText: '', status: { type: 'complete' },
       addResult: () => {}, resume: () => {}, respondToApproval: async () => {},
-    })}</ComposedPresentContext.Provider>;
+    });
   };
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(renderCard()); });
@@ -52,16 +51,12 @@ it.each(['a2ui:form', 'host-form'])('retains %s input when the toolkit is rebuil
 it.each(['interrupt', 'command'] as const)('applies the Host %s renderer only to ordinary present calls', async type => {
   const Host = () => <output>Host renderer</output>;
   const Surface = ({ addResult }: ConversationToolCallProps) => <output>{addResult ? 'Surface props intact' : 'Host interaction leaked'}</output>;
-  const present = composePresentEntry({ type: 'human', interaction: { type }, render: Host }, { Host, Surface });
-  const renderers = readPresentRenderers(present);
-  expect(renderers?.Host).not.toBe(Host);
-  const Render = createAssistantUiFrontendToolkit(undefined, { present }).present?.render as unknown as ConversationToolCallComponent;
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<ComposedPresentContext.Provider value={renderers}><Render
-    type='tool-call' toolName='present' toolCallId='a2ui:form' args={{}} argsText='' status={{ type: 'complete' }} addResult={() => {}}
-  /></ComposedPresentContext.Provider>); });
-  try { expect(tree.root.findByType('output').children.join('')).toBe('Surface props intact'); }
-  finally { await act(async () => tree.unmount()); }
+  const toolkit = createAssistantUiFrontendToolkit(undefined, {
+    present: { type: 'human', interaction: { type }, render: Host },
+    'artifact:present:a2ui': { type: 'backend', display: 'standalone', render: Surface },
+  });
+  expect(toolkit.present?.render).not.toBe(Host);
+  expect(toolkit['artifact:present:a2ui']?.render).toBe(Surface);
 });
 
 const groupBy = groupPartByType({ 'tool-call': ['group-tool'], 'standalone-tool-call': [] });
