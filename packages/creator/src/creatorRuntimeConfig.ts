@@ -43,7 +43,7 @@ export function resolveCreatorRuntimeEngine(
 ): CreatorRuntimeEngine {
   const value = environment[CREATOR_RUNTIME_ENGINE_ENV]?.trim()
     || readCreatorHostConfigValue(configRoot, CREATOR_RUNTIME_ENGINE_ENV)
-    || "builtin";
+    || "acp";
   const engine = CREATOR_RUNTIME_ENGINES.find(option => option === value);
   if (!engine) throw new Error("CREATOR_RUNTIME_ENGINE_INVALID");
   return engine;

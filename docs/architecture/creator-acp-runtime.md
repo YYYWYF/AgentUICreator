@@ -1,8 +1,8 @@
 # Creator ACP 运行时架构与实施设计
 
-> **状态**：已实施并在 `dev_acp` 完成方案 B 落地（Skill 动态发现 + ACP `additionalDirectories` 能力协商 + 原工具名直出动态派生 MCP，保持标准 ACP 协议与零 Harness 私有耦合）  
+> **状态**：已实施并在 `dev_acp` 默认启用 ACP 裸跑模式 + Windows x64 npm 平台包自动发现（`@za38.03/harness-agent-win32-x64`）+ Creator `.env.local` 模型配置自动映射透传；`CREATOR_RUNTIME_ENGINE=builtin` 保留为显式回退，`CREATOR_ACP_BARE=0` 保留为完整 Creator MCP/Skills 护栏模式  
 > **适用范围**：`packages/creator`（开发期工具包，绝不进入生产前端依赖）  
-> **主联调目标**：本机 `harness-code`（`harness-agent acp` / `python -m harness_agent acp`，ACP `protocolVersion = 1`，支持 macOS / Linux / Windows stdio 与 MCP 延迟加载 `tool_search`）
+> **主联调目标**：随 npm `optionalDependencies` 分发的独立 `harness-agent` 内核包（`@za38.03/harness-agent-win32-x64`）或本机 `harness-agent acp`（ACP `protocolVersion = 1`）
 
 ---
 
@@ -19,8 +19,8 @@
    - **Skill 上层无感**：`builtin` 与 `acp` 共用 `src/agent/skills.ts` 动态扫描 `packages/creator/skills/*/SKILL.md` 并提取 frontmatter `description`；当 Agent 声明官方 ACP `sessionCapabilities.additionalDirectories`（`harness-code` 原生支持并在会话内自动信任，无目录弹窗）时，直接传入 `skillsRoot` 让模型用原生 `read_file` 读取 `SKILL.md` 与相对 `references/*.md`；不支持时自动回退 Creator MCP `read_file(/skills/...)`。
    - **原工具名直出动态派生 MCP**：不再维护人工聚合的 13 工具翻译层与 `allOf`/`if-then` 嵌套 Schema，直接从 `createCreatorToolHandlers()` 动态透出原有 Creator 领域工具名与扁平 Schema（剔除外部 Agent 自带的 `ls`/`glob`/`grep`/`ask_user_question` 及仅属 `builtin` 的 `enable_creator_tools`/`read_creator_context`），使现有 `SKILL.md`、错误 `recovery` 提示与新增领域工具保持唯一命名体系（在 `harness-code` 的 `tool_name_prefix=True` + `tool_search` 延迟加载下呈现为清晰的 `creator_<tool_name>`，零双前缀且按单工具精准拉取）。
    - **协议层不写 Harness 私有 hack**：`client.ts`、`policy.ts`、`mcpServer.ts`、`mcpToolName.ts`、`promptBuilder.ts`、`eventMapper.ts`、`elicitation.ts`、`acpRunner.ts` 仅依赖官方 `@agentclientprotocol/sdk` 标准字段（`mcpCapabilities.http`、`sessionCapabilities.additionalDirectories`、标准 `PermissionOption.kind`、`elicitation/create`、`session/update`），不读取 `_meta.harnessCode`，不解析中文目录信任弹窗；仅 `discovery.ts` 保留默认探测本机 `harness-agent` 的入口。
-3. **复用本机 `harness-code` 模型配置**：ACP 模式下由外部 ACP Agent（默认 `harness-agent`）自行读取其本机配置（如 `~/.harness/config.toml`），不再读取或透传 `AgentUICreator` 的 `CREATOR_MODEL_*` 凭据。
-4. **保留旧内置引擎共存**：通过 `CREATOR_RUNTIME_ENGINE` 开关支持 `builtin`（默认，保持零回归）与 `acp`（新引擎）双模式切换，便于灰度验证、A/B 效果对比与随时回退。
+3. **模型配置统一走 Creator（`.agent-ui/creator/.env.local`）**：`discovery.ts` 继续剥离原始 `CREATOR_MODEL_*` 键（不向子进程泄漏未约定变量），同时将 Creator 配置的 `CREATOR_MODEL_BASE_URL`、`CREATOR_MODEL_API_KEY`、`CREATOR_MODEL_NAME`（及合法的 `CREATOR_MODEL_TIMEOUT_SECONDS` / `CREATOR_MODEL_MAX_RETRIES`）自动映射为标准 `HARNESS_BASE_URL`、`HARNESS_API_KEY`、`HARNESS_API_KEY_ENV=HARNESS_API_KEY`、`HARNESS_MODEL` 注入 ACP 子进程；用户无需在终端电脑单独维护 `~/.harness/config.toml`。未配置 `CREATOR_MODEL_*` 时仍回退 `HARNESS_*` 环境变量与本机 `~/.harness/config.toml`。
+4. **默认启用 ACP 裸跑 + npm 平台包零 Python 分发**：`CREATOR_RUNTIME_ENGINE` 默认为 `"acp"`，`CREATOR_ACP_BARE` 默认为 `"1"`（直接运行纯 Harness Agent，不注入 Creator 领域 MCP/Skills/提示词）。`packages/creator/package.json` 通过 `optionalDependencies` 精确锁定 `@za38.03/harness-agent-win32-x64`（纯内核独立 Python 运行包，不含桌面端），Windows x64 用户安装 `@za38.03/agent-ui-creator` 后无需预装 Python 即可直接启动。旧内置引擎可通过 `CREATOR_RUNTIME_ENGINE=builtin` 显式切回。
 
 ### 1.3 必须遵守的仓库硬红线
 - **生产前端零耦合**：所有 ACP Client、MCP Server 与子进程管理代码仅存在于 `packages/creator/src/agent/acp/` 与 `server.ts`（Node 侧），不得被 `packages/creator/browser/`、`packages/core`、`packages/renderer`、`packages/runtime`、`packages/plugins`、`packages/web-component` 或生成项目引用。
@@ -104,7 +104,7 @@
 
 | 常量 / 环境变量 | 允许值 / 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `CREATOR_RUNTIME_ENGINE` | `"builtin"` \| `"acp"`（默认 `"builtin"`） | 非法值启动时直接抛出 `CREATOR_RUNTIME_ENGINE_INVALID` |
+| `CREATOR_RUNTIME_ENGINE` | `"acp"` \| `"builtin"`（默认 `"acp"`） | 非法值启动时直接抛出 `CREATOR_RUNTIME_ENGINE_INVALID`；默认走 ACP，可显式设为 `"builtin"` 切回内置 TS 引擎 |
 | `CREATOR_ACP_EXECUTABLE` | 绝对路径字符串（可选） | 显式指定外部 ACP 可执行文件，优先于自动探测 |
 | `CREATOR_ACP_ARGS_JSON` | JSON 字符串数组（可选，默认 `["acp"]`） | 仅与 `CREATOR_ACP_EXECUTABLE` 配合；非字符串数组抛 `CREATOR_ACP_CONFIGURATION_INVALID` |
 | `CREATOR_ACP_HANDSHAKE_TIMEOUT_MS` | 正整数毫秒（默认 `15000`） | `initialize`、`session/new`、`session/set_mode` 握手超时 |
@@ -149,20 +149,21 @@ export interface AcpAgentCommand {
 }
 
 export type AcpCommandResolution =
-  | { readonly available: true; readonly source: "env" | "bundled" | "venv" | "path"; readonly command: AcpAgentCommand }
+  | { readonly available: true; readonly source: "env" | "npm" | "bundled" | "venv" | "path"; readonly command: AcpAgentCommand }
   | { readonly available: false; readonly code: "CREATOR_ACP_AGENT_NOT_FOUND" | "CREATOR_ACP_CONFIGURATION_INVALID"; readonly reason: string };
 ```
 
 探测顺序：
 1. **显式覆盖 `CREATOR_ACP_EXECUTABLE`**：必须满足 `path.isAbsolute(executable)` 且文件可执行；解析 `CREATOR_ACP_ARGS_JSON`（默认 `["acp"]`）。若配置非法直接报错，不静默回退。
-2. **独立运行包（Bundled）**：按序检查 `HARNESS_BUNDLED_AGENT_DIR`、macOS/Linux 下的 `~/.harness-workbench/agent`、Windows 下的 `%LOCALAPPDATA%\HarnessWorkbench\agent` 与 `%USERPROFILE%\.harness-workbench\agent`：
-   - 若存在 `bundle-manifest.json` 或 `python/.../site-packages/harness_agent/__main__.py`：
-     - Windows：`python/python.exe` + `["-I", "-m", "harness_agent", "acp"]`（注入 `PYTHONNOUSERSITE=1`、`PYTHONUTF8=1`）；
-     - POSIX：`python/bin/python3`（或 `python`）+ `["-I", "-m", "harness_agent", "acp"]`；
-   - 否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
-3. **当前激活虚拟环境 `VIRTUAL_ENV`**：检查 `Scripts/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）（不做 `realpathSync`，保留 `pyvenv.cfg` 定位）。
-4. **系统 `PATH` 检索**：Windows 检查 `harness-agent.exe`（拒绝直接无 shell 执行 `.cmd` 产生的问题，或仅在无法找到 `.exe` 时给出清晰提示），POSIX 检查 `harness-agent`。
-5. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "未检测到本机 Harness ACP Agent..." }`。
+2. **随 npm 安装的平台内核包（`source: "npm"`）**：通过 `createRequire` 解析 `@za38.03/harness-agent-${process.platform}-${process.arch}/bundle-manifest.json`（Windows x64 为 `@za38.03/harness-agent-win32-x64`，声明在 `packages/creator/package.json` 的 `optionalDependencies` 中）：
+   - Windows：`python/python.exe` + `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`（使用 `-B` 严禁向只读/pnpm 硬链接的 `node_modules` 写入 `__pycache__`，使用 `-X utf8` 在 `-I` 隔离模式下强制 UTF-8，同时设置 `PYTHONNOUSERSITE=1`、`PYTHONUTF8=1`、`PYTHONDONTWRITEBYTECODE=1`）；
+   - POSIX：`python/bin/python3`（或 `python`）+ `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`。
+3. **本机独立运行包（`source: "bundled"`）**：按序检查 `HARNESS_BUNDLED_AGENT_DIR`、macOS/Linux 下的 `~/.harness-workbench/agent`、Windows 下的 `%LOCALAPPDATA%\HarnessWorkbench\agent` 与 `%USERPROFILE%\.harness-workbench\agent`，复用上述隔离启动参数；否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
+4. **当前激活虚拟环境 `VIRTUAL_ENV`**：检查 `Scripts/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）（不做 `realpathSync`，保留 `pyvenv.cfg` 定位）。
+5. **系统 `PATH` 检索**：Windows 检查 `harness-agent.exe`（禁止无 shell 直接执行 `.cmd`），POSIX 检查 `harness-agent`。
+6. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "Harness ACP is unavailable. Install @za38.03/harness-agent-<platform>-<arch> ..." }`。
+
+> **内网 Windows x64 发包顺序**：先在 `harness-code` 仓库的 Windows x64 构建机执行 `npm run package:agent:npm` 并将 `@za38.03/harness-agent-win32-x64@<version>` 发布至内网 npm 源；再在 `AgentUICreator` 仓库核对 `packages/creator/package.json` 的 `optionalDependencies` 版本、运行 `pnpm install --lockfile-only --no-frozen-lockfile` 更新锁文件、执行 `pnpm build:package` 后发布 `@za38.03/agent-ui-creator`。
 
 ---
 
