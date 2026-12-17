@@ -106,8 +106,12 @@ Service lifecycle and replayable receipts; the Integration owns reusable contrac
 
 ## Agent UI Generative UI
 
-For backend A2UI surfaces, use the official `a2ui` Plugin through the existing
-Plugin enablement flow. For custom components, inspect the Plugin contract and
+The official `a2ui` Plugin is opt-in. Add it at application scope through the
+existing Plugin enablement flow only when requested. Re-enable an existing
+instance instead of adding a duplicate. Disable it to keep project code.
+For permanent removal follow the confirmed `purge_ui_plugin` flow in the
+app-ui-model skill. Keep the shared Plugins npm dependency.
+For custom components, inspect the Plugin contract and
 edit `<sourceRoot>/plugins/a2ui/index.tsx`, the generated application wrapper.
 Import `defineA2uiComponent` and `a2uiSchema` from
 `@za38.03/agent-ui-plugins/a2ui`, then pass the component registrations as

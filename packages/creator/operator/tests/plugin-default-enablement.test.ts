@@ -28,7 +28,10 @@ async function project(mode: "platform" | "assistant" | "embedded") {
 it.each(["platform", "assistant", "embedded"] as const)("%s adds slash to the declared composer Slot and headless/message Plugins to application scope", async mode => {
   const f = await project(mode);
   const before = await f.readModel();
-  for (const pluginId of ["conversation-command-source", "web-search", "chart-message", "slash-command-trigger"]) {
+  expect(collectAppUIPluginLocations(before).some(({ plugin }) => plugin.pluginId === "a2ui")).toBe(false);
+  expect(await readFile(f.paths.generatedPluginRegistryPath, "utf8")).not.toContain("a2ui");
+  await expect(readFile(path.join(f.paths.pluginsRoot, "a2ui/application.json"))).rejects.toMatchObject({ code: "ENOENT" });
+  for (const pluginId of ["conversation-command-source", "web-search", "chart-message", "a2ui", "slash-command-trigger"]) {
     await completePluginEnablement(f.root, await preparePluginEnablement(f.root, pluginId));
     const result = await addAgentUIPlugin(f.root, pluginId);
     expect(result.changed).toBe(true);
@@ -43,7 +46,7 @@ it.each(["platform", "assistant", "embedded"] as const)("%s adds slash to the de
   const slash = locations.find(({ plugin }) => plugin.pluginId === "slash-command-trigger")!;
   expect(slash.target).toEqual({ type: "plugin_slot", parentInstanceId: composer.id, slot: "triggers" });
   expect(slash.plugin.enabled).toBe(true);
-  for (const id of ["conversation-command-source", "web-search", "chart-message"]) {
+  for (const id of ["conversation-command-source", "web-search", "chart-message", "a2ui"]) {
     expect(locations.find(({ plugin }) => plugin.pluginId === id)?.target).toEqual({ type: "application" });
   }
   delete composer.slots!.triggers;

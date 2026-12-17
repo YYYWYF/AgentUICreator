@@ -1,28 +1,3 @@
-@import '@za38.03/agent-ui-plugins/generative-ui.css';
-
-.agent-ui-a2ui {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-
-.agent-ui-a2ui-control {
-  display: contents;
-}
-
-:where(.agent-ui-a2ui) :where([data-aui]) {
-  box-sizing: revert-layer;
-  margin: revert-layer;
-  padding: revert-layer;
-  border: revert-layer;
-  border-radius: revert-layer;
-  font: revert-layer;
-  color: revert-layer;
-  background: revert-layer;
-  list-style: revert-layer;
-}
-
 .agent-ui-a2ui > [data-aui="root"] > [data-aui="card"]:not([data-aui-surface]) {
   min-inline-size: 0;
   border: 1px solid var(--border, rgba(0, 0, 0, 0.18));

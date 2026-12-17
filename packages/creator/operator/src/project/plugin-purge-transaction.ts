@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, rename, unlink, link, rmdir } from "node:fs/promises";
 import path from "node:path";
+import { PLUGIN_OWNERSHIP_FILE, withoutPluginOwnership } from "./plugin-source-ownership";
 import { readOptionalBuffer } from "./source-registry/lock";
 import { assertNoSymbolicLinkTraversal, assertSafeProjectRelativePath, AgentUISourceError } from "./source-registry/path-policy";
 
@@ -52,6 +53,13 @@ export async function recoverPendingPluginPurge(projectRoot: string, own = false
     if (manifest.id !== path.posix.basename(directory)) throw new Error("Invalid purge Plugin boundary.");
     return [directory];
   });
+  const ownershipPath = projectRelativePath(projectRoot, path.join(paths.metadataRoot, PLUGIN_OWNERSHIP_FILE));
+  const ownership = journal.files.find(file => file.path === ownershipPath);
+  if (ownership?.before != null && ownership.after != null) {
+    const before = Buffer.from(ownership.before, "base64");
+    const retained = withoutPluginOwnership(before, boundaries.map(directory => path.posix.basename(directory)));
+    if (!retained.equals(before) && retained.toString("base64") === ownership.after) allowed.add(ownershipPath);
+  }
   const owned = (relative: string) => allowed.has(relative) || boundaries.some(boundary => relative === boundary || relative.startsWith(`${boundary}/`));
   if (new Set(journal.files.map(file => file.path)).size !== journal.files.length) throw new Error("Duplicate purge paths.");
   for (const file of journal.files) {

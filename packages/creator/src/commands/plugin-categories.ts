@@ -38,6 +38,7 @@ const groups: Record<string, string[]> = {
   ],
   "results": [
     "generated-file-message",
+    "a2ui",
     "chart-message",
     "source-citations-message",
     "retrieval-chunks",

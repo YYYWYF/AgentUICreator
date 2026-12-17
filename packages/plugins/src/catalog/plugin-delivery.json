@@ -1995,6 +1995,8 @@
       "name": "artifact:present:a2ui"
     },
     "projectFiles": [
+      "presentation.css",
+      "presentation.css.d.ts",
       "style.css",
       "style.css.d.ts"
     ],

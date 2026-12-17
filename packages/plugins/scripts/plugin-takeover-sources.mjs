@@ -277,6 +277,9 @@ export async function buildPluginTakeoverDistribution(delivery) {
       file.content = compileBrowserCss(file.content, file.origin);
     }
   }
+  // A Plugin with its own presentation.css already imports its complete scoped
+  // stylesheet. Scanning its protocol and type names would add unrelated utilities.
+  if (delivery.projectFiles?.includes("presentation.css")) return takeover;
   const styles = await pluginTakeoverStyles(root, takeover.files);
   takeover.files.push(...styles);
   const index = takeover.files.find(file => file.target === "index.tsx");

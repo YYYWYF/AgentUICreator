@@ -14,7 +14,8 @@ export function inspectOfficialResourceImplementation(resource: OfficialAgentUIR
   const conflicts = resourcePackageConflicts(packages);
   const packageOwned = "pluginId" in implementation && officialPackagePlugin(implementation.pluginId) !== undefined;
   const blocked = !packageOwned && closure.some(item => (!item || !packageSourceDependency(item.id)) && (item?.status === "partial" || item?.status === "blocked"));
-  const duplicateProvider = implementation.type !== "source" && composition.pluginInstances.filter(instance => instance.pluginId === implementation.pluginId).length > 1;
+  const instances = implementation.type === "source" ? [] : composition.pluginInstances.filter(instance => instance.pluginId === implementation.pluginId);
+  const duplicateProvider = instances.length > 1;
   const parentById = new Map(composition.pluginInstances.map(instance => [instance.id, instance]));
   const pluginId = "pluginId" in implementation ? implementation.pluginId : undefined;
   const targetPluginSlot = implementation.type === "plugin" ? implementation.slot : undefined;
@@ -35,13 +36,14 @@ export function inspectOfficialResourceImplementation(resource: OfficialAgentUIR
     const pluginReady = !pluginId || (source?.status === "available" &&
       (!("dataMessageUIName" in implementation) || implementation.dataMessageUIName === undefined || source.dataMessageUINames.includes(implementation.dataMessageUIName)));
     const parents = new Map(composition.pluginInstances.map(instance => [instance.id, instance]));
-    const enabled = !pluginId || composition.pluginInstances.some(instance => instance.pluginId === pluginId && instance.effectiveEnabled &&
+    const enabled = !pluginId || instances.some(instance => instance.effectiveEnabled &&
       (!("slot" in implementation) || implementation.slot === undefined || (instance.target.type === "plugin_slot" && instance.target.slot === implementation.slot && parents.get(instance.target.parentInstanceId ?? "")?.pluginId === "conversation-surface")) &&
       (implementation.type !== "source-plugin" || (
         implementation.placement === "application" ? instance.target.type === "application" :
         implementation.placement === "layout" ? instance.target.type === "layout_slot" : instance.target.type === "plugin_slot"
       )));
-    status = !sourceReady || !pluginReady ? "missing" : enabled ? "ready" : "disabled";
+    // The npm catalog advertises available Plugins even before the project adds an instance.
+    status = !sourceReady || !pluginReady || (packageOwned && !instances.length) ? "missing" : enabled ? "ready" : "disabled";
   }
   return { status, implementation, source: item, closure, packages, conflicts };
 }

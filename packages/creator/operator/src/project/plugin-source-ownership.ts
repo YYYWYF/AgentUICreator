@@ -37,3 +37,16 @@ export async function readPluginSourceOwnership(metadataRoot: string): Promise<P
   }
   return ownership;
 }
+
+/** Keep untouched records, including provenance fields from older projects. */
+export function withoutPluginOwnership(source: Buffer, ids: Iterable<string>): Buffer {
+  const record = z.looseObject({ schemaVersion: z.literal(1), plugins: z.record(z.string(), z.unknown()) })
+    .parse(JSON.parse(source.toString("utf8")) as unknown);
+  let changed = false;
+  for (const id of ids) {
+    if (!Object.hasOwn(record.plugins, id)) continue;
+    delete record.plugins[id];
+    changed = true;
+  }
+  return changed ? Buffer.from(JSON.stringify(record, null, 2) + "\n") : source;
+}

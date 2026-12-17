@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
+import { parseUIPluginManifest } from "../framework/contracts/ui-plugin";
 import { compileAppUIModel } from "../framework/contracts/app-ui-compiler";
 import { mutateAppUIModel } from "./app-ui-transaction";
 import { readAgentUIProjectConfig } from "./project-mode";
@@ -22,6 +23,7 @@ import { removeAgentUISourceItems } from "./source-registry/installer";
 import { assertNoSymbolicLinkTraversal, AgentUISourceError } from "./source-registry/path-policy";
 import { creatorCancelMarkerSchemaPattern, assertCreatorCommitAllowed } from "./creator-cancel-marker";
 import { isCreatorMetadataPath } from "./creator-metadata-path";
+import { PLUGIN_OWNERSHIP_FILE, withoutPluginOwnership } from "./plugin-source-ownership";
 import { commitPluginPurge, type PurgeFile } from "./plugin-purge-transaction";
 
 export const pluginPurgeInputSchema = z.strictObject({
@@ -52,6 +54,16 @@ async function context(root: string) {
   const paths = resolveAgentUIProjectPaths(root, project.config);
   return { project, paths, config: operatorConfigForPaths(paths) };
 }
+async function purgeSnapshot(root: string, paths: ReturnType<typeof resolveAgentUIProjectPaths>) {
+  const snapshot = await tree(root, paths.sourceRoot);
+  for (const file of [paths.sourceLockPath, path.join(paths.metadataRoot, PLUGIN_OWNERSHIP_FILE)]) {
+    const relative = projectRelativePath(root, file);
+    await assertNoSymbolicLinkTraversal(root, relative);
+    const content = await readOptionalBuffer(file);
+    if (content) snapshot.files.set(relative, content.toString("base64"));
+  }
+  return snapshot;
+}
 async function assertHashes(root: string, input: PluginPurgeInput) {
   const ctx = await context(root);
   if (sha256(await readFile(ctx.paths.appUIModelPath)) !== input.appUIModelHash) throw new AgentUISourceError("APP_UI_MODEL_HASH_CONFLICT", "Composition changed; inspect again.");
@@ -68,12 +80,10 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
   if (!target) fail("Plugin is not installed.");
   const beforeModel = parseAppUIModelJson(await readFile(ctx.paths.appUIModelPath, "utf8"));
   const primaryInstances = collectAppUIPluginLocations(beforeModel).filter(({ plugin }) => plugin.pluginId === input.pluginId).map(({ plugin }) => plugin.id);
+  if (!primaryInstances.length && target?.ownership === "official_package") fail("Plugin is not installed.");
   const declarations = analyzePluginServiceDeclarations(root, inventory.assets, ctx.paths.sourceRoot);
   if (declarations.issues.length) fail("Service declarations are incomplete; cannot safely purge.");
-  const snapshot = await tree(root, ctx.paths.sourceRoot);
-  const lockRelative = projectRelativePath(root, ctx.paths.sourceLockPath);
-  const originalLock = await readOptionalBuffer(ctx.paths.sourceLockPath);
-  if (originalLock) snapshot.files.set(lockRelative, originalLock.toString("base64"));
+  const snapshot = await purgeSnapshot(root, ctx.paths);
   const temporary = await mkdtemp(path.join(tmpdir(), "agent-ui-purge-"));
   try {
     await cp(root, temporary, { recursive: true, dereference: false, filter: source => {
@@ -113,9 +123,17 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
     const { lock } = await readAgentUISourceLock(root, ctx.config);
     const managedItems = new Set<string>();
     const userDirectories: string[] = [];
+    const removedDirectories: string[] = [];
     for (const asset of inventory.assets.filter(asset => removedPluginIds.has(asset.pluginId) && asset.ownership !== "official_package")) {
-      const directory = path.posix.dirname(asset.manifestPath);
-      if (path.resolve(root, directory) !== path.join(ctx.paths.pluginsRoot, asset.pluginId)) fail(`Plugin has no independent directory boundary: ${asset.pluginId}`);
+      // A taken-over implementation reads source/manifest.json. The application
+      // directory still owns the whole Plugin and is the rollback boundary.
+      const directory = projectRelativePath(root, path.join(ctx.paths.pluginsRoot, asset.directory));
+      const manifest = snapshot.files.get(`${directory}/manifest.json`);
+      if (asset.directory !== asset.pluginId || !manifest ||
+          parseUIPluginManifest(JSON.parse(Buffer.from(manifest, "base64").toString("utf8")) as unknown).id !== asset.pluginId) {
+        fail(`Plugin has no independent directory boundary: ${asset.pluginId}`);
+      }
+      removedDirectories.push(directory);
       const prefix = projectRelativePath(ctx.paths.sourceRoot, path.join(root, directory)) + "/";
       const owners = Object.entries(lock.items).filter(([, item]) => Object.keys(item.files).some(file => file.startsWith(prefix)));
       if (owners.length) {
@@ -138,8 +156,14 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
       await removeAgentUISourceItems(temporary, { itemIds: [...managedItems], expectedStateHash: state.stateHash }, staged.config);
     }
     for (const directory of userDirectories) await rm(path.join(temporary, directory), { recursive: true });
+    // The staged inventory must see the same ownership transition as the final commit.
+    const ownershipPath = path.join(staged.paths.metadataRoot, PLUGIN_OWNERSHIP_FILE);
+    const ownerBytes = await readOptionalBuffer(ownershipPath);
+    if (ownerBytes) {
+      const retained = withoutPluginOwnership(ownerBytes, removedPluginIds);
+      if (!retained.equals(ownerBytes)) await writeFile(ownershipPath, retained);
+    }
     // Remove only empty managed directories; retained shared ownership is never deleted.
-    const removedDirectories = inventory.assets.filter(asset => removedPluginIds.has(asset.pluginId) && asset.ownership !== "official_package").map(asset => path.posix.dirname(asset.manifestPath));
     for (const directory of snapshot.directories.filter(directory => removedDirectories.some(boundary => directory === boundary || directory.startsWith(`${boundary}/`))).sort((a, b) => b.length - a.length)) {
       await rmdir(path.join(temporary, directory)).catch((error: NodeJS.ErrnoException) => { if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code ?? "")) throw error; });
     }
@@ -157,9 +181,7 @@ export async function planPluginPurge(root: string, input: PluginPurgeInput) {
     const verification = await verifyUIProject(temporary, staged.config);
     if (verification.status !== "passed") throw new AgentUISourceError("PLUGIN_PURGE_VERIFICATION_FAILED", "Final project verification failed.", verification.errors);
     await readAgentUISourceLock(temporary, staged.config);
-    const after = await tree(temporary, staged.paths.sourceRoot);
-    const nextLock = await readOptionalBuffer(staged.paths.sourceLockPath);
-    if (nextLock) after.files.set(lockRelative, nextLock.toString("base64"));
+    const after = await purgeSnapshot(temporary, staged.paths);
     const files: PurgeFile[] = [...new Set([...snapshot.files.keys(), ...after.files.keys()])].sort().flatMap(relative => {
       const before = snapshot.files.has(relative) ? snapshot.files.get(relative)! : null;
       const next = after.files.has(relative) ? after.files.get(relative)! : null;
@@ -182,9 +204,7 @@ export async function purgeUIPlugin(root: string, input: PluginPurgeInput, optio
   await commitPluginPurge(root, plan.files, plan.directories, async () => {
     await assertCreatorCommitAllowed(root, input.cancelMarker);
     const ctx = await assertHashes(root, input);
-    const current = await tree(root, ctx.paths.sourceRoot);
-    const lock = await readOptionalBuffer(ctx.paths.sourceLockPath);
-    if (lock) current.files.set(projectRelativePath(root, ctx.paths.sourceLockPath), lock.toString("base64"));
+    const current = await purgeSnapshot(root, ctx.paths);
     if (current.files.size !== plan.baseline.size || [...plan.baseline].some(([file, source]) => current.files.get(file) !== source))
       throw new AgentUISourceError("PLUGIN_PURGE_STATE_CONFLICT", "Project source changed while preparing purge; inspect again.");
   }, options);

@@ -1,4 +1,6 @@
 import { CanonicalA2ui, type A2uiPluginProps } from './adapters/a2ui';
+import '@za38.03/agent-ui-plugins/generative-ui.css';
+import './presentation.css';
 import './style.css';
 export function A2uiPlugin(props: A2uiPluginProps) {
   return <CanonicalA2ui {...props} />;

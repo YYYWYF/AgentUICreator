@@ -106,6 +106,36 @@ test("enable confirms missing application files and adds the official Plugin wit
   expect(collectAppUIPluginLocations(model).find(({ plugin }) => plugin.pluginId === "web-search")?.target).toEqual({ type: "application" });
   expect(modelRequests).toEqual([]);
 });
+test("A2UI is opt-in and can be disabled and enabled again from Creator", async ({ page, preview }) => {
+  const directory = path.join(preview.hostRoot, "src/agent-ui/plugins/a2ui");
+  const definition = path.join(directory, "definition.ts");
+  const input = page.locator("#creator-request");
+  const option = page.getByRole("option", { name: /A2UI 交互卡片/ });
+  const activity = page.locator(".creator-command-activity").last();
+  await expect(readFile(definition)).rejects.toMatchObject({ code: "ENOENT" });
+  for (const install of [false, true]) {
+    await input.fill("/enable a2ui");
+    await expectOptionHitTarget(option);
+    page.once("dialog", async dialog => {
+      expect(dialog.message()).toContain("a2ui");
+      if (install) await dialog.accept();
+      else await dialog.dismiss();
+    });
+    await option.click();
+    await expect(input).toHaveValue("");
+    if (!install) await expect(readFile(definition)).rejects.toMatchObject({ code: "ENOENT" });
+  }
+  await expect(activity).toContainText("已启用", { timeout: 30_000 });
+  expect(await readFile(definition, "utf8")).toContain("artifact:present:a2ui");
+  const application = await readFile(path.join(directory, "index.tsx"));
+  for (const [command, label] of [["disable", "已停用"], ["enable", "已启用"]] as const) {
+    await input.fill(`/${command} a2ui`);
+    await expectOptionHitTarget(option);
+    await option.click();
+    await expect(activity).toContainText(label, { timeout: 30_000 });
+    expect(await readFile(path.join(directory, "index.tsx"))).toEqual(application);
+  }
+});
 test("Creator enables slash and its command source with default composition and no model requests", async ({ page, preview }) => {
   const modelRequests: unknown[] = [];
   await page.route("**/__creator/run", async route => {

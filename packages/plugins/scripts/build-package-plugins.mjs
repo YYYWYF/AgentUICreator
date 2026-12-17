@@ -114,6 +114,7 @@ for (const { id, symbol, component } of plugins) {
         const entry = packageExports[subpath === "/" ? "." : `.${subpath}`];
         const target = typeof entry === "string" ? entry : entry?.import;
         if (!target) throw new Error(`Missing public Plugin entry: ${args.path}`);
+        if (target.endsWith(".css")) return { path: args.path, external: true };
         return { path: path.resolve(root, target) };
       });
     } }],
