@@ -190,6 +190,10 @@
         "link": "/plugins/generated-file-message.html"
       },
       {
+        "label": "A2UI 交互卡片",
+        "link": "/plugins/a2ui"
+      },
+      {
         "label": "图表展示（高级）",
         "link": "/plugins/chart-message.html"
       },

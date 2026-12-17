@@ -171,6 +171,11 @@
       },
       {
         "type": "custom-link",
+        "label": "用 A2UI 展示交互卡片",
+        "link": "/development/a2ui"
+      },
+      {
+        "type": "custom-link",
         "label": "跨插件通信与取数",
         "link": "/development/plugin-interaction"
       },

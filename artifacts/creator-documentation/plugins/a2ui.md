@@ -1,0 +1,135 @@
+# A2UI 交互卡片（a2ui）
+
+## 功能与效果
+
+<figure className="plugin-preview">
+
+![订单确认卡片显示产品、席位数、总价以及取消和确认按钮](/images/plugins/a2ui-order.png)
+
+<figcaption>在「A2UI 交互卡片」示例中，用户可以确认或取消订单。操作结果会显示在当前对话的下一条回复中。</figcaption>
+</figure>
+
+`a2ui` 根据 Agent 服务返回的界面描述，在消息里展示卡片、表单和按钮。三个模板默认都未启用。首次接入见[用 A2UI 展示交互卡片](/development/a2ui.md)。
+
+### 组合内容与输入控件
+
+一张卡片对应一个 Surface。服务端可以用 `Card`、`Row`、`Column` 等容器排列内容，用 `Text` 展示文字、`Tabs` 切换内容，用 `Button` 提交操作。`TextField`、`CheckBox`、`ChoicePicker`、`DateTimeInput`、`Slider` 可以绑定卡片里的数据。
+
+用户修改输入后，按钮按 `action.context` 中声明的路径取值。服务端决定要回传哪些字段。只切换标签页不会发出业务请求。
+
+### 什么时候可以提交
+
+| 卡片状态                               | 用户可以做什么                  |
+| ---------------------------------- | ------------------------ |
+| 当前回复已成功结束，会话空闲且允许发送                | 操作本轮实时收到的卡片。提交期间不能重复提交   |
+| 正在回复、加载历史，或有待回答的问题、待处理的审批          | 可以查看卡片，不能通过卡片跳过当前步骤      |
+| 提交请求失败或取消                          | 如果原卡仍是可操作的当前卡片，会话空闲后可以重试 |
+| 已进入后续回复，或从历史恢复卡片                   | 查看原内容，不能再次提交旧操作          |
+| 设置了 `readOnly`，或当前 Runtime 不支持动作回传 | 只读展示，仍可切换标签页查看内容         |
+
+历史回显取决于[历史会话服务](/development/history-backend.md)保留的结构化消息。只保存最终回复文字无法还原卡片。需要长期保留用户提交的内容时，由业务服务保存并返回回执。
+
+## 接入 A2UI 活动快照 \{#显示条件与数据来源}
+
+下面是只含一个确认按钮的最小示例。每行是一个 AG-UI 事件，发送时使用[共用的 SSE 格式](/plugins/ag-ui-data.md#共用的-sse-格式)。`threadId` 和 `runId` 取自当前请求。
+
+```jsonl
+{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"order-1","activityType":"a2ui-surface","replace":true,"content":{"a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"order"}},{"version":"v0.9","updateComponents":{"surfaceId":"order","components":[{"id":"root","component":"Card","title":"确认订单","child":"confirm"},{"id":"confirm","component":"Button","label":"确认","action":{"name":"confirm_order"}}]}}]}}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"success"}}
+```
+
+- `messageId` 标识这条活动消息。`activityType` 填 `a2ui-surface`，`content.a2ui_operations` 是操作数组。
+- `surfaceId` 标识操作针对的界面。上例中 `order` 对应一张卡片，`root.child` 指向按钮 `confirm`。多个子节点用 `children` 数组按顺序引用。
+- 点击「确认」后，下一次请求的 `forwardedProps.a2uiAction.userAction` 包含 `name: "confirm_order"`、`surfaceId: "order"`、`sourceComponentId: "confirm"` 和时间戳。携带输入值的格式见[表单提交示例](/development/a2ui.md)。
+- 本轮以 `RUN_ERROR` 结束或被取消时，未完成回复中的新卡片不能提交。卡片没有出现时，先核对插件是否启用、操作数组是否完整、容器引用的组件 ID 是否存在。
+
+如果项目已有 `present` 工具卡片，可以继续使用。A2UI 单独匹配工具名为 `present`、`toolCallId` 为 `a2ui:<surfaceId>` 且 `artifact.a2ui` 中包含对应操作的消息。实时接入时发送上面的活动快照即可，前端会完成转换。
+
+## 使用自己的 React 组件
+
+在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 注册业务组件。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。只增加组件无需接管源码。
+
+下面的 `OrderStatus` 显示订单状态。只有当前节点允许提交时，按钮才可用。按钮文字和状态文字由服务端提供。
+
+```tsx
+import {
+  A2uiPlugin as Implementation,
+  a2uiSchema,
+  defineA2uiComponent,
+  type A2uiPluginProps,
+} from '@za38.03/agent-ui-plugins/a2ui';
+
+const components = {
+  OrderStatus: defineA2uiComponent({
+    description: '订单状态和操作按钮',
+    properties: a2uiSchema.object({
+      status: a2uiSchema.string(),
+      label: a2uiSchema.string(),
+    }),
+    render: ({ status, label }, { submit }) => (
+      <section>
+        <p>{status}</p>
+        <button type="button" disabled={!submit} onClick={submit}>
+          {label}
+        </button>
+      </section>
+    ),
+  }),
+};
+
+export function A2uiPlugin(props: A2uiPluginProps) {
+  return <Implementation {...props} components={components} />;
+}
+```
+
+把上例中 `updateComponents.components` 的内容替换为下面的数组。保留标准根容器，业务节点的 `component` 与注册名 `OrderStatus` 大小写一致。
+
+```json
+[
+  { "id": "root", "component": "Card", "child": "status" },
+  {
+    "id": "status",
+    "component": "OrderStatus",
+    "status": "订单已付款",
+    "label": "查看物流",
+    "action": { "name": "track_order", "context": { "orderId": "O-1042" } }
+  }
+]
+```
+
+点击「查看物流」后，服务收到 `track_order`，来源组件为 `status`，订单号在 `userAction.context.orderId` 中。业务字段校验失败时，该节点不显示。请选择独立的业务名称，内置组件名及其转换后的类型名不能被覆盖。
+
+**自定义组件和输入控件同卡时会只读。** 当前版本中，同一个 Surface 同时包含已注册的业务组件和上述五种标准输入控件中的任一种时，整张卡片会显示只读提示。需要输入时，把业务展示和标准表单拆成两个 Surface，表单的输入框和提交按钮放在一起。
+
+## 属性与 API \{#开发-api}
+
+### A2uiPluginProps
+
+`A2uiPlugin` 从 `@za38.03/agent-ui-plugins/a2ui` 导入。项目入口通常只需要设置以下选项。
+
+| 属性                                                                        | 类型                            | 省略时 / 用途                                         |
+| ------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| `components?`                                                             | `A2uiComponents`              | 默认使用内置组件。传入按名称索引的业务组件表                           |
+| `readOnly?`                                                               | `boolean`                     | 默认按会话状态决定能否操作。设为 `true` 强制只读，`false` 仍遵守提交条件     |
+| `className`、`style`、`id`、`role`、`aria-label`、`aria-describedby`、`onClick` | `UIPluginElementProps` 中的对应属性 | 传给外层 `div`。`onClick` 监听普通点击，业务动作由节点的 `action` 决定 |
+
+`A2uiPluginProps` 还继承 [`ConversationToolCallProps`](/development/frontend-tools.md)。`toolCallId`、`artifact`、`args` 等由会话传入。需要统一只读时，在已有入口返回 `<Implementation {...props} readOnly />` 即可。
+
+### defineA2uiComponent 与 A2uiComponentContext
+
+`defineA2uiComponent` 返回一个 `A2uiComponent`。`A2uiComponents` 的键名对应服务端节点的 `component`，值为该组件的定义。
+
+| 配置                       | 用途                                                                         |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `description`            | 描述组件用途                                                                     |
+| `properties`             | 用同一入口导出的 `a2uiSchema.object(...)` 声明业务字段。`id`、`component` 和 `action` 由插件处理 |
+| `render(props, context)` | 接收校验后的字段和可选的 `children`，返回 React 内容。只展示数据时可以省略第二个参数                        |
+| `context.action`         | 可选，当前节点声明的动作及来源信息。存在动作时仍需检查 `submit` 是否可用                                  |
+| `context.submit`         | 可选的 `() => void`。调用时发送当前节点已声明的动作，不接收自定义参数，也不返回保存结果                         |
+
+自定义按钮要像示例一样根据 `submit` 设置禁用状态。`readOnly` 会限制插件的动作回传，组件自行发起的业务请求仍由项目控制。
+
+### 已有项目中的插件定义
+
+默认导出和 `a2uiPlugin` 指向同一份插件定义，已注册 `artifact:present:a2ui`。`A2uiPlugin` 是项目入口使用的组件，`CanonicalA2ui` 使用相同的属性和会话上下文。已启用插件的项目直接修改原入口即可，避免重复注册。

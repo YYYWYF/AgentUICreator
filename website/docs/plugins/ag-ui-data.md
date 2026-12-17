@@ -81,6 +81,7 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"t
 | `agent-plan-message` | `activityType: "agent-plan"` 的 `ACTIVITY_SNAPSHOT/DELTA` | [权威计划](./agent-plan-message#显示条件与数据来源) |
 | `job-progress-message` | 工具 `run_ci_job`，以及 `jobs[toolCallId]` 的 `STATE_*` | [后台进度](./job-progress-message#显示条件与数据来源) |
 | `generated-file-message` | 工具 `generate_file` 的 JSON 结果 | [生成文件](./generated-file-message#显示条件与数据来源) |
+| `a2ui` | `activityType: "a2ui-surface"` 的 `ACTIVITY_SNAPSHOT`，在 `content.a2ui_operations` 中提供操作数组 | [A2UI 交互卡片](./a2ui#显示条件与数据来源) |
 | `chart-message` | `CUSTOM`，`name: "chart"` | [图表](./chart-message#显示条件与数据来源) |
 | `source-citations-message` | 工具 `search_sources` 的 JSON 结果 | [引用来源](./source-citations-message#显示条件与数据来源) |
 | `retrieval-chunks` | 工具 `search_docs` 的 JSON 结果 | [文档片段](./retrieval-chunks#显示条件与数据来源) |

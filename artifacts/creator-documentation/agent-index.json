@@ -240,14 +240,14 @@
       "path": "development/index.md",
       "title": "开发文档",
       "summary": "面向前端研发的开发指南：修改入口、场景索引与常用 API 速查。",
-      "sha256": "a0e952ef6b7e1ea3200f61d59c7244a01bc6d6fe6490d8c71eee2de81957dbb1",
+      "sha256": "dabe8d509c0ed1b6d754a5788ae668f875c99c15b50f16d40e43d902a0d49052",
       "sections": [
         {
           "id": "s1",
           "title": "开发文档",
           "level": 1,
           "start": 0,
-          "end": 7627
+          "end": 7709
         },
         {
           "id": "s7",
@@ -261,7 +261,7 @@
           "title": "开发指南索引",
           "level": 2,
           "start": 939,
-          "end": 4456
+          "end": 4538
         },
         {
           "id": "s24",
@@ -289,28 +289,28 @@
           "title": "4. 业务联动与扩展",
           "level": 3,
           "start": 3696,
-          "end": 4456
+          "end": 4538
         },
         {
-          "id": "s72",
+          "id": "s73",
           "title": "常用 API 与导入路径 \\{#常用-api}",
           "level": 2,
-          "start": 4456,
-          "end": 7627
+          "start": 4538,
+          "end": 7709
         },
         {
-          "id": "s85",
+          "id": "s86",
           "title": "后端传参方式对照",
           "level": 3,
-          "start": 5543,
-          "end": 6804
+          "start": 5625,
+          "end": 6886
         },
         {
-          "id": "s97",
+          "id": "s98",
           "title": "其他常用导入与参考文档",
           "level": 3,
-          "start": 6804,
-          "end": 7627
+          "start": 6886,
+          "end": 7709
         }
       ]
     },
@@ -1090,7 +1090,7 @@
       "path": "development/enable-and-replace-plugins.md",
       "title": "手动启用与替换官方插件",
       "summary": "手动启用官方未默认开启的插件，或用自研业务组件彻底替换任意官方插件。",
-      "sha256": "295130b0062fbcbe8bce5000affd42a0e7e5ce81acc7adc2ffd560c22e9dd712",
+      "sha256": "631d8470a9ecd0886b0b9a340a12b68e7477a23d1f5ae3bc4a1b633b37d6056b",
       "sections": [
         {
           "id": "s1",
@@ -1435,50 +1435,50 @@
       "topic": "开发文档",
       "path": "development/attachment-upload.md",
       "title": "附件上传服务",
-      "summary": "未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 <Agent attachments={...} /> 配置即可。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。",
-      "sha256": "c84b0e26cca5f9fc01c4c13c1fd36004b71ea5a9bc6e23758ba23b0cb07a43d4",
+      "summary": "新建项目的 src/AgentMount.tsx 默认接受所有文件类型，使用 Number.MAX_SAFE_INTEGER 放开前端单文件大小限制。附件以 Base64 随消息发送，浏览器内存和服务端请求大小限制仍然适用。 要限制类型或大小，在 <Agent attachments={...} /> 中设置 accept 和 maxSizeBytes。省略 maxSizeBytes 时，Runtime 默认每个文件最多 20 MiB。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。",
+      "sha256": "aaaec05457597d66ffeb7419579ba4e3cd28111dd4a80d8821308b659992b22e",
       "sections": [
         {
           "id": "s1",
           "title": "附件上传服务",
           "level": 1,
           "start": 0,
-          "end": 3630
+          "end": 3779
         },
         {
-          "id": "s14",
+          "id": "s16",
           "title": "方式一：配置上传地址",
           "level": 2,
-          "start": 359,
-          "end": 1053
+          "start": 508,
+          "end": 1202
         },
         {
-          "id": "s39",
+          "id": "s41",
           "title": "方式二：自定义上传方法（支持业务返回码 / 已有 SDK）",
           "level": 2,
-          "start": 1053,
-          "end": 1926
+          "start": 1202,
+          "end": 2075
         },
         {
-          "id": "s72",
+          "id": "s74",
           "title": "发送到 Agent 的消息格式",
           "level": 2,
-          "start": 1926,
-          "end": 2207
+          "start": 2075,
+          "end": 2356
         },
         {
-          "id": "s88",
+          "id": "s90",
           "title": "刷新后的历史回显 \\{#刷新后的历史回显}",
           "level": 2,
-          "start": 2207,
-          "end": 2795
+          "start": 2356,
+          "end": 2944
         },
         {
-          "id": "s112",
+          "id": "s114",
           "title": "使用 `attachmentAdapter` 接管完整附件流程",
           "level": 2,
-          "start": 2795,
-          "end": 3630
+          "start": 2944,
+          "end": 3779
         }
       ]
     },
@@ -1832,42 +1832,95 @@
       "path": "development/frontend-tools.md",
       "title": "自定义工具卡片与前端工具",
       "summary": "为后端工具注册自定义卡片 UI，或注册由 Agent 触发的前端交互组件与页面方法。",
-      "sha256": "f12f2a47db7ccfd5d63b3ca9d10d3b168952b2351437f2c5e14767dbd1ed0d03",
+      "sha256": "6eed262c7a3b50aa9e190d3f490604174df6b5d1259d56cd9827652ca4e58079",
       "sections": [
         {
           "id": "s1",
           "title": "自定义工具卡片与前端工具",
           "level": 1,
           "start": 0,
-          "end": 4563
+          "end": 4632
         },
         {
-          "id": "s13",
+          "id": "s15",
           "title": "1. 自定义后端工具卡片（`type: 'backend'`）",
           "level": 2,
-          "start": 613,
-          "end": 2026
+          "start": 682,
+          "end": 2095
         },
         {
-          "id": "s49",
+          "id": "s51",
           "title": "2. 渲染交互组件并等待用户提交（`type: 'human'`）",
           "level": 2,
-          "start": 2026,
-          "end": 3312
+          "start": 2095,
+          "end": 3381
         },
         {
-          "id": "s66",
+          "id": "s68",
           "title": "在组件中提交结果 \\{#2-在组件中提交结果}",
           "level": 3,
-          "start": 2468,
-          "end": 3312
+          "start": 2537,
+          "end": 3381
         },
         {
-          "id": "s95",
+          "id": "s97",
           "title": "3. 让 Agent 调用前端页面方法（`type: 'frontend'`）",
           "level": 2,
-          "start": 3312,
-          "end": 4563
+          "start": 3381,
+          "end": 4632
+        }
+      ]
+    },
+    {
+      "id": "public:development/a2ui",
+      "source": "public",
+      "topic": "开发文档",
+      "path": "development/a2ui.md",
+      "title": "用 A2UI 展示交互卡片",
+      "summary": "在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。",
+      "sha256": "d1f3faa4fda11821fc7aeec2d91ac1a490912f93c7788e4b5c2c7a728ce97d12",
+      "sections": [
+        {
+          "id": "s1",
+          "title": "用 A2UI 展示交互卡片",
+          "level": 1,
+          "start": 0,
+          "end": 4433
+        },
+        {
+          "id": "s5",
+          "title": "什么时候用 A2UI",
+          "level": 2,
+          "start": 124,
+          "end": 821
+        },
+        {
+          "id": "s15",
+          "title": "1. 启用插件并试填表单",
+          "level": 2,
+          "start": 821,
+          "end": 1555
+        },
+        {
+          "id": "s39",
+          "title": "2. 让服务返回一张表单",
+          "level": 2,
+          "start": 1555,
+          "end": 3126
+        },
+        {
+          "id": "s85",
+          "title": "3. 读取用户操作并回复",
+          "level": 2,
+          "start": 3126,
+          "end": 4128
+        },
+        {
+          "id": "s117",
+          "title": "修改卡片或停用插件",
+          "level": 2,
+          "start": 4128,
+          "end": 4433
         }
       ]
     },
@@ -2009,14 +2062,14 @@
       "path": "plugins/index.md",
       "title": "功能概览",
       "summary": "了解 Agent UI 的界面形态、业务对话、任务协作和结果交付能力。",
-      "sha256": "c9dc727530d264978ff2c4e45d947b778977728837434e3914550385a507368e",
+      "sha256": "1b00271750fd4d410f7c79cbf9b07dbd3d4235fc81d5677d837443e9b6018c93",
       "sections": [
         {
           "id": "s1",
           "title": "功能概览",
           "level": 1,
           "start": 0,
-          "end": 3895
+          "end": 3966
         },
         {
           "id": "s13",
@@ -2044,28 +2097,28 @@
           "title": "结果交付",
           "level": 2,
           "start": 1992,
-          "end": 2195
+          "end": 2266
         },
         {
-          "id": "s69",
+          "id": "s71",
           "title": "应用体验",
           "level": 2,
-          "start": 2195,
-          "end": 2305
+          "start": 2266,
+          "end": 2376
         },
         {
-          "id": "s75",
+          "id": "s77",
           "title": "提供服务与数据的插件",
           "level": 2,
-          "start": 2305,
-          "end": 3683
+          "start": 2376,
+          "end": 3754
         },
         {
-          "id": "s91",
+          "id": "s93",
           "title": "技能与跨插件组合",
           "level": 2,
-          "start": 3683,
-          "end": 3895
+          "start": 3754,
+          "end": 3966
         }
       ]
     },
@@ -2076,14 +2129,14 @@
       "path": "plugins/default-plugins.md",
       "title": "插件默认启用情况",
       "summary": "查看三种模板中默认启用和按需启用的官方插件。",
-      "sha256": "5b56b5c9b511b71eceb44ef6845be6ad8557845de022cb7bbf497f348d324eab",
+      "sha256": "74702b4c763fec5bdb0c5984abcb1de61326008007abf2a685183e3e009c813d",
       "sections": [
         {
           "id": "s1",
           "title": "插件默认启用情况",
           "level": 1,
           "start": 0,
-          "end": 7744
+          "end": 7861
         },
         {
           "id": "s11",
@@ -2125,21 +2178,21 @@
           "title": "结果、来源与检索",
           "level": 2,
           "start": 5459,
-          "end": 6337
+          "end": 6454
         },
         {
-          "id": "s82",
+          "id": "s83",
           "title": "外观、语言与账号",
           "level": 2,
-          "start": 6337,
-          "end": 6939
+          "start": 6454,
+          "end": 7056
         },
         {
-          "id": "s92",
+          "id": "s93",
           "title": "配置与服务",
           "level": 2,
-          "start": 6939,
-          "end": 7744
+          "start": 7056,
+          "end": 7861
         }
       ]
     },
@@ -2150,14 +2203,14 @@
       "path": "plugins/ag-ui-data.md",
       "title": "AG-UI 数据格式与插件数据接入",
       "summary": "了解 AG-UI 数据格式，查询各插件的数据来源、事件格式和不显示时的检查方法。",
-      "sha256": "0da69230a06723266331fcec5f9c5750757960024b4dd180e70f9dada31cf8ef",
+      "sha256": "bcbbd07f66aaaee7ff1cd6e59b299829ae68ff0b6c8e9f26feabc894654b608b",
       "sections": [
         {
           "id": "s1",
           "title": "AG-UI 数据格式与插件数据接入",
           "level": 1,
           "start": 0,
-          "end": 7714
+          "end": 8455
         },
         {
           "id": "s5",
@@ -2178,21 +2231,21 @@
           "title": "按展示内容找事件",
           "level": 2,
           "start": 3401,
-          "end": 7155
+          "end": 7896
         },
         {
-          "id": "s85",
+          "id": "s86",
           "title": "通用工具事件",
           "level": 3,
-          "start": 6220,
-          "end": 7155
+          "start": 6961,
+          "end": 7896
         },
         {
-          "id": "s104",
+          "id": "s105",
           "title": "收到数据却没有显示",
           "level": 2,
-          "start": 7155,
-          "end": 7714
+          "start": 7896,
+          "end": 8455
         }
       ]
     },
@@ -3145,98 +3198,98 @@
       "path": "plugins/add-attachment-action.md",
       "title": "附件添加（add-attachment-action）",
       "summary": "",
-      "sha256": "939fb73ebec9b44b92e7c46b18c25fe59002c9c18366bb9dc1685c76309fa3e7",
+      "sha256": "f2348292226740b30957119ed633a518e97f1396f4b44cc39990f473abf23e22",
       "sections": [
         {
           "id": "s1",
           "title": "附件添加（add-attachment-action）",
           "level": 1,
           "start": 0,
-          "end": 4280
+          "end": 4259
         },
         {
           "id": "s3",
           "title": "功能与效果",
           "level": 2,
           "start": 31,
-          "end": 443
+          "end": 422
         },
         {
           "id": "s12",
           "title": "选择、移除并随消息发送",
           "level": 3,
           "start": 217,
-          "end": 443
+          "end": 422
         },
         {
           "id": "s18",
           "title": "与 Composer 联动",
           "level": 2,
-          "start": 443,
-          "end": 1499
+          "start": 422,
+          "end": 1478
         },
         {
           "id": "s53",
           "title": "常见定制",
           "level": 2,
-          "start": 1499,
-          "end": 2686
+          "start": 1478,
+          "end": 2665
         },
         {
           "id": "s58",
           "title": "其他插件添加或移除附件",
           "level": 3,
-          "start": 1511,
-          "end": 1854
+          "start": 1490,
+          "end": 1833
         },
         {
           "id": "s64",
           "title": "文件单选 \\{#单文件选择}",
           "level": 3,
-          "start": 1854,
-          "end": 2254
+          "start": 1833,
+          "end": 2233
         },
         {
           "id": "s80",
           "title": "按钮外观 \\{#小号描边按钮}",
           "level": 3,
-          "start": 2254,
-          "end": 2686
+          "start": 2233,
+          "end": 2665
         },
         {
           "id": "s98",
           "title": "属性与 API",
           "level": 2,
-          "start": 2686,
-          "end": 4189
+          "start": 2665,
+          "end": 4168
         },
         {
           "id": "s102",
           "title": "API",
           "level": 3,
-          "start": 2700,
-          "end": 4189
+          "start": 2679,
+          "end": 4168
         },
         {
           "id": "s115",
           "title": "按钮属性",
           "level": 4,
-          "start": 3108,
-          "end": 4189
+          "start": 3087,
+          "end": 4168
         },
         {
           "id": "s138",
           "title": "常见问题",
           "level": 2,
-          "start": 4189,
-          "end": 4280
+          "start": 4168,
+          "end": 4259
         },
         {
           "id": "s140",
           "title": "`multiple={false}` 能限制整个会话只能上传一个文件吗？",
           "level": 3,
-          "start": 4198,
-          "end": 4280
+          "start": 4177,
+          "end": 4259
         }
       ]
     },
@@ -5787,6 +5840,87 @@
           "level": 4,
           "start": 3352,
           "end": 3559
+        }
+      ]
+    },
+    {
+      "id": "public:plugins/a2ui",
+      "source": "public",
+      "topic": "插件库",
+      "path": "plugins/a2ui.md",
+      "title": "A2UI 交互卡片（a2ui）",
+      "summary": "查看 A2UI 卡片的显示条件、动作回传和只读规则，用 A2uiPluginProps 与 defineA2uiComponent 注册业务组件。",
+      "sha256": "dbece2265613a444014c5036c57b06eb6ae4f710cca7fcbd87b4e43098e686bd",
+      "sections": [
+        {
+          "id": "s1",
+          "title": "A2UI 交互卡片（a2ui）",
+          "level": 1,
+          "start": 0,
+          "end": 6176
+        },
+        {
+          "id": "s3",
+          "title": "功能与效果",
+          "level": 2,
+          "start": 19,
+          "end": 1146
+        },
+        {
+          "id": "s14",
+          "title": "组合内容与输入控件",
+          "level": 3,
+          "start": 311,
+          "end": 566
+        },
+        {
+          "id": "s20",
+          "title": "什么时候可以提交",
+          "level": 3,
+          "start": 566,
+          "end": 1146
+        },
+        {
+          "id": "s32",
+          "title": "接入 A2UI 活动快照 \\{#显示条件与数据来源}",
+          "level": 2,
+          "start": 1146,
+          "end": 2465
+        },
+        {
+          "id": "s49",
+          "title": "使用自己的 React 组件",
+          "level": 2,
+          "start": 2465,
+          "end": 3962
+        },
+        {
+          "id": "s105",
+          "title": "属性与 API \\{#开发-api}",
+          "level": 2,
+          "start": 3962,
+          "end": 6176
+        },
+        {
+          "id": "s107",
+          "title": "A2uiPluginProps",
+          "level": 3,
+          "start": 3985,
+          "end": 5065
+        },
+        {
+          "id": "s119",
+          "title": "defineA2uiComponent 与 A2uiComponentContext",
+          "level": 3,
+          "start": 5065,
+          "end": 6023
+        },
+        {
+          "id": "s133",
+          "title": "已有项目中的插件定义",
+          "level": 3,
+          "start": 6023,
+          "end": 6176
         }
       ]
     },
@@ -8476,91 +8610,91 @@
       "path": "reference/locale-reference.md",
       "title": "文案字段参考",
       "summary": "查找可覆盖的界面文案字段及其中英文默认值。配置步骤和代码示例见语言与文案。 按功能查找下面的字段，再构造 Agent.locales 覆盖对象。当前项目安装版本的 AgentUILocaleOverrides 类型是可用字段的依据，编辑器可以补全字段并检查拼写；网站清单对应当前文档版本。",
-      "sha256": "f1f2ece83ee82fb92ba3964ee9bdd37d08702ab74506ff4bfa4e06c39db91873",
+      "sha256": "067029232a8c2b3e32fa2aaac6044eb61930af21ed9c2d925b7857f2a71fb928",
       "sections": [
         {
           "id": "s1",
           "title": "文案字段参考",
           "level": 1,
           "start": 0,
-          "end": 118308
+          "end": 120035
         },
         {
           "id": "s7",
           "title": "界面文案",
           "level": 2,
           "start": 193,
-          "end": 65687
+          "end": 67414
         },
         {
           "id": "s17",
           "title": "会话、欢迎内容与历史记录",
           "level": 3,
           "start": 635,
-          "end": 12305
+          "end": 12496
         },
         {
-          "id": "s81",
+          "id": "s82",
           "title": "输入、附件与语音服务",
           "level": 3,
-          "start": 12305,
-          "end": 30898
+          "start": 12496,
+          "end": 31089
         },
         {
-          "id": "s170",
+          "id": "s171",
           "title": "工具、任务与人工确认",
           "level": 3,
-          "start": 30898,
-          "end": 50779
+          "start": 31089,
+          "end": 52506
         },
         {
-          "id": "s277",
+          "id": "s281",
           "title": "搜索与检索",
           "level": 3,
-          "start": 50779,
-          "end": 53451
+          "start": 52506,
+          "end": 55178
         },
         {
-          "id": "s300",
+          "id": "s304",
           "title": "图片、音视频与文件",
           "level": 3,
-          "start": 53451,
-          "end": 56273
+          "start": 55178,
+          "end": 58000
         },
         {
-          "id": "s326",
+          "id": "s330",
           "title": "主题、语言与通用控件",
           "level": 3,
-          "start": 56273,
-          "end": 59426
+          "start": 58000,
+          "end": 61153
         },
         {
-          "id": "s357",
+          "id": "s361",
           "title": "工作台侧栏",
           "level": 3,
-          "start": 59426,
-          "end": 61150
+          "start": 61153,
+          "end": 62877
         },
         {
-          "id": "s376",
+          "id": "s380",
           "title": "登录与账号",
           "level": 3,
-          "start": 61150,
-          "end": 62865
+          "start": 62877,
+          "end": 64592
         },
         {
-          "id": "s392",
+          "id": "s396",
           "title": "运行状态与错误",
           "level": 3,
-          "start": 62865,
-          "end": 65687
+          "start": 64592,
+          "end": 67414
         },
         {
-          "id": "s413",
+          "id": "s417",
           "title": "示例与演示页面",
           "level": 2,
-          "start": 65687,
-          "end": 118308
+          "start": 67414,
+          "end": 120035
         }
       ]
     },
@@ -9702,14 +9836,14 @@
       "path": "mock/builtin-scenarios.md",
       "title": "内置演示场景",
       "summary": "设置面板列出官方内置演示场景，覆盖 AG-UI 事件与前端展示。仅用于仓库内部测试的场景不对外提供。",
-      "sha256": "bb64680860fc368bc629929f49b2430f055c8a617dd92d1f740f2d0e6bb33c05",
+      "sha256": "c1d36d93938b318e5871a211a7cd3556ac37c2306120d8c6f930e614fe4635c0",
       "sections": [
         {
           "id": "s1",
           "title": "内置演示场景",
           "level": 1,
           "start": 0,
-          "end": 8006
+          "end": 8376
         },
         {
           "id": "s5",
@@ -9737,14 +9871,14 @@
           "title": "内置场景目录",
           "level": 2,
           "start": 939,
-          "end": 8006
+          "end": 8376
         },
         {
           "id": "s33",
           "title": "检查旧版与新版审批",
           "level": 3,
           "start": 950,
-          "end": 8006
+          "end": 8376
         }
       ]
     },
@@ -11316,14 +11450,14 @@
       "topic": "主题与本地化",
       "summary": "固定上游版本的本地化缺口、公开 seam 与 vendor 禁改边界。",
       "title": "Pinned upstream localization gaps",
-      "sha256": "279b2a178edad3e35bf170f458aceb24fddc96341fe5920a240e1b3f5c83c666",
+      "sha256": "5edab2e7db629daef387961722dc8228a5f1d481fd92d24eeb16e8380efa78aa",
       "sections": [
         {
           "id": "s1",
           "title": "Pinned upstream localization gaps",
           "level": 1,
           "start": 0,
-          "end": 2833
+          "end": 3214
         }
       ]
     },

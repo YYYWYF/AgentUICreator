@@ -9,17 +9,22 @@
     "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-creator": "0.0.18"
   },
-  "sourceDigest": "33fccd4d67b71118d53e76fe0cf13d2981d5ce522b5cc7ddb4145b2b0926bcf1",
+  "sourceDigest": "f422f42dfa7c641cc636f0bb2d04e0e83208908dc24c25219ec712ca2595830f",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 305469,
-      "sha256": "46f6f4301e7f53b5f70a532d60067356dce3c4c63fed7b375c0d4e426f0a3a3f"
+      "bytes": 309210,
+      "sha256": "5aabb7bcaaf53d64510385bd94cfc2b2dcaedeb65f2e7d66e5cf0f70ec97d574"
     },
     {
       "path": "creator-index.md",
       "bytes": 6696,
       "sha256": "aab3ac3b50da02a439b22f4c3b1ec1b1233844ac9aaa13d898b11819faf173b5"
+    },
+    {
+      "path": "development/a2ui.md",
+      "bytes": 6897,
+      "sha256": "d1f3faa4fda11821fc7aeec2d91ac1a490912f93c7788e4b5c2c7a728ce97d12"
     },
     {
       "path": "development/agent-options.md",
@@ -28,8 +33,8 @@
     },
     {
       "path": "development/attachment-upload.md",
-      "bytes": 4554,
-      "sha256": "c84b0e26cca5f9fc01c4c13c1fd36004b71ea5a9bc6e23758ba23b0cb07a43d4"
+      "bytes": 4801,
+      "sha256": "aaaec05457597d66ffeb7419579ba4e3cd28111dd4a80d8821308b659992b22e"
     },
     {
       "path": "development/auth-service.md",
@@ -69,7 +74,7 @@
     {
       "path": "development/enable-and-replace-plugins.md",
       "bytes": 6282,
-      "sha256": "295130b0062fbcbe8bce5000affd42a0e7e5ce81acc7adc2ffd560c22e9dd712"
+      "sha256": "631d8470a9ecd0886b0b9a340a12b68e7477a23d1f5ae3bc4a1b633b37d6056b"
     },
     {
       "path": "development/feedback-service.md",
@@ -78,8 +83,8 @@
     },
     {
       "path": "development/frontend-tools.md",
-      "bytes": 5679,
-      "sha256": "f12f2a47db7ccfd5d63b3ca9d10d3b168952b2351437f2c5e14767dbd1ed0d03"
+      "bytes": 5808,
+      "sha256": "6eed262c7a3b50aa9e190d3f490604174df6b5d1259d56cd9827652ca4e58079"
     },
     {
       "path": "development/history-backend.md",
@@ -88,8 +93,8 @@
     },
     {
       "path": "development/index.md",
-      "bytes": 10197,
-      "sha256": "a0e952ef6b7e1ea3200f61d59c7244a01bc6d6fe6490d8c71eee2de81957dbb1"
+      "bytes": 10323,
+      "sha256": "dabe8d509c0ed1b6d754a5788ae668f875c99c15b50f16d40e43d902a0d49052"
     },
     {
       "path": "development/layout-and-composition.md",
@@ -273,18 +278,18 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1031241,
-      "sha256": "d669cfdf2fb83cc9f6b7ac042361d5436a5d40e82215d210a585ea2f8278eef2"
+      "bytes": 1051403,
+      "sha256": "fb3575a8a58f03b68defd28abf7254ffbff47118fb6c76968a10040b3f99fc61"
     },
     {
       "path": "llms.txt",
-      "bytes": 21346,
-      "sha256": "b5510232b1a8181cd2b426e6c315d5069cf5d9630fe6e1ec4346b65606720a96"
+      "bytes": 21935,
+      "sha256": "cee698d97451f3c3e8bbeac8faa41d4df52c185e570a20c9254e87daa957cd63"
     },
     {
       "path": "mock/builtin-scenarios.md",
-      "bytes": 11134,
-      "sha256": "bb64680860fc368bc629929f49b2430f055c8a617dd92d1f740f2d0e6bb33c05"
+      "bytes": 11614,
+      "sha256": "c1d36d93938b318e5871a211a7cd3556ac37c2306120d8c6f930e614fe4635c0"
     },
     {
       "path": "mock/getting-started.md",
@@ -302,14 +307,19 @@
       "sha256": "afe07426d7fc6a0d5eeb1272e24d9ec3d73b17f20bbf6a42d08aba198ba02f28"
     },
     {
+      "path": "plugins/a2ui.md",
+      "bytes": 9334,
+      "sha256": "dbece2265613a444014c5036c57b06eb6ae4f710cca7fcbd87b4e43098e686bd"
+    },
+    {
       "path": "plugins/add-attachment-action.md",
-      "bytes": 6578,
-      "sha256": "939fb73ebec9b44b92e7c46b18c25fe59002c9c18366bb9dc1685c76309fa3e7"
+      "bytes": 6527,
+      "sha256": "f2348292226740b30957119ed633a518e97f1396f4b44cc39990f473abf23e22"
     },
     {
       "path": "plugins/ag-ui-data.md",
-      "bytes": 11406,
-      "sha256": "0da69230a06723266331fcec5f9c5750757960024b4dd180e70f9dada31cf8ef"
+      "bytes": 12193,
+      "sha256": "bcbbd07f66aaaee7ff1cd6e59b299829ae68ff0b6c8e9f26feabc894654b608b"
     },
     {
       "path": "plugins/agent-identity.md",
@@ -398,8 +408,8 @@
     },
     {
       "path": "plugins/default-plugins.md",
-      "bytes": 11012,
-      "sha256": "5b56b5c9b511b71eceb44ef6845be6ad8557845de022cb7bbf497f348d324eab"
+      "bytes": 11175,
+      "sha256": "74702b4c763fec5bdb0c5984abcb1de61326008007abf2a685183e3e009c813d"
     },
     {
       "path": "plugins/dictation-action.md",
@@ -423,8 +433,8 @@
     },
     {
       "path": "plugins/index.md",
-      "bytes": 7253,
-      "sha256": "c9dc727530d264978ff2c4e45d947b778977728837434e3914550385a507368e"
+      "bytes": 7396,
+      "sha256": "1b00271750fd4d410f7c79cbf9b07dbd3d4235fc81d5677d837443e9b6018c93"
     },
     {
       "path": "plugins/job-progress-message.md",
@@ -593,8 +603,8 @@
     },
     {
       "path": "reference/locale-reference.md",
-      "bytes": 125042,
-      "sha256": "f1f2ece83ee82fb92ba3964ee9bdd37d08702ab74506ff4bfa4e06c39db91873"
+      "bytes": 126877,
+      "sha256": "067029232a8c2b3e32fa2aaac6044eb61930af21ed9c2d925b7857f2a71fb928"
     },
     {
       "path": "reference/plugin-definition.md",
@@ -828,8 +838,8 @@
     },
     {
       "path": "references/docs/i18n/upstream-localization-gaps.md",
-      "bytes": 2923,
-      "sha256": "279b2a178edad3e35bf170f458aceb24fddc96341fe5920a240e1b3f5c83c666"
+      "bytes": 3304,
+      "sha256": "5edab2e7db629daef387961722dc8228a5f1d481fd92d24eeb16e8380efa78aa"
     },
     {
       "path": "references/docs/implementation/authentication/README.md",

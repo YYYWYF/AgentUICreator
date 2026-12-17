@@ -28,7 +28,7 @@
 - [业务服务接入总览](/development/service-integration.md): 各项业务服务的接入入口、鉴权方式与能力边界说明。
 - [接入历史会话服务](/development/history-backend.md): 接入历史会话后，界面可展示历史列表、点击回看聊天记录，并支持删除、重命名与归档。编辑 src/agent-ui/services/conversations/data-source.ts 对接业务接口，或通过 <Agent conversationDataSource={...} /> 按实例传入数据源即可；聊天记录由后端在对话时保存，前端只负责读取与管理。
 - [展示消息发言者的名称与头像](/development/message-speaker.md): 在同一会话中展示不同专家的身份，接入实时 AG-UI 事件与历史消息，并通过 useConversation 读取。
-- [附件上传服务](/development/attachment-upload.md): 未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 <Agent attachments={...} /> 配置即可。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
+- [附件上传服务](/development/attachment-upload.md): 新建项目的 src/AgentMount.tsx 默认接受所有文件类型，使用 Number.MAX_SAFE_INTEGER 放开前端单文件大小限制。附件以 Base64 随消息发送，浏览器内存和服务端请求大小限制仍然适用。 要限制类型或大小，在 <Agent attachments={...} /> 中设置 accept 和 maxSizeBytes。省略 maxSizeBytes 时，Runtime 默认每个文件最多 20 MiB。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
 - [语音转写服务](/development/speech-to-text.md): 给现有语音按钮配置 dictation.websocketUrl，即可连接使用 Start / Stop 协议的流式 ASR 服务。识别文字实时写入草稿，停止听写后仍需用户点击发送，才会提交 Agent 对话请求。
 - [回复评价服务](/development/feedback-service.md): 默认点赞／点踩只保留当前会话界面的选择。需要保存到业务系统时，通过 feedback 配置。配置不会自动在历史加载时恢复服务端的评价选择。
 - [一号通登录（开发中）](/development/auth-service.md): 一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
@@ -37,6 +37,7 @@
 - [多 Agent 与工作流入口](/development/multiple-agents.md): 单助手页面直接用 ./agent-ui 导出的 <Agent />；需要在同一页面组合多个独立助手、按 agentId 切换或控制后台任务时，使用 <AgentUIProvider> + <AgentUIApplication>。
 - [给 Agent 传递业务参数](/development/business-context.md): 发送消息时，可以给 Agent 附带当前订单、租户、业务场景等参数。 页面参数用 ctx，页面摘要用 getRunContext。要发送 @、/ 等选中对象，见插件发送参数；需要异步准备参数或申请会话 ID，使用 beforeRequest。
 - [自定义工具卡片与前端工具](/development/frontend-tools.md): 为后端工具注册自定义卡片 UI，或注册由 Agent 触发的前端交互组件与页面方法。
+- [用 A2UI 展示交互卡片](/development/a2ui.md): 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。
 - [插件联动与取数](/development/plugin-interaction.md): 从插件读取会话、结果卡片和共享数据，跨插件通信以及发送临时通知。
 - [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events.md): 4 步将自定义 AG-UI CUSTOM 事件渲染为会话中的业务消息卡片。
 - [插件按需打包](/development/plugin-bundling.md): 了解 Plugins 的按需打包能力，以及开发插件时的导入和样式使用方式。
@@ -80,6 +81,7 @@
 - [后台任务进度（job-progress-message）](/plugins/job-progress-message.md)
 - [上下文检索结果（context-retrieval-message）](/plugins/context-retrieval-message.md)
 - [生成文件（generated-file-message）](/plugins/generated-file-message.md)
+- [A2UI 交互卡片（a2ui）](/plugins/a2ui.md): 查看 A2UI 卡片的显示条件、动作回传和只读规则，用 A2uiPluginProps 与 defineA2uiComponent 注册业务组件。
 - [图表展示（chart-message）](/plugins/chart-message.md)
 - [引用来源（source-citations-message）](/plugins/source-citations-message.md)
 - [文档检索片段（retrieval-chunks）](/plugins/retrieval-chunks.md)

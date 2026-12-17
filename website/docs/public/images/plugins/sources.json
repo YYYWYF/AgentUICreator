@@ -714,6 +714,48 @@
         "height": 80
       },
       "sha256": "a9e9452764804481983f31dafdb7bfaa4786fae525caad18e2c58968aec0a0f2"
+    },
+    {
+      "id": "a2ui-order",
+      "file": "a2ui-order.png",
+      "capturedAt": "2026-12-17T01:28:52.013Z",
+      "scenario": "a2ui-interactive-order before selecting confirm or cancel",
+      "pluginId": "a2ui",
+      "source": "AgentUICreator",
+      "captureMethod": "Chromium locator screenshot of the card in a temporary platform Host with the local Creator Mock Agent. Viewport 1440x1000 at 2x. No image edits or production backend.",
+      "dimensions": {
+        "width": 1320,
+        "height": 466
+      },
+      "sha256": "2e580b605c942f37d5d98ca81f6c4886319d1baa50e037c5e4a6ac27dbad912d"
+    },
+    {
+      "id": "a2ui-form",
+      "file": "a2ui-form.png",
+      "capturedAt": "2026-12-17T01:28:52.498Z",
+      "scenario": "a2ui-form-controls with edited name, date, type, destination and transfer before saving",
+      "pluginId": "a2ui",
+      "source": "AgentUICreator",
+      "captureMethod": "Chromium locator screenshot of the card in a temporary platform Host with the local Creator Mock Agent. Viewport 1440x1000 at 2x. No image edits or production backend.",
+      "dimensions": {
+        "width": 1320,
+        "height": 1006
+      },
+      "sha256": "291a128dc835612903370c1f3557f560df19dd1d1d1a75b824d952c93ec99a58"
+    },
+    {
+      "id": "a2ui-receipt",
+      "file": "a2ui-receipt.png",
+      "capturedAt": "2026-12-17T01:28:52.741Z",
+      "scenario": "a2ui-form-controls summary after saving edited values",
+      "pluginId": "a2ui",
+      "source": "AgentUICreator",
+      "captureMethod": "Chromium locator screenshot of the card in a temporary platform Host with the local Creator Mock Agent. Viewport 1440x1000 at 2x. No image edits or production backend.",
+      "dimensions": {
+        "width": 1320,
+        "height": 434
+      },
+      "sha256": "5b8f538f661c2cbbc3a6fb34ea1076d29d348fc956d9807167c4e5e05c0a3a6e"
     }
   ]
 }

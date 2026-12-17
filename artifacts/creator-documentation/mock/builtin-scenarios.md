@@ -70,6 +70,8 @@
 | `frontend-tool-fill-form`      | Human Tool · Conversation Form              | 会话内收集多个字段，校验并整体提交 ToolMessage 后继续 Agent。                                                              |
 | `ask-user-question`            | 询问用户偏好                                      | Frontend Human Tool · 思考、提问、选择、ToolMessage、继续回答                                                       |
 | `multi-message-response`       | Multi-message Response                      | 一次回答包含三条连续 assistant 消息，共用一组 Response 操作。                                                             |
+| `a2ui-interactive-order`       | A2UI 交互卡片                                   | 在订单卡片上确认或取消，查看同一会话中返回的订单状态。                                                                           |
+| `a2ui-form-controls`           | A2UI 表单输入                                   | 修改行程偏好并保存，对照[提交数据与回执](/development/a2ui.md)。                                                          |
 | `data-message-chart`           | Data Message / Custom Chart                 | 标准 AG-UI CUSTOM 在 assistant 消息中渲染图表。                                                                  |
 | `context-retrieval`            | Data Message / Context Retrieval            | 标准 AG-UI CUSTOM 上下文检索事件，并在 assistant 消息中显示检索结果。                                                       |
 | `nested-subagent-task-group`   | AG-UI Subagent Task Group                   | 返回多个同级 SubAgent 的事件，在界面中形成任务组。                                                                        |

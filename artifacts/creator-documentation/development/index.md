@@ -62,6 +62,7 @@
 | 通过业务页面按钮控制助手展开、发送、停止与新建会话   | [业务页面联动](/development/react-host-control.md)    |
 | 同页组合多个独立助手，或在单助手内切换工作流      | [多助手与工作流](/development/multiple-agents.md)      |
 | 向 Agent 传递业务参数（`ctx`）与页面上下文 | [传递业务参数（ctx）](/development/business-context.md) |
+| 让 Agent 在回复中组合卡片、表单和按钮      | [用 A2UI 展示交互卡片](/development/a2ui.md)           |
 | 定制后端工具卡片，或注册交互表单与前端方法       | [工具卡片与前端工具](/development/frontend-tools.md)     |
 | 跨插件共享状态、读取结果卡片数据与展示临时提示     | [跨插件通信与取数](/development/plugin-interaction.md)  |
 | 将自定义 AG-UI 事件渲染为消息卡片        | [自定义事件与卡片](/development/custom-ag-ui-events.md) |

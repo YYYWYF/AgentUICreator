@@ -1,6 +1,6 @@
 # 插件默认启用情况
 
-目前有 49 个官方插件。悬浮助手和嵌入式助手模板默认启用 23 个；工作台模板另启用多内容侧栏，共 24 个。已有项目以实际配置为准。
+目前有 50 个官方插件。悬浮助手和嵌入式助手模板默认启用 23 个；工作台模板另启用多内容侧栏，共 24 个。已有项目以实际配置为准。
 
 **默认启用**表示新建项目已组合该插件；有对应数据或发生相关操作时才显示。附件上传、历史会话等功能还需业务服务支持。**默认未启用**的插件可以按需让 Creator 添加，或在项目应用层接入。
 
@@ -70,14 +70,15 @@ Agent 服务返回什么数据才能显示卡片，见[AG-UI 数据格式与插�
 
 ## 结果、来源与检索
 
-| 插件                                                                   | 用途                       | 默认状态  |
-| -------------------------------------------------------------------- | ------------------------ | ----- |
-| [`generated-file-message`](/plugins/generated-file-message.md)       | 显示生成文件的名称和下载入口。          | 默认未启用 |
-| [`chart-message`](/plugins/chart-message.md)                         | 把数值结果显示为可比较的图表。          | 默认未启用 |
-| [`source-citations-message`](/plugins/source-citations-message.md)   | 列出回答引用的网页和文档来源。          | 默认未启用 |
-| [`retrieval-chunks`](/plugins/retrieval-chunks.md)                   | 阅读文档搜索命中的原文片段。           | 默认未启用 |
-| [`web-search`](/plugins/web-search.md)                               | 查看网页搜索结果并打开原网页。          | 默认未启用 |
-| [`context-retrieval-message`](/plugins/context-retrieval-message.md) | 展开阅读本次提供给 Agent 参考的检索资料。 | 默认启用  |
+| 插件                                                                   | 用途                        | 默认状态  |
+| -------------------------------------------------------------------- | ------------------------- | ----- |
+| [`generated-file-message`](/plugins/generated-file-message.md)       | 显示生成文件的名称和下载入口。           | 默认未启用 |
+| [`a2ui`](/plugins/a2ui.md)                                           | 按 Agent 返回的界面描述展示交互卡片和表单。 | 默认未启用 |
+| [`chart-message`](/plugins/chart-message.md)                         | 把数值结果显示为可比较的图表。           | 默认未启用 |
+| [`source-citations-message`](/plugins/source-citations-message.md)   | 列出回答引用的网页和文档来源。           | 默认未启用 |
+| [`retrieval-chunks`](/plugins/retrieval-chunks.md)                   | 阅读文档搜索命中的原文片段。            | 默认未启用 |
+| [`web-search`](/plugins/web-search.md)                               | 查看网页搜索结果并打开原网页。           | 默认未启用 |
+| [`context-retrieval-message`](/plugins/context-retrieval-message.md) | 展开阅读本次提供给 Agent 参考的检索资料。  | 默认启用  |
 
 ## 外观、语言与账号
 

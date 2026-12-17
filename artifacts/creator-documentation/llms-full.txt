@@ -538,6 +538,7 @@ url: /development/index.md
 | 通过业务页面按钮控制助手展开、发送、停止与新建会话   | [业务页面联动](/development/react-host-control.md)    |
 | 同页组合多个独立助手，或在单助手内切换工作流      | [多助手与工作流](/development/multiple-agents.md)      |
 | 向 Agent 传递业务参数（`ctx`）与页面上下文 | [传递业务参数（ctx）](/development/business-context.md) |
+| 让 Agent 在回复中组合卡片、表单和按钮      | [用 A2UI 展示交互卡片](/development/a2ui.md)           |
 | 定制后端工具卡片，或注册交互表单与前端方法       | [工具卡片与前端工具](/development/frontend-tools.md)     |
 | 跨插件共享状态、读取结果卡片数据与展示临时提示     | [跨插件通信与取数](/development/plugin-interaction.md)  |
 | 将自定义 AG-UI 事件渲染为消息卡片        | [自定义事件与卡片](/development/custom-ag-ui-events.md) |
@@ -2124,7 +2125,7 @@ url: /development/enable-and-replace-plugins.md
 
 # 手动启用与替换官方插件
 
-官方插件库包含 49 个插件，新建工程默认启用 23～24 个；其余按需插件可按以下步骤手动启用。此外，你也可以使用自有组件库（如 Ant Design）替换任意官方插件的界面实现。
+官方插件库包含 50 个插件，新建工程默认启用 23～24 个；其余按需插件可按以下步骤手动启用。此外，你也可以使用自有组件库（如 Ant Design）替换任意官方插件的界面实现。
 
 ## 1. 手动启用官方插件
 
@@ -2979,7 +2980,9 @@ url: /development/attachment-upload.md
 
 # 附件上传服务
 
-未配置时默认使用 Base64 随消息发送（单文件上限 20 MiB）。要对接自己的文件服务，在 `<Agent attachments={...} />` 配置即可。
+新建项目的 `src/AgentMount.tsx` 默认接受所有文件类型，使用 `Number.MAX_SAFE_INTEGER` 放开前端单文件大小限制。附件以 Base64 随消息发送，浏览器内存和服务端请求大小限制仍然适用。
+
+要限制类型或大小，在 `<Agent attachments={...} />` 中设置 `accept` 和 `maxSizeBytes`。省略 `maxSizeBytes` 时，Runtime 默认每个文件最多 20 MiB。
 
 <figure className="plugin-preview">
 
@@ -3949,6 +3952,8 @@ url: /development/frontend-tools.md
 
 # 自定义工具卡片与前端工具
 
+如果每次回复的字段、布局和操作由 Agent 服务决定，见[用 A2UI 展示交互卡片](/development/a2ui.md)。
+
 所有工具扩展统一通过 `<Agent toolkit={...} />` 注册，按 `type` 分为 3 种：
 
 | 使用场景                  | `type`       | 核心字段                                             |
@@ -4077,6 +4082,134 @@ export function PageAgent({ openTicket }: { openTicket: (id: string) => Promise<
 - `frontend` 工具名需小写字母开头（仅限小写字母、数字和下划线，≤ 64 字符）。
 - 停止对 Agent 开放某个前端工具但仍保留历史卡片展示，给该条目加 `disabled: true`。
 - 如果已有通过 `frontendTools` 注册的工具，只需在 `toolkit` 里加同名 `type: 'backend'` 条目配 `render` 即可定制展示。
+
+
+
+---
+url: /development/a2ui.md
+---
+
+# 用 A2UI 展示交互卡片
+
+同一个行程助手，询问偏好时可以显示表单，保存后可以显示摘要。用 A2UI 时，Agent 服务在回复中描述要显示的组件、数据和操作，前端用已支持的组件把它们画出来。用户点击按钮后，服务在同一个会话里收到新请求。
+
+## 什么时候用 A2UI
+
+| 你希望实现的效果                  | 推荐做法                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| 每次回复展示的字段、选项或按钮随内容变化      | 用 A2UI，由 Agent 服务返回本次的界面描述                                                          |
+| 对话中打开一张前端写好的表单，等用户填写后继续回答 | 注册 [`human` 工具](/development/frontend-tools.md)，在 `render` 里显示表单，用 `addResult()` 提交 |
+| 到达指定业务步骤就必须显示固定表单         | 由业务程序判断步骤并显示[自定义插件](/development/create-plugin.md)或页面组件                             |
+
+**谁决定何时出现，和用什么画出表单，是两个问题。** 服务端也可以按固定规则发送同一份 A2UI 数据。只启用插件不会自动触发表单。如果流程要求必填、校验通过后才能继续，业务服务也要检查这些条件。
+
+## 1. 启用插件并试填表单
+
+三个模板默认都未启用 `a2ui`。在 Creator 输入 `/enable a2ui`，选择「A2UI 交互卡片」并确认。使用内置组件时，无需再注册工具或编写 React 表单。
+
+1. 打开「设置 → 连接 Agent」，选择「使用示例 Agent」。
+2. 在「示例与回放」搜索 `a2ui-form-controls`，选择「A2UI 表单输入」。回到助理，发送一条消息。
+3. 填写姓名，修改目的地，点击「保存」。在新卡片中切换到「查看原始提交数据」，检查是否收到了刚才修改的值。
+
+<figure className="plugin-preview">
+
+![行程偏好表单，姓名为李明，选择个人出行和首尔，取消机场接送](/images/plugins/a2ui-form.png)
+
+<figcaption>示例 Agent 返回了姓名、日期、单选和复选控件。修改字段时，数据先保留在当前卡片中。</figcaption>
+</figure>
+
+<figure className="plugin-preview">
+
+![保存后的回执展示李明的出行日期、目的地和机场接送选择](/images/plugins/a2ui-receipt.png)
+
+<figcaption>示例 Agent 在下一条回复中返回保存摘要。接入业务服务后，由你的服务校验、保存并返回结果。</figcaption>
+</figure>
+
+只想试试按钮，可以切换到 `a2ui-interactive-order`，发送消息后选择「确认」或「取消」。两个[内置场景](/mock/builtin-scenarios.md)共用一个插件。
+
+## 2. 让服务返回一张表单
+
+切换到[自己的 Agent 服务](/development/connect-agent.md)。下面把行程表单简化为一个姓名输入框和一个保存按钮。一次回复按顺序发送 `RUN_STARTED`、`ACTIVITY_SNAPSHOT`、`RUN_FINISHED`。开始和结束事件使用请求中的 `threadId` 和 `runId`。
+
+中间的活动快照如下。发送时把整个对象序列化为一条 [SSE 事件](/plugins/ag-ui-data.md#共用的-sse-格式)。
+
+```json
+{
+  "type": "ACTIVITY_SNAPSHOT",
+  "messageId": "trip-form-1",
+  "activityType": "a2ui-surface",
+  "replace": true,
+  "content": {
+    "a2ui_operations": [
+      { "version": "v0.9", "createSurface": { "surfaceId": "trip" } },
+      {
+        "version": "v0.9",
+        "updateComponents": {
+          "surfaceId": "trip",
+          "components": [
+            { "id": "root", "component": "Card", "title": "行程偏好", "children": ["name", "save"] },
+            { "id": "name", "component": "TextField", "label": "姓名", "text": { "path": "/name" } },
+            {
+              "id": "save",
+              "component": "Button",
+              "label": "保存",
+              "action": { "name": "save_trip", "context": { "preferences": { "path": "/" } } }
+            }
+          ]
+        }
+      },
+      {
+        "version": "v0.9",
+        "updateDataModel": { "surfaceId": "trip", "path": "/", "contents": { "name": "" } }
+      }
+    ]
+  }
+}
+```
+
+- `createSurface` 创建一张卡片，后续操作用同一个 `surfaceId` 找到它。
+- `updateComponents` 从 `root` 开始排列组件。`children` 中的 `name` 和 `save` 对应两个子组件的 `id`。
+- `updateDataModel` 设置初值。输入框读写 `/name`，点击「保存」时，`preferences` 取 `/` 对应的整份当前数据。只想提交姓名时，可以写 `"context": { "name": { "path": "/name" } }`。
+
+`replace: true` 会替换同一 `messageId` 的旧快照。每次替换都要带齐重建该卡片所需的操作。把这段 JSON 放进普通文字回复，前端只会把它当作文字。
+
+## 3. 读取用户操作并回复
+
+用户输入「李明」并保存后，前端沿用原来的 `threadId` 发起新一轮请求。后端从 `forwardedProps.a2uiAction.userAction` 读取动作。下面只列出相关字段。
+
+```json
+{
+  "forwardedProps": {
+    "a2uiAction": {
+      "userAction": {
+        "name": "save_trip",
+        "surfaceId": "trip",
+        "sourceComponentId": "save",
+        "context": { "preferences": { "name": "李明" } },
+        "timestamp": "2026-12-17T01:28:52.539Z"
+      }
+    }
+  }
+}
+```
+
+`name` 来自按钮的 `action.name`，`sourceComponentId` 来自按钮的 `id`。后端先判断动作和所属卡片，再校验 `context.preferences.name` 并保存。不要依赖输入框里出现一条新的用户消息来识别这次提交。
+
+保存成功后，可以像示例 Agent 一样返回新卡片，也可以直接回复文字。下面是后一种方式的完整事件顺序，示例中的 `run-2` 要换成本次请求的 `runId`。
+
+```jsonl
+{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-2"}
+{"type":"TEXT_MESSAGE_START","messageId":"receipt-1","role":"assistant"}
+{"type":"TEXT_MESSAGE_CONTENT","messageId":"receipt-1","delta":"已保存李明的行程偏好。"}
+{"type":"TEXT_MESSAGE_END","messageId":"receipt-1"}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-2","outcome":{"type":"success"}}
+```
+
+## 修改卡片或停用插件
+
+- 改字段、初值、布局或按钮动作，调整服务端返回的 `a2ui_operations`。
+- 使用自己的 React 组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui.md)。
+- 临时停用时输入 `/disable a2ui`，再次启用时保留项目定制。需要彻底卸载时，告诉 Creator「彻底删除 A2UI 插件和项目内的插件源码」，核对删除范围后确认。已接管的实现也会删除，重装时默认使用官方实现。
 
 
 
@@ -4396,6 +4529,8 @@ Agent UI 把对话、任务过程和结果放在同一个界面中。用户既�
 
 一次回复可以同时包含分析结论、图表、参考来源和报告文件。用户既能查看结果和依据，也能复制、导出或下载，继续编辑与分享。
 
+希望用户直接在回复中选择选项、填写表单或确认操作时，可以让 Agent 返回 [A2UI 交互卡片](/plugins/a2ui.md)。
+
 ![销售复盘成品：分析结论、季度图表、数据来源和可下载报告](/images/agent-ui/outcome-report-delivery.png)
 
 <span id="会话与历史记录"></span>
@@ -4435,7 +4570,7 @@ url: /plugins/default-plugins.md
 
 # 插件默认启用情况
 
-目前有 49 个官方插件。悬浮助手和嵌入式助手模板默认启用 23 个；工作台模板另启用多内容侧栏，共 24 个。已有项目以实际配置为准。
+目前有 50 个官方插件。悬浮助手和嵌入式助手模板默认启用 23 个；工作台模板另启用多内容侧栏，共 24 个。已有项目以实际配置为准。
 
 **默认启用**表示新建项目已组合该插件；有对应数据或发生相关操作时才显示。附件上传、历史会话等功能还需业务服务支持。**默认未启用**的插件可以按需让 Creator 添加，或在项目应用层接入。
 
@@ -4505,14 +4640,15 @@ Agent 服务返回什么数据才能显示卡片，见[AG-UI 数据格式与插�
 
 ## 结果、来源与检索
 
-| 插件                                                                   | 用途                       | 默认状态  |
-| -------------------------------------------------------------------- | ------------------------ | ----- |
-| [`generated-file-message`](/plugins/generated-file-message.md)       | 显示生成文件的名称和下载入口。          | 默认未启用 |
-| [`chart-message`](/plugins/chart-message.md)                         | 把数值结果显示为可比较的图表。          | 默认未启用 |
-| [`source-citations-message`](/plugins/source-citations-message.md)   | 列出回答引用的网页和文档来源。          | 默认未启用 |
-| [`retrieval-chunks`](/plugins/retrieval-chunks.md)                   | 阅读文档搜索命中的原文片段。           | 默认未启用 |
-| [`web-search`](/plugins/web-search.md)                               | 查看网页搜索结果并打开原网页。          | 默认未启用 |
-| [`context-retrieval-message`](/plugins/context-retrieval-message.md) | 展开阅读本次提供给 Agent 参考的检索资料。 | 默认启用  |
+| 插件                                                                   | 用途                        | 默认状态  |
+| -------------------------------------------------------------------- | ------------------------- | ----- |
+| [`generated-file-message`](/plugins/generated-file-message.md)       | 显示生成文件的名称和下载入口。           | 默认未启用 |
+| [`a2ui`](/plugins/a2ui.md)                                           | 按 Agent 返回的界面描述展示交互卡片和表单。 | 默认未启用 |
+| [`chart-message`](/plugins/chart-message.md)                         | 把数值结果显示为可比较的图表。           | 默认未启用 |
+| [`source-citations-message`](/plugins/source-citations-message.md)   | 列出回答引用的网页和文档来源。           | 默认未启用 |
+| [`retrieval-chunks`](/plugins/retrieval-chunks.md)                   | 阅读文档搜索命中的原文片段。            | 默认未启用 |
+| [`web-search`](/plugins/web-search.md)                               | 查看网页搜索结果并打开原网页。           | 默认未启用 |
+| [`context-retrieval-message`](/plugins/context-retrieval-message.md) | 展开阅读本次提供给 Agent 参考的检索资料。  | 默认启用  |
 
 ## 外观、语言与账号
 
@@ -4608,23 +4744,24 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"t
 
 ## 按展示内容找事件
 
-| 插件                                         | 触发数据                                                     | 示例与显示条件                                                  |
-| ------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------- |
-| `conversation-surface`                     | `TEXT_MESSAGE_*`、消息历史及下方各类内容                             | [会话界面](/plugins/conversation-surface.md#显示条件与数据来源)       |
-| `reasoning`                                | `REASONING_START`、`REASONING_MESSAGE_*`、`REASONING_END`  | [思考内容](/plugins/reasoning.md#显示条件与数据来源)                  |
-| `tool-group`、`tool-timeline`、`tool-result` | `TOOL_CALL_START/ARGS/END/RESULT`                        | [通用工具事件](#通用工具事件)                                        |
-| `tool-result`                              | 工具调用，以及序列化到 `TOOL_CALL_RESULT.content` 的内容数组             | [文本、图片、音视频和文档](/plugins/tool-result.md#显示条件与数据来源)        |
-| `ask-user-question`                        | 工具 `ask_user_question` 的调用参数；用户回答后续答                     | [提问与答案](/plugins/ask-user-question.md#agent-服务接入)        |
-| `task-group`                               | 父工具调用、`SUBAGENT_*` 和带 `subagentRunId` 的子消息               | [SubAgent 任务](/plugins/task-group.md#显示条件与数据来源)          |
-| `agent-status-message`                     | 工具 `mock_agent_status` 的参数与调用状态                          | [状态文字](/plugins/agent-status-message.md#显示条件与数据来源)       |
-| `agent-plan-message`                       | `activityType: "agent-plan"` 的 `ACTIVITY_SNAPSHOT/DELTA` | [权威计划](/plugins/agent-plan-message.md#显示条件与数据来源)         |
-| `job-progress-message`                     | 工具 `run_ci_job`，以及 `jobs[toolCallId]` 的 `STATE_*`        | [后台进度](/plugins/job-progress-message.md#显示条件与数据来源)       |
-| `generated-file-message`                   | 工具 `generate_file` 的 JSON 结果                             | [生成文件](/plugins/generated-file-message.md#显示条件与数据来源)     |
-| `chart-message`                            | `CUSTOM`，`name: "chart"`                                 | [图表](/plugins/chart-message.md#显示条件与数据来源)                |
-| `source-citations-message`                 | 工具 `search_sources` 的 JSON 结果                            | [引用来源](/plugins/source-citations-message.md#显示条件与数据来源)   |
-| `retrieval-chunks`                         | 工具 `search_docs` 的 JSON 结果                               | [文档片段](/plugins/retrieval-chunks.md#显示条件与数据来源)           |
-| `web-search`                               | 工具 `web_search` 的 JSON 结果                                | [网页搜索](/plugins/web-search.md#显示条件与数据来源)                 |
-| `context-retrieval-message`                | `CUSTOM`，`name: "CONTEXT_CONTENT"`                       | [上下文检索](/plugins/context-retrieval-message.md#显示条件与数据来源) |
+| 插件                                         | 触发数据                                                                                     | 示例与显示条件                                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `conversation-surface`                     | `TEXT_MESSAGE_*`、消息历史及下方各类内容                                                             | [会话界面](/plugins/conversation-surface.md#显示条件与数据来源)       |
+| `reasoning`                                | `REASONING_START`、`REASONING_MESSAGE_*`、`REASONING_END`                                  | [思考内容](/plugins/reasoning.md#显示条件与数据来源)                  |
+| `tool-group`、`tool-timeline`、`tool-result` | `TOOL_CALL_START/ARGS/END/RESULT`                                                        | [通用工具事件](#通用工具事件)                                        |
+| `tool-result`                              | 工具调用，以及序列化到 `TOOL_CALL_RESULT.content` 的内容数组                                             | [文本、图片、音视频和文档](/plugins/tool-result.md#显示条件与数据来源)        |
+| `ask-user-question`                        | 工具 `ask_user_question` 的调用参数；用户回答后续答                                                     | [提问与答案](/plugins/ask-user-question.md#agent-服务接入)        |
+| `task-group`                               | 父工具调用、`SUBAGENT_*` 和带 `subagentRunId` 的子消息                                               | [SubAgent 任务](/plugins/task-group.md#显示条件与数据来源)          |
+| `agent-status-message`                     | 工具 `mock_agent_status` 的参数与调用状态                                                          | [状态文字](/plugins/agent-status-message.md#显示条件与数据来源)       |
+| `agent-plan-message`                       | `activityType: "agent-plan"` 的 `ACTIVITY_SNAPSHOT/DELTA`                                 | [权威计划](/plugins/agent-plan-message.md#显示条件与数据来源)         |
+| `job-progress-message`                     | 工具 `run_ci_job`，以及 `jobs[toolCallId]` 的 `STATE_*`                                        | [后台进度](/plugins/job-progress-message.md#显示条件与数据来源)       |
+| `generated-file-message`                   | 工具 `generate_file` 的 JSON 结果                                                             | [生成文件](/plugins/generated-file-message.md#显示条件与数据来源)     |
+| `a2ui`                                     | `activityType: "a2ui-surface"` 的 `ACTIVITY_SNAPSHOT`，在 `content.a2ui_operations` 中提供操作数组 | [A2UI 交互卡片](/plugins/a2ui.md#显示条件与数据来源)                  |
+| `chart-message`                            | `CUSTOM`，`name: "chart"`                                                                 | [图表](/plugins/chart-message.md#显示条件与数据来源)                |
+| `source-citations-message`                 | 工具 `search_sources` 的 JSON 结果                                                            | [引用来源](/plugins/source-citations-message.md#显示条件与数据来源)   |
+| `retrieval-chunks`                         | 工具 `search_docs` 的 JSON 结果                                                               | [文档片段](/plugins/retrieval-chunks.md#显示条件与数据来源)           |
+| `web-search`                               | 工具 `web_search` 的 JSON 结果                                                                | [网页搜索](/plugins/web-search.md#显示条件与数据来源)                 |
+| `context-retrieval-message`                | `CUSTOM`，`name: "CONTEXT_CONTENT"`                                                       | [上下文检索](/plugins/context-retrieval-message.md#显示条件与数据来源) |
 
 ### 通用工具事件
 
@@ -6649,7 +6786,7 @@ url: /plugins/add-attachment-action.md
 
 按钮打开文件选择器，接受类型取自当前附件适配器；可多选时一次加入多个文件。草稿中的附件可以在发送前移除，正文仍可继续编辑。
 
-生成项目默认使用本地 Base64 附件适配器，单文件上限 20 MiB；这不等于已接入业务文件服务。需要地址型附件时，按[附件上传服务](/development/attachment-upload.md)接入现有 Host。上传、认证与失败处理配置属于附件服务，不是本按钮的外观属性。
+新建项目默认接受所有文件类型，附件以 Base64 随消息发送。实际可发送的大小取决于浏览器和服务端。需要限制类型、大小或接入文件服务时，在 Host 中配置[附件上传服务](/development/attachment-upload.md)。
 
 ## 与 Composer 联动
 
@@ -10826,6 +10963,148 @@ export function GeneratedFileMessagePlugin(props: ComponentProps<typeof Implemen
 
 
 ---
+url: /plugins/a2ui.md
+---
+
+# A2UI 交互卡片（a2ui）
+
+## 功能与效果
+
+<figure className="plugin-preview">
+
+![订单确认卡片显示产品、席位数、总价以及取消和确认按钮](/images/plugins/a2ui-order.png)
+
+<figcaption>在「A2UI 交互卡片」示例中，用户可以确认或取消订单。操作结果会显示在当前对话的下一条回复中。</figcaption>
+</figure>
+
+`a2ui` 根据 Agent 服务返回的界面描述，在消息里展示卡片、表单和按钮。三个模板默认都未启用。首次接入见[用 A2UI 展示交互卡片](/development/a2ui.md)。
+
+### 组合内容与输入控件
+
+一张卡片对应一个 Surface。服务端可以用 `Card`、`Row`、`Column` 等容器排列内容，用 `Text` 展示文字、`Tabs` 切换内容，用 `Button` 提交操作。`TextField`、`CheckBox`、`ChoicePicker`、`DateTimeInput`、`Slider` 可以绑定卡片里的数据。
+
+用户修改输入后，按钮按 `action.context` 中声明的路径取值。服务端决定要回传哪些字段。只切换标签页不会发出业务请求。
+
+### 什么时候可以提交
+
+| 卡片状态                               | 用户可以做什么                  |
+| ---------------------------------- | ------------------------ |
+| 当前回复已成功结束，会话空闲且允许发送                | 操作本轮实时收到的卡片。提交期间不能重复提交   |
+| 正在回复、加载历史，或有待回答的问题、待处理的审批          | 可以查看卡片，不能通过卡片跳过当前步骤      |
+| 提交请求失败或取消                          | 如果原卡仍是可操作的当前卡片，会话空闲后可以重试 |
+| 已进入后续回复，或从历史恢复卡片                   | 查看原内容，不能再次提交旧操作          |
+| 设置了 `readOnly`，或当前 Runtime 不支持动作回传 | 只读展示，仍可切换标签页查看内容         |
+
+历史回显取决于[历史会话服务](/development/history-backend.md)保留的结构化消息。只保存最终回复文字无法还原卡片。需要长期保留用户提交的内容时，由业务服务保存并返回回执。
+
+## 接入 A2UI 活动快照 \{#显示条件与数据来源}
+
+下面是只含一个确认按钮的最小示例。每行是一个 AG-UI 事件，发送时使用[共用的 SSE 格式](/plugins/ag-ui-data.md#共用的-sse-格式)。`threadId` 和 `runId` 取自当前请求。
+
+```jsonl
+{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"order-1","activityType":"a2ui-surface","replace":true,"content":{"a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"order"}},{"version":"v0.9","updateComponents":{"surfaceId":"order","components":[{"id":"root","component":"Card","title":"确认订单","child":"confirm"},{"id":"confirm","component":"Button","label":"确认","action":{"name":"confirm_order"}}]}}]}}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"success"}}
+```
+
+- `messageId` 标识这条活动消息。`activityType` 填 `a2ui-surface`，`content.a2ui_operations` 是操作数组。
+- `surfaceId` 标识操作针对的界面。上例中 `order` 对应一张卡片，`root.child` 指向按钮 `confirm`。多个子节点用 `children` 数组按顺序引用。
+- 点击「确认」后，下一次请求的 `forwardedProps.a2uiAction.userAction` 包含 `name: "confirm_order"`、`surfaceId: "order"`、`sourceComponentId: "confirm"` 和时间戳。携带输入值的格式见[表单提交示例](/development/a2ui.md)。
+- 本轮以 `RUN_ERROR` 结束或被取消时，未完成回复中的新卡片不能提交。卡片没有出现时，先核对插件是否启用、操作数组是否完整、容器引用的组件 ID 是否存在。
+
+如果项目已有 `present` 工具卡片，可以继续使用。A2UI 单独匹配工具名为 `present`、`toolCallId` 为 `a2ui:<surfaceId>` 且 `artifact.a2ui` 中包含对应操作的消息。实时接入时发送上面的活动快照即可，前端会完成转换。
+
+## 使用自己的 React 组件
+
+在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 注册业务组件。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。只增加组件无需接管源码。
+
+下面的 `OrderStatus` 显示订单状态。只有当前节点允许提交时，按钮才可用。按钮文字和状态文字由服务端提供。
+
+```tsx
+import {
+  A2uiPlugin as Implementation,
+  a2uiSchema,
+  defineA2uiComponent,
+  type A2uiPluginProps,
+} from '@za38.03/agent-ui-plugins/a2ui';
+
+const components = {
+  OrderStatus: defineA2uiComponent({
+    description: '订单状态和操作按钮',
+    properties: a2uiSchema.object({
+      status: a2uiSchema.string(),
+      label: a2uiSchema.string(),
+    }),
+    render: ({ status, label }, { submit }) => (
+      <section>
+        <p>{status}</p>
+        <button type="button" disabled={!submit} onClick={submit}>
+          {label}
+        </button>
+      </section>
+    ),
+  }),
+};
+
+export function A2uiPlugin(props: A2uiPluginProps) {
+  return <Implementation {...props} components={components} />;
+}
+```
+
+把上例中 `updateComponents.components` 的内容替换为下面的数组。保留标准根容器，业务节点的 `component` 与注册名 `OrderStatus` 大小写一致。
+
+```json
+[
+  { "id": "root", "component": "Card", "child": "status" },
+  {
+    "id": "status",
+    "component": "OrderStatus",
+    "status": "订单已付款",
+    "label": "查看物流",
+    "action": { "name": "track_order", "context": { "orderId": "O-1042" } }
+  }
+]
+```
+
+点击「查看物流」后，服务收到 `track_order`，来源组件为 `status`，订单号在 `userAction.context.orderId` 中。业务字段校验失败时，该节点不显示。请选择独立的业务名称，内置组件名及其转换后的类型名不能被覆盖。
+
+**自定义组件和输入控件同卡时会只读。** 当前版本中，同一个 Surface 同时包含已注册的业务组件和上述五种标准输入控件中的任一种时，整张卡片会显示只读提示。需要输入时，把业务展示和标准表单拆成两个 Surface，表单的输入框和提交按钮放在一起。
+
+## 属性与 API \{#开发-api}
+
+### A2uiPluginProps
+
+`A2uiPlugin` 从 `@za38.03/agent-ui-plugins/a2ui` 导入。项目入口通常只需要设置以下选项。
+
+| 属性                                                                        | 类型                            | 省略时 / 用途                                         |
+| ------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| `components?`                                                             | `A2uiComponents`              | 默认使用内置组件。传入按名称索引的业务组件表                           |
+| `readOnly?`                                                               | `boolean`                     | 默认按会话状态决定能否操作。设为 `true` 强制只读，`false` 仍遵守提交条件     |
+| `className`、`style`、`id`、`role`、`aria-label`、`aria-describedby`、`onClick` | `UIPluginElementProps` 中的对应属性 | 传给外层 `div`。`onClick` 监听普通点击，业务动作由节点的 `action` 决定 |
+
+`A2uiPluginProps` 还继承 [`ConversationToolCallProps`](/development/frontend-tools.md)。`toolCallId`、`artifact`、`args` 等由会话传入。需要统一只读时，在已有入口返回 `<Implementation {...props} readOnly />` 即可。
+
+### defineA2uiComponent 与 A2uiComponentContext
+
+`defineA2uiComponent` 返回一个 `A2uiComponent`。`A2uiComponents` 的键名对应服务端节点的 `component`，值为该组件的定义。
+
+| 配置                       | 用途                                                                         |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `description`            | 描述组件用途                                                                     |
+| `properties`             | 用同一入口导出的 `a2uiSchema.object(...)` 声明业务字段。`id`、`component` 和 `action` 由插件处理 |
+| `render(props, context)` | 接收校验后的字段和可选的 `children`，返回 React 内容。只展示数据时可以省略第二个参数                        |
+| `context.action`         | 可选，当前节点声明的动作及来源信息。存在动作时仍需检查 `submit` 是否可用                                  |
+| `context.submit`         | 可选的 `() => void`。调用时发送当前节点已声明的动作，不接收自定义参数，也不返回保存结果                         |
+
+自定义按钮要像示例一样根据 `submit` 设置禁用状态。`readOnly` 会限制插件的动作回传，组件自行发起的业务请求仍由项目控制。
+
+### 已有项目中的插件定义
+
+默认导出和 `a2uiPlugin` 指向同一份插件定义，已注册 `artifact:present:a2ui`。`A2uiPlugin` 是项目入口使用的组件，`CanonicalA2ui` 使用相同的属性和会话上下文。已启用插件的项目直接修改原入口即可，避免重复注册。
+
+
+
+---
 url: /plugins/chart-message.md
 ---
 
@@ -14874,7 +15153,7 @@ url: /reference/locale-reference.md
 
 <!-- locale-reference:start -->
 
-以下 39 个命名空间、487 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 40 个命名空间、491 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -14919,6 +15198,7 @@ url: /reference/locale-reference.md
 | `threadList.delete`                     | <code>"删除"</code>                       | <code>"Delete"</code>                                                                                  |
 | `threadList.loading`                    | <code>"正在加载会话列表"</code>                 | <code>"Loading threads"</code>                                                                         |
 | `threadList.empty`                      | <code>"没有找到会话"</code>                   | <code>"No threads found"</code>                                                                        |
+| `threadList.noConversations`            | <code>"暂无会话"</code>                     | <code>"No conversations yet"</code>                                                                    |
 | `threadList.loadFailed`                 | <code>"加载会话失败"</code>                   | <code>"Could not load conversations"</code>                                                            |
 | `threadList.historyFailed`              | <code>"历史会话加载失败"</code>                 | <code>"Could not load conversation history"</code>                                                     |
 | `threadList.newThread`                  | <code>"新建会话"</code>                     | <code>"New Thread"</code>                                                                              |
@@ -15033,110 +15313,113 @@ url: /reference/locale-reference.md
 
 ### 工具、任务与人工确认
 
-| 字段路径                                            | 默认中文（zh-CN）                                    | 默认英文（en-US）                                                                             |
-| ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `toolPresentation.replyQueued`                  | <code>"回复已排队，尚未发送"</code>                      | <code>"Reply queued, not sent yet"</code>                                               |
-| `toolPresentation.alternativeAnswerPlaceholder` | <code>"或输入回答"</code>                           | <code>"Or type an answer"</code>                                                        |
-| `toolPresentation.request`                      | <code>"请求："</code>                             | <code>"Request:"</code>                                                                 |
-| `toolPresentation.running`                      | <code>"正在调用工具"</code>                          | <code>"Running tool"</code>                                                             |
-| `toolPresentation.waiting`                      | <code>"等待工具操作"</code>                          | <code>"Waiting on tool"</code>                                                          |
-| `toolPresentation.cancelled`                    | <code>"工具调用已取消"</code>                         | <code>"Cancelled tool"</code>                                                           |
-| `toolPresentation.failed`                       | <code>"工具调用失败"</code>                          | <code>"Failed tool"</code>                                                              |
-| `toolPresentation.used`                         | <code>"已调用工具"</code>                           | <code>"Used tool"</code>                                                                |
-| `toolPresentation.call`                         | <code>"\{count} 次工具调用"</code>                  | <code>"\{count} tool call"</code>                                                       |
-| `toolPresentation.calls`                        | <code>"\{count} 次工具调用"</code>                  | <code>"\{count} tool calls"</code>                                                      |
-| `toolPresentation.result`                       | <code>"结果："</code>                             | <code>"Result:"</code>                                                                  |
-| `toolPresentation.error`                        | <code>"错误："</code>                             | <code>"Error:"</code>                                                                   |
-| `toolPresentation.cancelReason`                 | <code>"取消原因："</code>                           | <code>"Cancelled reason:"</code>                                                        |
-| `toolPresentation.allow`                        | <code>"允许"</code>                              | <code>"Allow"</code>                                                                    |
-| `toolPresentation.alwaysAllow`                  | <code>"始终允许"</code>                            | <code>"Always allow"</code>                                                             |
-| `toolPresentation.deny`                         | <code>"拒绝"</code>                              | <code>"Deny"</code>                                                                     |
-| `toolPresentation.alwaysDeny`                   | <code>"始终拒绝"</code>                            | <code>"Always deny"</code>                                                              |
-| `toolPresentation.dismiss`                      | <code>"关闭"</code>                              | <code>"Dismiss"</code>                                                                  |
-| `toolPresentation.send`                         | <code>"发送"</code>                              | <code>"Send"</code>                                                                     |
-| `toolPresentation.confirm`                      | <code>"确认"</code>                              | <code>"Confirm"</code>                                                                  |
-| `toolPresentation.back`                         | <code>"返回"</code>                              | <code>"Back"</code>                                                                     |
-| `toolPresentation.answer`                       | <code>"回答"</code>                              | <code>"Answer"</code>                                                                   |
-| `toolPresentation.note`                         | <code>"备注"</code>                              | <code>"Note"</code>                                                                     |
-| `toolPresentation.answerPlaceholder`            | <code>"输入你的回答"</code>                          | <code>"Type your answer"</code>                                                         |
-| `toolPresentation.notePlaceholder`              | <code>"为你的决定添加备注"</code>                       | <code>"Add a note to your decision"</code>                                              |
-| `toolPresentation.cancelledDecision`            | <code>"决定前已取消"</code>                          | <code>"Cancelled before a decision"</code>                                              |
-| `toolPresentation.expiredDecision`              | <code>"决定前已过期"</code>                          | <code>"Expired before a decision"</code>                                                |
-| `toolPresentation.answered`                     | <code>"已回答"</code>                             | <code>"Answered"</code>                                                                 |
-| `toolPresentation.allowed`                      | <code>"已允许"</code>                             | <code>"Allowed"</code>                                                                  |
-| `toolPresentation.dismissed`                    | <code>"已关闭"</code>                             | <code>"Dismissed"</code>                                                                |
-| `toolPresentation.denied`                       | <code>"已拒绝"</code>                             | <code>"Denied"</code>                                                                   |
-| `toolPresentation.automatic`                    | <code>"（自动）"</code>                            | <code>" automatically"</code>                                                           |
-| `toolTimeline.summaryWithOneFile`               | <code>"\{count} 个步骤 · 1 个文件已修改"</code>         | <code>"\{count} steps · 1 file changed"</code>                                          |
-| `toolTimeline.summaryWithFiles`                 | <code>"\{count} 个步骤 · \{files} 个文件已修改"</code>  | <code>"\{count} steps · \{files} files changed"</code>                                  |
-| `toolTimeline.pendingSummary`                   | <code>"工具执行 · \{count} 个步骤"</code>             | <code>"Tool execution · \{count} steps"</code>                                          |
-| `toolTimeline.summary`                          | <code>"已执行 \{count} 个步骤"</code>                | <code>"Executed \{count} steps"</code>                                                  |
-| `toolTimeline.active`                           | <code>"正在执行 \{count} 个步骤"</code>               | <code>"Executing \{count} steps"</code>                                                 |
-| `toolTimeline.read`                             | <code>"读取"</code>                              | <code>"Read"</code>                                                                     |
-| `toolTimeline.command`                          | <code>"执行"</code>                              | <code>"Ran"</code>                                                                      |
-| `toolTimeline.search`                           | <code>"搜索"</code>                              | <code>"Searched"</code>                                                                 |
-| `toolTimeline.edit`                             | <code>"编辑"</code>                              | <code>"Edited"</code>                                                                   |
-| `toolTimeline.tool`                             | <code>"工具调用"</code>                            | <code>"Tool call"</code>                                                                |
-| `toolTimeline.complete`                         | <code>"已完成"</code>                             | <code>"Completed"</code>                                                                |
-| `toolTimeline.running`                          | <code>"运行中"</code>                             | <code>"Running"</code>                                                                  |
-| `toolTimeline.waiting`                          | <code>"等待操作"</code>                            | <code>"Waiting for action"</code>                                                       |
-| `toolTimeline.failed`                           | <code>"失败"</code>                              | <code>"Failed"</code>                                                                   |
-| `toolTimeline.cancelled`                        | <code>"已取消"</code>                             | <code>"Cancelled"</code>                                                                |
-| `toolTimeline.interrupted`                      | <code>"已中断"</code>                             | <code>"Interrupted"</code>                                                              |
-| `toolTimeline.unknown`                          | <code>"状态未知"</code>                            | <code>"Unknown"</code>                                                                  |
-| `toolResult.resolving`                          | <code>"正在加载文件…"</code>                         | <code>"Loading file…"</code>                                                            |
-| `toolResult.unavailable`                        | <code>"暂时无法预览，需要可用的媒体地址或文件解析服务。"</code>        | <code>"Preview unavailable. A supported media URL or file resolver is required."</code> |
-| `tasks.title`                                   | <code>"任务"</code>                              | <code>"Tasks"</code>                                                                    |
-| `tasks.running`                                 | <code>"\{total} 项任务中有 \{running} 项正在运行"</code> | <code>"\{running} of \{total} tasks running"</code>                                     |
-| `tasks.waiting`                                 | <code>"\{count} 项任务等待输入"</code>                | <code>"\{count} tasks waiting for input"</code>                                         |
-| `tasks.failed`                                  | <code>"\{total} 项任务已结束，\{failed} 项失败"</code>   | <code>"\{total} tasks done, \{failed} failed"</code>                                    |
-| `tasks.done`                                    | <code>"\{count} 项任务已完成"</code>                 | <code>"\{count} tasks done"</code>                                                      |
-| `tasks.working`                                 | <code>"正在运行"</code>                            | <code>"Working"</code>                                                                  |
-| `tasks.waitingState`                            | <code>"等待输入"</code>                            | <code>"Waiting for input"</code>                                                        |
-| `tasks.failedState`                             | <code>"失败"</code>                              | <code>"Failed"</code>                                                                   |
-| `tasks.childFailed`                             | <code>"子任务失败，展开查看详情"</code>                    | <code>"Subagent failed. Expand for details."</code>                                     |
-| `tasks.doneState`                               | <code>"已完成"</code>                             | <code>"Done"</code>                                                                     |
-| `tasks.cancelledState`                          | <code>"已取消"</code>                             | <code>"Cancelled"</code>                                                                |
-| `tasks.runningOne`                              | <code>"\{total} 项任务中有 \{running} 项正在运行"</code> | <code>"\{running} of \{total} task running"</code>                                      |
-| `tasks.waitingOne`                              | <code>"\{count} 项任务等待输入"</code>                | <code>"\{count} task waiting for input"</code>                                          |
-| `tasks.failedOne`                               | <code>"\{total} 项任务已结束，\{failed} 项失败"</code>   | <code>"\{total} task done, \{failed} failed"</code>                                     |
-| `tasks.doneOne`                                 | <code>"\{count} 项任务已完成"</code>                 | <code>"\{count} task done"</code>                                                       |
-| `tasks.groupCount`                              | <code>"\{count} 项任务"</code>                    | <code>"\{count} tasks"</code>                                                           |
-| `tasks.groupRunning`                            | <code>"\{count} 项正在运行"</code>                  | <code>"\{count} running"</code>                                                         |
-| `tasks.groupWaiting`                            | <code>"\{count} 项等待输入"</code>                  | <code>"\{count} waiting"</code>                                                         |
-| `tasks.groupFailed`                             | <code>"\{count} 项失败"</code>                    | <code>"\{count} failed"</code>                                                          |
-| `humanQuestion.back`                            | <code>"上一步"</code>                             | <code>"Back"</code>                                                                     |
-| `humanQuestion.next`                            | <code>"下一步"</code>                             | <code>"Next"</code>                                                                     |
-| `humanQuestion.submit`                          | <code>"确认选择"</code>                            | <code>"Confirm selection"</code>                                                        |
-| `humanQuestion.submitting`                      | <code>"正在提交选择…"</code>                         | <code>"Submitting selection…"</code>                                                    |
-| `humanQuestion.answered`                        | <code>"已选择"</code>                             | <code>"Selected"</code>                                                                 |
-| `humanQuestion.noneSelected`                    | <code>"未选择"</code>                             | <code>"No selection"</code>                                                             |
-| `humanQuestion.unavailable`                     | <code>"此问题暂时无法回答"</code>                       | <code>"This question cannot be answered right now"</code>                               |
-| `questionOptions.confirm`                       | <code>"确认"</code>                              | <code>"Confirm"</code>                                                                  |
-| `questionOptions.noneSelected`                  | <code>"未选择"</code>                             | <code>"Nothing selected"</code>                                                         |
-| `questionOptions.selected`                      | <code>"已选择："</code>                            | <code>"Selected:"</code>                                                                |
-| `questionOptions.count`                         | <code>"已选 \{count} / \{max}"</code>            | <code>"\{count} of \{max}"</code>                                                       |
-| `frontendTools.formTitle`                       | <code>"个人资料表单"</code>                          | <code>"Profile Form"</code>                                                             |
-| `frontendTools.firstName`                       | <code>"名"</code>                               | <code>"First name"</code>                                                               |
-| `frontendTools.lastName`                        | <code>"姓"</code>                               | <code>"Last name"</code>                                                                |
-| `frontendTools.email`                           | <code>"邮箱"</code>                              | <code>"Email"</code>                                                                    |
-| `frontendTools.projectIdea`                     | <code>"项目想法"</code>                            | <code>"Project idea"</code>                                                             |
-| `frontendTools.resetForm`                       | <code>"重置"</code>                              | <code>"Reset"</code>                                                                    |
-| `frontendTools.submitForm`                      | <code>"提交"</code>                              | <code>"Submit"</code>                                                                   |
-| `frontendTools.formRequired`                    | <code>"此字段必填"</code>                           | <code>"This field is required"</code>                                                   |
-| `frontendTools.formInvalid`                     | <code>"表单包含无效字段"</code>                        | <code>"The form contains invalid fields"</code>                                         |
-| `frontendTools.formBusy`                        | <code>"表单正在提交"</code>                          | <code>"The form is already submitting"</code>                                           |
-| `frontendTools.formUnavailable`                 | <code>"表单能力不可用"</code>                         | <code>"Form capability unavailable"</code>                                              |
-| `frontendTools.formSubmitted`                   | <code>"已提交表单"</code>                           | <code>"Submitted form"</code>                                                           |
-| `frontendTools.formReset`                       | <code>"已重置表单"</code>                           | <code>"Reset form"</code>                                                               |
-| `frontendTools.formUpdating`                    | <code>"正在更新表单…"</code>                         | <code>"Updating form…"</code>                                                           |
-| `frontendTools.formFailed`                      | <code>"无法更新表单"</code>                          | <code>"Could not update form"</code>                                                    |
-| `frontendTools.fieldUpdated`                    | <code>"已更新"</code>                             | <code>"Updated"</code>                                                                  |
-| `frontendTools.fieldTo`                         | <code>"为"</code>                               | <code>"to"</code>                                                                       |
-| `frontendTools.close`                           | <code>"关闭"</code>                              | <code>"Close"</code>                                                                    |
-| `frontendTools.opening`                         | <code>"正在打开弹窗…"</code>                         | <code>"Opening dialog…"</code>                                                          |
-| `frontendTools.opened`                          | <code>"已打开弹窗"</code>                           | <code>"Opened dialog"</code>                                                            |
-| `frontendTools.failed`                          | <code>"无法打开弹窗"</code>                          | <code>"Could not open dialog"</code>                                                    |
+| 字段路径                                            | 默认中文（zh-CN）                                    | 默认英文（en-US）                                                                                      |
+| ----------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `a2ui.readOnly`                                 | <code>"此卡片为只读展示。"</code>                       | <code>"This card is read-only."</code>                                                           |
+| `a2ui.mixedInputs`                              | <code>"此卡片同时包含自定义组件和输入控件，当前版本以只读方式展示。"</code>  | <code>"This card combines custom components and inputs. It is read-only in this version."</code> |
+| `a2ui.actionFailed`                             | <code>"操作发送失败，请重试。"</code>                     | <code>"The action could not be sent. Try again."</code>                                          |
+| `toolPresentation.replyQueued`                  | <code>"回复已排队，尚未发送"</code>                      | <code>"Reply queued, not sent yet"</code>                                                        |
+| `toolPresentation.alternativeAnswerPlaceholder` | <code>"或输入回答"</code>                           | <code>"Or type an answer"</code>                                                                 |
+| `toolPresentation.request`                      | <code>"请求："</code>                             | <code>"Request:"</code>                                                                          |
+| `toolPresentation.running`                      | <code>"正在调用工具"</code>                          | <code>"Running tool"</code>                                                                      |
+| `toolPresentation.waiting`                      | <code>"等待工具操作"</code>                          | <code>"Waiting on tool"</code>                                                                   |
+| `toolPresentation.cancelled`                    | <code>"工具调用已取消"</code>                         | <code>"Cancelled tool"</code>                                                                    |
+| `toolPresentation.failed`                       | <code>"工具调用失败"</code>                          | <code>"Failed tool"</code>                                                                       |
+| `toolPresentation.used`                         | <code>"已调用工具"</code>                           | <code>"Used tool"</code>                                                                         |
+| `toolPresentation.call`                         | <code>"\{count} 次工具调用"</code>                  | <code>"\{count} tool call"</code>                                                                |
+| `toolPresentation.calls`                        | <code>"\{count} 次工具调用"</code>                  | <code>"\{count} tool calls"</code>                                                               |
+| `toolPresentation.result`                       | <code>"结果："</code>                             | <code>"Result:"</code>                                                                           |
+| `toolPresentation.error`                        | <code>"错误："</code>                             | <code>"Error:"</code>                                                                            |
+| `toolPresentation.cancelReason`                 | <code>"取消原因："</code>                           | <code>"Cancelled reason:"</code>                                                                 |
+| `toolPresentation.allow`                        | <code>"允许"</code>                              | <code>"Allow"</code>                                                                             |
+| `toolPresentation.alwaysAllow`                  | <code>"始终允许"</code>                            | <code>"Always allow"</code>                                                                      |
+| `toolPresentation.deny`                         | <code>"拒绝"</code>                              | <code>"Deny"</code>                                                                              |
+| `toolPresentation.alwaysDeny`                   | <code>"始终拒绝"</code>                            | <code>"Always deny"</code>                                                                       |
+| `toolPresentation.dismiss`                      | <code>"关闭"</code>                              | <code>"Dismiss"</code>                                                                           |
+| `toolPresentation.send`                         | <code>"发送"</code>                              | <code>"Send"</code>                                                                              |
+| `toolPresentation.confirm`                      | <code>"确认"</code>                              | <code>"Confirm"</code>                                                                           |
+| `toolPresentation.back`                         | <code>"返回"</code>                              | <code>"Back"</code>                                                                              |
+| `toolPresentation.answer`                       | <code>"回答"</code>                              | <code>"Answer"</code>                                                                            |
+| `toolPresentation.note`                         | <code>"备注"</code>                              | <code>"Note"</code>                                                                              |
+| `toolPresentation.answerPlaceholder`            | <code>"输入你的回答"</code>                          | <code>"Type your answer"</code>                                                                  |
+| `toolPresentation.notePlaceholder`              | <code>"为你的决定添加备注"</code>                       | <code>"Add a note to your decision"</code>                                                       |
+| `toolPresentation.cancelledDecision`            | <code>"决定前已取消"</code>                          | <code>"Cancelled before a decision"</code>                                                       |
+| `toolPresentation.expiredDecision`              | <code>"决定前已过期"</code>                          | <code>"Expired before a decision"</code>                                                         |
+| `toolPresentation.answered`                     | <code>"已回答"</code>                             | <code>"Answered"</code>                                                                          |
+| `toolPresentation.allowed`                      | <code>"已允许"</code>                             | <code>"Allowed"</code>                                                                           |
+| `toolPresentation.dismissed`                    | <code>"已关闭"</code>                             | <code>"Dismissed"</code>                                                                         |
+| `toolPresentation.denied`                       | <code>"已拒绝"</code>                             | <code>"Denied"</code>                                                                            |
+| `toolPresentation.automatic`                    | <code>"（自动）"</code>                            | <code>" automatically"</code>                                                                    |
+| `toolTimeline.summaryWithOneFile`               | <code>"\{count} 个步骤 · 1 个文件已修改"</code>         | <code>"\{count} steps · 1 file changed"</code>                                                   |
+| `toolTimeline.summaryWithFiles`                 | <code>"\{count} 个步骤 · \{files} 个文件已修改"</code>  | <code>"\{count} steps · \{files} files changed"</code>                                           |
+| `toolTimeline.pendingSummary`                   | <code>"工具执行 · \{count} 个步骤"</code>             | <code>"Tool execution · \{count} steps"</code>                                                   |
+| `toolTimeline.summary`                          | <code>"已执行 \{count} 个步骤"</code>                | <code>"Executed \{count} steps"</code>                                                           |
+| `toolTimeline.active`                           | <code>"正在执行 \{count} 个步骤"</code>               | <code>"Executing \{count} steps"</code>                                                          |
+| `toolTimeline.read`                             | <code>"读取"</code>                              | <code>"Read"</code>                                                                              |
+| `toolTimeline.command`                          | <code>"执行"</code>                              | <code>"Ran"</code>                                                                               |
+| `toolTimeline.search`                           | <code>"搜索"</code>                              | <code>"Searched"</code>                                                                          |
+| `toolTimeline.edit`                             | <code>"编辑"</code>                              | <code>"Edited"</code>                                                                            |
+| `toolTimeline.tool`                             | <code>"工具调用"</code>                            | <code>"Tool call"</code>                                                                         |
+| `toolTimeline.complete`                         | <code>"已完成"</code>                             | <code>"Completed"</code>                                                                         |
+| `toolTimeline.running`                          | <code>"运行中"</code>                             | <code>"Running"</code>                                                                           |
+| `toolTimeline.waiting`                          | <code>"等待操作"</code>                            | <code>"Waiting for action"</code>                                                                |
+| `toolTimeline.failed`                           | <code>"失败"</code>                              | <code>"Failed"</code>                                                                            |
+| `toolTimeline.cancelled`                        | <code>"已取消"</code>                             | <code>"Cancelled"</code>                                                                         |
+| `toolTimeline.interrupted`                      | <code>"已中断"</code>                             | <code>"Interrupted"</code>                                                                       |
+| `toolTimeline.unknown`                          | <code>"状态未知"</code>                            | <code>"Unknown"</code>                                                                           |
+| `toolResult.resolving`                          | <code>"正在加载文件…"</code>                         | <code>"Loading file…"</code>                                                                     |
+| `toolResult.unavailable`                        | <code>"暂时无法预览，需要可用的媒体地址或文件解析服务。"</code>        | <code>"Preview unavailable. A supported media URL or file resolver is required."</code>          |
+| `tasks.title`                                   | <code>"任务"</code>                              | <code>"Tasks"</code>                                                                             |
+| `tasks.running`                                 | <code>"\{total} 项任务中有 \{running} 项正在运行"</code> | <code>"\{running} of \{total} tasks running"</code>                                              |
+| `tasks.waiting`                                 | <code>"\{count} 项任务等待输入"</code>                | <code>"\{count} tasks waiting for input"</code>                                                  |
+| `tasks.failed`                                  | <code>"\{total} 项任务已结束，\{failed} 项失败"</code>   | <code>"\{total} tasks done, \{failed} failed"</code>                                             |
+| `tasks.done`                                    | <code>"\{count} 项任务已完成"</code>                 | <code>"\{count} tasks done"</code>                                                               |
+| `tasks.working`                                 | <code>"正在运行"</code>                            | <code>"Working"</code>                                                                           |
+| `tasks.waitingState`                            | <code>"等待输入"</code>                            | <code>"Waiting for input"</code>                                                                 |
+| `tasks.failedState`                             | <code>"失败"</code>                              | <code>"Failed"</code>                                                                            |
+| `tasks.childFailed`                             | <code>"子任务失败，展开查看详情"</code>                    | <code>"Subagent failed. Expand for details."</code>                                              |
+| `tasks.doneState`                               | <code>"已完成"</code>                             | <code>"Done"</code>                                                                              |
+| `tasks.cancelledState`                          | <code>"已取消"</code>                             | <code>"Cancelled"</code>                                                                         |
+| `tasks.runningOne`                              | <code>"\{total} 项任务中有 \{running} 项正在运行"</code> | <code>"\{running} of \{total} task running"</code>                                               |
+| `tasks.waitingOne`                              | <code>"\{count} 项任务等待输入"</code>                | <code>"\{count} task waiting for input"</code>                                                   |
+| `tasks.failedOne`                               | <code>"\{total} 项任务已结束，\{failed} 项失败"</code>   | <code>"\{total} task done, \{failed} failed"</code>                                              |
+| `tasks.doneOne`                                 | <code>"\{count} 项任务已完成"</code>                 | <code>"\{count} task done"</code>                                                                |
+| `tasks.groupCount`                              | <code>"\{count} 项任务"</code>                    | <code>"\{count} tasks"</code>                                                                    |
+| `tasks.groupRunning`                            | <code>"\{count} 项正在运行"</code>                  | <code>"\{count} running"</code>                                                                  |
+| `tasks.groupWaiting`                            | <code>"\{count} 项等待输入"</code>                  | <code>"\{count} waiting"</code>                                                                  |
+| `tasks.groupFailed`                             | <code>"\{count} 项失败"</code>                    | <code>"\{count} failed"</code>                                                                   |
+| `humanQuestion.back`                            | <code>"上一步"</code>                             | <code>"Back"</code>                                                                              |
+| `humanQuestion.next`                            | <code>"下一步"</code>                             | <code>"Next"</code>                                                                              |
+| `humanQuestion.submit`                          | <code>"确认选择"</code>                            | <code>"Confirm selection"</code>                                                                 |
+| `humanQuestion.submitting`                      | <code>"正在提交选择…"</code>                         | <code>"Submitting selection…"</code>                                                             |
+| `humanQuestion.answered`                        | <code>"已选择"</code>                             | <code>"Selected"</code>                                                                          |
+| `humanQuestion.noneSelected`                    | <code>"未选择"</code>                             | <code>"No selection"</code>                                                                      |
+| `humanQuestion.unavailable`                     | <code>"此问题暂时无法回答"</code>                       | <code>"This question cannot be answered right now"</code>                                        |
+| `questionOptions.confirm`                       | <code>"确认"</code>                              | <code>"Confirm"</code>                                                                           |
+| `questionOptions.noneSelected`                  | <code>"未选择"</code>                             | <code>"Nothing selected"</code>                                                                  |
+| `questionOptions.selected`                      | <code>"已选择："</code>                            | <code>"Selected:"</code>                                                                         |
+| `questionOptions.count`                         | <code>"已选 \{count} / \{max}"</code>            | <code>"\{count} of \{max}"</code>                                                                |
+| `frontendTools.formTitle`                       | <code>"个人资料表单"</code>                          | <code>"Profile Form"</code>                                                                      |
+| `frontendTools.firstName`                       | <code>"名"</code>                               | <code>"First name"</code>                                                                        |
+| `frontendTools.lastName`                        | <code>"姓"</code>                               | <code>"Last name"</code>                                                                         |
+| `frontendTools.email`                           | <code>"邮箱"</code>                              | <code>"Email"</code>                                                                             |
+| `frontendTools.projectIdea`                     | <code>"项目想法"</code>                            | <code>"Project idea"</code>                                                                      |
+| `frontendTools.resetForm`                       | <code>"重置"</code>                              | <code>"Reset"</code>                                                                             |
+| `frontendTools.submitForm`                      | <code>"提交"</code>                              | <code>"Submit"</code>                                                                            |
+| `frontendTools.formRequired`                    | <code>"此字段必填"</code>                           | <code>"This field is required"</code>                                                            |
+| `frontendTools.formInvalid`                     | <code>"表单包含无效字段"</code>                        | <code>"The form contains invalid fields"</code>                                                  |
+| `frontendTools.formBusy`                        | <code>"表单正在提交"</code>                          | <code>"The form is already submitting"</code>                                                    |
+| `frontendTools.formUnavailable`                 | <code>"表单能力不可用"</code>                         | <code>"Form capability unavailable"</code>                                                       |
+| `frontendTools.formSubmitted`                   | <code>"已提交表单"</code>                           | <code>"Submitted form"</code>                                                                    |
+| `frontendTools.formReset`                       | <code>"已重置表单"</code>                           | <code>"Reset form"</code>                                                                        |
+| `frontendTools.formUpdating`                    | <code>"正在更新表单…"</code>                         | <code>"Updating form…"</code>                                                                    |
+| `frontendTools.formFailed`                      | <code>"无法更新表单"</code>                          | <code>"Could not update form"</code>                                                             |
+| `frontendTools.fieldUpdated`                    | <code>"已更新"</code>                             | <code>"Updated"</code>                                                                           |
+| `frontendTools.fieldTo`                         | <code>"为"</code>                               | <code>"to"</code>                                                                                |
+| `frontendTools.close`                           | <code>"关闭"</code>                              | <code>"Close"</code>                                                                             |
+| `frontendTools.opening`                         | <code>"正在打开弹窗…"</code>                         | <code>"Opening dialog…"</code>                                                                   |
+| `frontendTools.opened`                          | <code>"已打开弹窗"</code>                           | <code>"Opened dialog"</code>                                                                     |
+| `frontendTools.failed`                          | <code>"无法打开弹窗"</code>                          | <code>"Could not open dialog"</code>                                                             |
 
 ### 搜索与检索
 
@@ -17008,6 +17291,8 @@ url: /mock/builtin-scenarios.md
 | `frontend-tool-fill-form`      | Human Tool · Conversation Form              | 会话内收集多个字段，校验并整体提交 ToolMessage 后继续 Agent。                                                              |
 | `ask-user-question`            | 询问用户偏好                                      | Frontend Human Tool · 思考、提问、选择、ToolMessage、继续回答                                                       |
 | `multi-message-response`       | Multi-message Response                      | 一次回答包含三条连续 assistant 消息，共用一组 Response 操作。                                                             |
+| `a2ui-interactive-order`       | A2UI 交互卡片                                   | 在订单卡片上确认或取消，查看同一会话中返回的订单状态。                                                                           |
+| `a2ui-form-controls`           | A2UI 表单输入                                   | 修改行程偏好并保存，对照[提交数据与回执](/development/a2ui.md)。                                                          |
 | `data-message-chart`           | Data Message / Custom Chart                 | 标准 AG-UI CUSTOM 在 assistant 消息中渲染图表。                                                                  |
 | `context-retrieval`            | Data Message / Context Retrieval            | 标准 AG-UI CUSTOM 上下文检索事件，并在 assistant 消息中显示检索结果。                                                       |
 | `nested-subagent-task-group`   | AG-UI Subagent Task Group                   | 返回多个同级 SubAgent 的事件，在界面中形成任务组。                                                                        |
