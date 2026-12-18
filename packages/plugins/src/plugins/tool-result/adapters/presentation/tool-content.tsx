@@ -1,7 +1,9 @@
 // 展示工具参数、结果和错误，并为未知数据提供可读的兜底格式。
 'use client';
 
+import { TextMessagePartProvider } from '@assistant-ui/react';
 import { useLocale, cn, type ToolCallMessagePartStatus } from '../../../../plugin-support.js';
+import { ConversationMarkdownText } from '../../../../public.js';
 
 // 工具调用入参展示区。
 export function ToolFallbackArgs({
@@ -47,7 +49,25 @@ export const formatUnknownValue = (value: unknown, space?: number): string => {
   }
 };
 
-// 工具原始结果展示区：默认格式化为缩进 JSON 文本块。
+// 正文渲染器从当前消息片段读取文本，仅在结果内部提供对应的文本片段。
+export function ToolResultMarkdown({ text, className }: { text: string; className?: string }) {
+  return (
+    <div
+      data-agent-ui-owned=''
+      className={cn(
+        'min-w-0 max-w-full break-words text-sm',
+        '[&_.aui-md-table-wrapper]:overflow-x-auto [&_.aui-md-table]:whitespace-nowrap',
+        className,
+      )}
+    >
+      <TextMessagePartProvider text={text}>
+        <ConversationMarkdownText />
+      </TextMessagePartProvider>
+    </div>
+  );
+}
+
+// 字符串复用正文 Markdown，其他原始结果保留缩进 JSON 展示。
 export function ToolFallbackResult({
   result,
   className,
@@ -63,9 +83,13 @@ export function ToolFallbackResult({
   return (
     <div data-slot='tool-fallback-result' className={cn('aui-tool-fallback-result', className)} {...props}>
       <p className='aui-tool-fallback-result-header text-muted-foreground text-xs font-medium'>{messages.result}</p>
-      <pre className='aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap'>
-        {formatUnknownValue(result, 2)}
-      </pre>
+      {typeof result === 'string' ? (
+        <ToolResultMarkdown text={result} className='aui-tool-fallback-result-content bg-muted/50 mt-1 rounded-md p-2.5' />
+      ) : (
+        <pre className='aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap'>
+          {formatUnknownValue(result, 2)}
+        </pre>
+      )}
     </div>
   );
 }

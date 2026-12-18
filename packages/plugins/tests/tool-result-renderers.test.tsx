@@ -195,6 +195,40 @@ function ApprovalCard({ header, tool, approval, views }: ApprovalCardProps) {
 }
 
 it.each(views)(
+  '$name renders string results and text parts with the shared Markdown renderer',
+  async ({ View }) => {
+    const markdown = [
+      '> 示例数据',
+      '',
+      '**排行榜**',
+      '',
+      '| 排名 | 名称 | 近1年 |',
+      '| --- | --- | --- |',
+      '| 1 | 示例基金 | +52.36% |',
+    ].join('\n');
+    const { el } = await mount(
+      <Host>
+        <View {...tool} status={{ type: 'complete' }} result={markdown} />
+        <View
+          {...tool}
+          toolCallId="parts"
+          status={{ type: 'complete' }}
+          result={[{ type: 'text', text: markdown }, { type: 'text', text: '`end`' }]}
+        />
+      </Host>,
+    );
+    for (const slot of ['tool-fallback-result', 'tool-result-content']) {
+      const body = el.querySelector(`[data-slot="${slot}"] [data-slot="agent-ui-markdown"]`);
+      expect(body?.querySelector('blockquote')?.textContent).toContain('示例数据');
+      expect(body?.querySelector('strong')?.textContent).toBe('排行榜');
+      expect(body?.querySelectorAll('.aui-md-table-wrapper th')).toHaveLength(3);
+      expect(body?.querySelector('tbody td:last-child')?.textContent).toBe('+52.36%');
+    }
+    expect(el.querySelector('[data-slot="tool-result-part"]:last-child code')?.textContent).toBe('end');
+  },
+);
+
+it.each(views)(
   '$name passes only header and body to renderToolCall, with independently working arguments disclosure',
   async ({ View }) => {
     let nodes!: ToolCallRenderContext;

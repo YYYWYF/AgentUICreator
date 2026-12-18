@@ -1,5 +1,5 @@
 // 按结果内容选择文本、图片、文件或其他渲染器，支持外部覆盖组件。
-import { ToolFallbackResult, formatUnknownValue } from '../tool-content.js';
+import { ToolFallbackResult, ToolResultMarkdown, formatUnknownValue } from '../tool-content.js';
 import {
   hasToolResultParts,
   type ToolResultPart,
@@ -36,14 +36,7 @@ export function useToolResultPresentation(
   const items: (ToolTextResultView | ToolMediaResultView)[] = parts.map(
     (part, index) => {
       if (part.type === 'text') {
-        const defaultView = (
-          <p
-            data-agent-ui-owned=""
-            className="m-0 whitespace-pre-wrap break-words text-sm"
-          >
-            {part.text}
-          </p>
-        );
+        const defaultView = <ToolResultMarkdown text={part.text} />;
         const Text = components?.Text;
         return {
           part,
