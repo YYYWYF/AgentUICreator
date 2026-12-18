@@ -35,6 +35,7 @@ export const enUS = {
     "submitting": "Submitting selection…",
     "answered": "Selected",
     "noneSelected": "No selection",
+    "skipped": "Skipped",
     "unavailable": "This question cannot be answered right now"
   },
   "copyAction": {

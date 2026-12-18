@@ -28,9 +28,32 @@ export function CanonicalAskUserQuestion(props: AskUserQuestionProps) {
     </div>
   );
   const canAnswer = useConversationCanAnswerToolCall();
+  // 工具开始时参数可能还没到，参数收齐也不代表已经可以作答。
+  if (props.status.type === 'running' && props.result === undefined) {
+    return null;
+  }
+
   const request = parseHumanQuestionRequest(props.args);
   if (request === undefined) {
     return wrap(<p>{labels.unavailable}</p>);
+  }
+
+  // 用户直接发送下一条消息时，assistant-ui 用这条取消回执结束未作答的工具调用。
+  if (
+    props.isError &&
+    typeof props.result === 'object' &&
+    props.result !== null &&
+    'error' in props.result &&
+    props.result.error === 'Tool call cancelled by user'
+  ) {
+    return wrap(
+      <div data-agent-ui-owned='' className='flex min-w-0 flex-col gap-1' data-state='skipped'>
+        {request.steps.map((step) => (
+          <h4 data-agent-ui-owned='' className='text-sm font-medium break-words' key={step.id}>{step.question}</h4>
+        ))}
+        <span data-agent-ui-owned='' className='text-xs text-foreground/60'>{labels.skipped}</span>
+      </div>,
+    );
   }
 
   const result = parseHumanQuestionResult(props.result, request);

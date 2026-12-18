@@ -63,6 +63,43 @@ it("retrieval expansion supports both default and controlled state", async () =>
   await result.rerender(<CanonicalContextRetrievalMessage data={data} expanded onExpandedChange={changed} />);
   expect(result.host.querySelector("details")?.open).toBe(true);
 });
+const questions = [
+  { name: "package", Question: CanonicalAskUserQuestion },
+  { name: "portable source", Question: SourceQuestion },
+];
+it.each(questions)("$name waits for an actionable question without flashing an error or read-only options", async ({ Question }) => {
+  const addResult = vi.fn();
+  const props = { toolCallId: "q", toolName: "ask_user_question", addResult };
+  const step = { id: "q", question: "Which one?", options: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }],
+    selectionMode: "single", minSelections: 1, maxSelections: 1 };
+  const request = { steps: [step] };
+  const view = await mount(<Question {...props} args={{}} status={{ type: "running" }} />);
+  expect(view.host.childElementCount).toBe(0);
+  await view.rerender(<Question {...props} args={request} status={{ type: "running" }} />);
+  expect(view.host.childElementCount).toBe(0);
+  await view.rerender(<Question {...props} args={request} status={{ type: "requires-action" }} />);
+  expect(view.host.textContent).toContain(step.question);
+  const first = view.host.querySelector("button");
+  expect(first?.textContent).toContain("Alpha");
+  await act(async () => first!.click());
+  expect(addResult).toHaveBeenCalledExactlyOnceWith({ answers: { q: ["a"] } });
+});
+it.each(questions)("$name keeps a skipped question read-only when the user sends another message", async ({ Question }) => {
+  const addResult = vi.fn();
+  const args = { steps: [{ id: "q", question: "Which one?", selectionMode: "multiple", minSelections: 1, maxSelections: 2,
+    options: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }] }] };
+  const props = { toolCallId: "q", toolName: "ask_user_question", args, addResult };
+  const view = await mount(<Question {...props} status={{ type: "requires-action" }} />);
+  expect(view.host.querySelectorAll('[role="checkbox"]')).toHaveLength(2);
+  await view.rerender(<Question {...props} status={{ type: "complete" }} isError result={{ error: "Tool call cancelled by user" }} />);
+  expect(view.host.textContent).toContain("Which one?");
+  expect(view.host.textContent).toContain("Skipped");
+  expect(view.host.textContent).not.toContain("This question cannot be answered right now");
+  expect(view.host.querySelector("button")).toBeNull();
+  expect(addResult).not.toHaveBeenCalled();
+  await view.rerender(<Question {...props} status={{ type: "complete" }} isError result={{ error: "Unexpected failure" }} />);
+  expect(view.host.textContent).toBe("This question cannot be answered right now");
+});
 it("question presentation overrides preserve historical read-only behavior", async () => {
   const addResult = vi.fn();
   const request = { steps: [{ id: "q", question: "Business question", options: [], selectionMode: "text", minSelections: 1, maxSelections: 1 }] };

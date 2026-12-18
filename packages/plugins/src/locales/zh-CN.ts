@@ -35,6 +35,7 @@ export const zhCN = {
     "submitting": "正在提交选择…",
     "answered": "已选择",
     "noneSelected": "未选择",
+    "skipped": "已跳过",
     "unavailable": "此问题暂时无法回答"
   },
   "copyAction": {
