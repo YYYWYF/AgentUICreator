@@ -78,6 +78,15 @@ test("official A2UI demos confirm an order, save edited values and keep the old 
     await host.getByRole("radio", { name: "个人", exact: true }).check();
     await host.getByRole("radio", { name: "首尔", exact: true }).check();
     await host.getByRole("checkbox", { name: "机场接送", exact: true }).uncheck();
+    const choices = host.locator('.agent-ui-a2ui label > :is(input[type="radio"], input[type="checkbox"])');
+    await expect(choices).toHaveCount(5);
+    const offsets = await choices.evaluateAll(inputs => inputs.map(input => {
+      const label = input.closest("label")!;
+      const firstLine = label.getBoundingClientRect().top + parseFloat(getComputedStyle(label).lineHeight) / 2;
+      const box = input.getBoundingClientRect();
+      return Math.abs(box.top + box.height / 2 - firstLine);
+    }));
+    expect(Math.max(...offsets)).toBeLessThan(1);
     const save = host.getByRole("button", { name: "保存", exact: true });
     await save.click();
     await expect.poll(() => failFirstSave).toBe(false);

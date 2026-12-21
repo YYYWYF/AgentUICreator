@@ -25,6 +25,21 @@
   opacity: 0.65;
 }
 
+/* Keep the 1rem control centered on the first line, even when the label wraps.
+   Older browsers without lh use the conversation's 1.75 line height. */
+.agent-ui-a2ui label:is(
+  [data-aui="radiogroup-option"],
+  [data-aui="checkboxgroup-option"],
+  [data-aui="checkbox"]:not([data-aui-variant="switch"])
+) > input {
+  align-self: flex-start;
+  flex-shrink: 0;
+  font-size: inherit;
+  line-height: inherit;
+  margin-top: calc(0.875em - 0.5rem);
+  margin-top: calc(0.5lh - 0.5rem);
+}
+
 .agent-ui-a2ui [data-aui="tabs-list"] {
   display: flex;
   flex-wrap: wrap;
