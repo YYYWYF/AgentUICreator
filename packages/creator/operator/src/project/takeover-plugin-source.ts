@@ -6,7 +6,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import { resourcePaths } from "./optional-resource-paths";
-import { PLUGIN_OWNERSHIP_FILE, readPluginSourceOwnership } from "./plugin-source-ownership";
+import { PLUGIN_OWNERSHIP_FILE, pluginSourceTakeoverRestriction, readPluginSourceOwnership } from "./plugin-source-ownership";
 import { AgentUISourceError, assertNoSymbolicLinkTraversal, assertSafeProjectRelativePath } from "./source-registry/path-policy";
 import { readAgentUISourceLock, serializeAgentUISourceLock } from "./source-registry/lock";
 import { commitAgentUISourceTransaction, recoverPendingAgentUISourceTransaction } from "./source-registry/transaction";
@@ -56,6 +56,8 @@ async function stateHash(root: string, includeDependencies = true) {
 
 async function prepare(root: string, id: string, sync = false, rewriteImport = switchApplicationImport) {
   planPluginSourceInputSchema.parse({ pluginId: id });
+  const restriction = pluginSourceTakeoverRestriction(id);
+  if (!sync && restriction) fail("PLUGIN_SOURCE_UNAVAILABLE", restriction);
   const context = await resourcePaths(root);
   const { paths } = context;
   const ownership = await readPluginSourceOwnership(paths.metadataRoot);

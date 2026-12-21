@@ -207,7 +207,7 @@ export const enUS = {
     "enable": "Enable Plugin",
     "takeover": "Take over Plugin source",
     "takeoverDescription": "Extract the project's installed Plugin implementation without a model",
-    "noTakeoverMatches": "No Plugins are available for takeover. Official Plugins with an application layer or a previous takeover can have their source extracted.",
+    "noTakeoverMatches": "No matching plugins are available for source takeover.",
     "takeoverConfirm": "Take over the implementation source of {0} into this project?\n\n{1}\n\nConfirmation extracts the installed version above without a model. Existing props and composition are preserved; you will maintain the local implementation. Listed dependencies are installed using the project's existing workflow. Prepared dependencies remain if source writing later fails.",
     "takeoverPluginVersion": "Plugin version: {0}",
     "takeoverOverwrite": "The destination folder already exists: {0}. Confirmation will overwrite source files with matching names. Overwrite?",

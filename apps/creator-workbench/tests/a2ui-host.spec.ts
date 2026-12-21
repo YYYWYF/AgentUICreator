@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { handleUIOperatorRequest, installOfficialAgentUIResource, planPluginSourceSync } from "@za38.03/agent-ui-creator/project/dev";
+import { seedOwnedA2ui } from "../../../packages/creator/operator/tests/support/owned-a2ui.js";
 import { createConnectionHostFixture } from "./support/agent-connection-host.js";
 
 type A2uiRun = {
@@ -171,13 +172,10 @@ for (const ownership of ["npm", "project source"] as const) {
           }
           export function A2uiPlugin(props: ComponentProps<typeof Implementation>) { return <Implementation {...props} components={components} />; }
         `);
+        const plan = await handleUIOperatorRequest({ operation: "plan_plugin_source_takeover", input: { pluginId: "a2ui" } }, root);
+        expect(plan).toMatchObject({ ok: false, error: { code: "PLUGIN_SOURCE_UNAVAILABLE" } });
         if (ownership === "project source") {
-          // Explicitly exercise takeover in the disposable test project.
-          const plan = await handleUIOperatorRequest({ operation: "plan_plugin_source_takeover", input: { pluginId: "a2ui" } }, root);
-          expect(plan, JSON.stringify(plan)).toMatchObject({ ok: true, result: { recommendations: [] } });
-          const planHash = (plan as { result: { planHash: string } }).result.planHash;
-          const applied = await handleUIOperatorRequest({ operation: "takeover_plugin_source", input: { pluginId: "a2ui", planHash } }, root);
-          expect(applied, JSON.stringify(applied)).toMatchObject({ ok: true, result: { ownership: "project_source" } });
+          await seedOwnedA2ui(root);
           expect(await readFile(wrapper, "utf8")).toContain('from "./source/index"');
           const rendererPath = path.join(root, "src/agent-ui/plugins/a2ui/source/adapters/renderer.ts");
           const renderer = await readFile(rendererPath, "utf8");
@@ -362,6 +360,10 @@ test("npm overrides share live bindings with the original controls without sourc
     prepareHost: async root => {
       await installOfficialAgentUIResource(root, "a2ui");
       const directory = path.join(root, "src/agent-ui/plugins/a2ui");
+      const inspection = await handleUIOperatorRequest({ operation: "inspect_ui_plugin", input: { pluginId: "a2ui" } }, root);
+      expect(inspection).toMatchObject({ ok: true, result: { application: {
+        implementationOwnership: "npm", takeoverAvailable: false, implementationBoundary: expect.stringContaining("components"),
+      } } });
       await expect(readFile(path.join(directory, "source/index.tsx"))).rejects.toMatchObject({ code: "ENOENT" });
       await writeFile(path.join(directory, "index.tsx"), `
         import { A2uiPlugin as Implementation, type A2uiPluginProps, type A2uiComponents, type A2uiStandardProps } from "@za38.03/agent-ui-plugins/a2ui";

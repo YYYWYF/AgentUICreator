@@ -116,6 +116,8 @@
 
 ## 修改卡片或停用插件
 
+A2UI 暂不开放源码接管。可以直接在项目入口定制卡片。已经接管的项目继续使用本地实现，仍可在更新中心[同步实现源码](/updates/release-notes.md#已接管源码的插件)。
+
 - 改字段、初值、布局或按钮动作，调整服务端返回的 `a2ui_operations`。
 - 把输入框、按钮等[换成自己的 React 组件](/plugins/a2ui.md#standard-overrides)，在 `components` 中按标准名称注册即可。保留原有数据绑定，无需接管源码。
 - 增加业务组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui.md)。

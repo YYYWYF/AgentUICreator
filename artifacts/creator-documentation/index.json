@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-creator": "0.0.18"
   },
-  "sourceDigest": "2d163047c7950448fde064559bd8f45604986960a8b5e420714d13c5965ef059",
+  "sourceDigest": "82772893c9b880805a8b8d0ce480810d590c89a5cddb4a76545aec35815401ef",
   "files": [
     {
       "path": "agent-index.json",
       "bytes": 309543,
-      "sha256": "ae8a327245aabfba5bba8b0038834d96c8dfba42f8e853162afbac3591b89c8a"
+      "sha256": "9178ff5beb39d1f211bd16c5a20a76b331d759a38035f82660068c1b4a97edc3"
     },
     {
       "path": "creator-index.md",
@@ -23,8 +23,8 @@
     },
     {
       "path": "development/a2ui.md",
-      "bytes": 7082,
-      "sha256": "76dd48ecfd2e9277ef3605847776b6b67d1542d05a14efaaccaad35c40a588d1"
+      "bytes": 7302,
+      "sha256": "94f88639c15c7db46baff00f7f701ca8f299d819883d422c718c1dd8c1f264ac"
     },
     {
       "path": "development/agent-options.md",
@@ -158,8 +158,8 @@
     },
     {
       "path": "development/source-takeover.md",
-      "bytes": 2982,
-      "sha256": "36e6374a56e70fbe34e01203f066c0ab403a7bf2ffba182f50e77477445080ee"
+      "bytes": 3340,
+      "sha256": "fc8e4ca2af3520701254ec0e6a9519ca39cb3642292703a390f395c76c8dbb8e"
     },
     {
       "path": "development/speech-to-text.md",
@@ -228,8 +228,8 @@
     },
     {
       "path": "guide/commands.md",
-      "bytes": 3826,
-      "sha256": "8fdb573a130c2f3a856eca46de8121ede4b4c786a94d162c3561ead937c2d585"
+      "bytes": 4033,
+      "sha256": "a20185e3ee27dbd7860623a91287e4f445924d7a62195ecb3036b0d875aa8b50"
     },
     {
       "path": "guide/configuration.md",
@@ -278,8 +278,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1055491,
-      "sha256": "bfac07d27bb906690ea9266bcb1a054eb3132a524f8f3cda2577ef6d793d8dba"
+      "bytes": 1056546,
+      "sha256": "229602db1a74eeb62d1297569420dad091972bf2722a82724f2352949c857160"
     },
     {
       "path": "llms.txt",
@@ -308,8 +308,8 @@
     },
     {
       "path": "plugins/a2ui.md",
-      "bytes": 12825,
-      "sha256": "f4cd82f96148352da11ff9f1eeae3e6e6170e3772ea46d98709bb5c1ca6f666e"
+      "bytes": 13095,
+      "sha256": "e2bb152fb1d3e3d200bebb421d95dc31e4d1bb6c6d28e5bf3cb6518ec107882a"
     },
     {
       "path": "plugins/add-attachment-action.md",
@@ -748,8 +748,8 @@
     },
     {
       "path": "references/docs/architecture/npm-default-plugin-source-ownership.md",
-      "bytes": 41437,
-      "sha256": "dda5706c1aec11f879d19cedf7448785f85e8fc5089ee3c133431dace634222e"
+      "bytes": 41634,
+      "sha256": "7b053a45f2a7b1350c8d49c44357115a9bc8f469decd4736463ee01a4685c5aa"
     },
     {
       "path": "references/docs/architecture/p3r-0-assistant-ui-conversation-domain-rebaseline.md",

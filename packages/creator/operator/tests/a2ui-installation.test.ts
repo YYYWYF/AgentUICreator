@@ -12,7 +12,9 @@ import { resourcePaths } from "../src/project/optional-resource-paths";
 import { repositoryRoot } from "./support/generated-project";
 import { inspectOfficialAgentUIResourceCatalog } from "../src/project/official-resource-inspection";
 import { installOfficialAgentUIResource } from "../src/project/install-official-agent-ui-resource";
-import { planPluginSourceTakeover, takeoverPluginSource } from "../src/project/takeover-plugin-source";
+import { seedOwnedA2ui } from "./support/owned-a2ui";
+import { getAgentUIPluginSourceTargets } from "../src/project/plugin-source-commands";
+import { planPluginSourceSync, syncPluginSource, planPluginSourceTakeover, takeoverPluginSource } from "../src/project/takeover-plugin-source";
 import { PLUGIN_OWNERSHIP_FILE, readPluginSourceOwnership, withoutPluginOwnership } from "../src/project/plugin-source-ownership";
 import { inspectAgentUISources } from "../src/project/source-registry/inspector";
 import { sha256 } from "../src/project/source-registry/lock";
@@ -56,9 +58,7 @@ it.each(["npm", "owned"])("A2UI supports explicit installation, disabling, remov
   expect(await registry()).toContain("./a2ui/definition");
   expect(await readFile(path.join(directory, "definition.ts"), "utf8")).toContain("artifact:present:a2ui");
   if (ownership === "owned") {
-    const { planHash, dependencyChanges } = await planPluginSourceTakeover(root, { pluginId: "a2ui" });
-    expect(dependencyChanges).toEqual([]);
-    await takeoverPluginSource(root, { pluginId: "a2ui", planHash }, runPackages);
+    await seedOwnedA2ui(root);
     await expect(stat(path.join(directory, "source/presentation"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(await readFile(path.join(directory, "source/adapters/a2ui.tsx"), "utf8")).toContain("from '@za38.03/agent-ui-plugins'");
   }
@@ -67,6 +67,30 @@ it.each(["npm", "owned"])("A2UI supports explicit installation, disabling, remov
   const original = await readFile(application);
   const implementation = path.join(directory, "source/index.tsx");
   if (ownership === "owned") await appendFile(implementation, "\n// Local implementation\n");
+  const targets = await getAgentUIPluginSourceTargets(root);
+  expect(targets).toContain("composer");
+  expect(targets).not.toContain("a2ui");
+  const request = { pluginId: "a2ui" };
+  const blocked = { code: "PLUGIN_SOURCE_UNAVAILABLE" };
+  await expect(planPluginSourceTakeover(root, request)).rejects.toMatchObject(blocked);
+  await expect(takeoverPluginSource(root, { ...request, planHash: "1".repeat(64) }, runPackages)).rejects.toMatchObject(blocked);
+  expect(await readFile(application)).toEqual(original);
+  if (ownership === "owned") {
+    const local = await readFile(implementation, "utf8");
+    expect(local).toContain("// Local implementation");
+    const sync = await planPluginSourceSync(root, request);
+    expect(sync.dependencyChanges).toEqual([]);
+    expect(sync.mergeFiles.find(file => file.path === "index.tsx")?.local).toEqual(Buffer.from(local).toString("base64"));
+    await syncPluginSource(root, { ...request, planHash: sync.planHash, resolutions: { "index.tsx": local } }, runPackages);
+    expect((await readPluginSourceOwnership(paths.metadataRoot)).plugins.a2ui).toMatchObject({
+      approvedPlanHash: "1".repeat(64), lastSyncPlanHash: sync.planHash,
+    });
+    expect(await readFile(application)).toEqual(original);
+  } else {
+    await expect(planPluginSourceSync(root, request)).rejects.toMatchObject({ code: "PLUGIN_SOURCE_SYNC_UNAVAILABLE" });
+    await expect(stat(path.join(directory, "source"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await readPluginSourceOwnership(paths.metadataRoot)).plugins.a2ui).toBeUndefined();
+  }
   const instanceId = (await matches())[0]!.plugin.id;
   await setAgentUIPluginEnabled(root, instanceId, false, async change => {
     await writeFile(path.join(root, change.path), change.after);
@@ -104,7 +128,8 @@ it.each(["npm", "owned"])("A2UI supports explicit installation, disabling, remov
   expect(await installOfficialAgentUIResource(root, "a2ui", { runPackages })).toMatchObject({ changed: true, reenabled: false });
   const reinstalled = await readFile(application, "utf8");
   expect(reinstalled).toContain("@za38.03/agent-ui-plugins/a2ui");
+  expect(await getAgentUIPluginSourceTargets(root)).not.toContain("a2ui");
   expect(reinstalled).not.toContain("// Project customization");
   expect(await matches()).toHaveLength(1);
   expect(await readFile(path.join(root, "package.json"))).toEqual(packages);
-}, 120_000);
+}, 600_000);

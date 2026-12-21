@@ -207,7 +207,7 @@ export const zhCN = {
     "enable": "启用插件",
     "takeover": "接管插件源码",
     "takeoverDescription": "直接提取工程已安装版本的插件实现，无需模型",
-    "noTakeoverMatches": "没有可接管的插件；已有应用层或接管记录的官方插件可提取源码。",
+    "noTakeoverMatches": "没有匹配的可接管插件。",
     "takeoverConfirm": "是否将「{0}」的实现源码接管到项目？\n\n{1}\n\n确认后直接提取上述已安装版本，无需模型。现有参数和组合会保留，你将负责本地实现的维护。所列依赖会按项目现有方式安装；若后续源码写入失败，已准备的依赖会保留。",
     "takeoverPluginVersion": "插件版本：{0}",
     "takeoverOverwrite": "准备写入的位置已有文件夹：{0}。确认后将覆盖其中的同名源码文件。确定要覆盖吗？",

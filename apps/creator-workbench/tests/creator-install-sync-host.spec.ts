@@ -128,6 +128,16 @@ test("A2UI is opt-in and can be disabled and enabled again from Creator", async 
   await expect(activity).toContainText("已启用", { timeout: 30_000 });
   expect(await readFile(definition, "utf8")).toContain("artifact:present:a2ui");
   const application = await readFile(path.join(directory, "index.tsx"));
+  await input.fill("/takeover a2ui");
+  await expect(page.getByText("没有匹配的可接管插件。")).toBeVisible();
+  await expect(option).toHaveCount(0);
+  const response = await page.request.post(`${preview.creatorOrigin}__creator/commands/execute`, {
+    headers: { "x-agent-ui-workspace-id": preview.workspaceId },
+    data: { id: "takeover", args: { pluginId: "a2ui" } },
+  });
+  expect(response.status()).toBe(409);
+  expect(await response.json()).toMatchObject({ code: "PLUGIN_SOURCE_UNAVAILABLE" });
+  await expect(readFile(path.join(directory, "source/index.tsx"))).rejects.toMatchObject({ code: "ENOENT" });
   for (const [command, label] of [["disable", "已停用"], ["enable", "已启用"]] as const) {
     await input.fill(`/${command} a2ui`);
     await expectOptionHitTarget(option);

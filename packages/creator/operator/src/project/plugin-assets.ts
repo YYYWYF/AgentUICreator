@@ -1,7 +1,7 @@
 import { readAgentUISourceLock } from "./source-registry/lock";
 import { applicationMarker, isPluginApplication, readApplicationCompositionManifest, installedPackagePluginIds } from "./plugin-application";
 import { createRequire } from "node:module";
-import { readPluginSourceOwnership } from "./plugin-source-ownership";
+import { pluginSourceTakeoverRestriction, readPluginSourceOwnership } from "./plugin-source-ownership";
 import { officialPackagePlugins, officialPackagePlugin } from "../source-catalog/index.js";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -112,7 +112,7 @@ export async function collectPluginAssets(
           && !officialPackagePlugin(manifest.id)?.application.preserveLegacySource) {
         errors.push({ code: "PLUGIN_ID_RESERVED_BY_OFFICIAL", pluginId: manifest.id,
           path: projectPath(projectRoot, manifestPath),
-          message: `Plugin ${manifest.id} is dependency-owned. Use the explicit source takeover confirmation for absent local source, or preserve and migrate an existing legacy customization.` });
+          message: pluginSourceTakeoverRestriction(manifest.id) ?? `Plugin ${manifest.id} is dependency-owned. Use the explicit source takeover confirmation for absent local source, or preserve and migrate an existing legacy customization.` });
         continue;
       }
       assets.push({

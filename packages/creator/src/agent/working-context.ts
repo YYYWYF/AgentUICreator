@@ -58,6 +58,12 @@ export function workingPublicApiContext(context: ToolContext, maximumTokens: num
   return observations.length ? [make()] : [];
 }
 
+export function implementationTakeoverRequired(owner: { implementationOwnership: "npm" | "project" | "unknown"; takeoverAvailable?: boolean }) {
+  if (owner.implementationOwnership === "project") return false;
+  if (owner.implementationOwnership === "unknown" || owner.takeoverAvailable === false) return null;
+  return true;
+}
+
 /** Host decisions survive lossy history summaries; they never imply fresh source or wider permission. */
 export function workingDevelopmentContext(context: ToolContext, maximumTokens: number) {
   if (!context.authorizedPlugins?.size && !context.pluginOwnerships?.size) return [];
@@ -84,7 +90,7 @@ export function workingDevelopmentContext(context: ToolContext, maximumTokens: n
   const selected = context.editingSelection?.target?.pluginId;
   ownerships.sort((a, b) => Number(b.pluginId === selected) - Number(a.pluginId === selected));
   for (const owner of ownerships.slice(0, 4)) {
-    owners.push({ ...owner, implementationTakeoverRequired: owner.implementationOwnership === "unknown" ? null : owner.implementationOwnership === "npm" });
+    owners.push({ ...owner, implementationTakeoverRequired: implementationTakeoverRequired(owner) });
     if (!fits()) { owners.pop(); break; }
   }
   return fits() && (confirmedNewPlugins.length || owners.length) ? [make()] : [];

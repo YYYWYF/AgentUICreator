@@ -48,7 +48,9 @@
 
 ## 使用自己的 React 组件
 
-在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 设置 `components`。用标准名称替换内置组件，用新名称注册业务组件。两种方式都无需接管源码，可以写在同一张组件表里。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。
+在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 设置 `components`。用标准名称替换内置组件，用新名称注册业务组件。两种方式可以写在同一张组件表里。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。
+
+A2UI 暂不开放源码接管。下方示例使用官方 npm 实现。已接管的项目请保留现有的 `./source/index` 导入，按本地实现支持的属性定制。如需新版组件接口，可在更新中心[同步实现源码](/updates/release-notes.md#已接管源码的插件)。
 
 ### 替换标准组件 \{#standard-overrides}
 

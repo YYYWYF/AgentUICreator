@@ -1238,21 +1238,21 @@
       "path": "development/source-takeover.md",
       "title": "源码接管与更新参考",
       "summary": "修改文件、组件和本地实现的连贯步骤，统一见手动修改插件：样式与业务逻辑。本页用于核对接管后的维护范围。",
-      "sha256": "36e6374a56e70fbe34e01203f066c0ab403a7bf2ffba182f50e77477445080ee",
+      "sha256": "fc8e4ca2af3520701254ec0e6a9519ca39cb3642292703a390f395c76c8dbb8e",
       "sections": [
         {
           "id": "s1",
           "title": "源码接管与更新参考",
           "level": 1,
           "start": 0,
-          "end": 1396
+          "end": 1562
         },
         {
           "id": "s12",
           "title": "接管与更新边界",
           "level": 2,
           "start": 608,
-          "end": 1396
+          "end": 1562
         }
       ]
     },
@@ -1878,14 +1878,14 @@
       "path": "development/a2ui.md",
       "title": "用 A2UI 展示交互卡片",
       "summary": "在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。",
-      "sha256": "76dd48ecfd2e9277ef3605847776b6b67d1542d05a14efaaccaad35c40a588d1",
+      "sha256": "94f88639c15c7db46baff00f7f701ca8f299d819883d422c718c1dd8c1f264ac",
       "sections": [
         {
           "id": "s1",
           "title": "用 A2UI 展示交互卡片",
           "level": 1,
           "start": 0,
-          "end": 4532
+          "end": 4630
         },
         {
           "id": "s5",
@@ -1920,7 +1920,7 @@
           "title": "修改卡片或停用插件",
           "level": 2,
           "start": 4128,
-          "end": 4532
+          "end": 4630
         }
       ]
     },
@@ -5850,14 +5850,14 @@
       "path": "plugins/a2ui.md",
       "title": "A2UI 交互卡片（a2ui）",
       "summary": "查看 A2UI 卡片的显示条件、动作回传和只读规则，用 A2uiPluginProps 与 defineA2uiComponent 注册业务组件。",
-      "sha256": "f4cd82f96148352da11ff9f1eeae3e6e6170e3772ea46d98709bb5c1ca6f666e",
+      "sha256": "e2bb152fb1d3e3d200bebb421d95dc31e4d1bb6c6d28e5bf3cb6518ec107882a",
       "sections": [
         {
           "id": "s1",
           "title": "A2UI 交互卡片（a2ui）",
           "level": 1,
           "start": 0,
-          "end": 8685
+          "end": 8815
         },
         {
           "id": "s3",
@@ -5892,49 +5892,49 @@
           "title": "使用自己的 React 组件",
           "level": 2,
           "start": 2465,
-          "end": 6265
+          "end": 6395
         },
         {
-          "id": "s53",
+          "id": "s55",
           "title": "替换标准组件 \\{#standard-overrides}",
           "level": 3,
-          "start": 2627,
-          "end": 4838
+          "start": 2757,
+          "end": 4968
         },
         {
-          "id": "s108",
+          "id": "s110",
           "title": "增加业务组件",
           "level": 3,
-          "start": 4838,
-          "end": 6265
-        },
-        {
-          "id": "s162",
-          "title": "属性与 API \\{#开发-api}",
-          "level": 2,
-          "start": 6265,
-          "end": 8685
+          "start": 4968,
+          "end": 6395
         },
         {
           "id": "s164",
+          "title": "属性与 API \\{#开发-api}",
+          "level": 2,
+          "start": 6395,
+          "end": 8815
+        },
+        {
+          "id": "s166",
           "title": "A2uiPluginProps",
           "level": 3,
-          "start": 6288,
-          "end": 7368
+          "start": 6418,
+          "end": 7498
         },
         {
-          "id": "s176",
+          "id": "s178",
           "title": "defineA2uiComponent 与 A2uiComponentContext",
           "level": 3,
-          "start": 7368,
-          "end": 8532
+          "start": 7498,
+          "end": 8662
         },
         {
-          "id": "s192",
+          "id": "s194",
           "title": "已有项目中的插件定义",
           "level": 3,
-          "start": 8532,
-          "end": 8685
+          "start": 8662,
+          "end": 8815
         }
       ]
     },
@@ -9666,14 +9666,14 @@
       "path": "guide/commands.md",
       "title": "Creator 快捷命令",
       "summary": "在 Creator 输入框中输入 /，选择命令与选项。点击菜单中的具体选项即执行；手动输入完整命令时，点击「发送」。 运行中、等待回答或工程尚不可用时，先处理当前任务，再使用命令。 主题由业务页面通过 Agent 的 theme 属性传入，不使用 /theme 写入项目配置。接入方式见主题切换。",
-      "sha256": "8fdb573a130c2f3a856eca46de8121ede4b4c786a94d162c3561ead937c2d585",
+      "sha256": "a20185e3ee27dbd7860623a91287e4f445924d7a62195ecb3036b0d875aa8b50",
       "sections": [
         {
           "id": "s1",
           "title": "Creator 快捷命令",
           "level": 1,
           "start": 0,
-          "end": 1876
+          "end": 1993
         },
         {
           "id": "s16",
@@ -9687,14 +9687,14 @@
           "title": "接管插件源码",
           "level": 2,
           "start": 1431,
-          "end": 1663
+          "end": 1780
         },
         {
-          "id": "s46",
+          "id": "s48",
           "title": "对话定制的适用场景",
           "level": 2,
-          "start": 1663,
-          "end": 1876
+          "start": 1780,
+          "end": 1993
         }
       ]
     },
@@ -10260,105 +10260,105 @@
       "topic": "职责与所有权",
       "summary": "npm 默认交付、项目薄应用层、源码接管授权、当前源码与目标新版合并、来源版本与更新保护。",
       "title": "统一 Plugins 包、内置源码目录与按需源码托管",
-      "sha256": "dda5706c1aec11f879d19cedf7448785f85e8fc5089ee3c133431dace634222e",
+      "sha256": "7b053a45f2a7b1350c8d49c44357115a9bc8f469decd4736463ee01a4685c5aa",
       "sections": [
         {
           "id": "s1",
           "title": "统一 Plugins 包、内置源码目录与按需源码托管",
           "level": 1,
           "start": 0,
-          "end": 20975
+          "end": 21064
         },
         {
           "id": "s11",
           "title": "独立源码子工程交付",
           "level": 2,
-          "start": 742,
-          "end": 1267
+          "start": 831,
+          "end": 1356
         },
         {
           "id": "s19",
           "title": "1. 通用基础设施与应用配置",
           "level": 2,
-          "start": 1267,
-          "end": 8870
+          "start": 1356,
+          "end": 8959
         },
         {
           "id": "s69",
           "title": "2. 项目外壳",
           "level": 2,
-          "start": 8870,
-          "end": 10339
+          "start": 8959,
+          "end": 10428
         },
         {
           "id": "s81",
           "title": "3. 项目应用层",
           "level": 2,
-          "start": 10339,
-          "end": 10864
+          "start": 10428,
+          "end": 10953
         },
         {
           "id": "s89",
           "title": "4. Canonical 实现、元数据与构建",
           "level": 2,
-          "start": 10864,
-          "end": 12036
+          "start": 10953,
+          "end": 12125
         },
         {
           "id": "s109",
           "title": "5. 应用层的组件配置与 Slot 组合",
           "level": 2,
-          "start": 12036,
-          "end": 13588
+          "start": 12125,
+          "end": 13677
         },
         {
           "id": "s127",
           "title": "6. 首次源码接管",
           "level": 2,
-          "start": 13588,
-          "end": 16193
+          "start": 13677,
+          "end": 16282
         },
         {
           "id": "s159",
           "title": "7. 当前源码与来源记录",
           "level": 2,
-          "start": 16193,
-          "end": 16781
+          "start": 16282,
+          "end": 16870
         },
         {
           "id": "s169",
           "title": "8. 按当前实现同步",
           "level": 2,
-          "start": 16781,
-          "end": 17444
+          "start": 16870,
+          "end": 17533
         },
         {
           "id": "s181",
           "title": "9. 默认组合与正式插件",
           "level": 2,
-          "start": 17444,
-          "end": 18848
+          "start": 17533,
+          "end": 18937
         },
         {
           "id": "s195",
           "title": "10. 模板与业务示例",
           "level": 2,
-          "start": 18848,
-          "end": 19991
+          "start": 18937,
+          "end": 20080
         },
         {
           "id": "s208",
           "title": "11. 验证与当前支持范围",
           "level": 2,
-          "start": 19991,
-          "end": 20493
+          "start": 20080,
+          "end": 20582
         },
         {
           "id": "s216",
           "title": "Hook 读取与订阅",
           "level": 2,
-          "start": 20493,
-          "end": 20975
+          "start": 20582,
+          "end": 21064
         }
       ]
     },

@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 
+import { pluginSourceTakeoverRestriction } from "./plugin-source-ownership";
 import { creatorApplicationAuthoringTargets } from "./creator-authoring-targets";
 import type { CreatorApplicationAuthoringTarget } from "./creator-authoring-targets";
 import type {
@@ -154,7 +155,7 @@ function pluginSourceTarget(asset: PluginAsset): {
       kind: "plugin_source",
       name: `${asset.name} Plugin ${asset.application ? "application" : "implementation"}`,
       description: asset.application
-        ? `${asset.description.slice(0, 120)} Customize the project application with public props/composition and installed APIs. Application edits need no takeover; npm implementation edits need explicit consent.`
+        ? pluginSourceTakeoverRestriction(asset.pluginId) ?? `${asset.description.slice(0, 120)} Customize the project application with public props/composition and installed APIs. Application edits need no takeover; npm implementation edits need explicit consent.`
         : `Modify rendering, styling, interaction, or implementation behavior of the ${asset.name} Plugin.`,
       intents: normalizeIntents(intents, targetId),
       relatedPluginIds: [asset.pluginId],
@@ -273,7 +274,7 @@ export async function buildCreatorAuthoringTargetCatalog(
     if (asset.ownership === "official_package") {
       const id = `official-plugin-reference:${asset.pluginId}`;
       await add({ id, kind: "official_plugin_reference", name: asset.name,
-        description: `Dependency-owned Plugin. Inspect public Slots and APIs, if implementation edits are necessary use takeover_plugin_source to request explicit source ownership confirmation; reference source: ${asset.referenceSourceItemId}.`,
+        description: pluginSourceTakeoverRestriction(asset.pluginId) ?? `Dependency-owned Plugin. Inspect public Slots and APIs, if implementation edits are necessary use takeover_plugin_source to request explicit source ownership confirmation; reference source: ${asset.referenceSourceItemId}.`,
         intents: [`customize ${asset.name}`, `port official capabilities to a custom ${asset.name}`], relatedPluginIds: [asset.pluginId],
         targetNames: [asset.pluginId, ...(componentNames.has(asset.pluginId) ? [componentNames.get(asset.pluginId)!] : [])] },
         { targetId: id, kind: "official_plugin_reference", pluginId: asset.pluginId, relatedPluginIds: [asset.pluginId] });

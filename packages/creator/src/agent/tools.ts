@@ -71,7 +71,7 @@ export interface ToolContext {
   deliveries?: any[];
   readRanges?: Map<string, { hash: string; start: number; end: number }[]>;
   editingSelection?: EditingSelection;
-  pluginOwnerships?: Map<string, { pluginId: string; entryPath?: string; assetOwnership?: string; implementationOwnership: "npm" | "project" | "unknown" }>;
+  pluginOwnerships?: Map<string, { pluginId: string; takeoverAvailable?: boolean; entryPath?: string; assetOwnership?: string; implementationOwnership: "npm" | "project" | "unknown" }>;
   editingTargets?: { target: EditingTarget; identity: string; description?: string; intents?: string[]; relatedPluginIds?: string[] }[];
   noChangeOutcome?: { toolName: string; status: "already_current" | "declined"; identity: string; file?: { path: string; hash: string }; metadataOnly?: boolean; postconditions?: CreatorPostcondition[] };
 }
@@ -112,7 +112,9 @@ async function assertWrite(context: ToolContext, file: string) {
     // applications stay editable, including before any source takeover.
     if (/\/(?:implementation|source)\//u.test(relative.toLowerCase())) {
       const inspected = await requestOperator(context.root, "inspect_ui_plugin", { pluginId: match[1] }, context.signal);
-      if (inspected.application?.implementationOwnership === "npm") throw new Error("PLUGIN_SOURCE_TAKEOVER_REQUIRED");
+      if (inspected.application?.implementationOwnership === "npm") {
+        throw new Error(inspected.application.takeoverAvailable === false ? "PLUGIN_SOURCE_UNAVAILABLE" : "PLUGIN_SOURCE_TAKEOVER_REQUIRED");
+      }
     }
   }
   return name;

@@ -1339,6 +1339,9 @@ it("keeps project source ownership distinct from npm implementation takeover in 
   const npm = await inspectResult(context.root); state.inspect.mockResolvedValue(npm);
   const thin = await inspectEditingContext(context, { pluginId: "composer" });
   expect(thin).toMatchObject({ editingPolicy: { implementationOwnership: "npm", implementationTakeoverRequired: true, entryPath: entry } });
+  state.inspect.mockResolvedValue({ ...npm, application: { ...npm.application, takeoverAvailable: false } });
+  const restricted = await inspectEditingContext(context, { pluginId: "composer" });
+  expect(restricted).toMatchObject({ editingPolicy: { implementationOwnership: "npm", takeoverAvailable: false, implementationTakeoverRequired: null } });
   const custom = { ...npm, asset: { ...npm.asset, ownership: "project_source" }, application: undefined };
   state.inspect.mockResolvedValue(custom);
   const owned = await inspectEditingContext(context, { pluginId: "composer" });

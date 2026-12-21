@@ -2,6 +2,7 @@ import path from "node:path";
 import { z } from "zod";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
+import { implementationTakeoverRequired } from "./working-context.js";
 import { sourceRoot } from "./activity.js";
 import { editingProjectIdentity, rememberProjectTargets, selectEditingTarget, type EditingTarget } from "./editing-session.js";
 import { requestOperator } from "./operator.js";
@@ -92,12 +93,13 @@ export async function rememberPluginOwnership(context: ToolContext, inspection: 
   const entry = candidate ? logicalProjectPath(candidate) : undefined;
   const entryPath = entry?.startsWith(await sourceRoot(context.root) + "/") && !/(?:^|\/)(?:upstream|vendor|vendors|runtime|framework)(?:\/|$)/iu.test(entry) ? entry : undefined;
   const value = { pluginId: asset.pluginId, ...(entryPath ? { entryPath } : {}), assetOwnership: asset.ownership,
+    ...(inspection.application?.takeoverAvailable === false ? { takeoverAvailable: false } : {}),
     implementationOwnership: implementation === "npm" ? "npm" as const : implementation === "project" || asset.ownership === "project_source" ? "project" as const : "unknown" as const };
   const known = context.pluginOwnerships ??= new Map();
   known.delete(value.pluginId); known.set(value.pluginId, value);
   if (known.size > 64) known.delete(known.keys().next().value!);
   return { ...value, projectEntryEdits: context.readOnly ? "read-only" : value.entryPath ? "editable within current user request" : "no project entry inspected",
-    implementationTakeoverRequired: value.implementationOwnership === "unknown" ? null : value.implementationOwnership === "npm" };
+    implementationTakeoverRequired: implementationTakeoverRequired(value) };
 }
 
 export async function rememberInspectedPlugin(context: ToolContext, inspection: Record<string, any>, options: { referenceOnly?: boolean } = {}) {

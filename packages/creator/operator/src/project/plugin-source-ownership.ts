@@ -4,6 +4,14 @@ import { z } from "zod";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 
 export const PLUGIN_OWNERSHIP_FILE = "plugin-ownership.json";
+// Creator policy applies even when the installed package still ships a snapshot
+// for syncing previously owned source. It does not change source ownership.
+export function pluginSourceTakeoverRestriction(pluginId: string): string | undefined {
+  return pluginId === "a2ui"
+    ? "A2UI source takeover is unavailable. Customize components in the project application or edit an existing project-owned implementation."
+    : undefined;
+}
+
 const hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const entry = z.strictObject({
   pluginId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/u),

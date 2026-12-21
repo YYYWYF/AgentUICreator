@@ -7,6 +7,7 @@ import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 import { inspectPluginSharedTypes, publicComponentPresentation } from "./plugin-shared-types";
 import type { PluginAsset } from "./types";
 import { isInheritedPublicMember, isScalarPublicType, prioritizePublicMembers } from "./public-type-navigation";
+import { pluginSourceTakeoverRestriction } from "./plugin-source-ownership";
 import { presentationImpact } from "./presentation-impact";
 
 /** Read-only type navigation through this project's resolved dependencies. Never extracts source. */
@@ -16,7 +17,9 @@ export async function inspectPluginApplication(projectRoot: string, asset: Pick<
   await assertNoSymbolicLinkTraversal(projectRoot, asset.application.entryPath);
   const source = await readFile(entry, "utf8");
   const exampleSource = Array.from(source).slice(0, 4000).join("");
+  const restriction = pluginSourceTakeoverRestriction(asset.pluginId);
   const navigation = {
+    ...(restriction ? { takeoverAvailable: false } : {}),
     ...asset.application,
     ...(sharedSymbols.length ? { sharedTypes: await inspectPluginSharedTypes(projectRoot, sharedSymbols, sharedModule) } : {}),
     entryHash: createHash("sha256").update(source).digest("hex"),
@@ -26,11 +29,11 @@ export async function inspectPluginApplication(projectRoot: string, asset: Pick<
       currentExample: { language: "tsx", source: exampleSource, truncated: exampleSource.length < source.length },
       interpretation: "Current project application usage, not an official default or proof of runtime behavior. Read the entry before editing; this excerpt does not establish Creator file-read evidence.",
       customization: "Edit this application's props, children, composition, renderers and scoped styles first. AppUIModel only owns layout, instance identity, enablement and semantic Slots; never put component props in app-ui.json.",
-      preservation: "Keep existing scope bridges, Service bindings, semantic Slots, approval/interrupt renderers and localization. Implementation takeover needs its own installed-version plan and explicit consent; public application edits do not.",
+      preservation: restriction ?? "Keep existing scope bridges, Service bindings, semantic Slots, approval/interrupt renderers and localization. Implementation takeover needs its own installed-version plan and explicit consent; public application edits do not.",
     },
     editable: "Project application props, children, composition and renderers; no takeover consent required.",
     implementationBoundary: asset.application.implementationOwnership === "npm"
-      ? "npm implementation is read-only until explicit takeover; application metadata is not takeover authorization."
+      ? restriction ?? "npm implementation is read-only until explicit takeover; application metadata is not takeover authorization."
       : "Existing source ownership permits ordinary local implementation edits; preserve vendor, Runtime, application composition and current code.",
   };
   let changeImpact: ReturnType<typeof presentationImpact> | undefined;
@@ -104,7 +107,7 @@ export async function inspectPluginApplication(projectRoot: string, asset: Pick<
         source: "Current application component types resolved through the target project's installed declarations",
         evidenceBoundary: "Component props only. Plugin setup, registered commands and Service bindings are described by the returned definitionSource and services, not by these props. Few props do not imply missing behavior. Neither types nor enablement prove visual visibility or successful interaction.",
         completePropNames: properties.length <= 512, propNames: properties.slice(0, 512).map(property => property.name), props: boundedProps,
-        interpretation: "Props describe supported seams, not a guarantee that all requested behavior is implemented. Nested type text may be abbreviated. Prefer application props/composition; if a required seam is absent, explain the gap before proposing implementation takeover. Do not trace Host Runtime to infer missing public APIs.",
+        interpretation: restriction ?? "Props describe supported seams, not a guarantee that all requested behavior is implemented. Nested type text may be abbreviated. Prefer application props/composition; if a required seam is absent, explain the gap before proposing implementation takeover. Do not trace Host Runtime to infer missing public APIs.",
       } };
     } finally { snapshot.dispose(); }
   } catch (error) {

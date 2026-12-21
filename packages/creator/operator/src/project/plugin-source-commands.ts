@@ -1,7 +1,7 @@
 import path from "node:path";
 import { installedPackagePluginIds, isPluginApplication } from "./plugin-application";
 import { resourcePaths } from "./optional-resource-paths";
-import { readPluginSourceOwnership } from "./plugin-source-ownership";
+import { pluginSourceTakeoverRestriction, readPluginSourceOwnership } from "./plugin-source-ownership";
 import { acquireOperatorLock } from "./operator-lock";
 import { planPluginSourceInputSchema, planPluginSourceTakeover, recoverPluginSourceTakeover, takeoverPluginSource } from "./takeover-plugin-source";
 
@@ -36,6 +36,7 @@ export async function getAgentUIPluginSourceTargets(root: string): Promise<strin
   const targets: string[] = [];
   for (const id of ids) {
     planPluginSourceInputSchema.parse({ pluginId: id });
+    if (pluginSourceTakeoverRestriction(id)) continue;
     if (ownership.plugins[id] || await isPluginApplication(path.join(paths.pluginsRoot, id), id)) targets.push(id);
   }
   return targets.sort();

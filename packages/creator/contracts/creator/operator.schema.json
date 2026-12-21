@@ -4228,6 +4228,9 @@
           "type": "string",
           "maxLength": 500
         },
+        "takeoverAvailable": {
+          "type": "boolean"
+        },
         "implementationBoundary": {
           "type": "string",
           "maxLength": 500

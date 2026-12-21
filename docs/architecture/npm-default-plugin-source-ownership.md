@@ -4,7 +4,7 @@
 
 五个公开包 Core、Renderer、Runtime、Plugins、Creator 独立版本。Creator Agent 位于 `packages/creator/src/agent`，Operator 位于同包 `operator`；用户只安装一个 Creator 开发工具包。Node 目录与源码操作由 Creator `/source-registry`、`/project/*` 提供，生产前端保持独立。见 [TypeScript 发行](../../packages/creator/docs/typescript-distribution.md)。
 
-全部官方插件已支持默认 npm 实现、项目薄应用层、显式确认后的源码接管及独立实现同步。49 个插件的公开展示 props 已按 [统一约定](plugin-public-props.md)核对。
+官方插件默认使用 npm 实现和项目薄应用层。支持接管的插件可在显式确认后提取源码，独立同步实现。Creator 暂停 A2UI 的接管和重新提取，定制使用应用层 `components`。Plugins 继续交付实现快照，已有接管记录的项目保留本地实现和同步能力。49 个插件的公开展示 props 已按 [统一约定](plugin-public-props.md)核对。
 
 [统一更新中心](unified-update-center.md)支持只读兼容发现、累计/逐版本变更，以及沿用工程 npm/pnpm/Yarn/Bun 和 workspace 工作流的确认安装。源码合并结果单独确认。Creator 不以工程拓扑或兼容建议拒绝操作，不运行安装前/后的产物或工程验证，不自动回滚；用户自行检查结果。
 
