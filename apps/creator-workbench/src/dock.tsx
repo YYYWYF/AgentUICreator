@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from "react";
+import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
 import { CreatorWorkbench } from "@za38.03/agent-ui-creator/ui";
@@ -14,7 +14,7 @@ const root = document.getElementById("root");
 if (root === null) throw new Error("缺少 #root 元素");
 
 createRoot(root).render(
-  <StrictMode>
-    <CreatorWorkbench layout="dock" previewWorkspaceId={__CREATOR_HOST_WORKSPACE_ID__}>{context => <DockHostBridge {...context} />}</CreatorWorkbench>
-  </StrictMode>,
+  <CreatorWorkbench layout="dock" previewWorkspaceId={__CREATOR_HOST_WORKSPACE_ID__}>
+    {context => <DockHostBridge {...context} />}
+  </CreatorWorkbench>,
 );

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CreatorWorkbench, useCreatorLocale } from "@za38.03/agent-ui-creator/ui";
 import { connectCreatorHostPreview } from "@za38.03/agent-ui-creator/host-preview";
@@ -26,9 +26,7 @@ function HostPreview({ threadId, workspaceId }: { threadId: string; workspaceId:
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("缺少 #root 元素");
 createRoot(rootElement).render(
-  <StrictMode>
-    <CreatorWorkbench previewWorkspaceId={__CREATOR_HOST_WORKSPACE_ID__}>
-      {context => <HostPreview {...context} />}
-    </CreatorWorkbench>
-  </StrictMode>,
+  <CreatorWorkbench previewWorkspaceId={__CREATOR_HOST_WORKSPACE_ID__}>
+    {context => <HostPreview {...context} />}
+  </CreatorWorkbench>,
 );
