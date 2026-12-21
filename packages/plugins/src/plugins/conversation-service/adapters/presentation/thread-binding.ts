@@ -129,9 +129,8 @@ export function createConversationServiceThreadBinding<TState = unknown>(
   initialThreadId?: string,
 ): ConversationServiceThreadBinding<TState> {
   let activeThreadId: string = initialThreadId ?? crypto.randomUUID();
-  // RUN_STARTED 确认 ID 可用于导航。历史列表仍独立确认会话是否已入库。
-  const ephemeralThreadIds = new Map<string, "draft" | "acknowledged">(
-    initialThreadId === undefined ? [[activeThreadId, "draft"]] : [],
+  const ephemeralThreadIds = new Set<string>(
+    initialThreadId === undefined ? [activeThreadId] : [],
   );
   let conversationService: ConversationService | undefined;
   let serviceUnsubscribe: (() => void) | undefined;
@@ -145,7 +144,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       ?.getSnapshot()
       .conversations.some((item) => item.id === id) === true;
   const reconcileEphemeralThreads = () => {
-    for (const id of ephemeralThreadIds.keys()) {
+    for (const id of ephemeralThreadIds) {
       if (hasPersistedThread(id)) ephemeralThreadIds.delete(id);
     }
   };
@@ -202,21 +201,20 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     getThreadId: () => activeThreadId,
     getIsDisabled: () => getThreadIsDisabled(activeThreadId),
     getThreadIsDisabled,
-    getThreadIsNew: (id) => ephemeralThreadIds.get(id) === "draft" && !hasPersistedThread(id),
+    getThreadIsNew: (id) => ephemeralThreadIds.has(id) && !hasPersistedThread(id),
     loadThread,
     activateThread,
     reserveThread: (id) => {
-      ephemeralThreadIds.set(id, "draft");
+      ephemeralThreadIds.add(id);
     },
     async initializeThread(id) {
       // 这里只预留会话标识；首次 AG-UI 请求才创建后端记录。
-      ephemeralThreadIds.set(id, "draft");
+      ephemeralThreadIds.add(id);
       return id;
     },
     onThreadRunStarted(id) {
-      if (conversationService && !conversationService.localOnly && ephemeralThreadIds.has(id)) {
-        ephemeralThreadIds.set(id, "acknowledged");
-      }
+      // 后端已接受这条会话的请求，无需等历史列表刷新才允许删除。
+      if (!conversationService?.localOnly) ephemeralThreadIds.delete(id);
     },
     async deleteThread(id) {
       if (ephemeralThreadIds.has(id) && !hasPersistedThread(id)) {
@@ -294,7 +292,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     },
     async createNewThread() {
       const id = crypto.randomUUID();
-      ephemeralThreadIds.set(id, "draft");
+      ephemeralThreadIds.add(id);
       activateThread(id);
       return id;
     },

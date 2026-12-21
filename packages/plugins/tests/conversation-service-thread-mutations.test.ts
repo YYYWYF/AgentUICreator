@@ -3,6 +3,47 @@ import { createConversationServiceThreadBinding } from "../src/plugins/conversat
 import { createConversationService } from "../src/plugins/conversation-service/adapters/presentation/service.js";
 import { createEmptyConversationDataSource } from "../src/plugins/conversation-service/adapters/presentation/data-source.js";
 
+it("only deletes the acknowledged thread remotely, including after a failed delete", async () => {
+  const remove = vi.fn(async (_id: string) => {});
+  const service = createConversationService({
+    dataSource: { list: async () => [], get: createEmptyConversationDataSource().get, delete: remove },
+  });
+  const binding = createConversationServiceThreadBinding();
+  binding.attachConversationService(service);
+  try {
+    const sent = binding.getThreadId();
+    await binding.initializeThread!(sent);
+    const draft = await binding.createNewThread();
+    await binding.initializeThread!(draft);
+    binding.onThreadRunStarted!(sent);
+    await binding.deleteThread!(draft);
+    expect(remove).not.toHaveBeenCalled();
+
+    remove.mockRejectedValueOnce(new Error("Delete failed"));
+    await expect(binding.deleteThread!(sent)).rejects.toThrow("Delete failed");
+    await binding.deleteThread!(sent);
+    expect(remove.mock.calls).toEqual([[sent], [sent]]);
+  } finally {
+    service.dispose();
+  }
+});
+
+it("keeps deletion local after a run when history is not configured", async () => {
+  const dataSource = createEmptyConversationDataSource();
+  const remove = vi.spyOn(dataSource, "delete");
+  const service = createConversationService({ dataSource });
+  const binding = createConversationServiceThreadBinding();
+  binding.attachConversationService(service);
+  try {
+    const id = binding.getThreadId();
+    binding.onThreadRunStarted!(id);
+    await binding.deleteThread!(id);
+    expect(remove).not.toHaveBeenCalled();
+  } finally {
+    service.dispose();
+  }
+});
+
 it("keeps ephemeral title and archive mutations inside the upstream local thread list", async () => {
   const dataSource = {
     ...createEmptyConversationDataSource(),
