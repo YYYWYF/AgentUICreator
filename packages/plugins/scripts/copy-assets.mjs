@@ -175,7 +175,7 @@ export { formatPresentationMessage } from "./locale.js";
 
 export { DEFAULT_AGENT_UI_MESSAGES, type AgentUILocaleMessages } from "./locale.js";
 export { toolApprovalAcceptsText, useScrollLock, useToolCallElapsed, type ToolApprovalAnswer, type ToolApprovalOption, type ToolApprovalQuestion, type ToolCallMessagePart, type ToolCallMessagePartProps, type ToolCallMessagePartStatus, type ToolCallMessagePartComponent } from "@assistant-ui/react";
-export const cn: typeof import("clsx").clsx;
+export const cn: typeof import("cn").cn;
 export const FallbackDisclosure: typeof import("@base-ui/react/collapsible").Collapsible.Root;
 export const FallbackDisclosureContent: typeof import("@base-ui/react/collapsible").Collapsible.Panel;
 export const FallbackDisclosureTrigger: typeof import("@base-ui/react/collapsible").Collapsible.Trigger;

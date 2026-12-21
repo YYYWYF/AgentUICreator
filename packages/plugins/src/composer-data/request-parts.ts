@@ -1,4 +1,4 @@
-import type { Message, RunAgentInput } from '@ag-ui/client';
+import type { Message, RunAgentInput } from '@ag-ui/core';
 import { RunAgentInputSchema } from '@ag-ui/core/schemas';
 import type { AssistantRuntime, ThreadMessage } from '@assistant-ui/react';
 import { snapshotAgentUIContext } from '@za38.03/agent-ui-core';

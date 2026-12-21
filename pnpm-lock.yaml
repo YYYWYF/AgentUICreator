@@ -552,6 +552,9 @@ importers:
 
   packages/plugins:
     dependencies:
+      '@ag-ui/core':
+        specifier: 1.0.3
+        version: 1.0.3(zod@4.5.4)
       '@assistant-ui/core':
         specifier: 0.3.38
         version: 0.3.38(@assistant-ui/store@0.3.25)(@assistant-ui/tap@0.9.27)(@types/react@19.3.0)(react@19.1.1)
@@ -610,9 +613,6 @@ importers:
       '@ag-ui/client':
         specifier: 1.0.3
         version: 1.0.3
-      '@ag-ui/core':
-        specifier: 1.0.3
-        version: 1.0.3(zod@4.5.4)
       '@assistant-ui/react-lexical':
         specifier: 0.2.15
         version: 0.2.15(@assistant-ui/core@0.3.38)(@assistant-ui/react@0.15.31)(@assistant-ui/store@0.3.25)(@lexical/history@0.51.0)(@lexical/plain-text@0.51.0)(@lexical/react@0.51.0)(@lexical/utils@0.51.0)(@types/react@19.3.0)(lexical@0.51.0)(react-dom@19.1.1)(react@19.1.1)

@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useMemo } from 'react';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import type { RunAgentInput } from '@ag-ui/client';
+import type { RunAgentInput } from '@ag-ui/core';
 import type { AgentUIContextValue } from '@za38.03/agent-ui-core';
 import type { AgentComposerAttachmentInput, AgentComposerSetTextOptions } from '@za38.03/agent-ui-runtime';
 import { ConversationInputContext, ConversationComposerContext, ConversationComposerGuardContext, PluginInstanceContext, type ConversationComposerRunConfig, usePluginService } from '@za38.03/agent-ui-runtime/plugin-api';

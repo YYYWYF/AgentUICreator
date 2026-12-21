@@ -1,4 +1,4 @@
-import type { RunAgentInput } from "@ag-ui/client";
+import type { RunAgentInput } from "@ag-ui/core";
 import type { ThreadMessage } from "@assistant-ui/react";
 
 /** Only the outgoing copy changes. Quote ownership remains with assistant-ui. */

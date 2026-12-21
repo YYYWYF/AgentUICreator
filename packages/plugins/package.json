@@ -315,7 +315,7 @@
   ],
   "scripts": {
     "build": "node ../../scripts/package-build-integrity.mjs begin plugins && node ../../scripts/sync-package-release-metadata.mjs plugins && node ../../scripts/clean-package-dist.mjs plugins && node scripts/materialize-plugin-sources.mjs && node ./node_modules/typescript/lib/tsc.js -p tsconfig.build.json && node scripts/build-optional-facades.mjs && node scripts/copy-assets.mjs && node scripts/prepare-source-distribution.mjs && node scripts/build-package-plugins.mjs && node ../../scripts/sync-package-release-metadata.mjs plugins && node ../../scripts/package-build-integrity.mjs record plugins",
-    "check:build": "node scripts/check-public-boundary.mjs && node scripts/check-lexical-boundary.mjs && node scripts/verify-source-distribution.mjs && node --import tsx ../creator/operator/scripts/source-catalog/verify-package-services.mjs",
+    "check:build": "node scripts/check-public-boundary.mjs && node scripts/check-runtime-dependencies.mjs && node scripts/check-lexical-boundary.mjs && node scripts/verify-source-distribution.mjs && node --import tsx ../creator/operator/scripts/source-catalog/verify-package-services.mjs",
     "check:services": "node --import tsx ../creator/operator/scripts/source-catalog/verify-package-services.mjs",
     "check:public-boundary": "node scripts/check-public-boundary.mjs",
     "check:assistant-ui-upstream": "node scripts/materialize-plugin-sources.mjs && node scripts/check-assistant-ui-upstream.mjs",
@@ -334,6 +334,7 @@
     "prepublishOnly": "node ../../scripts/package-build-integrity.mjs check plugins"
   },
   "dependencies": {
+    "@ag-ui/core": "1.0.3",
     "@assistant-ui/react": "0.15.31",
     "@assistant-ui/react-markdown": "0.14.24",
     "@base-ui/react": "1.8.0",
@@ -384,7 +385,6 @@
     "@vitejs/plugin-react": "4.7.0",
     "vite": "6.4.5",
     "@ag-ui/client": "1.0.3",
-    "@ag-ui/core": "1.0.3",
     "rxjs": "7.8.1",
     "@assistant-ui/react-lexical": "0.2.15",
     "lexical": "0.51.0",
