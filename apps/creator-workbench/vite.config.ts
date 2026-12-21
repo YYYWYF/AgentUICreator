@@ -92,7 +92,7 @@ export default defineConfig({
       "@za38.03/agent-ui-plugins/composer-support": path.join(workspaceRoot, "packages/plugins/src/composer-support.ts"),
       "@za38.03/agent-ui-plugins/composer": path.join(workspaceRoot, "packages/plugins/dist/composer/index.js"),
       "@za38.03/agent-ui-plugins/generative-ui.css": path.join(workspaceRoot, "packages/plugins/src/generative-ui.css"),
-      "@za38.03/agent-ui-plugins/generative-ui": path.join(workspaceRoot, "packages/plugins/src/generative-ui.ts"),
+      "@za38.03/agent-ui-plugins/generative-ui": path.join(workspaceRoot, "packages/plugins/dist/generative-ui.js"),
       "@za38.03/agent-ui-plugins/theme": path.join(workspaceRoot, "packages/plugins/src/theme/theme-contract.ts"),
       "@za38.03/agent-ui-plugins/demo-attachments": path.join(workspaceRoot, "packages/plugins/src/demo-attachments.ts"),
       "@za38.03/agent-ui-plugins/styles.css": path.join(

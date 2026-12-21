@@ -9,5 +9,6 @@ export const a2uiPlugin: UIPluginDefinition = {
 export { CanonicalA2ui } from './adapters/a2ui';
 export type { A2uiPluginProps } from './adapters/a2ui';
 export { a2uiSchema, defineA2uiComponent } from './adapters/renderer';
+export type { A2uiStandardProps } from './adapters/standard';
 export type { A2uiComponent, A2uiComponents, A2uiComponentContext } from './adapters/renderer';
 export default a2uiPlugin;

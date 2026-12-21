@@ -1,15 +1,22 @@
-import { createContext, createElement, useContext, useMemo, useRef, useLayoutEffect, type ReactNode } from 'react';
+import { createElement, useMemo, useRef, useLayoutEffect, type ReactNode } from 'react';
 import {
   z,
   JSONGenerativeUI,
   createActionRegistry,
   renderGenerativeUI,
-  styledGenerativeUILibrary,
-  a2uiMarkdown,
+  surfaceToOperations,
   applyA2uiOperations,
   convertSurfaceToUISpec,
   type GenerativeUILibrary,
 } from '@za38.03/agent-ui-plugins/generative-ui';
+import {
+  a2uiLibrary,
+  StandardContext,
+  standardA2uiComponents,
+  isReservedA2uiName,
+  horizontalList,
+  type StandardComponents,
+} from './standard.js';
 export { z as a2uiSchema };
 
 /** A project-owned, validated presentation entry. */
@@ -23,8 +30,18 @@ export interface A2uiComponentContext {
   action?: Readonly<Record<string, unknown>> | undefined;
   /** Business controls can use its availability for disabled state; local controls are independent. */
   submit?: (() => void) | undefined;
+  /** Available when a schema-based entry overrides a standard component. */
+  defaultElement?: ReactNode;
+  disabled?: boolean;
+  onChange?: (value: string | string[] | boolean | number) => void;
 }
-export type A2uiComponents = Readonly<Record<string, A2uiComponent>>;
+type RegisteredComponent = NonNullable<StandardComponents[keyof StandardComponents]>;
+export type A2uiComponents = Readonly<StandardComponents & Record<string, RegisteredComponent>>;
+
+function isBusinessEntry(item: [string, RegisteredComponent]): item is [string, A2uiComponent] {
+  const [name, entry] = item;
+  return !isReservedA2uiName(name) && typeof entry === 'object' && entry !== null && 'properties' in entry;
+}
 
 /** Infer business props from the schema used by the snapshot renderer. */
 export function defineA2uiComponent<Shape extends z.ZodRawShape>(options: {
@@ -52,86 +69,13 @@ export function defineA2uiComponent<Shape extends z.ZodRawShape>(options: {
   };
 }
 
-const standardA2uiComponents = new Set([
-  'Text',
-  'Image',
-  'Icon',
-  'Row',
-  'Column',
-  'List',
-  'Card',
-  'Divider',
-  'Button',
-  'TextField',
-  'CheckBox',
-  'ChoicePicker',
-  'DateTimeInput',
-  'Slider',
-  'Tabs',
-]);
-
-/** Internal IR `$type` values produced by `convertSurfaceToUISpec` for standard nodes. */
-const mappedStandardUISpecTypes = new Set([
-  'Header',
-  'Caption',
-  'Markdown',
-  'Tabs',
-  'Image',
-  'Icon',
-  'Row',
-  'Col',
-  'ListView',
-  'ListViewItem',
-  'Card',
-  'Divider',
-  'Button',
-  'Input',
-  'Checkbox',
-  'Slider',
-  'CheckboxGroup',
-  'RadioGroup',
-  'DatePicker',
-]);
-
-function isReservedA2uiName(name: string): boolean {
-  return standardA2uiComponents.has(name) || mappedStandardUISpecTypes.has(name);
-}
-
 function isCustomA2uiComponent(name: unknown, components: A2uiComponents): name is string {
-  return typeof name === 'string' && !isReservedA2uiName(name) && Object.hasOwn(components, name);
+  return typeof name === 'string' && Object.hasOwn(components, name) && isBusinessEntry([name, components[name]!]);
 }
 
 const a2uiInputs = new Set(['TextField', 'CheckBox', 'ChoicePicker', 'DateTimeInput', 'Slider']);
 const sourceKey = '__agentUIA2uiComponent';
 const presentArgsSchema = z.record(z.string(), z.json());
-const A2uiControlsEnabled = createContext(false);
-const a2uiControlTypes = new Set([
-  'Button',
-  'Input',
-  'DatePicker',
-  'Select',
-  'Checkbox',
-  'Slider',
-  'RadioGroup',
-  'CheckboxGroup',
-]);
-
-function A2uiControl({ children }: { children: ReactNode }) {
-  const enabled = useContext(A2uiControlsEnabled);
-  return createElement('fieldset', { className: 'agent-ui-a2ui-control', disabled: !enabled }, children);
-}
-
-const a2uiLibrary: GenerativeUILibrary = Object.fromEntries(
-  Object.entries({ ...styledGenerativeUILibrary, Markdown: a2uiMarkdown }).map(([name, entry]) => [
-    name,
-    a2uiControlTypes.has(name)
-      ? {
-          ...entry,
-          render: (props: Record<string, unknown>) => createElement(A2uiControl, null, entry.render(props)),
-        }
-      : entry,
-  ]),
-);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -198,7 +142,7 @@ export function createA2uiRenderer(
   // The dispatcher is passed through render props so a library never holds another Surface's identity.
   const checked = Object.fromEntries(
     Object.entries(components)
-      .filter(([name]) => !isReservedA2uiName(name))
+      .filter(isBusinessEntry)
       .map(([name, entry]) => [
         name,
         {
@@ -239,6 +183,9 @@ export function createA2uiRenderer(
       ]),
   );
   const library: GenerativeUILibrary = { ...a2uiLibrary, ...checked };
+  const overrides: StandardComponents = Object.fromEntries(
+    Object.entries(components).filter(([name]) => standardA2uiComponents.has(name)),
+  );
   return (input, allowActions = sendAction !== undefined) => {
     const surface = readSurface(input);
     if (!surface) return null;
@@ -254,12 +201,26 @@ export function createA2uiRenderer(
         return;
       sendAction?.(action);
     };
+    let remapped = false;
+    if (overrides.List || overrides.Row) {
+      for (const [id, node] of surface.components) {
+        if (node.component === 'List' && node.direction === 'horizontal') {
+          surface.components.set(id, { ...node, component: 'Row', justify: horizontalList });
+          remapped = true;
+        }
+      }
+    }
+    const value = { components: overrides, enabled: allowActions && sendAction !== undefined };
     const custom = [...surface.components.values()].some((node) => isCustomA2uiComponent(node.component, components));
     if (!custom)
       return createElement(
-        A2uiControlsEnabled.Provider,
-        { value: allowActions },
-        createElement(NativeA2uiSurface, { input, sendAction, allowActions }),
+        StandardContext.Provider,
+        { value },
+        createElement(NativeA2uiSurface, {
+          input: remapped ? { ...input, artifact: { a2ui: surfaceToOperations(surface, surfaceId) } } : input,
+          sendAction,
+          allowActions,
+        }),
       );
     for (const [id, node] of surface.components) {
       if (
@@ -275,8 +236,8 @@ export function createA2uiRenderer(
     }
     const { spec } = convertSurfaceToUISpec(surface, { keepUnknownComponents: true });
     return createElement(
-      A2uiControlsEnabled.Provider,
-      { value: allowActions },
+      StandardContext.Provider,
+      { value },
       createElement(
         'div',
         { 'data-aui': 'root' },

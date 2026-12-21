@@ -122,5 +122,6 @@ description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，�
 ## 修改卡片或停用插件
 
 - 改字段、初值、布局或按钮动作，调整服务端返回的 `a2ui_operations`。
-- 使用自己的 React 组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui)。
+- 把输入框、按钮等[换成自己的 React 组件](/plugins/a2ui#standard-overrides)，在 `components` 中按标准名称注册即可。保留原有数据绑定，无需接管源码。
+- 增加业务组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui)。
 - 临时停用时输入 `/disable a2ui`，再次启用时保留项目定制。需要彻底卸载时，告诉 Creator「彻底删除 A2UI 插件和项目内的插件源码」，核对删除范围后确认。已接管的实现也会删除，重装时默认使用官方实现。

@@ -1,6 +1,7 @@
 /** Opt-in Generative UI API. Upstream implementation and styling stay inside this package. */
 import { JSONGenerativeUI, createActionRegistry, type ActionRegistry, type GenerativeUILibrary } from "@assistant-ui/generative-ui/react";
 import { styledGenerativeUILibrary as styledLibrary } from "./internal/vendor-generated/assistant-ui/generative-ui/styled-generative-ui.js";
+import { useA2uiBinding } from "./internal/generative-ui-binding.js";
 import { createElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -47,5 +48,8 @@ export const a2uiMarkdown: GenerativeUILibrary["Markdown"] = {
 
 export { JSONGenerativeUI, createActionRegistry };
 export { renderGenerativeUI } from '@assistant-ui/generative-ui/react';
-export { applyA2uiOperations, convertSurfaceToUISpec } from '@assistant-ui/generative-ui/a2ui';
+
+// Never expose a private dependency import to a project-owned renderer.
+export const useA2uiField: (name: string | undefined) => ((value: unknown) => void) | undefined = useA2uiBinding;
+export { applyA2uiOperations, convertSurfaceToUISpec, surfaceToOperations } from '@assistant-ui/generative-ui/a2ui';
 export { z } from 'zod';

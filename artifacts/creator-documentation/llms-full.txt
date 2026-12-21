@@ -4208,7 +4208,8 @@ url: /development/a2ui.md
 ## 修改卡片或停用插件
 
 - 改字段、初值、布局或按钮动作，调整服务端返回的 `a2ui_operations`。
-- 使用自己的 React 组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui.md)。
+- 把输入框、按钮等[换成自己的 React 组件](/plugins/a2ui.md#standard-overrides)，在 `components` 中按标准名称注册即可。保留原有数据绑定，无需接管源码。
+- 增加业务组件或限制为只读，编辑项目的 `src/agent-ui/plugins/a2ui/index.tsx`。项目使用其他源码目录时，替换 `src/agent-ui`。见 [A2UI 插件 API](/plugins/a2ui.md)。
 - 临时停用时输入 `/disable a2ui`，再次启用时保留项目定制。需要彻底卸载时，告诉 Creator「彻底删除 A2UI 插件和项目内的插件源码」，核对删除范围后确认。已接管的实现也会删除，重装时默认使用官方实现。
 
 
@@ -11016,7 +11017,64 @@ url: /plugins/a2ui.md
 
 ## 使用自己的 React 组件
 
-在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 注册业务组件。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。只增加组件无需接管源码。
+在项目的 `src/agent-ui/plugins/a2ui/index.tsx` 设置 `components`。用标准名称替换内置组件，用新名称注册业务组件。两种方式都无需接管源码，可以写在同一张组件表里。保留项目入口收到的 `props`，这样卡片仍能读取原消息和提交操作。
+
+### 替换标准组件 \{#standard-overrides}
+
+下面的项目把输入框和按钮换成自己的 React 组件，在默认卡片外再包一层。服务端仍然发送 `TextField`、`Button` 和 `Card`，其他组件沿用内置实现。
+
+```tsx
+import {
+  A2uiPlugin as Implementation,
+  type A2uiComponents,
+  type A2uiPluginProps,
+  type A2uiStandardProps,
+} from '@za38.03/agent-ui-plugins/a2ui';
+
+function MyInput(props: A2uiStandardProps['TextField']) {
+  if (props.multiline || props.inputType) return props.defaultElement;
+  return (
+    <label>
+      {props.label}
+      <input
+        value={props.value}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        onChange={event => props.onChange(event.currentTarget.value)}
+      />
+    </label>
+  );
+}
+
+const components = {
+  TextField: MyInput,
+  Button: ({ label, children, disabled, onClick }) => (
+    <button type="button" disabled={disabled} onClick={onClick}>
+      {label}{children}
+    </button>
+  ),
+  Card: ({ defaultElement }) => <article>{defaultElement}</article>,
+} satisfies A2uiComponents;
+
+export function A2uiPlugin(props: A2uiPluginProps) {
+  return <Implementation {...props} components={components} />;
+}
+```
+
+组件表放在组件函数外，避免每次渲染时重新创建组件。只需要加外框或图标时，直接渲染 `defaultElement` 可以保留原组件的交互。自己排列容器时，用 `children` 显示子节点。
+
+| 标准名称                                | 替换时使用的属性                                                             |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `Button`                            | 显示 `label` 和 `children`，转发 `disabled` 和 `onClick`。按钮只提交当前节点声明的动作     |
+| `TextField`、`DateTimeInput`         | 用 `value` 显示字符串，调用 `onChange(新值)`。日期和时间保留原数据格式                       |
+| `CheckBox`、`Slider`                 | 复选框读取 `checked` 并传布尔值，滑块读取 `value` 并传数字                              |
+| `ChoicePicker`                      | 从 `options` 读取选项。根据 `multiple` 区分单选字符串和多选字符串数组                       |
+| `Text`、`Image`、`Icon`、`Divider`     | 用 `text` 和 `variant` 区分正文、标题和说明。图片、图标和分隔线的属性见对应的 `A2uiStandardProps` |
+| `Card`、`Row`、`Column`、`List`、`Tabs` | 渲染 `children`，或用 `defaultElement` 保留原布局、列表及标签切换行为                    |
+
+输入控件都要转发 `disabled`。把控件的新值传给 `onChange`，不要直接传 DOM 事件。绑定了数据路径的控件会更新卡片数据，提交字段仍由 `action.context` 决定。**只替换标准组件不会让表单变成只读。**
+
+### 增加业务组件
 
 下面的 `OrderStatus` 显示订单状态。只有当前节点允许提交时，按钮才可用。按钮文字和状态文字由服务端提供。
 
@@ -11066,9 +11124,9 @@ export function A2uiPlugin(props: A2uiPluginProps) {
 ]
 ```
 
-点击「查看物流」后，服务收到 `track_order`，来源组件为 `status`，订单号在 `userAction.context.orderId` 中。业务字段校验失败时，该节点不显示。请选择独立的业务名称，内置组件名及其转换后的类型名不能被覆盖。
+点击「查看物流」后，服务收到 `track_order`，来源组件为 `status`，订单号在 `userAction.context.orderId` 中。业务字段校验失败时，该节点不显示。请为业务组件选择独立的名称。覆盖标准组件时填写服务端使用的名称，如 `TextField`，内部转换名称 `Input` 不可注册。
 
-**自定义组件和输入控件同卡时会只读。** 当前版本中，同一个 Surface 同时包含已注册的业务组件和上述五种标准输入控件中的任一种时，整张卡片会显示只读提示。需要输入时，把业务展示和标准表单拆成两个 Surface，表单的输入框和提交按钮放在一起。
+**新增业务组件和输入控件同卡时会只读。** 当前版本中，同一个 Surface 同时包含已注册的业务组件和上述五种标准输入控件中的任一种时，整张卡片会显示只读提示。需要输入时，把业务展示和标准表单拆成两个 Surface，表单的输入框和提交按钮放在一起。
 
 ## 属性与 API \{#开发-api}
 
@@ -11078,7 +11136,7 @@ export function A2uiPlugin(props: A2uiPluginProps) {
 
 | 属性                                                                        | 类型                            | 省略时 / 用途                                         |
 | ------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ |
-| `components?`                                                             | `A2uiComponents`              | 默认使用内置组件。传入按名称索引的业务组件表                           |
+| `components?`                                                             | `A2uiComponents`              | 按 A2UI 名称覆盖标准组件或注册业务组件，未指定的标准组件保留原实现             |
 | `readOnly?`                                                               | `boolean`                     | 默认按会话状态决定能否操作。设为 `true` 强制只读，`false` 仍遵守提交条件     |
 | `className`、`style`、`id`、`role`、`aria-label`、`aria-describedby`、`onClick` | `UIPluginElementProps` 中的对应属性 | 传给外层 `div`。`onClick` 监听普通点击，业务动作由节点的 `action` 决定 |
 
@@ -11095,6 +11153,8 @@ export function A2uiPlugin(props: A2uiPluginProps) {
 | `render(props, context)` | 接收校验后的字段和可选的 `children`，返回 React 内容。只展示数据时可以省略第二个参数                        |
 | `context.action`         | 可选，当前节点声明的动作及来源信息。存在动作时仍需检查 `submit` 是否可用                                  |
 | `context.submit`         | 可选的 `() => void`。调用时发送当前节点已声明的动作，不接收自定义参数，也不返回保存结果                         |
+
+标准名称也可以使用 `defineA2uiComponent`。此时 `properties` 校验转换后的展示字段，校验失败会回退到内置组件。通过 `context.defaultElement` 复用原组件，按钮调用 `context.submit`，输入控件使用 `context.disabled` 和 `context.onChange`。直接传 React 组件可获得每种标准控件各自的属性类型。
 
 自定义按钮要像示例一样根据 `submit` 设置禁用状态。`readOnly` 会限制插件的动作回传，组件自行发起的业务请求仍由项目控制。
 

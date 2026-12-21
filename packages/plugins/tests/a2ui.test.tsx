@@ -4,7 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AgentUILocaleProvider } from '../src/locale';
 import { messageGroupBy, taskAwareGroupBy } from '../src/plugins/conversation-surface/adapters/presentation/thread/assistant-message-groups';
-import { a2uiSchema, defineA2uiComponent, createA2uiReadOnlyRenderer, createA2uiRenderer, hasA2uiControls, hasA2uiMixedInputs } from '../src/plugins/a2ui/adapters/presentation/renderer';
+import { type A2uiComponents, a2uiSchema, defineA2uiComponent, createA2uiReadOnlyRenderer, createA2uiRenderer, hasA2uiControls, hasA2uiMixedInputs } from '../src/plugins/a2ui/adapters/presentation/renderer';
 import { CanonicalA2ui } from '../src/plugins/a2ui/adapters/presentation/a2ui';
 import { artifactToolUI, projectToolTimeline } from '../src/internal/tool-timeline-projection';
 
@@ -274,7 +274,7 @@ it('keeps renderer metadata out of strict business schemas', () => {
     .toContain('<output>paid</output>');
 });
 
-it('ignores custom registrations that collide with standard A2UI or mapped IR types', () => {
+it('keeps internal IR names private when business components are present', () => {
   const broken = defineA2uiComponent({
     description: 'Conflicting registration',
     properties: a2uiSchema.strictObject({ impossible: a2uiSchema.string() }),
@@ -291,10 +291,154 @@ it('ignores custom registrations that collide with standard A2UI or mapped IR ty
     ] } },
   ] } };
   const html = renderToStaticMarkup(createA2uiReadOnlyRenderer({
-    OrderBadge: badge, Card: broken, Col: broken, Markdown: broken, Button: broken,
+    OrderBadge: badge, Col: broken, Markdown: broken, Button: ({ label }) => <button>{label}</button>,
   })(input));
   expect(html).toContain('Order summary');
   expect(html).toContain('<output>paid</output>');
   expect(html).toContain('Confirm');
   expect(html).not.toContain('Should never override standard nodes');
+});
+
+const fields = [
+  { id: 'name', component: 'TextField', text: { path: '/name' } },
+  { id: 'mirror', component: 'Text', text: { path: '/name' } },
+  { id: 'transfer', component: 'CheckBox', value: { path: '/transfer' } },
+  { id: 'trip', component: 'ChoicePicker', value: { path: '/trip' }, options: [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }] },
+  { id: 'many', component: 'ChoicePicker', variant: 'multipleSelection', value: { path: '/many' }, options: [{ label: 'B', value: 'b' }] },
+  { id: 'date', component: 'DateTimeInput', value: { path: '/date' } },
+  { id: 'count', component: 'Slider', min: 0, max: 10, value: { path: '/count' } },
+];
+const data = { name: 'old', transfer: false, trip: ['a'], many: [], date: '2027-01-01', count: 0 };
+function formSurface() {
+  return { toolCallId: 'a2ui:trip', args: {}, artifact: { a2ui: [
+    { version: 'v0.9', createSurface: { surfaceId: 'trip' } },
+    { version: 'v0.9', updateComponents: { surfaceId: 'trip', components: [
+      { id: 'root', component: 'Card', children: [...fields.map(field => field.id), 'save'] },
+      ...fields,
+      { id: 'save', component: 'Button', label: 'Save', action: { name: 'save', context: { form: { path: '/' } } } },
+    ] } },
+    { version: 'v0.9', updateDataModel: { surfaceId: 'trip', path: '/', contents: data } },
+  ] } };
+}
+
+const controls = {
+  Card: ({ defaultElement }) => <article>{defaultElement}</article>,
+  TextField: ({ value, onChange, disabled }) => <input disabled={disabled} value={value} onChange={event => onChange(event.currentTarget.value)} />,
+  Text: ({ text }) => <output>{text}</output>,
+  CheckBox: ({ checked, onChange }) => <button onClick={() => onChange(!checked)}>Check</button>,
+  ChoicePicker: props => <button onClick={() => props.multiple ? props.onChange(['b']) : props.onChange('b')}>{props.multiple ? 'Many' : 'One'}</button>,
+  DateTimeInput: ({ onChange }) => <button onClick={() => onChange('2028-02-29')}>Date</button>,
+  Slider: ({ onChange }) => <button onClick={() => onChange(5)}>Count</button>,
+  Button: ({ label, onClick, disabled }) => <button disabled={disabled} onClick={onClick}>{label}</button>,
+} satisfies A2uiComponents;
+
+it('binds all standard input overrides to one live model and preserves edited values during Host updates', async () => {
+  const input = formSurface();
+  const send = vi.fn();
+  const components = { ...controls, OrderBadge: badge };
+  expect(hasA2uiMixedInputs(input, components)).toBe(false);
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<>{createA2uiRenderer(components, send)(input)}</>); });
+  try {
+    const button = (label: string) => tree.root.findAllByType('button').find(item => item.children[0] === label)!;
+    expect(tree.root.findByType('article').findByProps({ 'data-aui': 'card' })).toBeDefined();
+    expect(tree.root.findByType('input').props.value).toBe('old');
+    await act(async () => { tree.root.findByType('input').props.onChange({ currentTarget: { value: 'edited' } }); });
+    expect(tree.root.findByType('output').children).toEqual(['edited']);
+    for (const label of ['Check', 'One', 'Many', 'Date', 'Count']) await act(async () => button(label).props.onClick());
+    const next = vi.fn();
+    await act(async () => tree.update(<>{createA2uiRenderer({ ...components }, next)(input)}</>));
+    expect(tree.root.findByType('input').props.value).toBe('edited');
+    await act(async () => button('Save').props.onClick());
+    expect(send).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledExactlyOnceWith({
+      type: 'a2ui:action', name: 'save', surfaceId: 'trip', sourceComponentId: 'save',
+      context: { form: { name: 'edited', transfer: true, trip: ['b'], many: ['b'], date: '2028-02-29', count: 5 } },
+    });
+    await act(async () => tree.update(<>{createA2uiRenderer(components, next)(input, false)}</>));
+    expect(button('Save').props.disabled).toBe(true);
+    expect(button('Save').props.onClick).toBeUndefined();
+    expect(tree.root.findByType('input').props.disabled).toBe(true);
+    await act(async () => tree.root.findByType('input').props.onChange({ currentTarget: { value: 'forbidden' } }));
+    expect(tree.root.findByType('input').props.value).toBe('edited');
+    expect(data.name).toBe('old');
+  } finally { await act(async () => tree.unmount()); }
+});
+
+it('routes presentation overrides by standard A2UI name in live and custom cards', () => {
+  const components = {
+    OrderBadge: badge,
+    Row: ({ children }) => <section data-row="">{children}</section>,
+    Column: ({ children }) => <section data-column="">{children}</section>,
+    List: ({ children, direction }) => <section data-list={direction}>{children}</section>,
+    Text: ({ text, variant }) => <span data-text={variant}>{text}</span>,
+    Icon: ({ name }) => <i>{name}</i>,
+    Image: ({ alt }) => <b>{alt}</b>,
+    Tabs: ({ defaultElement }) => <article>{defaultElement}</article>,
+    Divider: () => <hr id="custom-divider" />,
+  } satisfies A2uiComponents;
+  for (const custom of [false, true]) {
+    const input = { toolCallId: 'a2ui:order', args: {}, artifact: { a2ui: [
+      { version: 'v0.9', createSurface: { surfaceId: 'order' } },
+      { version: 'v0.9', updateComponents: { surfaceId: 'order', components: [
+        { id: 'root', component: 'Column', children: ['row', 'horizontal', 'vertical', 'tabs', 'icon', 'image', 'divider', ...(custom ? ['badge'] : [])] },
+        { id: 'row', component: 'Row', children: ['title'] },
+        { id: 'horizontal', component: 'List', direction: 'horizontal', children: ['caption'] },
+        { id: 'vertical', component: 'List', children: ['text'] },
+        { id: 'title', component: 'Text', text: 'Heading', variant: 'h1' },
+        { id: 'caption', component: 'Text', text: 'Caption', variant: 'caption' },
+        { id: 'text', component: 'Text', text: 'Body' },
+        { id: 'tabs', component: 'Tabs', tabs: [{ title: 'Tab', child: 'text' }] },
+        { id: 'icon', component: 'Icon', name: 'check' },
+        { id: 'image', component: 'Image', alt: 'Photo', url: 'https://example.org/picture' },
+        { id: 'divider', component: 'Divider' },
+        ...(custom ? [{ id: 'badge', component: 'OrderBadge', status: 'paid' }] : []),
+      ] } },
+    ] } };
+    const doc = new DOMParser().parseFromString(renderToStaticMarkup(createA2uiReadOnlyRenderer(components)(input)), 'text/html');
+    expect(doc.querySelectorAll('[data-column] > [data-row]')).toHaveLength(1);
+    expect(doc.querySelector('[data-row] [data-text="heading"]')?.textContent).toBe('Heading');
+    expect(doc.querySelector('[data-list="horizontal"] [data-text="caption"]')?.textContent).toBe('Caption');
+    expect(doc.querySelector('[data-list="vertical"] [data-text="body"]')?.textContent).toBe('Body');
+    expect(doc.querySelector('article [role="tab"]')?.textContent).toBe('Tab');
+    expect(doc.querySelector('b')?.textContent).toBe('Photo');
+    expect(doc.querySelector('i')?.textContent).toBe('check');
+    expect(doc.querySelector('#custom-divider')).toBeTruthy();
+    expect(doc.querySelector('output')?.textContent).toBe(custom ? 'paid' : undefined);
+  }
+});
+
+it('keeps schema registrations usable for standard names and falls back on schema mismatch', async () => {
+  const components = {
+    Card: defineA2uiComponent({ description: 'Incompatible', properties: a2uiSchema.strictObject({ missing: a2uiSchema.string() }),
+      render: () => <div>Invalid</div> }),
+    TextField: defineA2uiComponent({ description: 'Name', properties: a2uiSchema.object({ value: a2uiSchema.string() }),
+      render: ({ value }, { onChange, disabled }) => <button disabled={disabled} onClick={() => onChange?.('new')}>{value}</button> }),
+    Button: defineA2uiComponent({ description: 'Submit', properties: a2uiSchema.strictObject({ label: a2uiSchema.string() }),
+      render: ({ label }, { submit }) => <button disabled={!submit} onClick={submit}>{label}</button> }),
+  };
+  const send = vi.fn();
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<>{createA2uiRenderer(components, send)(formSurface())}</>); });
+  try {
+    expect(tree.root.findByProps({ 'data-aui': 'card' })).toBeDefined();
+    const button = (text: string) => tree.root.findAllByType('button').find(node => node.children[0] === text)!;
+    await act(async () => button('old').props.onClick());
+    expect(button('new')).toBeDefined();
+    await act(async () => button('Save').props.onClick());
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ context: { form: { ...data, name: 'new' } } }));
+  } finally { await act(async () => tree.unmount()); }
+});
+
+it('keeps business components mixed with overridden fields read-only and isolates per-plugin overrides', () => {
+  const input = formSurface();
+  const definitions = input.artifact.a2ui[1]!.updateComponents!.components;
+  Object.assign(definitions[2]!, { component: 'OrderBadge', status: 'paid' });
+  const components = { ...controls, OrderBadge: badge };
+  expect(hasA2uiMixedInputs(input, components)).toBe(true);
+  const html = renderToStaticMarkup(createA2uiReadOnlyRenderer(components)(input));
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  expect(doc.querySelector('article input:disabled')?.getAttribute('value')).toBe('old');
+  expect(doc.querySelector('output')?.textContent).toBe('paid');
+  expect(renderToStaticMarkup(createA2uiReadOnlyRenderer()(formSurface()))).not.toContain('<article>');
 });

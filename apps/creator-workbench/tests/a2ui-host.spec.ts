@@ -355,3 +355,94 @@ test("A2UI cannot cancel a pending question or bypass an interrupt", async ({ pa
     expect(errors).toEqual([]);
   } finally { await preview.close(); }
 });
+
+test("npm overrides share live bindings with the original controls without source takeover", async ({ page }) => {
+  const preview = await createConnectionHostFixture({
+    projectChecks: true,
+    prepareHost: async root => {
+      await installOfficialAgentUIResource(root, "a2ui");
+      const directory = path.join(root, "src/agent-ui/plugins/a2ui");
+      await expect(readFile(path.join(directory, "source/index.tsx"))).rejects.toMatchObject({ code: "ENOENT" });
+      await writeFile(path.join(directory, "index.tsx"), `
+        import { A2uiPlugin as Implementation, type A2uiPluginProps, type A2uiComponents, type A2uiStandardProps } from "@za38.03/agent-ui-plugins/a2ui";
+        function Input({ label, defaultElement, value, onChange, disabled }: A2uiStandardProps["TextField"]) {
+          if (label === "Original") return defaultElement;
+          return <input aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.currentTarget.value)} />;
+        }
+        const components = {
+          TextField: Input,
+          Button: ({ label, onClick, disabled, defaultElement }) => label === "Original save" ? defaultElement :
+            <button type="button" disabled={disabled} onClick={onClick} data-project-button>{label}</button>,
+          Card: ({ defaultElement }) => <article data-project-card>{defaultElement}</article>,
+        } satisfies A2uiComponents;
+        export function A2uiPlugin(props: A2uiPluginProps) {
+          return <Implementation {...props} components={components} />;
+        }
+      `);
+      await writeFile(path.join(root, "src/main.tsx"), `
+        import { createRoot } from "react-dom/client";
+        import { Agent } from "./agent-ui";
+        import "./host.css";
+        createRoot(document.getElementById("root")!).render(<Agent endpoint="/override-test" />);
+      `);
+    },
+  });
+  const runs: A2uiRun[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  try {
+    await page.route(`${preview.hostOrigin}override-test`, async route => {
+      const request = route.request().postDataJSON() as A2uiRun;
+      runs.push(request);
+      const { threadId, runId } = request;
+      const context = { one: { path: "/one" }, two: { path: "/two" } };
+      const components = [
+        { id: "root", component: "Card", children: ["one", "two", "mirror", "project", "original"] },
+        { id: "one", component: "TextField", label: "Project", text: context.one },
+        { id: "two", component: "TextField", label: "Original", text: context.two },
+        { id: "mirror", component: "Text", text: context.one },
+        { id: "project", component: "Button", label: "Project save", action: { name: "project", context } },
+        { id: "original", component: "Button", label: "Original save", action: { name: "original", context } },
+      ];
+      const events = [
+        { type: "RUN_STARTED", threadId, runId },
+        ...(request.forwardedProps?.a2uiAction ? [
+          { type: "TEXT_MESSAGE_START", role: "assistant", messageId: "done" },
+          { type: "TEXT_MESSAGE_CONTENT", messageId: "done", delta: "Saved" },
+          { type: "TEXT_MESSAGE_END", messageId: "done" },
+        ] : [
+          { type: "ACTIVITY_SNAPSHOT", activityType: "a2ui-surface", messageId: "editing", replace: true,
+            content: { a2ui_operations: [
+              { version: "v0.9", createSurface: { surfaceId: "editing" } },
+              { version: "v0.9", updateComponents: { surfaceId: "editing", components } },
+              { version: "v0.9", updateDataModel: { surfaceId: "editing", path: "/", contents: { one: "Old", two: "Second" } } },
+            ] } },
+        ]),
+        { type: "RUN_FINISHED", threadId, runId, outcome: { type: "success" } },
+      ];
+      await route.fulfill({ contentType: "text/event-stream", body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join("") });
+    });
+    for (const target of ["project", "original"]) {
+      await page.goto(preview.hostOrigin);
+      await send(page.locator(".aui-composer-root").getByRole("textbox"), page.locator(".aui-composer-send"), "Open form");
+      const card = page.locator("[data-project-card]");
+      const custom = card.getByRole("textbox", { name: "Project" });
+      const original = card.getByRole("textbox", { name: "Original" });
+      await expect(custom).toHaveValue("Old");
+      await custom.fill("Edited");
+      await expect(card.getByText("Edited", { exact: true })).toBeVisible();
+      await original.fill("Updated");
+      const button = card.locator("[data-project-button]");
+      await expect(button).toBeEnabled();
+      await (target === "project" ? button : card.getByRole("button", { name: "Original save" })).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+      expect(runs.at(-1)?.forwardedProps?.a2uiAction?.userAction).toMatchObject({
+        name: target, sourceComponentId: target, surfaceId: "editing", context: { one: "Edited", two: "Updated" },
+      });
+      await expect(button).toBeDisabled();
+      await expect(custom).toBeDisabled();
+    }
+    expect(runs).toHaveLength(4);
+    expect(errors).toEqual([]);
+  } finally { await preview.close(); }
+});

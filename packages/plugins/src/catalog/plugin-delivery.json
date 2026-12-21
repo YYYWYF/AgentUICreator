@@ -1964,7 +1964,8 @@
     "support": "pluginSupport",
     "presentation": [
       "a2ui.tsx",
-      "renderer.ts"
+      "renderer.ts",
+      "standard.tsx"
     ],
     "implementationExports": [
       "CanonicalA2ui",
@@ -2008,6 +2009,7 @@
       "defineA2uiComponent",
       "A2uiComponent",
       "A2uiComponents",
+      "A2uiStandardProps",
       "A2uiComponentContext"
     ]
   }

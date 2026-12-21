@@ -171,6 +171,18 @@ it("typechecks every extracted presentation with its declared direct dependencie
 import type { ConversationComposerInputProps, ConversationComposerRootProps, ConversationComposerDropzoneProps } from "@za38.03/agent-ui-plugins/composer-support";
 import { CONVERSATION_COMMAND_SOURCE, CONVERSATION_MENTION_SOURCE, createConversationCommandRegistry, type ConversationMentionSource } from "@za38.03/agent-ui-plugins/composer-triggers";
 import type { UIPluginServiceMap } from "@za38.03/agent-ui-runtime/contracts";
+import type { A2uiComponents, A2uiStandardProps, A2uiPluginProps } from "@za38.03/agent-ui-plugins/a2ui";
+import type { A2uiComponents as LocalComponents } from "./a2ui/index";
+function ProjectInput({ value, onChange, disabled }: A2uiStandardProps["TextField"]) {
+  return <input value={value} disabled={disabled} onChange={event => onChange(event.currentTarget.value)} />;
+}
+const components = {
+  TextField: ProjectInput,
+  Button: ({ label, disabled, onClick }) => <button disabled={disabled} onClick={onClick}>{label}</button>,
+  Card: ({ defaultElement }) => <article>{defaultElement}</article>,
+} satisfies A2uiComponents;
+const npmOverrides: A2uiPluginProps["components"] = components;
+const localOverrides: LocalComponents = components;
 const registry: UIPluginServiceMap[typeof CONVERSATION_COMMAND_SOURCE] = createConversationCommandRegistry();
 const mentions: UIPluginServiceMap[typeof CONVERSATION_MENTION_SOURCE] = { search: async () => [] } satisfies ConversationMentionSource;
 registry.register({ id: "custom", label: "Custom", mode: "directive" });
@@ -186,6 +198,20 @@ void props;
   } finally { await rm(consumer,{recursive:true,force:true}); }
 });
 
+
+it("shares one upstream field binding between A2UI overrides and native controls", async () => {
+  const adapters = JSON.parse(await readFile(path.join(root, "dist/optional-adapters-provenance.json"), "utf8"));
+  const adapter = adapters.find(item => item.package === "@assistant-ui/generative-ui");
+  const files = adapter.inputs.map(file => file.replaceAll("\\", "/"));
+  for (const suffix of ["bindingContext.js", "a2ui/PresentRenderer.js", "vocabulary/interactive.js"]) {
+    expect(files.filter(file => file.endsWith(`/generative-ui/dist/${suffix}`))).toHaveLength(1);
+  }
+  const facade = await readFile(path.join(root, "dist/generative-ui.js"), "utf8");
+  expect(facade).not.toContain('process.env["NODE_ENV"]');
+  const standard = await readFile(path.join(root, "dist/sources/takeover/a2ui/adapters/standard.tsx"), "utf8");
+  expect(standard).toContain("@za38.03/agent-ui-plugins/generative-ui");
+  expect(standard).not.toContain("@assistant-ui/");
+});
 
 it("binds takeover integrity to final runtime entries including appended utility styles", async () => {
   const catalog = JSON.parse(await readFile(path.join(root, "dist/catalog.json"), "utf8"));
@@ -206,7 +232,7 @@ it("binds takeover integrity to final runtime entries including appended utility
   expect(a2ui.takeover.compatibility).toMatchObject({ pluginSupport: 1, generativeUi: 1 });
   for (const plugin of catalog.plugins) expect(catalog.sharedApis, plugin.id).toMatchObject(plugin.takeover.compatibility);
   expect(a2ui.application).toMatchObject({ hostApplication: false, files: [], registration: { kind: "tool", name: "artifact:present:a2ui" } });
-  expect(a2ui.takeover.files.map(file => file.target)).toEqual(expect.arrayContaining(["adapters/renderer.ts", "adapters/a2ui.tsx", "style.css"]));
+  expect(a2ui.takeover.files.map(file => file.target)).toEqual(expect.arrayContaining(["adapters/renderer.ts", "adapters/a2ui.tsx", "adapters/standard.tsx", "style.css"]));
   const renderer = await readFile(path.join(root, "dist/sources/takeover/a2ui/adapters/renderer.ts"), "utf8");
   expect(renderer).toContain("function createA2uiRenderer");
   expect(renderer).toContain("function defineA2uiComponent");

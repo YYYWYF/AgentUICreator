@@ -1878,14 +1878,14 @@
       "path": "development/a2ui.md",
       "title": "用 A2UI 展示交互卡片",
       "summary": "在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。",
-      "sha256": "d1f3faa4fda11821fc7aeec2d91ac1a490912f93c7788e4b5c2c7a728ce97d12",
+      "sha256": "76dd48ecfd2e9277ef3605847776b6b67d1542d05a14efaaccaad35c40a588d1",
       "sections": [
         {
           "id": "s1",
           "title": "用 A2UI 展示交互卡片",
           "level": 1,
           "start": 0,
-          "end": 4433
+          "end": 4532
         },
         {
           "id": "s5",
@@ -1920,7 +1920,7 @@
           "title": "修改卡片或停用插件",
           "level": 2,
           "start": 4128,
-          "end": 4433
+          "end": 4532
         }
       ]
     },
@@ -5850,14 +5850,14 @@
       "path": "plugins/a2ui.md",
       "title": "A2UI 交互卡片（a2ui）",
       "summary": "查看 A2UI 卡片的显示条件、动作回传和只读规则，用 A2uiPluginProps 与 defineA2uiComponent 注册业务组件。",
-      "sha256": "dbece2265613a444014c5036c57b06eb6ae4f710cca7fcbd87b4e43098e686bd",
+      "sha256": "f4cd82f96148352da11ff9f1eeae3e6e6170e3772ea46d98709bb5c1ca6f666e",
       "sections": [
         {
           "id": "s1",
           "title": "A2UI 交互卡片（a2ui）",
           "level": 1,
           "start": 0,
-          "end": 6176
+          "end": 8685
         },
         {
           "id": "s3",
@@ -5892,35 +5892,49 @@
           "title": "使用自己的 React 组件",
           "level": 2,
           "start": 2465,
-          "end": 3962
+          "end": 6265
         },
         {
-          "id": "s105",
+          "id": "s53",
+          "title": "替换标准组件 \\{#standard-overrides}",
+          "level": 3,
+          "start": 2627,
+          "end": 4838
+        },
+        {
+          "id": "s108",
+          "title": "增加业务组件",
+          "level": 3,
+          "start": 4838,
+          "end": 6265
+        },
+        {
+          "id": "s162",
           "title": "属性与 API \\{#开发-api}",
           "level": 2,
-          "start": 3962,
-          "end": 6176
+          "start": 6265,
+          "end": 8685
         },
         {
-          "id": "s107",
+          "id": "s164",
           "title": "A2uiPluginProps",
           "level": 3,
-          "start": 3985,
-          "end": 5065
+          "start": 6288,
+          "end": 7368
         },
         {
-          "id": "s119",
+          "id": "s176",
           "title": "defineA2uiComponent 与 A2uiComponentContext",
           "level": 3,
-          "start": 5065,
-          "end": 6023
+          "start": 7368,
+          "end": 8532
         },
         {
-          "id": "s133",
+          "id": "s192",
           "title": "已有项目中的插件定义",
           "level": 3,
-          "start": 6023,
-          "end": 6176
+          "start": 8532,
+          "end": 8685
         }
       ]
     },

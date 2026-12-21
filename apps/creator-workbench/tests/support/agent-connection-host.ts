@@ -188,7 +188,7 @@ import tailwind from "@tailwindcss/vite"; await build({configFile:false,plugins:
           "@za38.03/agent-ui-runtime > @assistant-ui/react-langgraph",
           "@za38.03/agent-ui-runtime > @assistant-ui/react > @assistant-ui/tap/react-shim",
           "@za38.03/agent-ui-plugins > @assistant-ui/react-markdown",
-          "@za38.03/agent-ui-plugins > @assistant-ui/generative-ui/react",
+          "@za38.03/agent-ui-plugins > assistant-stream", "@za38.03/agent-ui-plugins > assistant-stream/utils",
           "@za38.03/agent-ui-plugins > react-markdown",
           "@za38.03/agent-ui-plugins > fast-deep-equal/es6/index.js",
           "@base-ui/react/avatar", "@base-ui/react/button", "@base-ui/react/collapsible", "@base-ui/react/dialog", "@base-ui/react/input", "@base-ui/react/merge-props", "@base-ui/react/popover", "@base-ui/react/separator", "@base-ui/react/tooltip", "@base-ui/react/use-render",
