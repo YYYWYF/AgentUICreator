@@ -167,13 +167,13 @@ function semanticPlacementError(
   throw new CreatorActionPlanningError(code, message, details);
 }
 
+/** Also usable before an incoming plugin has a project asset. */
+export function isVisualPluginManifest(manifest: PluginAsset["manifest"], capabilities = manifest.capabilities) {
+  return manifest.application?.gate === undefined && manifest.data?.messageUI !== true && !capabilities?.includes("headless");
+}
+
 export function isVisualAsset(asset: PluginAsset | undefined): asset is PluginAsset {
-  return (
-    asset !== undefined &&
-    asset.applicationGate === undefined &&
-    asset.manifest.data?.messageUI !== true &&
-    !asset.capabilities.includes("headless")
-  );
+  return asset !== undefined && asset.applicationGate === undefined && isVisualPluginManifest(asset.manifest, asset.capabilities);
 }
 
 function normalizeAuthoringTrackSize(
@@ -441,6 +441,13 @@ export function planDefaultPluginInsertion(
   }
   const readiness = serviceReadinessForAsset(asset, generation);
   if (!options.skipServiceReadiness && readiness.status === "unresolved") {
+    if (readiness.missing.length === 0) {
+      semanticPlacementError(
+        "AUTHORING_DEFAULT_PLACEMENT_UNAVAILABLE",
+        `Cannot resolve the definition for UI Plugin "${asset.pluginId}". Check definition.ts and its default export.`,
+        { pluginId: asset.pluginId, reason: "plugin-definition-unavailable" },
+      );
+    }
     semanticPlacementError(
       "AUTHORING_DEFAULT_PLACEMENT_UNAVAILABLE",
       `UI Plugin "${asset.pluginId}" has unresolved required Services.`,

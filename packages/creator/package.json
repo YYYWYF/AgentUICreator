@@ -144,6 +144,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "dotenv": "16.6.1",
+    "fflate": "0.8.4",
     "html-to-image": "1.11.13",
     "import-meta-resolve": "4.2.0",
     "langchain": "1.5.19",

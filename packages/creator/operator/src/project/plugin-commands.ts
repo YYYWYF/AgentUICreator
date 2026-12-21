@@ -24,7 +24,7 @@ export async function planAgentUIPluginRegistry(root: string, modelSource: strin
   return { path: relative, before, after: generation.capabilityCatalog.source };
 }
 
-async function inspect(root: string) {
+export async function inspectPluginComposition(root: string) {
   const { paths } = await resourcePaths(root);
   const relative = projectRelativePath(root, paths.appUIModelPath);
   await assertNoSymbolicLinkTraversal(root, relative);
@@ -33,13 +33,13 @@ async function inspect(root: string) {
   return { relative, source, model, locations: collectAppUIPluginLocations(model) };
 }
 export async function getAgentUIPluginInstances(root: string) {
-  return (await inspect(root)).locations.map(({ plugin }) => ({ id: plugin.id, pluginId: plugin.pluginId, enabled: plugin.enabled !== false }));
+  return (await inspectPluginComposition(root)).locations.map(({ plugin }) => ({ id: plugin.id, pluginId: plugin.pluginId, enabled: plugin.enabled !== false }));
 }
 /** Only existing instances can be toggled; installation and source ownership are separate. */
 export async function setAgentUIPluginEnabled(root: string, instanceId: string, enabled: boolean, commit: (change: ThemeChange) => Promise<ThemeTransactionResult>) {
   const release = await acquireOperatorLock(root);
   try {
-    const state = await inspect(root);
+    const state = await inspectPluginComposition(root);
     const matches = state.locations.filter(({ plugin }) => plugin.id === instanceId);
     if (matches.length !== 1) throw new Error("PLUGIN_INSTANCE_UNKNOWN");
     const plugin = matches[0]!.plugin;
@@ -66,7 +66,7 @@ export interface AgentUIPluginPlacementGuide {
   target?: { parentPluginId: string; slot: string; cardinality?: "one" | "many" };
 }
 
-function nextPluginInstanceId(pluginId: string, locations: ReturnType<typeof collectAppUIPluginLocations>): string {
+export function nextPluginInstanceId(pluginId: string, locations: ReturnType<typeof collectAppUIPluginLocations>): string {
   const ids = new Set(locations.map(({ plugin }) => plugin.id));
   let id = `${pluginId}-main`;
   for (let suffix = 2; ids.has(id); suffix++) id = `${pluginId}-main-${suffix}`;
@@ -75,7 +75,7 @@ function nextPluginInstanceId(pluginId: string, locations: ReturnType<typeof col
 
 /** Read-only guidance for the actual project layout and installed Plugin contract. */
 export async function getAgentUIPluginPlacementGuide(root: string, pluginId: string): Promise<AgentUIPluginPlacementGuide> {
-  const state = await inspect(root);
+  const state = await inspectPluginComposition(root);
   const { paths, config } = await resourcePaths(root);
   const inventory = await collectPluginAssets(root, paths, config);
   const matches = inventory.assets.filter(asset => asset.pluginId === pluginId);
@@ -97,12 +97,23 @@ export async function getAgentUIPluginPlacementGuide(root: string, pluginId: str
 /** Add an official Plugin using the installed manifest and the canonical composition transaction. */
 export async function addAgentUIPlugin(root: string, pluginId: string) {
   if (!(await installedPackagePluginIds(root))?.has(pluginId)) throw new Error("PLUGIN_UNAVAILABLE");
-  const state = await inspect(root);
+  return placeProjectPlugin(root, pluginId);
+}
+
+/** Place a definition already present in the project through the standard layout transaction. */
+export async function placeProjectPlugin(
+  root: string,
+  pluginId: string,
+  preview?: Awaited<ReturnType<typeof inspectPluginComposition>>,
+) {
+  // The transaction must compare against the layout the user actually confirmed.
+  const state = preview ?? await inspectPluginComposition(root);
   if (state.locations.some(({ plugin }) => plugin.pluginId === pluginId)) throw new Error("PLUGIN_COMMAND_STALE");
   const { paths, config } = await resourcePaths(root);
   const inventory = await collectPluginAssets(root, paths, config);
   const matches = inventory.assets.filter(asset => asset.pluginId === pluginId);
   if (matches.length !== 1) throw new Error("PLUGIN_UNAVAILABLE");
+  if (preview && !isVisualAsset(matches[0])) throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
   const id = nextPluginInstanceId(pluginId, state.locations);
   const plugin = { id, pluginId, enabled: true };
   return mutateAppUIModel(root, {

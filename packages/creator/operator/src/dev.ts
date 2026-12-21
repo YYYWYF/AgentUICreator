@@ -2,6 +2,7 @@ export { inspectCreatorProject } from "./project/creator-project-inspector";
 export { createAgentUIInitializationHost } from "./project/bootstrap-host";
 export { handleUIOperatorRequest, runUIOperatorCli } from "./handler";
 export { verifyUIProject, runUIProjectVerificationCli } from "./verify-ui";
+export { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "./project/business-plugin";
 export { installDemoPlugin } from "./project/install-demo-plugin";
 export { inspectScenarioResources } from "./project/install-scenario-resources";
 export type { OfficialResourceInstallResult } from "./project/install-official-agent-ui-resource";

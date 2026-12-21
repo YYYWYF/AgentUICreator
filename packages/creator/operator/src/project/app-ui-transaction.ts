@@ -69,7 +69,7 @@ import { assertCreatorCommitAllowed, creatorCancelMarkerSchemaPattern } from "./
 export const COMPOSITION_REVISION_PATH =
   "composition-revision.generated.json";
 const TRANSACTION_DIRECTORY_PATH = ".agent-ui/creator/control";
-const TRANSACTION_JOURNAL_PATH = `${TRANSACTION_DIRECTORY_PATH}/pending-app-ui-transaction.json`;
+export const TRANSACTION_JOURNAL_PATH = `${TRANSACTION_DIRECTORY_PATH}/pending-app-ui-transaction.json`;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 
 /** Admission checks performed before the AppUIModel transaction commits. */

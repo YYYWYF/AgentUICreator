@@ -1,0 +1,250 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "@za38.03/agent-ui-creator/project/dev";
+import { strToU8, unzipSync } from "fflate";
+import { expect, it } from "vitest";
+
+const execute = promisify(execFile);
+const bin = fileURLToPath(new URL("../dist/za38-cli.js", import.meta.url));
+const host = fileURLToPath(new URL("../../../examples/creator-assistant-host/", import.meta.url));
+
+const sourceFiles = {
+  "manifest.json": JSON.stringify({
+    id: "test-action", name: "Test action", description: "Test composer action", version: "2.3.4-beta.1",
+    capabilities: ["conversation-composer-leading-action"],
+    authoring: {
+      intents: ["test"],
+      defaultPlacement: { type: "plugin_slot", parentPluginId: "composer", slot: "leadingActions" },
+    },
+  }),
+  "definition.ts": [
+    'import { parseUIPluginManifest } from "@za38.03/agent-ui-plugins/contracts";',
+    'import manifest from "./manifest.json" with { type: "json" };',
+    'import { Component } from "./ui/action.js";',
+    "export default { manifest: parseUIPluginManifest(manifest), Component };",
+  ].join("\n"),
+  "ui/action.ts": "export function Component() { return null; }",
+};
+
+async function copyHost(root: string) {
+  for (const file of ["src", ".agent-ui", "package.json", "tsconfig.json"]) {
+    await cp(path.join(host, file), path.join(root, file), { recursive: true });
+  }
+  await symlink(path.join(host, "node_modules"), path.join(root, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir");
+}
+
+const plugin = "src/agent-ui/plugins/test-action";
+
+function source(overrides: Record<string, unknown> = {}, slot = "leadingActions"): BusinessPluginSource {
+  const placement = { type: "plugin_slot", parentPluginId: "composer", slot } as const;
+  const files = new Map(Object.entries(sourceFiles).map(([file, value]) => [file, strToU8(value)]));
+  files.set("manifest.json", strToU8(JSON.stringify({
+    ...JSON.parse(sourceFiles["manifest.json"]), authoring: { intents: ["test"], defaultPlacement: placement }, ...overrides,
+  })));
+  return { pluginId: "test-action", placement, files };
+}
+
+async function withHost(run: (root: string, directory: string) => Promise<void>) {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 预览 "));
+  try {
+    await copyHost(root);
+    await run(root, path.join(root, plugin));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+it("rejects incompatible destinations and existing plugins before writing", () => withHost(async (root, directory) => {
+  const plan = (input: BusinessPluginSource) => planBusinessPluginInstall(root, input);
+  await expect(plan(source({}, "unknownSlot"))).rejects.toThrow(/does not declare/);
+  await expect(plan(source({ capabilities: ["other"] }))).rejects.toThrow(/incompatible/);
+  await expect(plan(source({ requiresRenderScope: true }))).rejects.toThrow(/renderer mode/);
+  await expect(plan(source({ capabilities: ["conversation-composer-submit-action"] }, "submitAction")))
+    .rejects.toThrow(/already contains/);
+  const layout = path.join(root, "src/agent-ui/app-ui.json");
+  const before = await readFile(layout, "utf8");
+  await writeFile(layout, before.replace("add-attachment-action", "test-action"));
+  await expect(plan(source())).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+  expect(existsSync(directory)).toBe(false);
+  await writeFile(layout, before);
+  const pending = await plan(source());
+  await mkdir(directory);
+  await writeFile(path.join(directory, "local.txt"), "keep");
+  await expect(plan(source())).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+  await expect(pending.apply()).rejects.toThrow();
+  expect(await readFile(path.join(directory, "local.txt"), "utf8")).toBe("keep");
+}));
+
+it("enforces the same source requirements during export and install", () => withHost(async (root, directory) => {
+  const missingDefinition = source();
+  missingDefinition.files.delete("definition.ts");
+  const invalid = [
+    source({ capabilities: ["headless"] }), source({ data: { messageUI: true } }),
+    source({ application: { gate: { service: "test.gate" } } }),
+    { ...source({ id: "Test.Action" }), pluginId: "Test.Action" }, missingDefinition,
+  ];
+  for (const input of invalid) {
+    await expect(planBusinessPluginInstall(root, input)).rejects.toThrow();
+    const dir = path.join(path.dirname(directory), input.pluginId);
+    await mkdir(path.join(dir, "ui"), { recursive: true });
+    for (const [file, contents] of input.files) await writeFile(path.join(dir, file), contents);
+    await expect(exportBusinessPlugin(root, input.pluginId)).rejects.toThrow();
+    await rm(dir, { recursive: true });
+  }
+  await mkdir(directory);
+  await writeFile(path.join(directory, "manifest.json"), sourceFiles["manifest.json"]);
+  await writeFile(path.join(directory, "definition.ts"), sourceFiles["definition.ts"]);
+  await cp(directory, directory + "-alias", { recursive: true });
+  await expect(exportBusinessPlugin(root, "test-action")).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+  const outside = path.join(root, "outside-plugin");
+  await cp(directory, outside, { recursive: true });
+  await rm(directory, { recursive: true });
+  await rm(directory + "-alias", { recursive: true });
+  await symlink(outside, directory, process.platform === "win32" ? "junction" : "dir");
+  await expect(exportBusinessPlugin(root, "test-action")).rejects.toThrow("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
+}));
+
+it("rejects a changed preview and cleans up failed writes and placement before retry", () => withHost(async (root, directory) => {
+  const layout = path.join(root, "src/agent-ui/app-ui.json");
+  const before = await readFile(layout, "utf8");
+  const stale = await planBusinessPluginInstall(root, source());
+  const updated = before.replace('"pluginId": "add-attachment-action"', '"pluginId": "add-attachment-action", "enabled": false');
+  expect(updated).not.toBe(before);
+  await writeFile(layout, updated);
+  await expect(stale.apply()).rejects.toThrow("BUSINESS_PLUGIN_LAYOUT_CHANGED");
+  expect(await readFile(layout, "utf8")).toBe(updated);
+  expect(existsSync(directory)).toBe(false);
+  await writeFile(layout, before);
+
+  const failedWrite = source();
+  failedWrite.files.set("definition.ts/collision.ts", strToU8("invalid"));
+  const invalid = source();
+  invalid.files.set("definition.ts", strToU8("export const invalid = 1;"));
+  for (const input of [failedWrite, invalid]) {
+    const plan = await planBusinessPluginInstall(root, input);
+    if (input === invalid) {
+      await expect(plan.apply()).rejects.toMatchObject({ details: { reason: "plugin-definition-unavailable" } });
+    } else {
+      await expect(plan.apply()).rejects.toMatchObject({ code: "EEXIST" });
+    }
+    expect(existsSync(directory)).toBe(false);
+    expect(await readFile(layout, "utf8")).toBe(before);
+  }
+  await (await planBusinessPluginInstall(root, source())).apply();
+  expect(await readFile(layout, "utf8")).toContain("test-action");
+}), 60_000);
+
+it("packs an existing plugin and installs it after the attachment in a fresh project", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 插件 "));
+  try {
+    const author = path.join(root, "author");
+    const consumer = path.join(root, "consumer");
+    const zip = path.join("..", "custom-name.zip");
+    await Promise.all([copyHost(author), copyHost(consumer)]);
+    await mkdir(path.join(author, plugin, "ui"), { recursive: true });
+    for (const [file, contents] of Object.entries(sourceFiles)) {
+      await writeFile(path.join(author, plugin, file), contents);
+    }
+    const read = (file: string) => readFile(path.join(consumer, "src/agent-ui", file), "utf8");
+    const before = await read("app-ui.json");
+    const registry = await read("plugins/registry.generated.ts");
+    const revision = await read("composition-revision.generated.json");
+    const dependencies = await readFile(path.join(consumer, "package.json"));
+    const pack = [bin, "plugin", "pack", "test-action", "--id", "team.business"];
+    const packed = await execute(process.execPath, pack, { cwd: author });
+    const defaultName = "team.business-2.3.4-beta.1.zip";
+    expect(packed.stdout).toContain("Test action 2.3.4-beta.1");
+    expect(packed.stdout).toContain(defaultName);
+    const defaultEntries = unzipSync(await readFile(path.join(author, defaultName)));
+
+    await execute(process.execPath, [...pack, "--out", zip], { cwd: author });
+    expect(await readFile(path.join(author, "src/agent-ui/app-ui.json"), "utf8")).toBe(before);
+    const entries = unzipSync(await readFile(path.join(author, zip)));
+    expect(entries).toEqual(defaultEntries);
+    const files = Object.keys(sourceFiles).sort();
+    expect(Object.keys(entries).sort()).toEqual([
+      "frontend/composition.json", "frontend/dependencies.json", "frontend/manifest.json",
+      ...files.map(file => `frontend/plugins/test-action/${file}`), "plugin.json",
+    ]);
+
+    function install(answer: string) {
+      const run = execute(process.execPath, [bin, "plugin", "install", zip], { cwd: consumer });
+      run.child.stdin?.end(answer + "\n");
+      return run;
+    }
+    const preview = await install("n");
+    expect(preview.stdout).toContain(plugin);
+    expect(preview.stdout).toContain("composer → leadingActions");
+    expect(preview.stdout).toContain("add-attachment-action");
+    expect(existsSync(path.join(consumer, plugin))).toBe(false);
+    expect(await read("app-ui.json")).toBe(before);
+    expect(await read("plugins/registry.generated.ts")).toBe(registry);
+    expect(await read("composition-revision.generated.json")).toBe(revision);
+
+    expect((await install("y")).stdout).toContain("已安装 test-action");
+    for (const file of files) {
+      expect(await readFile(path.join(consumer, plugin, file))).toEqual(await readFile(path.join(author, plugin, file)));
+    }
+    const layout = await read("app-ui.json");
+    expect(layout.match(/"pluginId": "test-action"/gu)).toHaveLength(1);
+    expect(layout).toMatch(/"leadingActions": \[\s*\{\s*"pluginId": "add-attachment-action"\s*\},\s*\{[^}]*"pluginId": "test-action"/u);
+    expect(await read("plugins/registry.generated.ts")).toContain("./test-action/definition");
+    expect(await read("composition-revision.generated.json")).not.toBe(revision);
+    expect(await readFile(path.join(consumer, "package.json"))).toEqual(dependencies);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
+
+it("reports a clear definition error on failed CLI install, cleans up, and succeeds on retry", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 重试 "));
+  try {
+    const author = path.join(root, "author");
+    const consumer = path.join(root, "consumer");
+    await Promise.all([copyHost(author), copyHost(consumer)]);
+    await mkdir(path.join(author, plugin, "ui"), { recursive: true });
+    for (const [file, contents] of Object.entries(sourceFiles)) {
+      await writeFile(path.join(author, plugin, file), contents);
+    }
+    const read = (file: string) => readFile(path.join(consumer, "src/agent-ui", file), "utf8");
+    const before = await read("app-ui.json");
+    const registry = await read("plugins/registry.generated.ts");
+    const revision = await read("composition-revision.generated.json");
+
+    const brokenDefinitions = [
+      { zip: "../broken-empty.zip", locale: "zh-CN", expected: /无法解析插件定义[\s\S]*\[plugin-definition-unavailable\]/u,
+        source: "export const invalid = 1;" },
+      { zip: "../broken-named.zip", locale: "en-US", expected: /Could not resolve the plugin definition[\s\S]*\[plugin-definition-unavailable\]/u,
+        source: sourceFiles["definition.ts"].replace("export default", "export const plugin =") },
+    ];
+    for (const item of brokenDefinitions) {
+      await writeFile(path.join(author, plugin, "definition.ts"), item.source);
+      await execute(process.execPath, [bin, "plugin", "pack", "test-action", "--id", "team.business", "--out", item.zip], { cwd: author });
+      const run = execute(process.execPath, [bin, "plugin", "install", item.zip, "--locale", item.locale], { cwd: consumer });
+      run.child.stdin?.end("y\n");
+      await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringMatching(item.expected) });
+      expect(existsSync(path.join(consumer, plugin))).toBe(false);
+      expect(await read("app-ui.json")).toBe(before);
+      expect(await read("plugins/registry.generated.ts")).toBe(registry);
+      expect(await read("composition-revision.generated.json")).toBe(revision);
+    }
+
+    await writeFile(path.join(author, plugin, "definition.ts"), sourceFiles["definition.ts"]);
+    await execute(process.execPath, [bin, "plugin", "pack", "test-action", "--id", "team.business", "--out", "../fixed.zip"], { cwd: author });
+    const retry = execute(process.execPath, [bin, "plugin", "install", "../fixed.zip"], { cwd: consumer });
+    retry.child.stdin?.end("y\n");
+    expect((await retry).stdout).toContain("已安装 test-action");
+    expect(existsSync(path.join(consumer, plugin, "definition.ts"))).toBe(true);
+    expect(await read("app-ui.json")).toContain('"pluginId": "test-action"');
+    expect(await read("plugins/registry.generated.ts")).toContain("./test-action/definition");
+    expect(await read("composition-revision.generated.json")).not.toBe(revision);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
