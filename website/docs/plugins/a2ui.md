@@ -36,7 +36,7 @@ description: 查看 A2UI 卡片的显示条件、动作回传和只读规则，�
 
 ## 接入 A2UI 活动快照 {#显示条件与数据来源}
 
-下面是只含一个确认按钮的最小示例。每行是一个 AG-UI 事件，发送时使用[共用的 SSE 格式](./ag-ui-data#共用的-sse-格式)。`threadId` 和 `runId` 取自当前请求。
+后端接入见[完整 SSE 响应](/development/a2ui#后端返回格式)和[模型提示词](/development/a2ui#模型提示词)。下面是只含一个确认按钮的最小示例。每行是一个 AG-UI 事件，发送时使用[共用的 SSE 格式](./ag-ui-data#共用的-sse-格式)。`threadId` 和 `runId` 取自当前请求。
 
 ```jsonl
 {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}

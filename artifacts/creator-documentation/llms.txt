@@ -37,7 +37,7 @@
 - [多 Agent 与工作流入口](/development/multiple-agents.md): 单助手页面直接用 ./agent-ui 导出的 <Agent />；需要在同一页面组合多个独立助手、按 agentId 切换或控制后台任务时，使用 <AgentUIProvider> + <AgentUIApplication>。
 - [给 Agent 传递业务参数](/development/business-context.md): 发送消息时，可以给 Agent 附带当前订单、租户、业务场景等参数。 页面参数用 ctx，页面摘要用 getRunContext。要发送 @、/ 等选中对象，见插件发送参数；需要异步准备参数或申请会话 ID，使用 beforeRequest。
 - [自定义工具卡片与前端工具](/development/frontend-tools.md): 为后端工具注册自定义卡片 UI，或注册由 Agent 触发的前端交互组件与页面方法。
-- [用 A2UI 展示交互卡片](/development/a2ui.md): 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。
+- [用 A2UI 展示交互卡片](/development/a2ui.md): 在 Creator 中启用 A2UI，配置模型提示词，让后端用 AG-UI 活动快照返回卡片和表单，并读取用户提交的值。
 - [插件联动与取数](/development/plugin-interaction.md): 从插件读取会话、结果卡片和共享数据，跨插件通信以及发送临时通知。
 - [自定义 AG-UI 事件与消息渲染](/development/custom-ag-ui-events.md): 4 步将自定义 AG-UI CUSTOM 事件渲染为会话中的业务消息卡片。
 - [插件按需打包](/development/plugin-bundling.md): 了解 Plugins 的按需打包能力，以及开发插件时的导入和样式使用方式。

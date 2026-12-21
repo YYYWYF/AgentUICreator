@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-creator": "0.0.18"
   },
-  "sourceDigest": "82772893c9b880805a8b8d0ce480810d590c89a5cddb4a76545aec35815401ef",
+  "sourceDigest": "1cde0043d7d096133e1295a39954a96ce955ede8b54e44b6fa666d934239c497",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 309543,
-      "sha256": "9178ff5beb39d1f211bd16c5a20a76b331d759a38035f82660068c1b4a97edc3"
+      "bytes": 310279,
+      "sha256": "6afe7fec4fc12e06fc69c9aa26c48824b79c38cb7ae8779809861ec0633a96d0"
     },
     {
       "path": "creator-index.md",
@@ -23,8 +23,8 @@
     },
     {
       "path": "development/a2ui.md",
-      "bytes": 7302,
-      "sha256": "94f88639c15c7db46baff00f7f701ca8f299d819883d422c718c1dd8c1f264ac"
+      "bytes": 12138,
+      "sha256": "89bd532dd706253cf8a36b438101397dff5391af1047f2f60888d6768e6d93fd"
     },
     {
       "path": "development/agent-options.md",
@@ -278,13 +278,13 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1056546,
-      "sha256": "229602db1a74eeb62d1297569420dad091972bf2722a82724f2352949c857160"
+      "bytes": 1062572,
+      "sha256": "083775bb239583162e47979dbc9ff05105ddd53b1f205ad9a0bff6c8dc7d7763"
     },
     {
       "path": "llms.txt",
-      "bytes": 21935,
-      "sha256": "cee698d97451f3c3e8bbeac8faa41d4df52c185e570a20c9254e87daa957cd63"
+      "bytes": 21959,
+      "sha256": "7c7ec8941cfaf5be7e816ee42eebe0920f2f882788e0f7fe8d1c8b120019f615"
     },
     {
       "path": "mock/builtin-scenarios.md",
@@ -308,8 +308,8 @@
     },
     {
       "path": "plugins/a2ui.md",
-      "bytes": 13095,
-      "sha256": "e2bb152fb1d3e3d200bebb421d95dc31e4d1bb6c6d28e5bf3cb6518ec107882a"
+      "bytes": 13231,
+      "sha256": "d59c9f6dc97db85e91bd9c3cd2d7ba8796231d52dce3ec03a421c59fd1658a31"
     },
     {
       "path": "plugins/add-attachment-action.md",
@@ -318,8 +318,8 @@
     },
     {
       "path": "plugins/ag-ui-data.md",
-      "bytes": 12193,
-      "sha256": "bcbbd07f66aaaee7ff1cd6e59b299829ae68ff0b6c8e9f26feabc894654b608b"
+      "bytes": 13247,
+      "sha256": "280dbf565c2727ca1fd4b5e8c2a793a127aec62af42947055730d5b9b18157f7"
     },
     {
       "path": "plugins/agent-identity.md",

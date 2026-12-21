@@ -1,6 +1,6 @@
 ---
 title: "用 A2UI 展示交互卡片"
-description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。
+description: 在 Creator 中启用 A2UI，配置模型提示词，让后端用 AG-UI 活动快照返回卡片和表单，并读取用户提交的值。
 ---
 
 # 用 A2UI 展示交互卡片
@@ -41,11 +41,36 @@ description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，�
 
 只想试试按钮，可以切换到 `a2ui-interactive-order`，发送消息后选择「确认」或「取消」。两个[内置场景](/mock/builtin-scenarios)共用一个插件。
 
-## 2. 让服务返回一张表单
+## 2. 让后端返回 A2UI 卡片 {#后端返回格式}
 
-切换到[自己的 Agent 服务](./connect-agent)。下面把行程表单简化为一个姓名输入框和一个保存按钮。一次回复按顺序发送 `RUN_STARTED`、`ACTIVITY_SNAPSHOT`、`RUN_FINISHED`。开始和结束事件使用请求中的 `threadId` 和 `runId`。
+切换到[自己的 Agent 服务](./connect-agent)后，**只配置模型提示词还不够**。模型负责描述卡片，后端负责把卡片数据作为 AG-UI 活动快照发给前端。如果后端框架已经发出了下面的事件，直接使用即可。
 
-中间的活动快照如下。发送时把整个对象序列化为一条 [SSE 事件](/plugins/ag-ui-data#共用的-sse-格式)。
+| 模型返回的内容 | 后端如何发送 |
+| --- | --- |
+| 普通正文 | 沿用 `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` |
+| 工具调用 | 沿用原来的[工具调用流程](/plugins/ag-ui-data#通用工具事件) |
+| A2UI 卡片 | 发送 `ACTIVITY_SNAPSHOT`，将操作数组放在 `content.a2ui_operations` |
+
+### 先用固定数据验证显示效果
+
+可以先让后端直接返回下面的内容。前端应显示一张标题为「行程摘要」的卡片。响应头设置为 `Content-Type: text/event-stream`，每条事件写成一行，后面留一个空行。把 `thread-1` 和 `run-1` 换成当前请求的 `threadId` 和 `runId`。
+
+```text
+data: {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
+
+data: {"type":"ACTIVITY_SNAPSHOT","messageId":"trip-summary-1","activityType":"a2ui-surface","replace":true,"content":{"a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"trip-summary"}},{"version":"v0.9","updateComponents":{"surfaceId":"trip-summary","components":[{"id":"root","component":"Card","title":"行程摘要","children":["summary"]},{"id":"summary","component":"Text","text":"首尔，12 月 2 日出发"}]}}]}}
+
+data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"success"}}
+
+```
+
+- `messageId` 标识这条活动消息。新卡片使用新的消息 ID。更新同一条消息时，沿用原 ID 并设置 `replace: true`，带齐重建卡片所需的操作。
+- `activityType` 填 `a2ui-surface`。`content` 是对象，`a2ui_operations` 是数组。只在写入 SSE 时序列化整个事件，避免把数组转成字符串。
+- 同一轮可以先发正文，再发卡片。正文结束后发送快照，最后发送一次 `RUN_FINISHED`。把卡片 JSON 写进正文的 `delta`，前端只会把它当作文字。
+
+### 让用户填写并保存
+
+把上例中间的活动快照换成下面的对象，就能显示姓名输入框和保存按钮。这里为了阅读分行展示，发送时仍是一条 [SSE 事件](/plugins/ag-ui-data#共用的-sse-格式)。
 
 ```json
 {
@@ -85,7 +110,7 @@ description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，�
 - `updateComponents` 从 `root` 开始排列组件。`children` 中的 `name` 和 `save` 对应两个子组件的 `id`。
 - `updateDataModel` 设置初值。输入框读写 `/name`，点击「保存」时，`preferences` 取 `/` 对应的整份当前数据。只想提交姓名时，可以写 `"context": { "name": { "path": "/name" } }`。
 
-`replace: true` 会替换同一 `messageId` 的旧快照。每次替换都要带齐重建该卡片所需的操作。把这段 JSON 放进普通文字回复，前端只会把它当作文字。
+发完表单后，正常结束本轮回复。前端在本轮成功结束、会话空闲后允许提交。后端无需保持这次连接等待用户填写。
 
 ## 3. 读取用户操作并回复
 
@@ -109,7 +134,7 @@ description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，�
 
 `name` 来自按钮的 `action.name`，`sourceComponentId` 来自按钮的 `id`。后端先判断动作和所属卡片，再校验 `context.preferences.name` 并保存。不要依赖输入框里出现一条新的用户消息来识别这次提交。
 
-保存成功后，可以像示例 Agent 一样返回新卡片，也可以直接回复文字。下面是后一种方式的完整事件顺序，示例中的 `run-2` 要换成本次请求的 `runId`。
+保存成功后，可以像示例 Agent 一样返回新卡片，也可以直接回复文字。下面是文字回执的完整事件顺序。沿用本次请求的 `threadId`，把 `run-2` 换成提交时新请求的 `runId`。
 
 ```jsonl
 {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-2"}
@@ -118,6 +143,39 @@ description: 在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，�
 {"type":"TEXT_MESSAGE_END","messageId":"receipt-1"}
 {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-2","outcome":{"type":"success"}}
 ```
+
+## 4. 配置模型提示词 {#模型提示词}
+
+如果卡片由后端按业务规则生成，可以跳过这一步。需要模型根据回复内容决定何时展示卡片时，把下面的提示词加入 Agent 的系统提示词。示例沿用上面的行程表单，只开放 `save_trip` 动作。接入自己的业务时，把动作名、字段和提交格式一起换成后端实际支持的内容。
+
+```text
+根据用户的问题选择回复方式。普通问答直接用文字回答。需要查询数据或执行业务操作时，按原有规则调用工具。适合集中展示多项信息或需要用户填写行程偏好时，才生成卡片。
+
+生成卡片时，只输出一个 JSON 对象，顶层字段为 a2ui_operations，值为 A2UI v0.9 操作数组。不加 Markdown 代码围栏、说明文字或 SSE 事件。不要把卡片当成工具调用。
+
+生成一张卡片时遵循以下规则。
+1. 每个操作都带 "version":"v0.9"。先用 createSurface 创建卡片，再用 updateComponents 提供组件。所有操作使用相同的 surfaceId。
+2. 根组件的 id 为 root。每个组件的 id 在卡片内唯一。用 Card、Column 或 Row 的 children 按顺序引用子组件 id，用 Text 的 text 显示内容。只展示已知信息，不编造数据。
+3. 填写行程偏好时，使用 TextField 和 Button。姓名输入框的 label 为“姓名”，text 为 {"path":"/name"}。用 updateDataModel 在路径 "/" 设置 contents，姓名未知时用 {"name":""}。
+4. 保存按钮的 id 为 save，label 为“保存”，action 为 {"name":"save_trip","context":{"preferences":{"path":"/"}}}。不要生成其他动作。只有收到业务服务确认后，才能回复保存成功。
+
+下面是仅展示行程摘要时的输出示例。
+{
+  "a2ui_operations": [
+    {"version":"v0.9","createSurface":{"surfaceId":"trip-summary"}},
+    {"version":"v0.9","updateComponents":{"surfaceId":"trip-summary","components":[
+      {"id":"root","component":"Card","title":"行程摘要","children":["summary"]},
+      {"id":"summary","component":"Text","text":"首尔，12 月 2 日出发"}
+    ]}}
+  ]
+}
+```
+
+### 把模型输出转换成活动快照
+
+1. 如果模型支持结构化输出，直接读取卡片对象。如果模型流式返回 JSON，先收齐卡片内容再解析，避免把 JSON 片段发到正文。
+2. 检查操作数组、组件引用和按钮动作。确认组件受前端支持，动作和字段符合业务约定。校验失败时可以改用文字回复。
+3. 把模型返回的整个对象放进 [`ACTIVITY_SNAPSHOT`](#后端返回格式) 的 `content`，由后端填写 `messageId`、`activityType` 和 `replace`。如果框架已完成转换，同一张卡片只发一次。
 
 ## 修改卡片或停用插件
 

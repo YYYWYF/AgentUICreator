@@ -1877,15 +1877,15 @@
       "topic": "开发文档",
       "path": "development/a2ui.md",
       "title": "用 A2UI 展示交互卡片",
-      "summary": "在 Creator 中启用 A2UI，用 AG-UI 活动快照展示表单，在下一次请求中读取用户提交的值。",
-      "sha256": "94f88639c15c7db46baff00f7f701ca8f299d819883d422c718c1dd8c1f264ac",
+      "summary": "在 Creator 中启用 A2UI，配置模型提示词，让后端用 AG-UI 活动快照返回卡片和表单，并读取用户提交的值。",
+      "sha256": "89bd532dd706253cf8a36b438101397dff5391af1047f2f60888d6768e6d93fd",
       "sections": [
         {
           "id": "s1",
           "title": "用 A2UI 展示交互卡片",
           "level": 1,
           "start": 0,
-          "end": 4630
+          "end": 7524
         },
         {
           "id": "s5",
@@ -1903,24 +1903,52 @@
         },
         {
           "id": "s39",
-          "title": "2. 让服务返回一张表单",
+          "title": "2. 让后端返回 A2UI 卡片 \\{#后端返回格式}",
           "level": 2,
           "start": 1555,
-          "end": 3126
+          "end": 4539
         },
         {
-          "id": "s85",
+          "id": "s49",
+          "title": "先用固定数据验证显示效果",
+          "level": 3,
+          "start": 2116,
+          "end": 3149
+        },
+        {
+          "id": "s66",
+          "title": "让用户填写并保存",
+          "level": 3,
+          "start": 3149,
+          "end": 4539
+        },
+        {
+          "id": "s110",
           "title": "3. 读取用户操作并回复",
           "level": 2,
-          "start": 3126,
-          "end": 4128
+          "start": 4539,
+          "end": 5557
         },
         {
-          "id": "s117",
+          "id": "s142",
+          "title": "4. 配置模型提示词 \\{#模型提示词}",
+          "level": 2,
+          "start": 5557,
+          "end": 7022
+        },
+        {
+          "id": "s169",
+          "title": "把模型输出转换成活动快照",
+          "level": 3,
+          "start": 6755,
+          "end": 7022
+        },
+        {
+          "id": "s175",
           "title": "修改卡片或停用插件",
           "level": 2,
-          "start": 4128,
-          "end": 4630
+          "start": 7022,
+          "end": 7524
         }
       ]
     },
@@ -2203,14 +2231,14 @@
       "path": "plugins/ag-ui-data.md",
       "title": "AG-UI 数据格式与插件数据接入",
       "summary": "了解 AG-UI 数据格式，查询各插件的数据来源、事件格式和不显示时的检查方法。",
-      "sha256": "bcbbd07f66aaaee7ff1cd6e59b299829ae68ff0b6c8e9f26feabc894654b608b",
+      "sha256": "280dbf565c2727ca1fd4b5e8c2a793a127aec62af42947055730d5b9b18157f7",
       "sections": [
         {
           "id": "s1",
           "title": "AG-UI 数据格式与插件数据接入",
           "level": 1,
           "start": 0,
-          "end": 8455
+          "end": 9463
         },
         {
           "id": "s5",
@@ -2231,21 +2259,21 @@
           "title": "按展示内容找事件",
           "level": 2,
           "start": 3401,
-          "end": 7896
+          "end": 8904
         },
         {
           "id": "s86",
           "title": "通用工具事件",
           "level": 3,
-          "start": 6961,
-          "end": 7896
+          "start": 7969,
+          "end": 8904
         },
         {
           "id": "s105",
           "title": "收到数据却没有显示",
           "level": 2,
-          "start": 7896,
-          "end": 8455
+          "start": 8904,
+          "end": 9463
         }
       ]
     },
@@ -5850,14 +5878,14 @@
       "path": "plugins/a2ui.md",
       "title": "A2UI 交互卡片（a2ui）",
       "summary": "查看 A2UI 卡片的显示条件、动作回传和只读规则，用 A2uiPluginProps 与 defineA2uiComponent 注册业务组件。",
-      "sha256": "e2bb152fb1d3e3d200bebb421d95dc31e4d1bb6c6d28e5bf3cb6518ec107882a",
+      "sha256": "d59c9f6dc97db85e91bd9c3cd2d7ba8796231d52dce3ec03a421c59fd1658a31",
       "sections": [
         {
           "id": "s1",
           "title": "A2UI 交互卡片（a2ui）",
           "level": 1,
           "start": 0,
-          "end": 8815
+          "end": 8897
         },
         {
           "id": "s3",
@@ -5885,56 +5913,56 @@
           "title": "接入 A2UI 活动快照 \\{#显示条件与数据来源}",
           "level": 2,
           "start": 1146,
-          "end": 2465
+          "end": 2547
         },
         {
           "id": "s49",
           "title": "使用自己的 React 组件",
           "level": 2,
-          "start": 2465,
-          "end": 6395
+          "start": 2547,
+          "end": 6477
         },
         {
           "id": "s55",
           "title": "替换标准组件 \\{#standard-overrides}",
           "level": 3,
-          "start": 2757,
-          "end": 4968
+          "start": 2839,
+          "end": 5050
         },
         {
           "id": "s110",
           "title": "增加业务组件",
           "level": 3,
-          "start": 4968,
-          "end": 6395
+          "start": 5050,
+          "end": 6477
         },
         {
           "id": "s164",
           "title": "属性与 API \\{#开发-api}",
           "level": 2,
-          "start": 6395,
-          "end": 8815
+          "start": 6477,
+          "end": 8897
         },
         {
           "id": "s166",
           "title": "A2uiPluginProps",
           "level": 3,
-          "start": 6418,
-          "end": 7498
+          "start": 6500,
+          "end": 7580
         },
         {
           "id": "s178",
           "title": "defineA2uiComponent 与 A2uiComponentContext",
           "level": 3,
-          "start": 7498,
-          "end": 8662
+          "start": 7580,
+          "end": 8744
         },
         {
           "id": "s194",
           "title": "已有项目中的插件定义",
           "level": 3,
-          "start": 8662,
-          "end": 8815
+          "start": 8744,
+          "end": 8897
         }
       ]
     },
