@@ -6,8 +6,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "@za38.03/agent-ui-creator/project/dev";
-import { strToU8, unzipSync } from "fflate";
-import { expect, it } from "vitest";
+import { strToU8, unzipSync, zipSync } from "fflate";
+import { expect, it, vi } from "vitest";
+import { backendScaffoldTool } from "../src/scaffold/backend-environment.js";
+import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
+import type { PythonEnvironment } from "../src/scaffold/python-environment.js";
 
 const execute = promisify(execFile);
 const bin = fileURLToPath(new URL("../dist/za38-cli.js", import.meta.url));
@@ -244,6 +247,71 @@ it("reports a clear definition error on failed CLI install, cleans up, and succe
     expect(await read("app-ui.json")).toContain('"pluginId": "test-action"');
     expect(await read("plugins/registry.generated.ts")).toContain("./test-action/definition");
     expect(await read("composition-revision.generated.json")).not.toBe(revision);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
+
+it("plans both sides, confirms once and applies the frontend only after a positive backend receipt", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 联合 "));
+  try {
+    const author = path.join(root, "author");
+    const target = path.join(root, "frontend");
+    const backend = path.join(root, "backend");
+    await Promise.all([copyHost(author), copyHost(target), mkdir(backend), mkdir(path.join(root, ".agent-ui"))]);
+    await writeFile(path.join(root, ".agent-ui/workspace.json"), JSON.stringify({
+      schemaVersion: 1, frontend: { directory: "frontend" }, backend: { directory: "backend" },
+    }));
+    await mkdir(path.join(author, plugin, "ui"), { recursive: true });
+    for (const [file, contents] of Object.entries(sourceFiles)) await writeFile(path.join(author, plugin, file), contents);
+    const bytes = zipSync({ "agent.txt": strToU8("fixture") });
+    await writeFile(path.join(author, "agent.zip"), bytes);
+    const inspectPython = vi.fn(async (): Promise<PythonEnvironment> => ({
+      status: "ready", installation: { command: "python", executable: "selected", args: [], version: [3, 12, 0] },
+    }));
+    const pack = ["pack", "test-action", "--id", "team.business"];
+    await runPluginCLI(pack, { root: author, inspectPython });
+    await runPluginCLI([...pack, "--backend-archive", "agent.zip", "--out", "../combined.zip"], { root: author, inspectPython });
+    const cancel = vi.fn(async () => false);
+    await runPluginCLI(["install", "author/team.business-2.3.4-beta.1.zip"], { root, inspectPython, confirm: cancel });
+    expect(inspectPython).not.toHaveBeenCalled();
+    const layout = path.join(target, "src/agent-ui/app-ui.json");
+    const before = await readFile(layout, "utf8");
+    const install = ["install", "combined.zip"];
+    await expect(execute(process.execPath, [bin, "plugin", ...install], { cwd: root }))
+      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("BUSINESS_PLUGIN_INSTALL_PENDING") });
+    const tool = { ...backendScaffoldTool, packageName: "fixture", pluginInstallCommand: {
+      args: (project: string, file: string) => [project, file],
+      result: (text: string) => text === "success" || text === "failed" ? text : "unknown" as const,
+    } };
+    const load = vi.fn(async (_python: string, args: string[]): Promise<string> => {
+      expect(args[0]).toBe(backend);
+      expect(new Uint8Array(await readFile(args[1]!))).toEqual(bytes);
+      expect(existsSync(path.join(target, plugin))).toBe(false);
+      expect(await readFile(layout, "utf8")).toBe(before);
+      return "success";
+    });
+    const confirm = vi.fn(async () => true);
+    const ctx = { root, inspectPython, tool, probePackage: async () => "ready" as const, execute: load, confirm };
+    await expect(runPluginCLI(["install", "../combined.zip"], { ...ctx, root: target })).rejects.toThrow("TARGET_REQUIRED");
+    expect(confirm).not.toHaveBeenCalled();
+    await runPluginCLI(install, { ...ctx, confirm: cancel });
+    expect(load).not.toHaveBeenCalled();
+    load.mockResolvedValueOnce("failed").mockResolvedValueOnce("no receipt").mockRejectedValueOnce(new Error("exit 1"));
+    for (const code of ["BACKEND_FAILED", "BACKEND_UNKNOWN", "BACKEND_UNKNOWN"]) {
+      await expect(runPluginCLI(install, ctx)).rejects.toThrow(code);
+      expect(existsSync(path.join(target, plugin))).toBe(false);
+      expect(await readFile(layout, "utf8")).toBe(before);
+      expect(existsSync(path.dirname(load.mock.lastCall![1][1]!))).toBe(false);
+    }
+    confirm.mockClear();
+    await runPluginCLI(install, ctx);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledTimes(4);
+    expect(await readFile(layout, "utf8")).toContain('"pluginId": "test-action"');
+    expect(existsSync(path.join(target, plugin, "definition.ts"))).toBe(true);
+    await expect(runPluginCLI(install, ctx)).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+    expect(load).toHaveBeenCalledTimes(4);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -1,11 +1,13 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { exportBusinessPlugin, planBusinessPluginInstall } from "@za38.03/agent-ui-creator/project/dev";
+import { z } from "zod";
+import { exportBackendPlugin, planBackendPluginInstall, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
-import { packBusinessPlugin, readBusinessPluginArchive } from "./plugin-archive.js";
+import { packBusinessPlugin, readBusinessPluginArchive, validateBusinessId, type BackendArchive } from "./plugin-archive.js";
 
 const definitionIssueCodes = new Set([
   "selected-plugin-default-export-missing",
@@ -27,12 +29,26 @@ function pluginErrorCode(error: Error): string {
   return "code" in error ? String(error.code) : error.message;
 }
 
-/** Pack or install one local frontend plugin in the current Agent UI project. */
-export async function runPluginCLI(args: string[]) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+interface PluginDependencies extends BackendPluginDependencies {
+  root?: string;
+  confirm?: (question: string, signal: AbortSignal) => Promise<boolean>;
+}
+
+function parsePluginArgs(args: string[]) {
+  return parseArgs({ args, allowPositionals: true, options: {
     id: { type: "string" }, out: { type: "string" }, locale: { type: "string" },
+    name: { type: "string" }, release: { type: "string" }, python: { type: "string" },
+    "backend-archive": { type: "string" }, "backend-project": { type: "string" },
     help: { type: "boolean", short: "h" },
   } });
+}
+
+type Options = ReturnType<typeof parsePluginArgs>["values"];
+type Messages = typeof zhCN.scaffold;
+
+/** Pack or install a frontend plugin, a backend project ZIP, or both. */
+export async function runPluginCLI(args: string[], dependencies: PluginDependencies = {}) {
+  const { values, positionals } = parsePluginArgs(args);
   const locale = values.locale === "en-US" ? enUS : zhCN;
   const messages = locale.scaffold;
   if (values.locale !== undefined && values.locale !== "en-US" && values.locale !== "zh-CN") {
@@ -42,61 +58,139 @@ export async function runPluginCLI(args: string[]) {
     process.stdout.write(messages.pluginHelp + "\n");
     return;
   }
+  const [action, input] = positionals;
+  if (positionals.length > 2 || input === "" || Object.values(values).some(v => typeof v === "string" && !v.trim())) {
+    throw new Error(messages.pluginHelp);
+  }
+  const context = {
+    ...dependencies, root: dependencies.root ?? process.cwd(), messages,
+    ...(values.python && { explicitPython: values.python.trim() }),
+  };
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  process.once("SIGINT", stop);
   try {
-    await runPluginAction(positionals, values, messages);
+    if (action === "pack") await pack(input, values, context, abort.signal);
+    else if (action === "install" && input) await install(input, values, context, abort.signal);
+    else throw new Error(messages.pluginHelp);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     const code = pluginErrorCode(error);
     const errors: Record<string, string> = locale.pluginErrors;
     if (!Object.hasOwn(errors, code)) throw error;
-    const context = error.cause instanceof AggregateError ? ` (${error.cause.message})` : "";
-    throw new Error(`${errors[code]}${context} [${code}]`, { cause: error });
+    const detail = error.cause instanceof AggregateError ? error.cause.message
+      : code === "BUSINESS_PLUGIN_TOOL_UNAVAILABLE" ? error.cause : undefined;
+    throw new Error(`${errors[code]}${detail ? ` (${detail})` : ""} [${code}]`, { cause: error });
+  } finally {
+    process.off("SIGINT", stop);
   }
 }
 
-async function runPluginAction(
-  positionals: string[], values: { id?: string; out?: string }, messages: typeof zhCN.scaffold,
-) {
-  const [action, input] = positionals;
-  if (!input || positionals.length !== 2) throw new Error(messages.pluginHelp);
-  const root = process.cwd();
-  if (action === "pack" && values.id) {
-    if (values.out === "") throw new Error(messages.pluginHelp);
-    const plugin = await exportBusinessPlugin(root, input);
-    // A manifest version is free text. Keep the default filename portable and inside cwd.
-    if (values.out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) {
-      throw new Error(messages.pluginInvalidFilenameVersion);
-    }
-    const output = path.resolve(root, values.out ?? `${values.id}-${plugin.version}.zip`);
-    await writeFile(output, packBusinessPlugin(values.id, plugin), { flag: "wx" });
-    process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
-    return;
-  }
-  if (action !== "install" || values.id !== undefined || values.out !== undefined) throw new Error(messages.pluginHelp);
+type Context = PluginDependencies & { root: string; messages: Messages };
 
-  const { metadata, source } = readBusinessPluginArchive(await readFile(path.resolve(root, input)));
-  const plan = await planBusinessPluginInstall(root, source);
-  const after = plan.afterPluginId ? ` (${messages.pluginAfter} ${plan.afterPluginId})` : "";
-  process.stdout.write([
-    `${metadata.name} ${metadata.version}    ${metadata.id}`,
-    `${messages.pluginProject}    ${root}`,
-    `${messages.pluginTarget}    ${plan.target}/`,
-    `${messages.pluginPlacement}    ${source.placement.parentPluginId} → ${source.placement.slot}${after}`,
-  ].join("\n") + "\n");
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  const abort = new AbortController();
-  const stop = () => abort.abort();
-  process.once("SIGINT", stop);
+// Only the layouts written by createWorkspace are eligible for implicit selection.
+const workspace = z.object({
+  schemaVersion: z.literal(1),
+  frontend: z.object({ directory: z.enum([".", "frontend"]) }).nullable(),
+  backend: z.object({ directory: z.enum([".", "backend"]) }).nullable(),
+});
+
+async function readWorkspace(root: string) {
   try {
-    const answer = await prompt.question(messages.pluginConfirm, { signal: abort.signal });
-    if (!/^(y|yes)$/iu.test(answer.trim())) {
-      process.stdout.write(messages.pluginCancelled + "\n");
-      return;
-    }
+    return workspace.parse(JSON.parse(await readFile(path.join(root, ".agent-ui", "workspace.json"), "utf8")));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new Error("BUSINESS_PLUGIN_INVALID_WORKSPACE", { cause: error });
+  }
+}
+
+async function projectDirectory(root: string, directory: string | undefined) {
+  if (directory === undefined) throw new Error("BUSINESS_PLUGIN_TARGET_REQUIRED");
+  const target = path.resolve(root, directory);
+  const stat = await lstat(target).catch(() => undefined);
+  if (!stat?.isDirectory()) throw new Error("BUSINESS_PLUGIN_TARGET_REQUIRED");
+  return target;
+}
+
+async function pack(input: string | undefined, options: Options, ctx: Context, signal: AbortSignal) {
+  const { root, messages } = ctx;
+  const { id, name, release, out, "backend-archive": archive, "backend-project": project } = options;
+  if (!id || (archive && project) || (options.python && !project) || (input && (options.name || options.release))) {
+    throw new Error(messages.pluginHelp);
+  }
+  validateBusinessId(id);
+  let plugin: Parameters<typeof packBusinessPlugin>[1];
+  if (input) {
+    const layout = await readWorkspace(root);
+    plugin = await exportBusinessPlugin(layout ? await projectDirectory(root, layout.frontend?.directory) : root, input);
+  } else {
+    if (!name || !release || !(archive || project)) throw new Error(messages.pluginHelp);
+    plugin = { name, version: release };
+  }
+  if (out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
+  const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
+  let backend: BackendArchive | undefined;
+  if (archive) backend = { name: path.basename(archive), bytes: await readFile(path.resolve(root, archive)) };
+  if (project) backend = await exportBackendPlugin(await projectDirectory(root, project), signal, ctx);
+  signal.throwIfAborted();
+  await writeFile(output, packBusinessPlugin(id, plugin, backend), { flag: "wx" });
+  process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
+}
+
+async function confirmInstall(question: string, signal: AbortSignal) {
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await prompt.question(question, { signal });
+    return /^(y|yes)$/iu.test(answer.trim());
   } finally {
-    process.off("SIGINT", stop);
     prompt.close();
   }
-  await plan.apply();
-  process.stdout.write(`${messages.pluginInstalled} ${source.pluginId}\n`);
+}
+
+async function install(input: string, options: Options, ctx: Context, signal: AbortSignal) {
+  const { root, messages } = ctx;
+  if (options.id || options.out || options.name || options.release || options["backend-archive"]) {
+    throw new Error(messages.pluginHelp);
+  }
+  const { metadata, source, backend } = readBusinessPluginArchive(await readFile(path.resolve(root, input)));
+  if (!backend && (options.python || options["backend-project"])) throw new Error(messages.pluginHelp);
+  const layout = await readWorkspace(root);
+  const preview = [`${metadata.name} ${metadata.version}    ${metadata.id}`];
+  let installBackend: (() => Promise<void>) | undefined;
+  if (backend) {
+    const load = await planBackendPluginInstall(backend, ctx);
+    // Outside a workspace, a combined package has no implicit backend target.
+    const standalone = !layout && !source ? "." : undefined;
+    const directory = options["backend-project"] ?? layout?.backend?.directory ?? standalone;
+    const target = await projectDirectory(root, directory);
+    preview.push(`${messages.pluginBackendTarget}    ${target}    (${backend.name})`, messages.pluginBackendEffects);
+    installBackend = () => load(target, signal);
+  }
+  let plan: Awaited<ReturnType<typeof planBusinessPluginInstall>> | undefined;
+  if (source) {
+    const target = layout ? await projectDirectory(root, layout.frontend?.directory) : root;
+    plan = await planBusinessPluginInstall(target, source);
+    const after = plan.afterPluginId ? ` (${messages.pluginAfter} ${plan.afterPluginId})` : "";
+    preview.push(
+      `${messages.pluginProject}    ${target}`,
+      `${messages.pluginTarget}    ${plan.target}/`,
+      `${messages.pluginPlacement}    ${source.placement.parentPluginId} → ${source.placement.slot}${after}`,
+    );
+  }
+  process.stdout.write(preview.join("\n") + "\n");
+  signal.throwIfAborted();
+  if (!await (ctx.confirm ?? confirmInstall)(messages.pluginConfirm, signal)) {
+    process.stdout.write(messages.pluginCancelled + "\n");
+    return;
+  }
+  signal.throwIfAborted();
+  if (installBackend) {
+    await installBackend();
+    process.stdout.write(messages.pluginBackendLoaded + "\n");
+  }
+  if (plan && source) {
+    signal.throwIfAborted();
+    await plan.apply();
+    process.stdout.write(`${messages.pluginInstalled} ${source.pluginId}\n`);
+  }
 }

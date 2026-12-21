@@ -1,12 +1,20 @@
 import { execFile } from "node:child_process";
 import { inspectPythonEnvironment, pythonProbeEnv, type PythonEnvironment, type PythonInstallation } from "./python-environment.js";
 
+/** Tool-owned Python arguments and receipt interpretation. Never supplied by a plugin. */
+export interface BackendPluginCommand {
+  args(projectRoot: string, outputDirectoryOrArchive: string): string[];
+  result(stdout: string): "success" | "failed" | "unknown";
+}
+
 export interface BackendToolConfiguration {
   packageName: string | null;
   /** Official pip install command for display only. Never executed by environment checks. */
   installCommand: string | null;
   /** Reserved for the actual backend integration; not used as a probe. */
   createCommand: string | null;
+  pluginPackCommand?: BackendPluginCommand | null;
+  pluginInstallCommand?: BackendPluginCommand | null;
 }
 
 // Fill these from the backend's official instructions when they are provided.
@@ -14,6 +22,8 @@ export const backendScaffoldTool: Readonly<BackendToolConfiguration> = {
   packageName: null,
   installCommand: null,
   createCommand: null,
+  pluginPackCommand: null,
+  pluginInstallCommand: null,
 };
 
 export type BackendPackageStatus = "ready" | "missing" | "unavailable";
