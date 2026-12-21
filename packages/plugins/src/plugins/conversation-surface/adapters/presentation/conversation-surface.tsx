@@ -7,7 +7,8 @@ import {useLocale} from "../../../../public.js";
 import {isAgentUITheme,AGENT_UI_DEFAULT_THEME} from "../../../../public.js";
 const Surface=(props:ConversationSurfacePresentationProps)=><OwnedSurface {...props} theme={isAgentUITheme(props.theme)?props.theme:AGENT_UI_DEFAULT_THEME}/>;
 function DefaultWelcome(){const messages=useLocale("conversation");return <ConversationWelcome title={messages.welcome} description={messages.welcomeDescription||undefined}/>;}
-import { type ComponentProps, type ComponentType, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ComponentProps, type ComponentType, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
+import { CollapseOnFinishContext } from './thread/turn-collapse.js';
 import { MessageIdentityContext, type MessageIdentityOptions } from './message-identity.js';
 export type { MessageSpeaker, MessageIdentityOptions } from './message-identity.js';
 export interface ConversationSurfaceAdapterProps {
@@ -42,6 +43,15 @@ export interface ConversationSurfacePluginProps extends Omit<ComponentProps<'div
   composer?: ReactNode;
   /** 助手消息的头像与昵称配置；传 false 可隐藏身份栏。 */
   messageIdentity?: false | MessageIdentityOptions;
+  /** 成功完成后收起本轮执行过程，保留最终正文和交付内容。 */
+  collapseOnFinish?: boolean;
+  /** 自定义执行过程的展开和收起入口。仅在开启 collapseOnFinish 且本轮有可折叠内容时调用。 */
+  renderCollapseTrigger?: (props: {
+    expanded: boolean;
+    /** 按当前语言格式化的耗时，例如“6 秒”。没有可展示的耗时时为 undefined。 */
+    duration: string | undefined;
+    toggle: () => void;
+  }) => ReactNode;
 }
 // 会话主区域入口：将欢迎页、建议区、消息流、工具展示与输入框组装在一起。
 export function CanonicalConversationSurfacePlugin({
@@ -55,8 +65,14 @@ export function CanonicalConversationSurfacePlugin({
   suggestions: suggestionContent,
   composer: composerContent,
   messageIdentity,
+  collapseOnFinish = false,
+  renderCollapseTrigger,
   ...rootProps
 }: ConversationSurfacePluginProps) {
+  const collapse = useMemo(
+    () => collapseOnFinish ? { renderCollapseTrigger } : null,
+    [collapseOnFinish, renderCollapseTrigger],
+  );
   const welcome = renderSlot('emptyWelcome', welcomeContent ?? <DefaultWelcome/>);
   const suggestions = renderSlot('emptySuggestions', suggestionContent ?? null);
   const headerActions = renderSlot('headerActions', null);
@@ -124,17 +140,19 @@ export function CanonicalConversationSurfacePlugin({
         {headerActions}
       </div>
       <MessageIdentityContext.Provider value={messageIdentity}>
-        {Adapter ? (
-          <Adapter
-            Surface={Surface}
-            {...(autoFocus === undefined ? {} : { autoFocus })}
-            {...(rendererSlots === undefined ? {} : { rendererSlots })}
-            welcome={welcome}
-            suggestions={suggestions}
-            composer={composer}
-            renderScopedSlot={renderConversationScopedSlot}
-          />
-        ) : null}
+        <CollapseOnFinishContext.Provider value={collapse}>
+          {Adapter ? (
+            <Adapter
+              Surface={Surface}
+              {...(autoFocus === undefined ? {} : { autoFocus })}
+              {...(rendererSlots === undefined ? {} : { rendererSlots })}
+              welcome={welcome}
+              suggestions={suggestions}
+              composer={composer}
+              renderScopedSlot={renderConversationScopedSlot}
+            />
+          ) : null}
+        </CollapseOnFinishContext.Provider>
       </MessageIdentityContext.Provider>
     </div>
   );

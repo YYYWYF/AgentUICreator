@@ -13,6 +13,7 @@ import { ThreadComponentsContext } from './thread-context.js';
 import { isNewChatView, isHistoryLoadingView } from './thread-view-state.js';
 import { AssistantMessage } from './assistant-message.js';
 import { CanonicalUserEditComposer } from './message-edit-composer.js';
+import { CollapseOnFinishContext, TurnCollapseProvider } from './turn-collapse.js';
 import { UserMessage } from './user-message.js';
 
 // 会话主布局：组合可滚动消息区、欢迎页/历史骨架屏与底部输入框区域。
@@ -20,6 +21,7 @@ export const ThreadRoot: FC<{
   isEmpty: boolean;
   composer: ReactNode | null;
 }> = ({ isEmpty, composer }) => {
+  const collapseOnFinish = useContext(CollapseOnFinishContext);
   const quoteRootRef = useRef<HTMLDivElement | null>(null);
   const {
     Welcome = ThreadWelcome,
@@ -35,6 +37,18 @@ export const ThreadRoot: FC<{
     transientMessages.map((message) => resolveTransientMessageAnchor(message, messageIds)),
   );
 
+  const list = (
+    <ThreadPrimitive.Messages>
+      {({ message }) => (
+        <>
+          <ThreadMessage />
+          {TransientMessages && transientAnchors.has(message.id) && (
+            <TransientMessages afterMessageId={message.id} />
+          )}
+        </>
+      )}
+    </ThreadPrimitive.Messages>
+  );
   return (
     <QuoteThreadRootContext.Provider value={quoteRootRef}>
       <ThreadPrimitive.Root
@@ -86,16 +100,7 @@ export const ThreadRoot: FC<{
                 className='mb-14 flex flex-col gap-y-6 empty:hidden'
               >
                 {TransientMessages && transientAnchors.has(null) && <TransientMessages afterMessageId={null} />}
-                <ThreadPrimitive.Messages>
-                  {({ message }) => (
-                    <>
-                      <ThreadMessage />
-                      {TransientMessages && transientAnchors.has(message.id) && (
-                        <TransientMessages afterMessageId={message.id} />
-                      )}
-                    </>
-                  )}
-                </ThreadPrimitive.Messages>
+                {collapseOnFinish ? <TurnCollapseProvider>{list}</TurnCollapseProvider> : list}
               </div>
             </div>
           </ThreadPrimitive.Viewport>

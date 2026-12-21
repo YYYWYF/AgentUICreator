@@ -25,7 +25,7 @@ function SpeakerAvatar({ url }: { url?: string }) {
 }
 
 // 助手消息头部的头像与名称展示，相邻同发言者消息自动折叠重复头部。
-export function AssistantMessageIdentity() {
+export function AssistantMessageIdentity({ visible }: { visible?: boolean | undefined }) {
   const options = useContext(MessageIdentityContext);
   const speaker = useConversation(state => state.message.speaker);
   const messageId = useAuiState(state => state.message.id);
@@ -39,7 +39,8 @@ export function AssistantMessageIdentity() {
   const current = speaker ?? fallback;
   if (!current) return null;
   const preceding = previousMessage ? previousMessage.speaker ?? fallback : undefined;
-  if (preceding?.id === current.id && preceding.name === current.name && preceding.avatarUrl === current.avatarUrl) return null;
+  if (visible === false || (visible === undefined && preceding?.id === current.id &&
+    preceding.name === current.name && preceding.avatarUrl === current.avatarUrl)) return null;
   return <div data-agent-ui-owned='' data-slot='assistant-message-identity' data-speaker-id={current.id}
     style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlockEnd: 12, color: 'var(--foreground)' }}>
     {options?.render ? options.render({ speaker: current, messageId }) : <>

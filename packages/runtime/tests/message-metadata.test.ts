@@ -42,6 +42,20 @@ it('binds pending metadata to the native message via its server id alias and exp
   f.store.stop(); expect(f.stopped).toBe(true);
 });
 
+it('preserves a reasoning placeholder’s speaker and run when the first text event supplies a phase', async () => {
+  const f = fixture();
+  const local = message('local');
+  await f.begin();
+  f.publish([local]);
+  const speaker = { id: 'one', name: 'Expert' };
+  await f.event({ type: EventType.CUSTOM, name: 'speaker-selected', value: {}, metadata: { speaker } });
+  await f.event({ type: EventType.TEXT_MESSAGE_START, role: 'assistant', messageId: 'wire', metadata: { phase: 'final_answer' } });
+  const bound = { ...local, metadata: { ...local.metadata, custom: { agui: { messageId: 'wire' } } } };
+  f.publish([bound]);
+  expect(f.store.read(bound)).toMatchObject({ speaker, runId: 'run-1', phase: 'final_answer' });
+  f.store.stop();
+});
+
 it('retains each answer runId across later rounds and uses the prepared request identity', async () => {
   const f = fixture();
   const first = message('first');

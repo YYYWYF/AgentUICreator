@@ -160,6 +160,10 @@ export const enUS = {
     nextPrompt: "How can I apply for a bank card, report a lost card, and manage everyday card services?",
   },
   "conversation": {
+    "turnActivity": "Completed",
+    "turnActivityWithDuration": "Completed · {duration}",
+    "turnSeconds": "{seconds}s",
+    "turnMinutes": "{minutes}m {seconds}s",
     "generationStopped": "Generation stopped",
     "editInput": "Edit message",
     "loading": "Loading conversation",

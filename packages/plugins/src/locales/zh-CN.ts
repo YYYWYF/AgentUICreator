@@ -160,6 +160,10 @@ export const zhCN = {
     nextPrompt: "请介绍银行卡申请、挂失和日常用卡的常见办理方式。",
   },
   "conversation": {
+    "turnActivity": "已完成",
+    "turnActivityWithDuration": "已完成 · {duration}",
+    "turnSeconds": "{seconds} 秒",
+    "turnMinutes": "{minutes} 分 {seconds} 秒",
     "generationStopped": "生成已停止",
     "editInput": "编辑消息",
     "loading": "正在加载会话",

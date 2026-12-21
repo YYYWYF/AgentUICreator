@@ -51,6 +51,7 @@ export const reasoningToolSuccessScenario = defineScenario({
     },
     {
       type: "message",
+      metadata: { phase: "final_answer" },
       text: "检查完成，我找到了 AG-UI Transport 和生命周期投影相关实现。",
       intervalMs: 40,
     },

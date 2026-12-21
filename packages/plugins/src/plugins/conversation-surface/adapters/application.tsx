@@ -12,6 +12,7 @@ export function ConversationSurfacePlugin(props: ComponentProps<typeof Implement
   const snapshot = { mode, detailStatus };
   return (
     <Implementation
+      collapseOnFinish
       Adapter={ConversationAdapter}
       rendererSlots={rendererSlots}
       snapshot={snapshot}

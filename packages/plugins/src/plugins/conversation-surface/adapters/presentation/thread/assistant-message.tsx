@@ -22,11 +22,16 @@ import { ThreadComponentsContext } from './thread-context.js';
 import { taskAwareGroupBy, messageGroupBy, ToolGroupHost } from './assistant-message-groups.js';
 import { MessageError } from './message-error.js';
 import { AssistantResponseFooterHost } from './response-footer-host.js';
+import { TurnPart, useTurnPresentation } from './turn-collapse.js';
 import { AssistantMessageIdentity } from '../message-identity.js';
 
 // 助手消息布局：依次组合助手头像名称、思考/正文/任务/工具调用内容与底部回复操作栏。
 export const AssistantMessage: FC = () => {
   const localeMessages = useLocale();
+  const { enabled, collapsed, trigger } = useTurnPresentation();
+  const leaf = (content: React.ReactNode) => enabled
+    ? <TurnPart hidden={collapsed?.hiddenParts}>{content}</TurnPart>
+    : content;
   const {
     ToolFallback: ToolFallbackComponent = ToolFallback,
     ToolGroup,
@@ -76,16 +81,19 @@ export const AssistantMessage: FC = () => {
     <MessagePrimitive.Root
       data-slot='aui_assistant-message-root'
       data-role='assistant'
+      hidden={collapsed?.hideBody && !trigger && !collapsed.tail}
       data-assistant-turn-continuation={continuesTurn ? 'true' : undefined}
       data-aui-quote-selectable='false'
       className='fade-in slide-in-from-bottom-1 animate-in relative duration-150'
     >
       {/* 1. 助手头像与名称 */}
-      <AssistantMessageIdentity />
+      {trigger}
+      <AssistantMessageIdentity visible={collapsed?.showIdentity} />
       {/* 2. 消息主体：包含思考过程、正文、工具调用、文件/图片与错误提示 */}
       <div
         data-agent-ui-owned=''
         data-slot='aui_assistant-message-content'
+        hidden={collapsed?.hideBody}
         className='text-foreground px-2 leading-relaxed wrap-break-word'
       >
         {showCancelledEmptyFallback ? (
@@ -105,7 +113,12 @@ export const AssistantMessage: FC = () => {
                 switch (part.type) {
                   case 'group-chainOfThought':
                     return (
-                      <div data-agent-ui-owned='' data-slot='aui_chain-of-thought'>
+                      <div
+                        data-agent-ui-owned=''
+                        data-slot='aui_chain-of-thought'
+                        style={collapsed && part.indices.every(index => collapsed.hiddenParts.has(index))
+                          ? { display: 'none' } : undefined}
+                      >
                         {children}
                       </div>
                     );
@@ -125,11 +138,10 @@ export const AssistantMessage: FC = () => {
                     if (!part.indices.some((index) => parts[index]?.type === 'reasoning' && parts[index].text.trim()))
                       return null;
                     if (ThinkingIndicator && !reasoningVisible) return null;
-                    if (ReasoningGroup) {
-                      return <ReasoningGroup group={part}>{children}</ReasoningGroup>;
-                    }
                     const running = part.status.type === 'running';
-                    return (
+                    const reasoning = ReasoningGroup ? (
+                      <ReasoningGroup group={part}>{children}</ReasoningGroup>
+                    ) : (
                       <ReasoningRoot className='mb-0' streaming={running}>
                         <ReasoningTrigger active={running} />
                         <ReasoningContent aria-busy={running}>
@@ -137,9 +149,14 @@ export const AssistantMessage: FC = () => {
                         </ReasoningContent>
                       </ReasoningRoot>
                     );
+                    return enabled ? (
+                      <div hidden={!!collapsed} style={{ display: collapsed ? 'none' : 'contents' }}>
+                        {reasoning}
+                      </div>
+                    ) : reasoning;
                   }
                   case 'text':
-                    return part.text.trim() ? <QuoteSelectableText /> : null;
+                    return part.text.trim() ? leaf(<QuoteSelectableText />) : null;
                   case 'reasoning':
                     if (!part.text.trim() || (ThinkingIndicator && !reasoningVisible)) return null;
                     return <Reasoning {...part} />;
@@ -149,7 +166,7 @@ export const AssistantMessage: FC = () => {
                     const call = timeline.calls.find((call) => call.toolCallId === part.toolCallId);
                     if (ToolTimeline && call?.summarized) {
                       const anchor = call.toolCallId === timeline.anchorId;
-                      return (
+                      return leaf(
                         <>
                           {anchor ? (
                             <ToolTimeline>
@@ -166,12 +183,12 @@ export const AssistantMessage: FC = () => {
                         </>
                       );
                     }
-                    return part.toolUI ?? <ToolFallbackComponent {...part} />;
+                    return leaf(part.toolUI ?? <ToolFallbackComponent {...part} />);
                   }
                   case 'source':
                     return <Sources {...part} />;
                   case 'data':
-                    return part.dataRendererUI;
+                    return leaf(part.dataRendererUI);
                   case 'file':
                     return (
                       <div data-agent-ui-owned='' data-slot='aui_assistant-message-file' className='py-1'>

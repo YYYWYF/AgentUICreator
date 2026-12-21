@@ -1140,6 +1140,8 @@
       "message-identity.tsx",
       "message-speaker.ts",
       "thread/assistant-message-groups.tsx",
+      "thread/turn-content.ts",
+      "thread/turn-collapse.tsx",
       "thread/message-error.tsx",
       "thread/response-footer-host.tsx",
       "thread/message-actions.tsx",

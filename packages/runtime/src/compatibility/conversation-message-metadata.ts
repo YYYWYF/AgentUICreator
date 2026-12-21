@@ -188,15 +188,22 @@ export class ConversationMessageMetadataStore {
         changed = true;
         continue;
       }
-      const pending = this.pending.get(wireId(message));
+      const id = wireId(message);
+      const pending = this.pending.get(id);
       let metadata = pending ?? (sameMessage ? previous.metadata : undefined);
+      // A reasoning placeholder acquires its wire ID at TEXT_MESSAGE_START.
+      // Keep its speaker and run identity when the start event adds metadata.
+      if (pending && sameMessage && id !== message.id && this.pending.get(message.id) === previous.metadata) {
+        metadata = { ...previous.metadata, ...pending };
+        this.pending.set(id, metadata);
+      }
       if (newRunMessage && !Object.hasOwn(native, 'runId') && !Object.hasOwn(metadata ?? {}, 'runId')) {
         metadata = { ...metadata, runId };
-        this.pending.set(wireId(message), metadata);
+        this.pending.set(id, metadata);
       }
       if (newRunMessage && this.speaker && !Object.hasOwn(native, 'speaker') && !Object.hasOwn(metadata ?? {}, 'speaker')) {
         metadata = { ...metadata, speaker: this.speaker.value };
-        this.pending.set(wireId(message), metadata);
+        this.pending.set(id, metadata);
       }
       if (!metadata) continue;
       if (sameMessage && previous.metadata === metadata && previous.native === native) continue;
