@@ -71,6 +71,66 @@ export function Example(props: ComponentProps<typeof CanonicalConversationSurfac
 }
 ```
 
+### 最终正文开始时收起执行过程
+
+在项目 `src/agent-ui/plugins/conversation-surface/index.tsx` 给已有组件传入 `collapseOnFinish`。新项目模板已开启该选项。设置为 `false` 可关闭整轮折叠。
+
+后端可以在主会话的 `TEXT_MESSAGE_START` 上用 `metadata.phase` 标记文本用途。这是本项目的应用约定。进度说明用 `commentary`，最终正文用 `final_answer`。两者使用不同的 `messageId`，可同时携带 `metadata.speaker`。
+
+```json
+{
+  "type": "TEXT_MESSAGE_START",
+  "role": "assistant",
+  "messageId": "answer-1",
+  "metadata": { "phase": "final_answer" }
+}
+```
+
+收到最终正文标记时，界面收起前面的过程，正文继续流式显示。只有确定后续是最终回答时才发送该标记。未标记时，界面等本轮成功结束后再判断。只有进度说明、没有最终正文时保留过程。失败、取消或需要用户处理时保持展开。
+
+### 自定义执行过程的折叠按钮
+
+在 `src/agent-ui/plugins/conversation-surface/index.tsx` 中给 `Implementation` 传入 `renderCollapseTrigger`，即可替换“已完成 · 6 秒”按钮，无需接管插件源码。保留原来的 `Adapter`、插槽和快照配置。下面的例子用加减号表示展开和收起。
+
+```tsx fold height=360
+import { useLocale } from '@za38.03/agent-ui-plugins';
+import { ConversationSurfacePlugin as Implementation } from '@za38.03/agent-ui-plugins/conversation-surface';
+import { ConversationAdapter } from '@za38.03/agent-ui-runtime/ui';
+import { useConversationRendererSlots } from '@za38.03/agent-ui-runtime/ui/agent-ui/conversation/useConversationRendererSlots';
+import type { ComponentProps } from 'react';
+import { useConversations } from '../../services/hooks/useConversations';
+
+export function ConversationSurfacePlugin(props: ComponentProps<typeof Implementation>) {
+  const labels = useLocale('conversation');
+  const rendererSlots = useConversationRendererSlots();
+  const mode = useConversations(state => state.mode);
+  const detailStatus = useConversations(state => state.detailStatus);
+  return (
+    <Implementation
+      collapseOnFinish
+      Adapter={ConversationAdapter}
+      rendererSlots={rendererSlots}
+      snapshot={{ mode, detailStatus }}
+      renderCollapseTrigger={({ expanded, duration, toggle }) => (
+        <button type="button" aria-expanded={expanded} onClick={toggle}>
+          <span aria-hidden="true">{expanded ? '−' : '+'}</span>{' '}
+          {duration ? labels.turnActivityWithDuration.replace('{duration}', duration) : labels.turnActivity}
+        </button>
+      )}
+      {...props}
+    />
+  );
+}
+```
+
+| 回调参数       | 类型                    | 用途                                                       |
+| ---------- | --------------------- | -------------------------------------------------------- |
+| `expanded` | `boolean`             | 当前轮的执行过程是否展开，可直接绑定到 `aria-expanded`                      |
+| `duration` | `string \| undefined` | 按当前语言格式化的耗时，如“6 秒”或“1 分 8 秒”。没有耗时数据或不足 1 秒时为 `undefined` |
+| `toggle`   | `() => void`          | 切换当前轮的展开状态，并沿用内置的滚动定位逻辑                                  |
+
+只有开启 `collapseOnFinish` 且本轮有可折叠的过程时才会调用回调。每轮只显示一个入口。省略回调时使用默认按钮。自定义按钮不影响折叠时机、展开后的内容和回复底部操作区。
+
 ### 显示发言者头像与名称
 
 助手回复会显示该条消息提供的头像和名称。缺少或加载失败的图片使用默认图标；相邻助手消息的身份相同时，省略重复头部。
@@ -150,16 +210,18 @@ export function InspectConversation({ label, onInspect }: {
 
 继承 `div` 原生属性，排除 `children`。
 
-| 属性                 | 类型                                                                                                               | 省略时 / 用途                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `autoFocus?`       | `boolean`                                                                                                        | 传给当前会话组件，决定是否自动聚焦输入框                    |
-| `welcome?`         | `ReactNode`                                                                                                      | 欢迎区内容；`emptyWelcome` 插槽优先               |
-| `suggestions?`     | `ReactNode`                                                                                                      | 建议内容；`emptySuggestions` 插槽优先            |
-| `composer?`        | `ReactNode`                                                                                                      | 输入区内容；`composer` 插槽优先                   |
-| `messageIdentity?` | `false \| MessageIdentityOptions`                                                                                | 自动显示消息身份；可关闭，或设置固定 fallback 与身份头 render |
-| `Adapter?`         | `ComponentType<ConversationSurfaceAdapterProps>`                                                                 | 负责显示消息和输入区的现有会话组件；没有时不显示会话主体            |
-| `rendererSlots?`   | `{ toolTimeline?: boolean; reasoningGroup?: boolean; thinkingIndicator?: boolean; transientMessages?: boolean }` | 标明当前启用了哪些消息展示插件；继续使用项目生成的配置             |
-| `snapshot?`        | `{ mode?: string; detailStatus?: string }`                                                                       | 宿主页面传入的会话状态，用于给容器添加状态标记                 |
+| 属性                       | 类型                                                                                                               | 省略时 / 用途                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `autoFocus?`             | `boolean`                                                                                                        | 传给当前会话组件，决定是否自动聚焦输入框                    |
+| `welcome?`               | `ReactNode`                                                                                                      | 欢迎区内容；`emptyWelcome` 插槽优先               |
+| `suggestions?`           | `ReactNode`                                                                                                      | 建议内容；`emptySuggestions` 插槽优先            |
+| `composer?`              | `ReactNode`                                                                                                      | 输入区内容；`composer` 插槽优先                   |
+| `messageIdentity?`       | `false \| MessageIdentityOptions`                                                                                | 自动显示消息身份；可关闭，或设置固定 fallback 与身份头 render |
+| `collapseOnFinish?`      | `boolean`                                                                                                        | 控制执行过程的自动折叠。组件默认关闭，新项目模板显式开启            |
+| `renderCollapseTrigger?` | `({ expanded, duration, toggle }) => ReactNode`                                                                  | [自定义执行过程的折叠按钮](#自定义执行过程的折叠按钮)，省略时显示默认按钮 |
+| `Adapter?`               | `ComponentType<ConversationSurfaceAdapterProps>`                                                                 | 负责显示消息和输入区的现有会话组件；没有时不显示会话主体            |
+| `rendererSlots?`         | `{ toolTimeline?: boolean; reasoningGroup?: boolean; thinkingIndicator?: boolean; transientMessages?: boolean }` | 标明当前启用了哪些消息展示插件；继续使用项目生成的配置             |
+| `snapshot?`              | `{ mode?: string; detailStatus?: string }`                                                                       | 宿主页面传入的会话状态，用于给容器添加状态标记                 |
 
 `Adapter` 接收的属性包括：
 

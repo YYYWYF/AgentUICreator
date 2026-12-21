@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
   "packageName": "@za38.03/agent-ui-creator",
-  "packageVersion": "0.0.18",
+  "packageVersion": "0.0.21",
   "versions": {
-    "@za38.03/agent-ui-core": "0.0.18",
-    "@za38.03/agent-ui-renderer": "0.0.18",
-    "@za38.03/agent-ui-runtime": "0.0.18",
-    "@za38.03/agent-ui-plugins": "0.0.18",
-    "@za38.03/agent-ui-creator": "0.0.18"
+    "@za38.03/agent-ui-core": "0.0.21",
+    "@za38.03/agent-ui-renderer": "0.0.21",
+    "@za38.03/agent-ui-runtime": "0.0.21",
+    "@za38.03/agent-ui-plugins": "0.0.21",
+    "@za38.03/agent-ui-creator": "0.0.21"
   },
-  "sourceDigest": "e5d8a008cf1afb32afb1c8935daf95955067054d4fbeeef493765ba990342cb4",
+  "sourceDigest": "9afe979742499cd64e1b2412eef299c8183e3708495dac41f45d9086315e005f",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 312751,
-      "sha256": "cb960fe400283cf15d7a98cfabc1daf59d7107d3901dfe3e8b52a5038b6350d2"
+      "bytes": 313106,
+      "sha256": "909fba67666fe5316b47cf1166ea4f95c5cd77efd19c35940e7960dd0f9f8091"
     },
     {
       "path": "creator-index.md",
@@ -88,8 +88,8 @@
     },
     {
       "path": "development/history-backend.md",
-      "bytes": 12072,
-      "sha256": "c16cf24dfc885df996ea6f2130be5be365953bc362e4fa97bcb9cb6e04f43e72"
+      "bytes": 12195,
+      "sha256": "7efd1b46f46f9b12b25d2c5e18efe9ebb3dd8255582fa8784aa0610879b55047"
     },
     {
       "path": "development/index.md",
@@ -278,8 +278,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1082751,
-      "sha256": "b9b3ed8f74ab909e9f272c1ef3136a8dd386953d200c6f6bc9d34585faa8159c"
+      "bytes": 1086982,
+      "sha256": "820db3145683bdf2ab4ad4eb416e56f6cc0010e641e2c050ed630dc3e9f186df"
     },
     {
       "path": "llms.txt",
@@ -393,8 +393,8 @@
     },
     {
       "path": "plugins/conversation-surface.md",
-      "bytes": 12535,
-      "sha256": "f6e01d40ed4d9747f264ad02d941e179007da25bb3e08022f212bc41bbfdb434"
+      "bytes": 16643,
+      "sha256": "190f08837c0ae723f0b0eec618dc1cc429f784c1f118e450f6c23fd621c67f4f"
     },
     {
       "path": "plugins/conversation-thread-list.md",

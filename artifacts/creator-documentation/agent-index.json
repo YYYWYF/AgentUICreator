@@ -1337,14 +1337,14 @@
       "path": "development/history-backend.md",
       "title": "接入历史会话服务",
       "summary": "接入历史会话后，界面可展示历史列表、点击回看聊天记录，并支持删除、重命名与归档。编辑 src/agent-ui/services/conversations/data-source.ts 对接业务接口，或通过 <Agent conversationDataSource={...} /> 按实例传入数据源即可；聊天记录由后端在对话时保存，前端只负责读取与管理。",
-      "sha256": "c16cf24dfc885df996ea6f2130be5be365953bc362e4fa97bcb9cb6e04f43e72",
+      "sha256": "7efd1b46f46f9b12b25d2c5e18efe9ebb3dd8255582fa8784aa0610879b55047",
       "sections": [
         {
           "id": "s1",
           "title": "接入历史会话服务",
           "level": 1,
           "start": 0,
-          "end": 8750
+          "end": 8959
         },
         {
           "id": "s12",
@@ -1379,14 +1379,14 @@
           "title": "5. 刷新后继续接收回答 \\{#续流}",
           "level": 2,
           "start": 5817,
-          "end": 7067
+          "end": 7276
         },
         {
-          "id": "s209",
+          "id": "s217",
           "title": "默认 HTTP 接口参考",
           "level": 2,
-          "start": 7067,
-          "end": 8750
+          "start": 7276,
+          "end": 8959
         }
       ]
     },
@@ -2382,14 +2382,14 @@
       "path": "plugins/conversation-surface.md",
       "title": "会话界面（conversation-surface）",
       "summary": "",
-      "sha256": "f6e01d40ed4d9747f264ad02d941e179007da25bb3e08022f212bc41bbfdb434",
+      "sha256": "190f08837c0ae723f0b0eec618dc1cc429f784c1f118e450f6c23fd621c67f4f",
       "sections": [
         {
           "id": "s1",
           "title": "会话界面（conversation-surface）",
           "level": 1,
           "start": 0,
-          "end": 8747
+          "end": 11862
         },
         {
           "id": "s3",
@@ -2424,7 +2424,7 @@
           "title": "常见定制",
           "level": 2,
           "start": 1329,
-          "end": 6295
+          "end": 8978
         },
         {
           "id": "s44",
@@ -2442,45 +2442,59 @@
         },
         {
           "id": "s74",
-          "title": "显示发言者头像与名称",
+          "title": "最终正文开始时收起执行过程",
           "level": 3,
           "start": 2260,
-          "end": 3441
+          "end": 2801
         },
         {
-          "id": "s105",
+          "id": "s91",
+          "title": "自定义执行过程的折叠按钮",
+          "level": 3,
+          "start": 2801,
+          "end": 4943
+        },
+        {
+          "id": "s134",
+          "title": "显示发言者头像与名称",
+          "level": 3,
+          "start": 4943,
+          "end": 6124
+        },
+        {
+          "id": "s165",
           "title": "useConversation：读取当前会话 \\{#hook}",
           "level": 3,
-          "start": 3441,
-          "end": 6295
+          "start": 6124,
+          "end": 8978
         },
         {
-          "id": "s143",
+          "id": "s203",
           "title": "属性与 API",
           "level": 2,
-          "start": 6295,
-          "end": 8611
+          "start": 8978,
+          "end": 11726
         },
         {
-          "id": "s147",
+          "id": "s207",
           "title": "API",
           "level": 3,
-          "start": 6309,
-          "end": 8611
+          "start": 8992,
+          "end": 11726
         },
         {
-          "id": "s179",
+          "id": "s241",
           "title": "常见问题",
           "level": 2,
-          "start": 8611,
-          "end": 8747
+          "start": 11726,
+          "end": 11862
         },
         {
-          "id": "s181",
+          "id": "s243",
           "title": "传了 welcome 为什么没有显示？ \\{#传了-welcome-为什么没有显示}",
           "level": 3,
-          "start": 8620,
-          "end": 8747
+          "start": 11735,
+          "end": 11862
         }
       ]
     },

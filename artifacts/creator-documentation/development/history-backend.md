@@ -177,13 +177,12 @@ export const conversationConnection: {
 
 ## 5. 刷新后继续接收回答 \{#续流}
 
-用 `<Agent syncThreadToUrl />` 让浏览器在刷新后打开同一会话，也可以[由业务指定会话 ID](/development/agent-options.md#打开已有会话)。后端需要在页面断开后保持任务运行。
+开启 `<Agent syncThreadToUrl />`（或[由业务指定会话 ID](/development/agent-options.md#打开已有会话)）后，刷新页面会回到同一会话。当 `get()` 返回 `status: "running"` 且数据源实现了 `stream()` 时，框架会在加载历史后自动调用一次 `stream(threadId, { signal })`；否则仅展示历史。
 
-1. 在 `src/agent-ui/services/conversations/data-source.ts` 的 `get()` 中，把会话详情的运行状态映射到 `status`。新项目模板读取 `body.status`。列表的 `regular` / `archived` 只表示归档状态。
-2. 当详情的 `status` 为 `"running"` 且数据源提供了 `stream()`，框架会在加载历史后调用一次 `stream(threadId, { signal })`。其他状态或未实现该方法时，只展示历史。
-3. 运行中的历史应包含之前的完整对话和本轮用户提问。本轮助手回答由续流接口从 `RUN_STARTED` 开始完整重放，再接着推送实时事件直至本轮结束。如果请求到达时本轮已结束，服务端应回放到结束事件。不要重新执行 Agent。
+**前端接入**（`src/agent-ui/services/conversations/data-source.ts`）：
 
-普通发送由 `<Agent endpoint={...} />` 配置。新项目的续流请求默认使用历史服务下的 `POST /stream`，请求体只有 `threadId`。如果后端约定只传 `threadId` 就是重新订阅，可把下面的地址改为普通发送的地址。保留项目的 `request`、鉴权和取消信号。
+1. **`get()` 映射运行状态**：把详情运行状态映射到 `status`（新项目模板读 `body.status`；列表的 `regular` / `archived` 仅表示归档状态）。
+2. **实现 `stream()`**：直接返回 `text/event-stream` 原始 `Response`（框架负责解析 AG-UI），保留项目的 `request`、鉴权与 `signal`：
 
 ```ts
 async stream(threadId, { signal }) {
@@ -200,9 +199,18 @@ async stream(threadId, { signal }) {
 }
 ```
 
-直接返回 `text/event-stream` 的原始 `Response`，框架负责解析 AG-UI。续流失败时保留已加载的历史，不自动重新发送。取消订阅会中止读取，后端任务是否停止取决于服务端约定。
+- 默认请求历史服务的 `POST /stream`（仅传 `{ threadId }`）；若后端约定普通发送地址（`<Agent endpoint={...} />`）只传 `threadId` 即为重新订阅，直接改用该地址即可。
+- 续流失败保留已加载历史，不自动重发；取消订阅仅中止前端读取，后端是否停止任务由服务端约定。
 
-已有项目升级包后，原有的业务文件会保留。需要续流时，请自行补上 `get()` 的状态映射和 `stream()` 方法。
+**后端约定**：
+
+| 环节   | 要求                                                 |
+| ---- | -------------------------------------------------- |
+| 任务保持 | 页面断开后继续运行；续流请求**不要重新执行 Agent**                     |
+| 历史详情 | 包含此前完整对话 + 本轮用户提问，并返回运行中状态                         |
+| 续流接口 | 从 `RUN_STARTED` 完整重放本轮助手回答，再衔接实时事件至结束（已结束则回放到结束事件） |
+
+> 已有项目升级包后不会覆盖原有业务文件，需要续流时请自行补上 `get()` 的 `status` 映射与 `stream()`。
 
 ***
 
