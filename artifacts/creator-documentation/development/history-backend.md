@@ -50,6 +50,7 @@
 ```
 
 - 助手正文开头的 `<think>...</think>` 会自动拆成推理块；工具调用通过 `tool_calls` + `type: "tool"` 消息恢复；含附件或 `@`/`/` 标签的历史见[附件历史回显](/development/attachment-upload.md#刷新后的历史回显)和[引用与结构化数据](/development/composer-sources.md#插件提供数据composer-组装请求)。
+- A2UI 表单通过 `tool` 消息的 `artifact.a2ui` 恢复卡片和已提交的字段值，见[在历史会话中回显已提交的表单](/development/a2ui.md#历史会话回显)。
 - 可选返回 `agentState` 字段，切入该会话时同步恢复 AG-UI 状态快照。
 
 **管理方法**：`delete(id, { signal? })` 必选，`rename(id, title, { signal? })`、`archive(id, { signal? })`、`unarchive(id, { signal? })` 可选——成功不返回值，失败直接抛错。

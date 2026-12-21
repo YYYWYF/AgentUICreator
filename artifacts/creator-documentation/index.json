@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-creator": "0.0.18"
   },
-  "sourceDigest": "1cde0043d7d096133e1295a39954a96ce955ede8b54e44b6fa666d934239c497",
+  "sourceDigest": "c6f077edb410de948ea1b59cad40e396b49d94c6b6cda9e2b3ca2f6428bc8642",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 310279,
-      "sha256": "6afe7fec4fc12e06fc69c9aa26c48824b79c38cb7ae8779809861ec0633a96d0"
+      "bytes": 312105,
+      "sha256": "6f81902959b33f455fc631396330dfaa960ac2874a0ceb87d0b736522a33d6fd"
     },
     {
       "path": "creator-index.md",
@@ -23,8 +23,8 @@
     },
     {
       "path": "development/a2ui.md",
-      "bytes": 12138,
-      "sha256": "89bd532dd706253cf8a36b438101397dff5391af1047f2f60888d6768e6d93fd"
+      "bytes": 25949,
+      "sha256": "3a001d4fbb2836e7dcfc895db1ae750e99dca740a0df359fbc6beeb1982c62a5"
     },
     {
       "path": "development/agent-options.md",
@@ -88,8 +88,8 @@
     },
     {
       "path": "development/history-backend.md",
-      "bytes": 9672,
-      "sha256": "4f2889613cf599be0362cdda6704547c2619fb988015da3d29c5b61d32418a3f"
+      "bytes": 9856,
+      "sha256": "b7bfaa35216cefcba3aa8a76ddd0d8491643c9900e50858003d5afb7ccba296b"
     },
     {
       "path": "development/index.md",
@@ -278,13 +278,13 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1062572,
-      "sha256": "083775bb239583162e47979dbc9ff05105ddd53b1f205ad9a0bff6c8dc7d7763"
+      "bytes": 1076630,
+      "sha256": "cad2d8ca5808a2c84312516c3850445a282ac8ebd5e4f804d6bd61aaaf87e866"
     },
     {
       "path": "llms.txt",
-      "bytes": 21959,
-      "sha256": "7c7ec8941cfaf5be7e816ee42eebe0920f2f882788e0f7fe8d1c8b120019f615"
+      "bytes": 21963,
+      "sha256": "58926ca3a488262ef316c4a4ffe039e484c59f4e1c52364ad060df824f0a2200"
     },
     {
       "path": "mock/builtin-scenarios.md",
@@ -308,8 +308,8 @@
     },
     {
       "path": "plugins/a2ui.md",
-      "bytes": 13231,
-      "sha256": "d59c9f6dc97db85e91bd9c3cd2d7ba8796231d52dce3ec03a421c59fd1658a31"
+      "bytes": 13294,
+      "sha256": "06690e1d1e34e4138247400fcc586f111dc802872d779eb00f41c69f7f42ef66"
     },
     {
       "path": "plugins/add-attachment-action.md",

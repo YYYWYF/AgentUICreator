@@ -54,6 +54,7 @@ title: "接入历史会话服务"
 ```
 
 - 助手正文开头的 `<think>...</think>` 会自动拆成推理块；工具调用通过 `tool_calls` + `type: "tool"` 消息恢复；含附件或 `@`/`/` 标签的历史见[附件历史回显](./attachment-upload#刷新后的历史回显)和[引用与结构化数据](./composer-sources#插件提供数据composer-组装请求)。
+- A2UI 表单通过 `tool` 消息的 `artifact.a2ui` 恢复卡片和已提交的字段值，见[在历史会话中回显已提交的表单](./a2ui#历史会话回显)。
 - 可选返回 `agentState` 字段，切入该会话时同步恢复 AG-UI 状态快照。
 - 支持续流时，`get()` 还要返回运行状态 `status`。只有 `"running"` 会触发 [`stream()`](#续流)。
 
