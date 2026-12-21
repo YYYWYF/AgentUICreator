@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   createEphemeralConversationThreadBinding,
   type ConversationThreadBinding,
@@ -7,11 +7,9 @@ import {
 import {
   AGENT_UI_THREAD_BINDING_SERVICE,
   type ConversationThreadBindingFactory,
-  type ConversationRunResumeProvider,
   type DisposableConversationThreadBinding,
 } from "../../../../plugin-api/index.js";
 import { usePluginService } from "../../../runtime/plugins/PluginServiceContext.js";
-export type { ConversationRunResumeProvider } from "../../../../plugin-api/index.js";
 const EMPTY_LIST: ConversationThreadListSnapshot = {
   threads: [],
   archivedThreads: [],
@@ -33,6 +31,7 @@ export function createConversationThreadBindingHost(initialThreadId?: string) {
     reserveThread: (id) => target.reserveThread?.(id),
     initializeThread: (id) =>
       target.initializeThread?.(id) ?? Promise.resolve(id),
+    onThreadRunStarted: (id) => target.onThreadRunStarted?.(id),
     getThreadMetadata: async (id) => {
       if (!target.getThreadMetadata)
         throw new Error(`Conversation "${id}" was not found.`);
@@ -103,14 +102,11 @@ export function createConversationThreadBindingHost(initialThreadId?: string) {
   };
 }
 export function useConversationServiceThreadBinding<TState = unknown>(
-  resumeProvider?: ConversationRunResumeProvider<TState>,
   initialThreadId?: string,
 ): ConversationThreadBinding<TState> {
   const factory = usePluginService<ConversationThreadBindingFactory>(
     AGENT_UI_THREAD_BINDING_SERVICE,
   );
-  const resume = useRef(resumeProvider);
-  resume.current = resumeProvider;
   const [host] = useState(() =>
     createConversationThreadBindingHost(initialThreadId),
   );
@@ -120,10 +116,6 @@ export function useConversationServiceThreadBinding<TState = unknown>(
       factory({
         initialThreadId,
         currentThreadId: host.binding.getThreadId(),
-        resumeProvider: (snapshot) =>
-          resume.current?.(
-            snapshot as Parameters<ConversationRunResumeProvider<TState>>[0],
-          ),
       }),
     );
   }, [factory, host, initialThreadId]);

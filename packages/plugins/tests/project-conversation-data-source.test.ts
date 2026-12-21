@@ -194,3 +194,25 @@ describe.each([['npm', npmProjector], ['owned source', sourceProjector]] as cons
 it('does not expose an npm HTTP factory', () => {
   expect(dataSourcePlugin).not.toHaveProperty('createHttpConversationDataSource');
 });
+
+it('reads running from detail and returns the unconsumed current-turn SSE with only the thread ID', async () => {
+  const response = new Response('data: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  const fetch = vi.fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json({ ...backendDetail, body: { ...backendDetail.body, status: 'running' } }))
+    .mockResolvedValueOnce(response);
+  const source = createConversationDataSource({ endpoint: '/api/', fetch });
+  const signal = new AbortController().signal;
+  expect(await source.get(detail.id, { signal })).toEqual({ ...detail, status: 'running' });
+  conversationConnection.headers = () => ({ Authorization: 'Bearer updated' });
+  conversationConnection.credentials = 'include';
+  expect(await source.stream!(detail.id, { signal })).toBe(response);
+  expect(response.bodyUsed).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenLastCalledWith('/api/stream', expect.objectContaining({
+    method: 'POST', signal, credentials: 'include', body: JSON.stringify({ threadId: detail.id }),
+  }));
+  const headers = new Headers(fetch.mock.calls[1]?.[1]?.headers);
+  expect(headers.get('Authorization')).toBe('Bearer updated');
+  expect(headers.get('Accept')).toBe('text/event-stream');
+  expect(headers.get('Content-Type')).toBe('application/json');
+});

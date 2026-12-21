@@ -45,7 +45,7 @@ async function fixture(records: ConversationSummary[], locale: "en-US" | "zh-CN"
       unarchive,
     },
   });
-  const binding = createConversationServiceThreadBinding(undefined, records[0]?.id);
+  const binding = createConversationServiceThreadBinding(records[0]?.id);
   const detach = binding.attachConversationService(service);
   dispose = () => { detach(); service.dispose(); };
   await service.refresh();

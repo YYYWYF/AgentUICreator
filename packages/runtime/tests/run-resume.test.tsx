@@ -1,5 +1,4 @@
 import { useAui, type AssistantRuntime } from "@assistant-ui/react";
-import { HttpAgent } from "@ag-ui/client";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 
@@ -29,14 +28,12 @@ const partial = (id: string) => ({
 async function fixture(histories: Record<string, ConversationLoadedThread>) {
   let runtime!: AssistantRuntime;
   let renderer!: ReactTestRenderer;
-  const runAgent = vi.fn(async () => undefined);
-  const abortRun = vi.fn();
-  const loadThread = vi.fn(async (id: string) => histories[id]!);
+  const send = vi.fn(async () => { throw new Error("History must not start a new run"); });
   const binding: ConversationThreadBinding = {
     getThreadId: () => "A",
     subscribe: () => () => {},
     createNewThread: async () => crypto.randomUUID(),
-    loadThread,
+    loadThread: async id => histories[id]!,
     getThreadListSnapshot: () => ({
       threads: Object.keys(histories).map(id => ({ id, status: "regular" as const })),
       archivedThreads: [],
@@ -48,10 +45,7 @@ async function fixture(histories: Record<string, ConversationLoadedThread>) {
   }
   await act(async () => {
     renderer = create(
-      <ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={binding}
-        unstable_agentFactory={({ threadId }) => Object.assign(new HttpAgent({
-          url: "http://example.test/agent", threadId,
-        }), { runAgent, abortRun })}>
+      <ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={binding} fetch={send}>
         <Capture />
       </ConversationRuntimeProvider>,
     );
@@ -61,7 +55,7 @@ async function fixture(histories: Record<string, ConversationLoadedThread>) {
     .flatMap(message => message.role === "assistant" ? message.content : [])
     .filter(part => part.type === "text").map(part => part.text).join("");
   return {
-    runtime, text, runAgent, abortRun, loadThread,
+    text, send,
     switchTo: async (id: string) => { await act(async () => { await runtime.threads.switchToThread(id); }); },
     dispose: async () => { await act(async () => {
       for (const id of Object.keys(histories)) {
@@ -77,105 +71,42 @@ describe("existing run resumption", () => {
     const f = await fixture({ A: { messages: [user("A"), partial("A")] } });
     try {
       await until(() => f.text("A").includes("正在分析 A"));
-      expect(f.runAgent).not.toHaveBeenCalled();
+      expect(f.send).not.toHaveBeenCalled();
       expect(f.text("A")).toBe("正在分析 A");
     } finally { await f.dispose(); }
   });
 
-  it("continues the original run with snapshot updates and never invokes the Agent", async () => {
-    const stream = vi.fn(async function* (_signal: AbortSignal) {
-      yield { content: [{ type: "text", text: "、B" }] };
-      yield { content: [{ type: "text", text: "、B 和 C" }], status: { type: "complete" as const, reason: "stop" as const } };
-    });
-    const f = await fixture({ A: { messages: [user("A"), partial("A")], resume: { stream } } });
-    try {
-      await until(() => f.text("A").includes("和 C"));
-      expect(f.text("A")).toBe("正在分析 A、B 和 C");
-      expect(stream).toHaveBeenCalledOnce();
-      expect(f.runAgent).not.toHaveBeenCalled();
-    } finally { await f.dispose(); }
-  });
-
-  it("restores a tool call, its result and text continuation without rerunning or duplicating the tool", async () => {
-    const tool = (result?: string) => ({
-      type: "tool-call", toolCallId: "lookup-1", toolName: "lookup", args: { query: "A" },
-      argsText: '{"query":"A"}', ...(result === undefined ? {} : { result }),
-    });
-    const stream = vi.fn(async function* (_signal: AbortSignal) {
-      yield { content: [tool()], status: { type: "running" as const } };
-      yield { content: [tool("found"), { type: "text", text: "、B" }],
-        status: { type: "complete" as const, reason: "stop" as const },
-        metadata: { unstable_state: { phase: "done" } } };
-    });
-    const f = await fixture({ A: { messages: [user("A"), partial("A")], resume: { stream } } });
-    try {
-      await until(() => f.text("A").includes("、B"));
-      const assistants = f.runtime.threads.getById("A").getState().messages.filter(message => message.role === "assistant");
-      const parts = assistants.flatMap(message => message.content);
-      expect(parts.filter(part => part.type === "tool-call")).toMatchObject([
-        { toolCallId: "lookup-1", result: "found" },
-      ]);
-      expect(f.text("A")).toBe("正在分析 A、B");
-      expect(assistants.at(-1)?.status).toMatchObject({ type: "complete", reason: "stop" });
-      expect(stream).toHaveBeenCalledOnce();
-      expect(f.runAgent).not.toHaveBeenCalled();
-    } finally { await f.dispose(); }
-  });
-
-  it("keeps persisted history and displays a failed resume without rerunning", async () => {
-    const f = await fixture({ A: { messages: [user("A"), partial("A")], resume: {
-      async *stream() { throw new Error("resume failed"); },
-    } } });
-    try {
-      const failedMessage = () => f.runtime.thread.getState().messages.find(message =>
-        message.role === "assistant" && message.status.type === "incomplete" && message.status.reason === "error");
-      await until(() => failedMessage() !== undefined);
-      expect(f.text("A")).toContain("正在分析 A");
-      expect(failedMessage()).toMatchObject({ status: { type: "incomplete", reason: "error", error: "resume failed" } });
-      expect(f.runAgent).not.toHaveBeenCalled();
-    } finally { await f.dispose(); }
-  });
-
-  it("passes Stop to the resumed stream and does not render later updates", async () => {
-    let signal: AbortSignal | undefined;
-    let stopped = false;
-    const stream = vi.fn(async function* (resumeSignal: AbortSignal) {
-      signal = resumeSignal;
-      yield { content: [{ type: "text", text: "、B" }] };
-      await new Promise<void>(resolve => resumeSignal.addEventListener("abort", () => { stopped = true; resolve(); }, { once: true }));
-      yield { content: [{ type: "text", text: "should not render" }] };
-    });
-    const f = await fixture({ A: { messages: [user("A"), partial("A")], resume: { stream } } });
-    try {
-      await until(() => f.text("A").includes("、B"));
-      await act(async () => { f.runtime.thread.cancelRun(); await pause(); });
-      expect(signal?.aborted).toBe(true);
-      expect(stopped).toBe(true);
-      expect(f.text("A")).not.toContain("should not render");
-      expect(f.runAgent).not.toHaveBeenCalled();
-    } finally { await f.dispose(); }
-  });
-
-  it("keeps each loaded capability with its own thread during navigation", async () => {
-    let release!: () => void;
-    const wait = new Promise<void>(resolve => { release = resolve; });
-    const aStream = vi.fn(async function* (signal: AbortSignal) {
-      yield { content: [{ type: "text", text: "、B" }] };
-      await wait;
-      if (!signal.aborted) yield { content: [{ type: "text", text: "、B 和 C" }] };
-    });
+  it("keeps the live SSE stream with its original thread during navigation", async () => {
+    const run = { threadId: "A", runId: "existing" };
+    let writer!: ReadableStreamDefaultController<Uint8Array>;
+    const emit = (event: object) => writer.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+    const connect = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        writer = controller;
+        emit({ type: "RUN_STARTED", ...run });
+        emit({ type: "TEXT_MESSAGE_START", messageId: "answer", role: "assistant" });
+        emit({ type: "TEXT_MESSAGE_CONTENT", messageId: "answer", delta: "First" });
+      },
+    }), { headers: { "Content-Type": "text/event-stream" } }));
     const f = await fixture({
-      A: { messages: [user("A"), partial("A")], resume: { stream: aStream } },
-      B: { messages: [user("B"), partial("B")] },
+      A: { messages: [user("A")], connect },
+      B: { messages: [user("B")] },
     });
     try {
-      await until(() => f.text("A").includes("、B"));
+      await until(() => f.text("A") === "First");
       await f.switchTo("B");
-      release();
-      await until(() => f.text("A").includes("和 C"));
-      expect(f.text("B")).toBe("正在分析 A");
-      expect(f.runAgent).not.toHaveBeenCalled();
-      expect(aStream).toHaveBeenCalledOnce();
-    } finally { release(); await f.dispose(); }
+      await act(async () => {
+        emit({ type: "TEXT_MESSAGE_CONTENT", messageId: "answer", delta: " and last" });
+        emit({ type: "TEXT_MESSAGE_END", messageId: "answer" });
+        emit({ type: "RUN_FINISHED", ...run });
+        writer.close();
+      });
+      await until(() => f.text("A") === "First and last");
+      expect(f.text("B")).toBe("");
+      await f.switchTo("A");
+      expect(f.text("A")).toBe("First and last");
+      expect(connect).toHaveBeenCalledOnce();
+      expect(f.send).not.toHaveBeenCalled();
+    } finally { await f.dispose(); }
   });
 });

@@ -3,25 +3,13 @@ import type { ConversationService, ConversationSnapshot } from "./service.js";
 import type {
   ConversationLoadedThread,
   ConversationMessage,
-  ConversationRunResume,
   ConversationThreadBinding,
   ConversationThreadListItem,
   ConversationThreadListSnapshot,
 } from "@za38.03/agent-ui-runtime";
 
 import { projectConversationDetail } from "./conversation-history-projector.js";
-import type { ConversationDetail, ConversationSummary } from "./contract.js";
-
-/** 判断某条历史会话是否有正在后台运行、可恢复的任务（按需在应用层接入）。 */
-export type ConversationRunResumeProvider<TState = unknown> = (snapshot: {
-  threadId: string;
-  detail: ConversationDetail;
-  messages: readonly ConversationMessage[];
-  state?: TState | undefined;
-}) =>
-  | Promise<ConversationRunResume | undefined>
-  | ConversationRunResume
-  | undefined;
+import type { ConversationSummary } from "./contract.js";
 
 export interface ConversationServiceThreadBinding<TState = unknown>
   extends ConversationThreadBinding<TState> {
@@ -138,12 +126,12 @@ function emptyLoadedThread<TState>(): ConversationLoadedThread<TState> {
 
 // 运行时桥接入口：把业务历史列表接到标准会话生命周期和恢复能力。
 export function createConversationServiceThreadBinding<TState = unknown>(
-  resumeProvider?: ConversationRunResumeProvider<TState>,
   initialThreadId?: string,
 ): ConversationServiceThreadBinding<TState> {
   let activeThreadId: string = initialThreadId ?? crypto.randomUUID();
-  const ephemeralThreadIds = new Set<string>(
-    initialThreadId === undefined ? [activeThreadId] : [],
+  // RUN_STARTED 确认 ID 可用于导航。历史列表仍独立确认会话是否已入库。
+  const ephemeralThreadIds = new Map<string, "draft" | "acknowledged">(
+    initialThreadId === undefined ? [[activeThreadId, "draft"]] : [],
   );
   let conversationService: ConversationService | undefined;
   let serviceUnsubscribe: (() => void) | undefined;
@@ -157,7 +145,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       ?.getSnapshot()
       .conversations.some((item) => item.id === id) === true;
   const reconcileEphemeralThreads = () => {
-    for (const id of ephemeralThreadIds) {
+    for (const id of ephemeralThreadIds.keys()) {
       if (hasPersistedThread(id)) ephemeralThreadIds.delete(id);
     }
   };
@@ -177,7 +165,6 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     conversationService
       ?.getSnapshot()
       .conversations.find((item) => item.id === id)?.disabled === true;
-  // 加载指定 Thread 的历史；是否可恢复执行由应用提供的 resumeProvider 决定。
   const loadThread = async (
     id: string,
   ): Promise<ConversationLoadedThread<TState>> => {
@@ -190,25 +177,14 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       throw new Error("Conversation service is unavailable.");
     const detail = await conversationService.loadConversation(id);
     const messages = projectConversationDetail(detail);
+    const connect = detail.status === "running"
+      ? conversationService.stream?.bind(conversationService, id)
+      : undefined;
     const state = detail.agentState as TState | undefined;
-    let resume: ConversationRunResume | undefined;
-    let resumeDiscoveryError: Error | undefined;
-    try {
-      resume = await resumeProvider?.({
-        threadId: id,
-        detail,
-        messages,
-        state,
-      });
-    } catch (error) {
-      resumeDiscoveryError =
-        error instanceof Error ? error : new Error(String(error));
-    }
     return {
       messages,
       ...(state === undefined ? {} : { state }),
-      ...(resume === undefined ? {} : { resume }),
-      ...(resumeDiscoveryError === undefined ? {} : { resumeDiscoveryError }),
+      ...(connect === undefined ? {} : { connect }),
     };
   };
   const activateThread = (id: string) => {
@@ -226,16 +202,21 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     getThreadId: () => activeThreadId,
     getIsDisabled: () => getThreadIsDisabled(activeThreadId),
     getThreadIsDisabled,
-    getThreadIsNew: (id) => ephemeralThreadIds.has(id) && !hasPersistedThread(id),
+    getThreadIsNew: (id) => ephemeralThreadIds.get(id) === "draft" && !hasPersistedThread(id),
     loadThread,
     activateThread,
     reserveThread: (id) => {
-      ephemeralThreadIds.add(id);
+      ephemeralThreadIds.set(id, "draft");
     },
     async initializeThread(id) {
       // 这里只预留会话标识；首次 AG-UI 请求才创建后端记录。
-      ephemeralThreadIds.add(id);
+      ephemeralThreadIds.set(id, "draft");
       return id;
+    },
+    onThreadRunStarted(id) {
+      if (conversationService && !conversationService.localOnly && ephemeralThreadIds.has(id)) {
+        ephemeralThreadIds.set(id, "acknowledged");
+      }
     },
     async deleteThread(id) {
       if (ephemeralThreadIds.has(id) && !hasPersistedThread(id)) {
@@ -313,7 +294,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
     },
     async createNewThread() {
       const id = crypto.randomUUID();
-      ephemeralThreadIds.add(id);
+      ephemeralThreadIds.set(id, "draft");
       activateThread(id);
       return id;
     },

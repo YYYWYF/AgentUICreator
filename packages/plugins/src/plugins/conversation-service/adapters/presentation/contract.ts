@@ -17,6 +17,8 @@ export interface ConversationDetail {
     format: "langchain";
     messages: readonly unknown[];
   };
+  /** 详情中的运行状态，和列表中的归档状态相互独立。 */
+  status?: string | undefined;
   agentState?: unknown;
 }
 
@@ -43,5 +45,6 @@ export const conversationDetailSchema: z.ZodType<ConversationDetail> =
       format: z.literal("langchain"),
       messages: z.array(z.unknown()),
     }),
+    status: z.string().optional(),
     agentState: z.unknown().optional(),
   });

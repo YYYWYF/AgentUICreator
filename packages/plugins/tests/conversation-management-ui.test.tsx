@@ -48,7 +48,7 @@ async function fixture(locale: "en-US" | "zh-CN" = "en-US", List = ConversationT
     return new Response(null, { status: 204 });
   });
   const service = createConversationService({ dataSource: createConversationDataSource({ endpoint: "/history", fetch }) });
-  const binding = createConversationServiceThreadBinding(undefined, "current");
+  const binding = createConversationServiceThreadBinding("current");
   const detach = binding.attachConversationService(service);
   dispose = () => { detach(); service.dispose(); };
   await service.refresh();

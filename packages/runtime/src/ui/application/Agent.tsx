@@ -18,14 +18,15 @@ import type { AppAgentState } from "../agent-contract/agent-state.js";
 import { AppFrontendToolRegistry, AppFrontendToolRuntime } from "../runtime/tools/index.js";
 import type { RuntimeDiagnostic } from "../runtime/diagnostics/index.js";
 import { publishAgentUIObservation, type AgentObservability } from "./observability.js";
-import { useConversationServiceThreadBinding, type ConversationRunResumeProvider } from "../agent-ui/conversation/threads/conversation-service-thread-binding.js";
+import { useConversationServiceThreadBinding } from "../agent-ui/conversation/threads/conversation-service-thread-binding.js";
 import { ApplicationSessionBoundary, useApplicationSessionEpoch } from "./ApplicationSessionBoundary.js";
 import { AgentSurface, AgentEnvironment } from "./AgentSurface.js";
 import { useAgentIdentity } from "../../host/AgentUIAgentsProvider.js";
+import { useThreadNavigation, type AgentThreadOptions } from "./thread-navigation.js";
 import { type AgentUser } from "./host-user.js";
 
 
-export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
+export interface AgentProps extends AgentThreadOptions, Pick<ConversationRuntimeProviderProps,
   "attachments" | "dictation" | "feedback" | "attachmentAdapter" | "feedbackAdapter" | "request" | "fetch" | "ctx" | "beforeRequest" | "conversationTitle"> {
   appEventSchemas?: AppEventSchemas | undefined;
   locales?: Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>> | undefined;
@@ -56,13 +57,9 @@ export interface AgentProps extends Pick<ConversationRuntimeProviderProps,
   observability?: AgentObservability;
   /** Application errors and Agent run errors reported by the conversation provider. */
   onError?: ConversationRuntimeProviderProps["onError"];
-  /** Optional application-owned durable run capability for persisted conversations. */
-  runResumeProvider?: ConversationRunResumeProvider<AppAgentState> | undefined;
-  /** Host-owned persisted thread to reopen after refresh; omitted starts a new conversation. */
-  initialThreadId?: string | undefined;
 }
 
-function AgentSession({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId }: AgentProps = {}) {
+function AgentSession({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, initialThreadId, syncThreadToUrl, threadId, onThreadIdChange }: AgentProps = {}) {
   const application = useAgentIdentity();
   const { presentation, defaultLocale, locales, appFrontendTools, appUIModelSource, revisionDescriptorSource, pluginCapabilityCatalog, capabilityCatalogRevision, baseConversationToolkit, compositionStore: agentCompositionStore, getConversationStarterSuggestions, development } = useProject();
   const [presentationLocale, setPresentationLocale] = useState<AgentUILocaleCode>(locale ?? defaultLocale);
@@ -119,12 +116,12 @@ function AgentSession({ frontendTools, getRunContext, transientMessages, theme, 
   return (
     <ApplicationSessionBoundary composition={composition} frontendTools={frontendToolRuntime} observability={observability} locale={locale ?? presentationLocale} theme={theme} onThemeChange={onThemeChange}
       renderGate={(content, phase) => <><AgentUIConnectionState status={phase === "error" ? "error" : phase === "blocked" ? "blocked" : "initializing"} /><AgentSurfacePortal>{content}</AgentSurfacePortal></>}>
-    <AuthenticatedConversation {...{ frontendTools: combinedFrontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale: handleLocaleChange, suggestions, frontendToolRuntime, composition, toolkit }} />
+    <AuthenticatedConversation {...{ frontendTools: combinedFrontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, onLocaleChange, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, initialThreadId, syncThreadToUrl, threadId, onThreadIdChange, presentationLocale, setPresentationLocale: handleLocaleChange, suggestions, frontendToolRuntime, composition, toolkit }} />
     </ApplicationSessionBoundary>
   );
 }
 
-function AuthenticatedConversation({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, runResumeProvider, initialThreadId, presentationLocale, setPresentationLocale, suggestions, frontendToolRuntime, composition, toolkit }: { [K in keyof AgentProps]: AgentProps[K] | undefined } & {
+function AuthenticatedConversation({ frontendTools, getRunContext, transientMessages, theme, onThemeChange, locale, endpoint, request, fetch, ctx, beforeRequest, conversationTitle, observability, onError, initialThreadId, syncThreadToUrl, threadId, onThreadIdChange, presentationLocale, setPresentationLocale, suggestions, frontendToolRuntime, composition, toolkit }: { [K in keyof AgentProps]: AgentProps[K] | undefined } & {
   presentationLocale: AgentUILocaleCode;
   setPresentationLocale: (locale: AgentUILocaleCode) => void;
   suggestions: ReturnType<AgentUIProjectOptions["getConversationStarterSuggestions"]>;
@@ -135,7 +132,8 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
   const { conversationServices, development } = useProject();
   const preview = usePreviewAgentEnvironment(development);
   const epoch = useApplicationSessionEpoch();
-  const threadBinding = useConversationServiceThreadBinding<AppAgentState>(runResumeProvider, epoch === 0 ? initialThreadId : undefined);
+  const { initialId, navigation } = useThreadNavigation({ initialThreadId, syncThreadToUrl, threadId, onThreadIdChange }, epoch);
+  const threadBinding = useConversationServiceThreadBinding<AppAgentState>(initialId);
   return (
     <ConversationRuntimeProvider<AppAgentState>
       transientMessages={transientMessages}
@@ -152,6 +150,7 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
       getRunContext={getRunContext}
       suggestions={suggestions}
       threadBinding={threadBinding}
+      threadNavigation={navigation}
       toolkit={toolkit}
     >
         <AgentEnvironment composition={composition} frontendToolRuntime={frontendToolRuntime} locale={locale} presentationLocale={presentationLocale}>
@@ -174,7 +173,7 @@ function AgentContent({ user, ...props }: AgentProps) {
     <AgentUIOutlet />
     <AgentUIProjectProvider value={previewProject}>
       {previewPending ? null : <AgentSession key={JSON.stringify([preview?.identity ?? "product", props.endpoint])} {...props}
-        {...(preview ? { endpoint: preview.runtimeEndpoint, request: undefined, fetch: undefined, beforeRequest: undefined, initialThreadId: undefined, ...(preview.conversationDataEndpointOverride ? { runResumeProvider: undefined } : {}) } : {})} />}
+        {...(preview ? { endpoint: preview.runtimeEndpoint, request: undefined, fetch: undefined, beforeRequest: undefined, initialThreadId: undefined, syncThreadToUrl: false, threadId: undefined, onThreadIdChange: undefined } : {})} />}
     </AgentUIProjectProvider>
   </AgentUIHostUserProvider>;
 }

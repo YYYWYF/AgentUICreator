@@ -9,28 +9,8 @@ export interface ConversationMessage {
 export interface ConversationLoadedThread<TState = unknown> {
   messages: readonly ConversationMessage[];
   state?: TState | undefined;
-  /** An existing server run paired with this exact history snapshot. */
-  resume?: ConversationRunResume | undefined;
-  /** Capability discovery failed after history was loaded; report without starting a run. */
-  resumeDiscoveryError?: Error | undefined;
-}
-
-/** A snapshot of the resumed assistant segment. Content excludes parts already in history. */
-export interface ConversationAssistantRunUpdate {
-  readonly content?: ConversationMessage["content"] | undefined;
-  readonly status?:
-    | { readonly type: "running" }
-    | { readonly type: "requires-action"; readonly reason: "tool-calls" | "interrupt" }
-    | { readonly type: "complete"; readonly reason: "stop" | "unknown" }
-    | { readonly type: "incomplete"; readonly reason: "cancelled" | "tool-calls" | "length" | "content-filter" | "other" | "error"; readonly error?: unknown }
-    | undefined;
-  /** Conversation metadata, including state, data, annotations, steps and custom fields. */
-  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
-}
-
-/** Optional capability owned by the loaded thread, not by the active selection. */
-export interface ConversationRunResume {
-  stream(signal: AbortSignal): AsyncGenerator<ConversationAssistantRunUpdate, void, unknown>;
+  /** Rejoin this thread's server run through its original AG-UI SSE events. */
+  connect?: ((options: { signal: AbortSignal }) => Promise<Response>) | undefined;
 }
 
 export interface ConversationThreadListItem<
@@ -66,6 +46,8 @@ export interface ConversationThreadBinding<TState = unknown> {
   activateThread?(threadId: string): void;
   reserveThread?(threadId: string): void;
   initializeThread?(threadId: string): Promise<string>;
+  /** The Agent acknowledged a run for this request's bound thread ID. */
+  onThreadRunStarted?(threadId: string): void;
   getThreadMetadata?(threadId: string): Promise<ConversationThreadListItem<"regular" | "archived">>;
   renameThread?(threadId: string, title: string): Promise<void>;
   archiveThread?(threadId: string): Promise<void>;

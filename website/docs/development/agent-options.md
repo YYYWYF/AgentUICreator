@@ -94,10 +94,33 @@ const [locale, setLocale] = useState<'zh-CN' | 'en-US'>('zh-CN');
 return <Agent locale={locale} onLocaleChange={setLocale} />;
 ```
 
-## 6. 初始化时打开已有会话 {#打开已有会话}
+## 6. 打开和切换会话 {#打开已有会话}
+
+先接入[历史会话服务](./history-backend)。刷新后根据会话 ID 读取后端已保存的消息。恢复正在生成的回答还需要后端和应用提供续流能力。
+
+### 自动同步网址
+
+```tsx
+<Agent syncThreadToUrl />
+```
+
+例如打开 `/orders?orderId=42&threadId=abc#detail` 会加载会话 `abc`。切换历史会话会增加浏览记录，浏览器前进、后退也能切换会话。新建会话时移除 `threadId`，首次收到 `RUN_STARTED` 后用正式 ID 替换当前浏览记录。其他查询参数和页面锚点保留。
+
+默认关闭。一个页面只让一个 Agent 管理 `threadId`。如果业务路由也管理这个参数，建议使用下面的受控方式。
+
+### 由业务控制
+
+```tsx
+const [threadId, setThreadId] = useState<string | undefined>(undefined);
+return <Agent threadId={threadId} onThreadIdChange={setThreadId} />;
+```
+
+业务可以把状态接到自己的路由。传入已有 ID 打开会话，传入 `undefined` 选中新会话。界面切换会话时调用 `onThreadIdChange`，业务更新传入值时不会重复触发回调。受控方式优先于自动同步，组件不会改写网址。
+
+### 仅在首次挂载时指定会话
 
 ```tsx
 <Agent initialThreadId={threadId} />
 ```
 
-`initialThreadId` 仅在首次挂载时生效，需先接入[历史会话服务](./history-backend)。如需在首次发送前向后端申请新 `threadId`，请使用 [`beforeRequest`](./connect-agent#发送前准备请求)。
+未启用以上两种方式时，`initialThreadId` 仅在首次挂载时生效。如需在首次发送前向后端申请新 `threadId`，请使用 [`beforeRequest`](./connect-agent#发送前准备请求)。

@@ -128,12 +128,27 @@ export function createConversationDataSource({
       return {
         id: threadId,
         title,
+        ...(typeof body.status === 'string' ? { status: body.status } : {}),
         history: {
           format: 'langchain',
           messages: channelValues.messages === undefined ? [] : readArray(channelValues.messages),
         },
         ...(body.agentState === undefined ? {} : { agentState: body.agentState }),
       };
+    },
+    // 详情 status 为 running 时订阅当前轮。若与发送共用接口，将地址改为发送地址。
+    // 服务端须重放当前轮的 AG-UI SSE 并继续推送，不能重新执行任务。
+    async stream(threadId, { signal }) {
+      const headers = new Headers(conversationConnection.headers());
+      headers.set('Accept', 'text/event-stream');
+      headers.set('Content-Type', 'application/json');
+      return request(`${baseUrl}/stream`, {
+        method: 'POST',
+        headers,
+        credentials: conversationConnection.credentials,
+        body: JSON.stringify({ threadId }),
+        signal,
+      });
     },
     async delete(id, { signal } = {}) {
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}`, {

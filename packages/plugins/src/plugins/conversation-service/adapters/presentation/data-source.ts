@@ -19,6 +19,8 @@ export interface ConversationListPage {
 
 // 历史会话数据源接口：由项目 services/conversations/data-source.ts 实现具体后端读写。
 export interface ConversationDataSource {
+  /** 未接入历史服务时，实时对话只在当前页面管理。 */
+  readonly localOnly?: boolean;
   /** 保存重命名后的会话标题（可选）。 */
   rename?(
     id: string,
@@ -41,6 +43,8 @@ export interface ConversationDataSource {
     id: string,
     options?: ConversationDataSourceOptions,
   ): Promise<ConversationDetail>;
+  /** 仅订阅已有运行，返回当前轮从头重放并跟随实时输出的 AG-UI SSE。 */
+  stream?(id: string, options: { signal: AbortSignal }): Promise<Response>;
 }
 
 const unavailableMessage = "Conversation API endpoint is not configured.";
@@ -57,6 +61,7 @@ export function createUnavailableConversationDataSource(): ConversationDataSourc
 // 空数据源：用于尚未接入历史接口的应用，列表返回空数组。
 export function createEmptyConversationDataSource(): ConversationDataSource {
   return {
+    localOnly: true,
     list: async () => [],
     delete: async (id) => {
       throw new Error(

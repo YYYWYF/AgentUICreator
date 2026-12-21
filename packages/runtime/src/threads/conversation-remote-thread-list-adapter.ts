@@ -214,5 +214,8 @@ export function createConversationRemoteThreadListAdapter<TState>(
   };
   const localId = (remoteId: string) => [...identities].find(([, id]) => id === remoteId)?.[0] ?? remoteId;
   const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-  return { adapter, identity, localId, initialId, requestThreadId, bindThreadId, subscribe };
+  return {
+    adapter, identity, localId, initialId, requestThreadId, bindThreadId, subscribe,
+    canonicalId, routingId, isDeleted: (id: string) => deletedIds.has(routingId(id)),
+  };
 }

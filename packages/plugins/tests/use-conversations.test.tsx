@@ -130,7 +130,7 @@ it("provides commands without subscribing to history snapshots and follows servi
   let actions!: ConversationActionView;
   function Consumer() { actions = useConversations(); return null; }
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => root!.render(<ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={createConversationServiceThreadBinding(undefined, "A")}><PluginServiceRuntimeProvider runtime={runtime}><Consumer /></PluginServiceRuntimeProvider></ConversationRuntimeProvider>));
+  await act(async () => root!.render(<ConversationRuntimeProvider endpoint="http://example.test/agent" threadBinding={createConversationServiceThreadBinding("A")}><PluginServiceRuntimeProvider runtime={runtime}><Consumer /></PluginServiceRuntimeProvider></ConversationRuntimeProvider>));
   expect(actions.refresh()).toBeUndefined();
   for (const operation of [
     () => actions.deleteConversation("A"), () => actions.renameConversation("A", "renamed"),
@@ -174,7 +174,7 @@ async function conversationFixture() {
   };
   const service = Conversations.createConversationService({ dataSource: source });
   await service.refresh();
-  const binding = createConversationServiceThreadBinding(undefined, "A");
+  const binding = createConversationServiceThreadBinding("A");
   const detach = binding.attachConversationService(service);
   const runtime = { get: <T,>() => service as T, subscribe: () => () => {}, getRevision: () => 0 };
   let view!: ConversationView;

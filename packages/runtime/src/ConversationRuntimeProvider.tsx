@@ -27,7 +27,6 @@ import {
   type FeedbackAdapter,
   type ThreadHistoryAdapter,
   type ThreadMessage,
-  type ChatModelRunResult,
 } from "@assistant-ui/react";
 import {
   useAgUiRuntime,
@@ -51,13 +50,11 @@ import {
   createConversationAgentRuntimeBridge,
   type ConversationAgentRuntimeBridge,
 } from "./compatibility/conversation-runtime-bridge.js";
-import { HttpAgent } from "@ag-ui/client";
+import { ConversationHttpAgent } from "./compatibility/conversation-http-agent.js";
 import { ConversationApplicationEventSource } from "./events/conversation-application-event-source.js";
 import type {
   ConversationThreadBinding,
   ConversationLoadedThread,
-  ConversationRunResume,
-  ConversationAssistantRunUpdate,
 } from "./threads/types.js";
 import { createConversationRemoteThreadListAdapter } from "./threads/conversation-remote-thread-list-adapter.js";
 import { createConversationFrontendToolPort } from "./tools/types.js";
@@ -101,6 +98,11 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
   /** Internal Host preview override also applies to workflow requests. */
   requestEndpointOverride?: string | undefined;
   threadBinding: ConversationThreadBinding<TState>;
+  /** Canonical business IDs only. The application owns browser navigation. */
+  threadNavigation?: {
+    threadId: string | undefined;
+    onChange(id: string | undefined, replace: boolean): void;
+  } | undefined;
   frontendTools?: AgentFrontendToolSource | undefined;
   toolkit?: ConversationToolkit | undefined;
   suggestions?: readonly ConversationStarterSuggestion[] | undefined;
@@ -121,7 +123,7 @@ export interface ConversationRuntimeProviderProps<TState = unknown> {
 }
 
 const defaultAgentFactory: ConversationAgentFactory = ({ endpoint, threadId, getRequestConfig, getRequestEndpoint, getFetch }) =>
-  new HttpAgent({
+  new ConversationHttpAgent({
     url: endpoint,
     threadId,
     headers: { Accept: "text/event-stream" },
@@ -165,6 +167,7 @@ export function ConversationRuntimeProvider<TState = unknown>({
   conversationTitle,
   requestEndpointOverride,
   threadBinding,
+  threadNavigation,
   frontendTools: providedFrontendTools,
   toolkit: providedToolkit,
   suggestions,
@@ -252,6 +255,8 @@ export function ConversationRuntimeProvider<TState = unknown>({
   ), [threadBinding]);
   const sessions = useMemo(() => new ConversationThreadSessions<TState>(), [threadBinding]);
   const outerRuntime = useRef<AssistantRuntime | null>(null);
+  const navigationRef = useRef(threadNavigation);
+  useLayoutEffect(() => { navigationRef.current = threadNavigation; }, [threadNavigation]);
   const runtimeHook = useCallback(function useConversationThreadRuntime() {
     const { frontendTools, onError, getRunContext, resolvedAttachments, resolvedDictation,
       resolvedFeedback } = useSyncExternalStore(optionsStore.subscribe, optionsStore.getSnapshot, optionsStore.getSnapshot);
@@ -274,6 +279,7 @@ export function ConversationRuntimeProvider<TState = unknown>({
       return created;
     }, [endpoint, requestEndpointOverride, owner, unstable_agentFactory]);
     const bridgeRef = useRef<ConversationAgentRuntimeBridge<TState> | null>(null);
+    const rejoinRef = useRef<ConversationHttpAgent | undefined>(undefined);
     const nativeRuntimeRef = useRef<AssistantRuntime | undefined>(undefined);
     const ownedBinding = useMemo<ConversationThreadBinding<TState>>(() => ({
       getThreadId: owner.getId,
@@ -295,15 +301,31 @@ export function ConversationRuntimeProvider<TState = unknown>({
       });
       return guard;
     }, [agent]);
+    useLayoutEffect(() => {
+      if (!threadBinding.onThreadRunStarted) return;
+      const subscription = agent.subscribe({
+        onRunStartedEvent: ({ input, event }) => {
+          if (rejoinRef.current === agent) bridgeRef.current?.recordRunId(event.runId);
+          // Use the request identity even if the user switched threads during startup.
+          const wasNew = threadBinding.getThreadIsNew?.(input.threadId);
+          threadBinding.onThreadRunStarted?.(input.threadId);
+          // A reserved ID (including one assigned by beforeRequest) is not
+          // reopenable until the server accepts the first request.
+          if (wasNew && !threadBinding.getThreadIsNew?.(input.threadId) &&
+              outerRuntime.current?.threads.getState().mainThreadId === item.id) {
+            navigationRef.current?.onChange(input.threadId, true);
+          }
+        },
+      });
+      return () => subscription.unsubscribe();
+    }, [agent, threadBinding, item.id]);
     // Composer cancellation can stop a frontend tool after the wire run has
     // already finished, so AG-UI's onCancel will not fire. Mark this turn before
     // upstream publishes the tool cancellation receipt and attempts continuation.
     useAuiEvent("composer.cancel", () => toolContinuation.cancel());
     useLayoutEffect(() => () => toolContinuation.cancel(), [toolContinuation, frontendTools]);
-    const resumeRef = useRef<ConversationRunResume | undefined>(undefined);
     const history = useMemo<ThreadHistoryAdapter>(() => ({
       async load() {
-        resumeRef.current = undefined;
         submittedMessagesRef.current.clear();
         const loaded: ConversationLoadedThread<TState> = item.remoteId === undefined ? { messages: [] } :
           await (threadBinding.loadThread?.(owner.getId()) ?? threadBinding.selectThread?.(owner.getId()) ?? Promise.resolve({ messages: [] }));
@@ -312,13 +334,12 @@ export function ConversationRuntimeProvider<TState = unknown>({
         for (const message of messages) {
           if (message.role === "user") submittedMessagesRef.current.set(message.id, message);
         }
-        resumeRef.current = loaded.resume;
-        if (loaded.resumeDiscoveryError !== undefined) {
-          const error = loaded.resumeDiscoveryError;
-          queueMicrotask(() => {
-            bridgeRef.current?.recordError(error);
-            if (outerRuntime.current?.threads.getState().mainThreadId === item.id) onError?.(error);
-          });
+        const { connect } = loaded;
+        rejoinRef.current = undefined;
+        if (connect) {
+          if (!(agent instanceof ConversationHttpAgent)) throw new Error("AGENT_UI_RESUME_AGENT_REQUIRED");
+          agent.prepareConnection(connect);
+          rejoinRef.current = agent;
         }
         return {
           messages: messages.map((message, index) => ({
@@ -326,22 +347,14 @@ export function ConversationRuntimeProvider<TState = unknown>({
             message,
           })),
           ...(loaded.state === undefined ? {} : { state: loaded.state as never }),
-          ...(resumeRef.current === undefined ? {} : { unstable_resume: true }),
+          ...(connect ? { unstable_resume: true } : {}),
         };
-      },
-      async *resume(options) {
-        const capability = resumeRef.current;
-        if (capability === undefined) throw new Error(`No resumable run for conversation ${owner.getId()}`);
-        for await (const update of capability.stream(options.abortSignal)) {
-          if (options.abortSignal.aborted) return;
-          yield toAssistantRunResult(update);
-        }
       },
       async append({ message }) {
         if (message.role === "user") submittedMessagesRef.current.set(message.id, message);
         await aui.threadListItem().initialize();
       },
-    }), [aui, owner, threadBinding]);
+    }), [agent, aui, owner, threadBinding]);
     const isDisabled = useSyncExternalStore(
       ownedBinding.subscribe,
       () => threadBinding.getThreadIsDisabled?.(ownedId) ?? false,
@@ -394,7 +407,11 @@ export function ConversationRuntimeProvider<TState = unknown>({
         contextError.current = undefined;
         if (!isContextError) bridgeRef.current?.recordError(error);
         // A foreground callback must not project a background error into the current UI.
-        if (outerRuntime.current?.threads.getState().mainThreadId === item.id) onError?.(error);
+        // A fast rejoin failure may precede the initial main-thread commit.
+        const active = outerRuntime.current?.threads.getState().mainThreadId === item.id;
+        if (active || (rejoinRef.current === agent && requestedIdRef.current === item.remoteId)) {
+          onError?.(error);
+        }
       },
     });
     nativeRuntimeRef.current = runtime;
@@ -469,9 +486,21 @@ export function ConversationRuntimeProvider<TState = unknown>({
   const [controlledThreadId, setControlledThreadId] = useState<string | undefined>(() =>
     threadBinding.getThreadIsNew?.(persistence.initialId) ? undefined : persistence.initialId,
   );
+  const requestedId = threadNavigation === undefined ? controlledThreadId
+    : threadNavigation.threadId === undefined ? undefined : persistence.routingId(threadNavigation.threadId);
+  const requestedIdRef = useRef(requestedId);
+  useLayoutEffect(() => { requestedIdRef.current = requestedId; }, [requestedId]);
   const assistantRuntime = useRemoteThreadListRuntime({
-    adapter: persistence.adapter, runtimeHook,
-    threadId: controlledThreadId, onThreadIdChange: setControlledThreadId,
+    adapter: persistence.adapter, runtimeHook, threadId: requestedId,
+    onThreadIdChange(route) {
+      setControlledThreadId(route);
+      if (!threadNavigation) return;
+      const id = route === undefined ? undefined : persistence.canonicalId(route);
+      const next = id !== undefined && threadBinding.getThreadIsNew?.(id) ? undefined : id;
+      const previous = threadNavigation.threadId;
+      if (previous === next) return;
+      threadNavigation.onChange(next, previous !== undefined && persistence.isDeleted(previous));
+    },
   });
   outerRuntime.current = assistantRuntime;
   useEffect(() => {
@@ -496,15 +525,6 @@ export function ConversationRuntimeProvider<TState = unknown>({
       </CurrentConversationBridge>
     </AssistantRuntimeProvider>
   );
-}
-
-/** Keep the upstream run-result shape inside runtime. */
-function toAssistantRunResult(update: ConversationAssistantRunUpdate): ChatModelRunResult {
-  return {
-    ...(update.content === undefined ? {} : { content: update.content as unknown as NonNullable<ChatModelRunResult["content"]> }),
-    ...(update.status === undefined ? {} : { status: update.status as NonNullable<ChatModelRunResult["status"]> }),
-    ...(update.metadata === undefined ? {} : { metadata: update.metadata as NonNullable<ChatModelRunResult["metadata"]> }),
-  };
 }
 
 /** Observation registry only: never starts, switches, or keeps runtimes alive. */

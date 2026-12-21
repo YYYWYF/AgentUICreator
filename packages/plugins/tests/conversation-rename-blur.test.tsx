@@ -40,7 +40,7 @@ async function fixture(List: typeof ConversationThreadListPlugin, fail: boolean)
     delete: async () => {},
     rename,
   } });
-  const binding = createConversationServiceThreadBinding(undefined, "current");
+  const binding = createConversationServiceThreadBinding("current");
   const detach = binding.attachConversationService(service);
   dispose = () => { detach(); service.dispose(); };
   await service.refresh();

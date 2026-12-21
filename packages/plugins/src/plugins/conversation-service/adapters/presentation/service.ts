@@ -26,6 +26,8 @@ export interface ConversationSnapshot {
 }
 
 export interface ConversationService {
+  readonly localOnly?: boolean;
+  stream?: ConversationDataSource["stream"];
   getSnapshot(): ConversationSnapshot;
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
@@ -164,6 +166,8 @@ export function createConversationService({
   };
 
   return {
+    localOnly: dataSource.localOnly === true,
+    stream: dataSource.stream?.bind(dataSource),
     getSnapshot: () => snapshot,
     subscribe(listener) {
       if (disposed) return () => undefined;
@@ -480,7 +484,6 @@ export function createConversationThreadBindingFactory(
 ): ConversationThreadBindingFactory {
   return (options) => {
     const binding = createConversationServiceThreadBinding(
-      options.resumeProvider,
       options.initialThreadId ?? options.currentThreadId,
     );
     const detach = binding.attachConversationService(service);

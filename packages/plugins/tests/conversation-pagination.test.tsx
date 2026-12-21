@@ -60,7 +60,7 @@ async function fixture(locale: 'en-US' | 'zh-CN' = 'en-US', terminal = false, op
     } });
   });
   const service = createConversationService({ dataSource: createConversationDataSource({ endpoint: '/history', fetch }) });
-  const binding = createConversationServiceThreadBinding(undefined, 'a');
+  const binding = createConversationServiceThreadBinding('a');
   const detach = binding.attachConversationService(service);
   dispose = () => { detach(); service.dispose(); };
   await service.refresh();

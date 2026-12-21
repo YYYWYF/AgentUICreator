@@ -77,7 +77,7 @@ describe("project conversation management", () => {
   it("persists exact identities and partitions archived threads through the canonical binding", async () => {
     const source = dataSource();
     const service = createConversationService({ dataSource: source });
-    const binding = createConversationServiceThreadBinding(undefined, "active");
+    const binding = createConversationServiceThreadBinding("active");
     const detach = binding.attachConversationService(service);
     try {
       await service.refresh();
