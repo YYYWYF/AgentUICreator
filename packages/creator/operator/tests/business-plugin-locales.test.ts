@@ -1,0 +1,50 @@
+// @vitest-environment node
+import { expect, it } from "vitest";
+import { businessPluginFiles } from "../src/project/business-plugin-create";
+import { inspectBusinessResources } from "../src/project/business-plugin-locales";
+import { sourcePlacements } from "../src/project/business-plugin-placement";
+import { collectAppUIPluginLocations, parseAppUIModel } from "../src/framework/contracts/app-ui-model";
+
+it("reports language coverage, fallback keys, broken references and mismatched placeholders", () => {
+  const files = businessPluginFiles({ pluginId: "card", template: "view" });
+  const inspect = () => inspectBusinessResources("card", files);
+  expect(inspect().localization).toEqual({ defaultLocale: "zh-CN", supportedLocales: ["zh-CN", "en-US"] });
+  files.set("locales/zh-CN.json", Buffer.from('{"label":"姓名 {name}", "title":"页面"}'));
+  expect(inspect).toThrow("LOCALE_INVALID");
+  files.set("locales/en-US.json", Buffer.from('{"label":"Name {name}"}'));
+  expect(inspect().missing).toEqual(["title"]);
+  files.set("locales/en-US.json", Buffer.from('{"unknown":"bad"}'));
+  expect(inspect).toThrow("LOCALE_INVALID");
+  files.set("locales/en-US.json", Buffer.from('invalid'));
+  expect(inspect).toThrow("LOCALE_INVALID");
+  files.delete("locales/en-US.json");
+  expect(inspect).toThrow("LOCALE_INVALID");
+  files.set("locales/messages.ts", Buffer.from('import zh from "./zh-CN.json"; export function messages() { return zh; }'));
+  expect(inspect().localization).toEqual({ defaultLocale: "zh-CN", supportedLocales: ["zh-CN"] });
+  files.set("locales/zh-CN.json", Buffer.from('{"title":"页面"}'));
+  expect(inspect).toThrow("LOCALE_INVALID");
+  files.delete("locales/zh-CN.json");
+  files.set("locales/messages.ts", Buffer.from('import en from "./en-US.json"; export function messages() { return en; }'));
+  files.set("locales/en-US.json", Buffer.from('{"label":"Name"}'));
+  expect(inspect().localization).toEqual({ defaultLocale: "en-US", supportedLocales: ["en-US"] });
+});
+
+it("reports the npm dependency and skips services without copy", () => {
+  const npm = businessPluginFiles({ pluginId: "card", template: "view", npm: "@team/components/card", member: "Card" });
+  expect(inspectBusinessResources("card", npm).dependencies).toEqual([{ name: "@team/components" }]);
+  const service = businessPluginFiles({ pluginId: "data", template: "service" });
+  expect(inspectBusinessResources("data", service).localization).toBeUndefined();
+});
+
+it("extracts slot and sibling candidates, including disabled instances, without copying source IDs", () => {
+  const locations = collectAppUIPluginLocations(parseAppUIModel({
+    root: { type: "slot", plugins: [
+      { pluginId: "parent", slots: { actions: [{ pluginId: "item", enabled: false }] } },
+      { pluginId: "item" },
+    ] },
+  }));
+  expect(sourcePlacements("item", locations)).toEqual([
+    { type: "plugin_slot", parentPluginId: "parent", slot: "actions" },
+    { type: "sibling", anchorPluginId: "parent", relation: "after" },
+  ]);
+});

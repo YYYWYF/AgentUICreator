@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resourcePaths } from "./optional-resource-paths";
 import { projectRelativePath } from "./agent-ui-project-paths";
-import { collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
+import { buildLayoutRefIndex, collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 import { acquireOperatorLock } from "./operator-lock";
 import type { ThemeChange, ThemeTransactionResult } from "./agent-ui-theme";
@@ -105,6 +105,7 @@ export async function placeProjectPlugin(
   root: string,
   pluginId: string,
   preview?: Awaited<ReturnType<typeof inspectPluginComposition>>,
+  destination?: { slot?: { type: "plugin_slot"; parentInstanceId: string; slot: string }; sibling?: { path: string; index: number } } | undefined,
 ) {
   // The transaction must compare against the layout the user actually confirmed.
   const state = preview ?? await inspectPluginComposition(root);
@@ -113,12 +114,17 @@ export async function placeProjectPlugin(
   const inventory = await collectPluginAssets(root, paths, config);
   const matches = inventory.assets.filter(asset => asset.pluginId === pluginId);
   if (matches.length !== 1) throw new Error("PLUGIN_UNAVAILABLE");
-  if (preview && !isVisualAsset(matches[0])) throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
+
   const id = nextPluginInstanceId(pluginId, state.locations);
   const plugin = { id, pluginId, enabled: true };
   return mutateAppUIModel(root, {
     appUIModelHash: createHash("sha256").update(state.source).digest("hex"),
-    operations: [isVisualAsset(matches[0])
+    operations: [destination?.slot ? { type: "insert_plugin", target: destination.slot, plugin }
+      : destination?.sibling ? {
+        type: "insert_plugin", plugin, index: destination.sibling.index,
+        target: { type: "layout_slot", slotRef: buildLayoutRefIndex(state.model.root).byPath.get(destination.sibling.path) },
+      }
+      : isVisualAsset(matches[0])
       ? { type: "insert_plugin_default", plugin }
       : { type: "insert_plugin", target: { type: "application" }, plugin }],
   });

@@ -226,9 +226,15 @@ it("reports a clear definition error on failed CLI install, cleans up, and succe
       { zip: "../broken-named.zip", locale: "en-US", expected: /Could not resolve the plugin definition[\s\S]*\[plugin-definition-unavailable\]/u,
         source: sourceFiles["definition.ts"].replace("export default", "export const plugin =") },
     ];
+    await execute(process.execPath, [bin, "plugin", "pack", "test-action", "--id", "team.business", "--out", "../fixed.zip"], { cwd: author });
+    const valid = unzipSync(await readFile(path.join(root, "fixed.zip")));
     for (const item of brokenDefinitions) {
       await writeFile(path.join(author, plugin, "definition.ts"), item.source);
-      await execute(process.execPath, [bin, "plugin", "pack", "test-action", "--id", "team.business", "--out", item.zip], { cwd: author });
+      await expect(exportBusinessPlugin(author, "test-action")).rejects.toThrow("BUSINESS_PLUGIN_INVALID_SOURCE");
+      // A package from a different producer may still contain a broken entry.
+      await writeFile(path.join(author, item.zip), zipSync({
+        ...valid, "frontend/plugins/test-action/definition.ts": strToU8(item.source),
+      }));
       const run = execute(process.execPath, [bin, "plugin", "install", item.zip, "--locale", item.locale], { cwd: consumer });
       run.child.stdin?.end("y\n");
       await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringMatching(item.expected) });
@@ -238,8 +244,7 @@ it("reports a clear definition error on failed CLI install, cleans up, and succe
       expect(await read("composition-revision.generated.json")).toBe(revision);
     }
 
-    await writeFile(path.join(author, plugin, "definition.ts"), sourceFiles["definition.ts"]);
-    await execute(process.execPath, [bin, "plugin", "pack", "test-action", "--id", "team.business", "--out", "../fixed.zip"], { cwd: author });
+
     const retry = execute(process.execPath, [bin, "plugin", "install", "../fixed.zip"], { cwd: consumer });
     retry.child.stdin?.end("y\n");
     expect((await retry).stdout).toContain("已安装 test-action");
@@ -316,3 +321,69 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it("creates, saves two definitions, revises the selection and installs from the built CLI", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 向导 "));
+  try {
+    const author = path.join(root, "author");
+    const target = path.join(root, "target");
+    await Promise.all([copyHost(author), copyHost(target)]);
+    function cli(cwd: string, args: string[], answers: string[] = []) {
+      const run = execute(process.execPath, [bin, "plugin", ...args], { cwd, timeout: 30_000 });
+      run.child.stdin?.end(answers.join("\n") + "\n");
+      return run;
+    }
+    const layout = "src/agent-ui/app-ui.json";
+    const before = await readFile(path.join(author, layout), "utf8");
+    await cli(author, ["create"], ["my-action", "2", "", "y"]);
+    await cli(author, ["create", "my-view", "--template", "view"]);
+    expect(await readFile(path.join(author, layout), "utf8")).toBe(before);
+    const packaged = await cli(author, ["pack"], ["1", "1", "demo.action", "操作", "", "业务团队", "", "y", "y"]);
+    expect(packaged.stdout).toContain("composer → leadingActions");
+    const definition = (id: string) => readFile(path.join(author, ".za38/packaging", id + ".json"), "utf8");
+    expect(JSON.parse(await definition("demo.action")).publisher.name).toBe("业务团队");
+    await cli(author, ["pack"], ["0", "1", "2", "demo.view", "", "", "", "none", "y", "y"]);
+    const saved = await definition("demo.view");
+    expect(JSON.parse(saved).frontend.placement.type).toBe("none");
+    await cli(author, ["pack"], ["1", "", "2", "", "", "1.0.1", "", "none", "y", "y"]);
+    expect(JSON.parse(await definition("demo.action")).frontend.plugins[0].id).toBe("my-view");
+    expect(await definition("demo.view")).toBe(saved);
+    const install = (name: string) => cli(target, ["install", path.join(author, name)], ["y"]);
+    expect((await install("demo.view-1.0.0.zip")).stdout).toContain("仅安装源码");
+    expect(await readFile(path.join(target, layout), "utf8")).toBe(before);
+    expect((await install("demo.action-1.0.0.zip")).stdout).toContain("zh-CN");
+    expect(await readFile(path.join(target, layout), "utf8")).toContain('"pluginId": "my-action"');
+    expect(await readFile(path.join(author, layout), "utf8")).toBe(before);
+  } finally { await rm(root, { recursive: true, force: true }); }
+}, 120_000);
+
+it("uses the declared slot first, extracts a disabled instance and honors a custom slot without editing the manifest", () =>
+  withHost(async (author, directory) => {
+    await mkdir(path.join(directory, "ui"), { recursive: true });
+    for (const [file, value] of Object.entries(sourceFiles)) await writeFile(path.join(directory, file), value);
+    const layout = path.join(author, "src/agent-ui/app-ui.json");
+    const baseline = await readFile(layout, "utf8");
+    const draft = baseline.replace('"leadingActions": [', '"trailingActions": [{"pluginId":"test-action","enabled":false}], "leadingActions": [');
+    expect(draft).not.toBe(baseline);
+    await writeFile(layout, draft);
+    const declared = await exportBusinessPlugin(author, "test-action");
+    expect(declared.origin).toBe("declared");
+    expect(declared.composition.instances[0]!.placement).toMatchObject({ slot: "leadingActions" });
+    const file = path.join(directory, "manifest.json");
+    const manifest = JSON.parse(sourceFiles["manifest.json"]);
+    delete manifest.authoring.defaultPlacement;
+    await writeFile(file, JSON.stringify(manifest));
+    const inferred = await exportBusinessPlugin(author, "test-action");
+    expect(inferred.origin).toBe("layout");
+    expect(inferred.composition.instances[0]!.placement).toMatchObject({ slot: "trailingActions" });
+    await writeFile(layout, baseline);
+    const pack = ["pack", "test-action", "--id", "team.action", "--placement"];
+    await expect(runPluginCLI([...pack, "composer.submitAction"], { root: author })).rejects.toThrow("推荐位置");
+    await runPluginCLI([...pack, "composer.trailingActions"], { root: author });
+    await withHost(async (target, installed) => {
+      await runPluginCLI(["install", path.join(author, "team.action-2.3.4-beta.1.zip")], { root: target, confirm: async () => true });
+      const after = await readFile(path.join(target, "src/agent-ui/app-ui.json"), "utf8");
+      expect(after).toMatch(/"trailingActions": \[[^\]]*"pluginId": "test-action"/u);
+      expect(await readFile(path.join(installed, "manifest.json"), "utf8")).toBe(JSON.stringify(manifest));
+    });
+  }), 60_000);

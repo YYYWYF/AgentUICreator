@@ -13,21 +13,31 @@ const packageManifest = z.object({
   frontend: z.object({ manifest: z.literal("frontend/manifest.json") }).optional(),
   backend: z.object({ archive: z.string().regex(backendPath) }).optional(),
 }).refine(value => value.frontend || value.backend);
+const locale = z.enum(["zh-CN", "en-US"]);
+const localization = z.object({ defaultLocale: locale, supportedLocales: z.array(locale).min(1) })
+  .refine(value => value.supportedLocales.includes(value.defaultLocale));
 const frontendManifest = z.object({
   schemaVersion: z.literal(1),
-  plugins: z.tuple([z.object({ id: z.string(), path: z.string(), required: z.literal(true) })]),
+  plugins: z.tuple([z.object({ id: z.string(), path: z.string(), required: z.literal(true), localization: localization.optional() })]),
   composition: z.literal("composition.json"),
   dependencies: z.literal("dependencies.json"),
 });
+export const placementSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("plugin_slot"), parentPluginId: z.string().min(1), slot: z.string().min(1) }),
+  z.object({ type: z.literal("relative"), anchorPluginId: z.string().min(1), relation: z.enum(["before", "after", "above", "below"]) }),
+  z.object({ type: z.literal("sibling"), anchorPluginId: z.string().min(1), relation: z.enum(["before", "after"]) }),
+  z.object({ type: z.literal("application") }),
+  z.object({ type: z.literal("none") }),
+]);
 const composition = z.object({
   schemaVersion: z.literal(1),
   instances: z.tuple([z.object({
     key: z.string(), pluginId: z.string(),
-    placement: z.object({ type: z.literal("plugin_slot"), parentPluginId: z.string(), slot: z.string() }),
+    placement: placementSchema,
   })]),
 });
 
-type FrontendPlugin = Awaited<ReturnType<typeof exportBusinessPlugin>>;
+type FrontendPlugin = Pick<Awaited<ReturnType<typeof exportBusinessPlugin>>, "name" | "version" | "manifest" | "composition" | "dependencies"> & Pick<BusinessPluginSource, "files">;
 export interface BackendArchive { name: string; bytes: Uint8Array }
 
 const encode = (value: unknown) => strToU8(JSON.stringify(value, null, 2) + "\n");
@@ -45,7 +55,7 @@ export function validateBusinessId(id: string) {
 
 /** Bundle one or both modules. Archive paths always use forward slashes. */
 export function packBusinessPlugin(
-  id: string, plugin: FrontendPlugin | Pick<FrontendPlugin, "name" | "version">, backend?: BackendArchive,
+  id: string, plugin: FrontendPlugin | Pick<FrontendPlugin, "name" | "version">, backend?: BackendArchive, publisherName?: string,
 ) {
   validateBusinessId(id);
   const publisher = id.split(".")[0];
@@ -53,7 +63,7 @@ export function packBusinessPlugin(
   if (backend && !backendPath.test(`backend/${backend.name}`)) throw new Error("BUSINESS_PLUGIN_INVALID_BACKEND");
   const metadata = packageManifest.parse({
     schemaVersion: 1, id, name: plugin.name, version: plugin.version,
-    publisher: { id: publisher, name: publisher },
+    publisher: { id: publisher, name: publisherName ?? publisher },
     ...("manifest" in plugin && { frontend: { manifest: "frontend/manifest.json" } }),
     ...(backend && { backend: { archive: `backend/${backend.name}` } }),
   });
@@ -112,11 +122,11 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     checkBackendZip(data);
     backend = { name: metadata.backend.archive.slice("backend/".length), bytes: data };
   }
-  if (!metadata.frontend) return { metadata, backend, source: undefined };
+  if (!metadata.frontend) return { metadata, backend, source: undefined, localization: undefined, dependencies: [] };
   const manifest = frontendManifest.parse(readJson(metadata.frontend.manifest));
   const [plugin] = manifest.plugins;
   const [instance] = composition.parse(readJson("frontend/" + manifest.composition)).instances;
-  z.object({ dependencies: z.tuple([]) }).parse(readJson("frontend/" + manifest.dependencies));
+  const { dependencies } = z.object({ dependencies: z.array(z.object({ name: z.string().min(1) })) }).parse(readJson("frontend/" + manifest.dependencies));
   if (plugin.id !== instance.pluginId || plugin.path !== `plugins/${plugin.id}`) {
     throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST");
   }
@@ -126,5 +136,5 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     if (file.startsWith(prefix) && !file.endsWith("/")) files.set(file.slice(prefix.length), content);
   }
   const source: BusinessPluginSource = { pluginId: plugin.id, placement: instance.placement, files };
-  return { metadata, source, backend };
+  return { metadata, source, backend, localization: plugin.localization, dependencies };
 }
