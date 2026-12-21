@@ -1292,13 +1292,36 @@ const [locale, setLocale] = useState<'zh-CN' | 'en-US'>('zh-CN');
 return <Agent locale={locale} onLocaleChange={setLocale} />;
 ```
 
-## 6. 初始化时打开已有会话 \{#打开已有会话}
+## 6. 打开和切换会话 \{#打开已有会话}
+
+先接入[历史会话服务](/development/history-backend.md)。刷新后根据会话 ID 读取后端已保存的消息。恢复正在生成的回答还需要后端和应用提供续流能力。
+
+### 自动同步网址
+
+```tsx
+<Agent syncThreadToUrl />
+```
+
+例如打开 `/orders?orderId=42&threadId=abc#detail` 会加载会话 `abc`。切换历史会话会增加浏览记录，浏览器前进、后退也能切换会话。新建会话时移除 `threadId`，首次收到 `RUN_STARTED` 后用正式 ID 替换当前浏览记录。其他查询参数和页面锚点保留。
+
+默认关闭。一个页面只让一个 Agent 管理 `threadId`。如果业务路由也管理这个参数，建议使用下面的受控方式。
+
+### 由业务控制
+
+```tsx
+const [threadId, setThreadId] = useState<string | undefined>(undefined);
+return <Agent threadId={threadId} onThreadIdChange={setThreadId} />;
+```
+
+业务可以把状态接到自己的路由。传入已有 ID 打开会话，传入 `undefined` 选中新会话。界面切换会话时调用 `onThreadIdChange`，业务更新传入值时不会重复触发回调。受控方式优先于自动同步，组件不会改写网址。
+
+### 仅在首次挂载时指定会话
 
 ```tsx
 <Agent initialThreadId={threadId} />
 ```
 
-`initialThreadId` 仅在首次挂载时生效，需先接入[历史会话服务](/development/history-backend.md)。如需在首次发送前向后端申请新 `threadId`，请使用 [`beforeRequest`](/development/connect-agent.md#发送前准备请求)。
+未启用以上两种方式时，`initialThreadId` 仅在首次挂载时生效。如需在首次发送前向后端申请新 `threadId`，请使用 [`beforeRequest`](/development/connect-agent.md#发送前准备请求)。
 
 
 
@@ -2603,7 +2626,7 @@ url: /development/history-backend.md
 
 <span id="方法需要返回什么"></span>
 
-数据源实现 3 个必选方法（`list` / `get` / `delete`）和 3 个可选方法（`rename` / `archive` / `unarchive`），TypeScript 类型可从 `@za38.03/agent-ui-plugins/conversation-service` 导入。
+数据源实现 3 个必选方法（`list` / `get` / `delete`）和 4 个可选方法（`rename` / `archive` / `unarchive` / `stream`），TypeScript 类型可从 `@za38.03/agent-ui-plugins/conversation-service` 导入。
 
 **`list({ cursor?, signal? })` 返回格式**（不分页时可直接返回 `conversations` 数组；分页时最后一页 `nextCursor` 返回 `null`）：
 
@@ -2642,6 +2665,7 @@ url: /development/history-backend.md
 - 助手正文开头的 `<think>...</think>` 会自动拆成推理块；工具调用通过 `tool_calls` + `type: "tool"` 消息恢复；含附件或 `@`/`/` 标签的历史见[附件历史回显](/development/attachment-upload.md#刷新后的历史回显)和[引用与结构化数据](/development/composer-sources.md#插件提供数据composer-组装请求)。
 - A2UI 表单通过 `tool` 消息的 `artifact.a2ui` 恢复卡片和已提交的字段值，见[在历史会话中回显已提交的表单](/development/a2ui.md#历史会话回显)。
 - 可选返回 `agentState` 字段，切入该会话时同步恢复 AG-UI 状态快照。
+- 支持续流时，`get()` 还要返回运行状态 `status`。只有 `"running"` 会触发 [`stream()`](#续流)。
 
 **管理方法**：`delete(id, { signal? })` 必选，`rename(id, title, { signal? })`、`archive(id, { signal? })`、`unarchive(id, { signal? })` 可选——成功不返回值，失败直接抛错。
 
@@ -2761,7 +2785,37 @@ export const conversationConnection: {
 
 - **进页打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（仅首次挂载生效，见[打开已有会话](/development/agent-options.md#打开已有会话)）。
 - **分组与滚动分页**：传 `groupBy` / `groups` 自定义分组（见[会话列表插件](/plugins/conversation-thread-list.md#example-2)），传 `loadMoreMode="scroll"` 开启触底自动加载。
-- **刷新后不续连长任务（开发中）** <span id="刷新后继续观察长任务开发中"></span>：刷新页面仅恢复已保存历史，暂不自动重连未结束任务；同页切换时的后台运行见[后台 Thread](/development/multiple-agents.md#观察和控制后台-thread)。
+
+<span id="刷新后继续观察长任务开发中"></span>
+
+## 5. 刷新后继续接收回答 \{#续流}
+
+用 `<Agent syncThreadToUrl />` 让浏览器在刷新后打开同一会话，也可以[由业务指定会话 ID](/development/agent-options.md#打开已有会话)。后端需要在页面断开后保持任务运行。
+
+1. 在 `src/agent-ui/services/conversations/data-source.ts` 的 `get()` 中，把会话详情的运行状态映射到 `status`。新项目模板读取 `body.status`。列表的 `regular` / `archived` 只表示归档状态。
+2. 当详情的 `status` 为 `"running"` 且数据源提供了 `stream()`，框架会在加载历史后调用一次 `stream(threadId, { signal })`。其他状态或未实现该方法时，只展示历史。
+3. 运行中的历史应包含之前的完整对话和本轮用户提问。本轮助手回答由续流接口从 `RUN_STARTED` 开始完整重放，再接着推送实时事件直至本轮结束。如果请求到达时本轮已结束，服务端应回放到结束事件。不要重新执行 Agent。
+
+普通发送由 `<Agent endpoint={...} />` 配置。新项目的续流请求默认使用历史服务下的 `POST /stream`，请求体只有 `threadId`。如果后端约定只传 `threadId` 就是重新订阅，可把下面的地址改为普通发送的地址。保留项目的 `request`、鉴权和取消信号。
+
+```ts
+async stream(threadId, { signal }) {
+  const headers = new Headers(conversationConnection.headers());
+  headers.set('Accept', 'text/event-stream');
+  headers.set('Content-Type', 'application/json');
+  return request(`${baseUrl}/stream`, {
+    method: 'POST',
+    headers,
+    credentials: conversationConnection.credentials,
+    body: JSON.stringify({ threadId }),
+    signal,
+  });
+}
+```
+
+直接返回 `text/event-stream` 的原始 `Response`，框架负责解析 AG-UI。续流失败时保留已加载的历史，不自动重新发送。取消订阅会中止读取，后端任务是否停止取决于服务端约定。
+
+已有项目升级包后，原有的业务文件会保留。需要续流时，请自行补上 `get()` 的状态映射和 `stream()` 方法。
 
 ***
 
@@ -2809,6 +2863,8 @@ export const conversationConnection: {
   }
 }
 ```
+
+**续流**使用 `POST {endpoint}/stream`，请求体为 `{ "threadId": "thread-123" }`。当详情返回 `body.status: "running"` 时，历史消息应截至本轮用户提问。续流接口返回[本轮完整的 AG-UI SSE 事件](#续流)。
 
 <span id="重命名归档与取消归档"></span>
 
@@ -12995,9 +13051,9 @@ export function ConversationCount() {
 
 需要将历史详情转换成统一消息结构时，从 `/conversation-service` 导入 `projectConversationDetail(detail)`，传入已取得的 `ConversationDetail`，返回投影后的消息列表；完整例子见[读取历史不切换聊天](/development/plugin-interaction.md#读取历史不切换聊天)。校验未知业务响应时，可以使用同入口的 `conversationSummarySchema.safeParse(value)` / `conversationDetailSchema.safeParse(value)`，先处理失败，再将合法结果交给服务。
 
-应用装配使用 `createConversationService({ dataSource })` 创建一次服务，清理时调用其 `dispose()`；其他插件取得已有服务。`createConversationThreadBindingFactory(service)` / `createConversationServiceThreadBinding()` 用于现有 Host 的 Thread 绑定，普通列表或结果卡片无需调用。
+应用装配使用 `createConversationService({ dataSource })` 创建一次服务，清理时调用其 `dispose()`。其他插件取得已有服务。`createConversationThreadBindingFactory(service)` / `createConversationServiceThreadBinding(initialThreadId?)` 用于现有 Host 的 Thread 绑定，普通列表或结果卡片无需调用。
 
-[刷新后继续观察未结束的长任务](/development/history-backend.md#刷新后继续观察长任务开发中)开发中，暂不支持；历史加载仅恢复已保存的记录。
+需要[刷新后继续接收回答](/development/history-backend.md#续流)时，在项目数据源的 `get()` 中返回运行状态，并实现 `stream()` 以订阅本轮 AG-UI SSE。
 
 <span id="什么时候需要关心"></span>
 
@@ -13494,26 +13550,29 @@ export function AssistantPage() {
 
 服务地址、鉴权、主题、语言和业务服务配置**始终传给 `<Agent />`**（即使外层套了 `<AgentUIProvider>` 也一样）。
 
-| 属性                                       | 类型                                                                       | 说明                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `endpoint`                               | `string`                                                                 | AG-UI 接口地址（自定义 `fetch` 自行决定地址时可省略）。变更会重建会话；同会话切工作流请用按次 `endpoint`。       |
-| `request`                                | `{ headers?: Record<string, string>; credentials?: RequestCredentials }` | 自定义 HTTP 请求头（如 Bearer Token）与 Cookie 策略。                                 |
-| `beforeRequest`                          | `AgentUIBeforeRequest`                                                   | 每次发送前同步/异步准备请求字段（如向后端申请 `threadId`）。                                     |
-| `fetch`                                  | `(url: string, init: RequestInit) => Promise<Response>`                  | 自定义流式传输函数，用于网关包装或协议转换。                                                   |
-| `ctx`                                    | `AgentUIContext`                                                         | 每次请求默认附带的业务 JSON，后端从 `forwardedProps.ctx` 读取。                            |
-| `getRunContext`                          | `ConversationRunContextGetter`                                           | 每次请求前同步读取页面摘要，放入 `RunAgentInput.context`。                                |
-| `initialThreadId`                        | `string`                                                                 | 初始化时直接打开的已有会话 ID（需配合历史会话服务）。                                             |
-| `conversationTitle`                      | `(firstMessageText: string) => string \| undefined`                      | 同步生成新会话的初始本地标题；未配置或返回空白、`undefined` 时使用第一条用户消息的文字，已有标题保持不变。              |
-| `locale` / `defaultLocale`               | `'zh-CN' \| 'en-US'`                                                     | 受控或默认语言，默认 `'zh-CN'`；配合 `onLocaleChange` 实现受控切换。                         |
-| `locales`                                | `Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>>`             | 覆盖官方内置文案（如欢迎语、占位提示）。                                                     |
-| `theme` / `onThemeChange`                | `'light' \| 'dark' \| 'violet'`                                          | 受控主题与切换回调；不传时默认 `'violet'` 并允许内置切换。                                      |
-| `assistantPanelWidth`                    | `number`                                                                 | 悬浮助手面板宽度（px），受视口宽度约束。                                                    |
-| `user`                                   | `{ userId?: string; userName?: string; avatar?: string } \| null`        | 用户展示资料（仅用于展示，不用于接口鉴权）；传 `null` 显示未登录态。                                   |
-| `conversationDataSource`                 | `ConversationDataSource`                                                 | 历史会话数据源（`list` / `get` / `delete` / `rename` / `archive` / `unarchive`）。 |
-| `attachments` / `feedback` / `dictation` | 对应服务配置或 `false`                                                          | 附件上传、回复评价、语音转写配置，传 `false` 关闭对应能力。                                       |
-| `toolkit`                                | `ConversationToolkit`                                                    | 注册后端工具自定义卡片（`backend`）、交互提问（`human`）与前端工具（`frontend`）。                   |
-| `appEventSchemas`                        | `AppEventSchemas`                                                        | 注册并校验后端 `CUSTOM` 业务事件 Schema，供事件 Hook 订阅。                                |
-| `onError`                                | `(error: Error) => void`                                                 | 应用或运行出错时的统一回调。                                                           |
+| 属性                                       | 类型                                                                       | 说明                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `endpoint`                               | `string`                                                                 | AG-UI 接口地址（自定义 `fetch` 自行决定地址时可省略）。变更会重建会话；同会话切工作流请用按次 `endpoint`。                                                        |
+| `request`                                | `{ headers?: Record<string, string>; credentials?: RequestCredentials }` | 自定义 HTTP 请求头（如 Bearer Token）与 Cookie 策略。                                                                                  |
+| `beforeRequest`                          | `AgentUIBeforeRequest`                                                   | 每次发送前同步/异步准备请求字段（如向后端申请 `threadId`）。                                                                                      |
+| `fetch`                                  | `(url: string, init: RequestInit) => Promise<Response>`                  | 自定义流式传输函数，用于网关包装或协议转换。                                                                                                    |
+| `ctx`                                    | `AgentUIContext`                                                         | 每次请求默认附带的业务 JSON，后端从 `forwardedProps.ctx` 读取。                                                                             |
+| `getRunContext`                          | `ConversationRunContextGetter`                                           | 每次请求前同步读取页面摘要，放入 `RunAgentInput.context`。                                                                                 |
+| `initialThreadId`                        | `string`                                                                 | 初始化时直接打开的已有会话 ID（需配合历史会话服务）。                                                                                              |
+| `syncThreadToUrl`                        | `boolean`                                                                | [自动同步会话](/development/agent-options.md#打开已有会话)到网址的 `threadId` 查询参数，默认关闭。                                                  |
+| `threadId`                               | `string \| undefined`                                                    | 业务控制的当前会话 ID，与 `onThreadIdChange` 配合使用，优先于网址同步。                                                                           |
+| `onThreadIdChange`                       | `(threadId: string \| undefined) => void`                                | 界面切换会话时通知业务，新会话尚未建立时传入 `undefined`。                                                                                       |
+| `conversationTitle`                      | `(firstMessageText: string) => string \| undefined`                      | 同步生成新会话的初始本地标题；未配置或返回空白、`undefined` 时使用第一条用户消息的文字，已有标题保持不变。                                                               |
+| `locale` / `defaultLocale`               | `'zh-CN' \| 'en-US'`                                                     | 受控或默认语言，默认 `'zh-CN'`；配合 `onLocaleChange` 实现受控切换。                                                                          |
+| `locales`                                | `Partial<Record<AgentUILocaleCode, AgentUILocaleOverrides>>`             | 覆盖官方内置文案（如欢迎语、占位提示）。                                                                                                      |
+| `theme` / `onThemeChange`                | `'light' \| 'dark' \| 'violet'`                                          | 受控主题与切换回调；不传时默认 `'violet'` 并允许内置切换。                                                                                       |
+| `assistantPanelWidth`                    | `number`                                                                 | 悬浮助手面板宽度（px），受视口宽度约束。                                                                                                     |
+| `user`                                   | `{ userId?: string; userName?: string; avatar?: string } \| null`        | 用户展示资料（仅用于展示，不用于接口鉴权）；传 `null` 显示未登录态。                                                                                    |
+| `conversationDataSource`                 | `ConversationDataSource`                                                 | 历史会话数据源（`list` / `get` / `delete` / `rename` / `archive` / `unarchive` / [`stream`](/development/history-backend.md#续流)）。 |
+| `attachments` / `feedback` / `dictation` | 对应服务配置或 `false`                                                          | 附件上传、回复评价、语音转写配置，传 `false` 关闭对应能力。                                                                                        |
+| `toolkit`                                | `ConversationToolkit`                                                    | 注册后端工具自定义卡片（`backend`）、交互提问（`human`）与前端工具（`frontend`）。                                                                    |
+| `appEventSchemas`                        | `AppEventSchemas`                                                        | 注册并校验后端 `CUSTOM` 业务事件 Schema，供事件 Hook 订阅。                                                                                 |
+| `onError`                                | `(error: Error) => void`                                                 | 应用或运行出错时的统一回调。                                                                                                            |
 
 ## 高频实战用法
 
@@ -15530,7 +15589,7 @@ url: /reference/locale-reference.md
 
 <!-- locale-reference:start -->
 
-以下 40 个命名空间、493 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 40 个命名空间、497 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -15702,6 +15761,7 @@ url: /reference/locale-reference.md
 | `toolPresentation.request`                      | <code>"请求："</code>                             | <code>"Request:"</code>                                                                          |
 | `toolPresentation.running`                      | <code>"正在调用工具"</code>                          | <code>"Running tool"</code>                                                                      |
 | `toolPresentation.waiting`                      | <code>"等待工具操作"</code>                          | <code>"Waiting on tool"</code>                                                                   |
+| `toolPresentation.missingResult`                | <code>"未获得执行结果"</code>                         | <code>"No result received"</code>                                                                |
 | `toolPresentation.cancelled`                    | <code>"工具调用已取消"</code>                         | <code>"Cancelled tool"</code>                                                                    |
 | `toolPresentation.failed`                       | <code>"工具调用失败"</code>                          | <code>"Failed tool"</code>                                                                       |
 | `toolPresentation.used`                         | <code>"已调用工具"</code>                           | <code>"Used tool"</code>                                                                         |
@@ -15757,6 +15817,8 @@ url: /reference/locale-reference.md
 | `tasks.waitingState`                            | <code>"等待输入"</code>                            | <code>"Waiting for input"</code>                                                                 |
 | `tasks.failedState`                             | <code>"失败"</code>                              | <code>"Failed"</code>                                                                            |
 | `tasks.childFailed`                             | <code>"子任务失败，展开查看详情"</code>                    | <code>"Subagent failed. Expand for details."</code>                                              |
+| `tasks.missingResult`                           | <code>"未获取到执行结果，任务可能已中断。"</code>               | <code>"No result was received. The task may have been interrupted."</code>                       |
+| `tasks.missingResultState`                      | <code>"结果缺失"</code>                            | <code>"Result unavailable"</code>                                                                |
 | `tasks.doneState`                               | <code>"已完成"</code>                             | <code>"Done"</code>                                                                              |
 | `tasks.cancelledState`                          | <code>"已取消"</code>                             | <code>"Cancelled"</code>                                                                         |
 | `tasks.runningOne`                              | <code>"\{total} 项任务中有 \{running} 项正在运行"</code> | <code>"\{running} of \{total} task running"</code>                                               |
@@ -15773,6 +15835,7 @@ url: /reference/locale-reference.md
 | `humanQuestion.submitting`                      | <code>"正在提交选择…"</code>                         | <code>"Submitting selection…"</code>                                                             |
 | `humanQuestion.answered`                        | <code>"已选择"</code>                             | <code>"Selected"</code>                                                                          |
 | `humanQuestion.noneSelected`                    | <code>"未选择"</code>                             | <code>"No selection"</code>                                                                      |
+| `humanQuestion.skipped`                         | <code>"已跳过"</code>                             | <code>"Skipped"</code>                                                                           |
 | `humanQuestion.unavailable`                     | <code>"此问题暂时无法回答"</code>                       | <code>"This question cannot be answered right now"</code>                                        |
 | `questionOptions.confirm`                       | <code>"确认"</code>                              | <code>"Confirm"</code>                                                                           |
 | `questionOptions.noneSelected`                  | <code>"未选择"</code>                             | <code>"Nothing selected"</code>                                                                  |

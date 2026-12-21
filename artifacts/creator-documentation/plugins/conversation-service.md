@@ -151,9 +151,9 @@ export function ConversationCount() {
 
 需要将历史详情转换成统一消息结构时，从 `/conversation-service` 导入 `projectConversationDetail(detail)`，传入已取得的 `ConversationDetail`，返回投影后的消息列表；完整例子见[读取历史不切换聊天](/development/plugin-interaction.md#读取历史不切换聊天)。校验未知业务响应时，可以使用同入口的 `conversationSummarySchema.safeParse(value)` / `conversationDetailSchema.safeParse(value)`，先处理失败，再将合法结果交给服务。
 
-应用装配使用 `createConversationService({ dataSource })` 创建一次服务，清理时调用其 `dispose()`；其他插件取得已有服务。`createConversationThreadBindingFactory(service)` / `createConversationServiceThreadBinding()` 用于现有 Host 的 Thread 绑定，普通列表或结果卡片无需调用。
+应用装配使用 `createConversationService({ dataSource })` 创建一次服务，清理时调用其 `dispose()`。其他插件取得已有服务。`createConversationThreadBindingFactory(service)` / `createConversationServiceThreadBinding(initialThreadId?)` 用于现有 Host 的 Thread 绑定，普通列表或结果卡片无需调用。
 
-[刷新后继续观察未结束的长任务](/development/history-backend.md#刷新后继续观察长任务开发中)开发中，暂不支持；历史加载仅恢复已保存的记录。
+需要[刷新后继续接收回答](/development/history-backend.md#续流)时，在项目数据源的 `get()` 中返回运行状态，并实现 `stream()` 以订阅本轮 AG-UI SSE。
 
 <span id="什么时候需要关心"></span>
 

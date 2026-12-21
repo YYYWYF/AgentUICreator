@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.18",
     "@za38.03/agent-ui-creator": "0.0.18"
   },
-  "sourceDigest": "c6f077edb410de948ea1b59cad40e396b49d94c6b6cda9e2b3ca2f6428bc8642",
+  "sourceDigest": "e5d8a008cf1afb32afb1c8935daf95955067054d4fbeeef493765ba990342cb4",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 312105,
-      "sha256": "6f81902959b33f455fc631396330dfaa960ac2874a0ceb87d0b736522a33d6fd"
+      "bytes": 312751,
+      "sha256": "cb960fe400283cf15d7a98cfabc1daf59d7107d3901dfe3e8b52a5038b6350d2"
     },
     {
       "path": "creator-index.md",
@@ -28,8 +28,8 @@
     },
     {
       "path": "development/agent-options.md",
-      "bytes": 3379,
-      "sha256": "fb2a667aec183273106911722f74f7a3d9df7af6fa8fc58fc4f72c7e384bea6d"
+      "bytes": 4546,
+      "sha256": "477883c0c27431df8bbdea088a03277f7c29c8f2fa62e11e06dc229a4fb71b38"
     },
     {
       "path": "development/attachment-upload.md",
@@ -88,8 +88,8 @@
     },
     {
       "path": "development/history-backend.md",
-      "bytes": 9856,
-      "sha256": "b7bfaa35216cefcba3aa8a76ddd0d8491643c9900e50858003d5afb7ccba296b"
+      "bytes": 12072,
+      "sha256": "c16cf24dfc885df996ea6f2130be5be365953bc362e4fa97bcb9cb6e04f43e72"
     },
     {
       "path": "development/index.md",
@@ -278,8 +278,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1076630,
-      "sha256": "cad2d8ca5808a2c84312516c3850445a282ac8ebd5e4f804d6bd61aaaf87e866"
+      "bytes": 1082751,
+      "sha256": "b9b3ed8f74ab909e9f272c1ef3136a8dd386953d200c6f6bc9d34585faa8159c"
     },
     {
       "path": "llms.txt",
@@ -383,8 +383,8 @@
     },
     {
       "path": "plugins/conversation-service.md",
-      "bytes": 9848,
-      "sha256": "61207816b9037fa792fa0aaf860b0731a0f3e55b28fec4cd5666f0a4496bdf62"
+      "bytes": 9862,
+      "sha256": "db55c935bebcca3681e2b10dac181201b26f2b5c85e6db1a2deb7e01ab35b19e"
     },
     {
       "path": "plugins/conversation-suggestions.md",
@@ -593,8 +593,8 @@
     },
     {
       "path": "reference/agent.md",
-      "bytes": 7520,
-      "sha256": "85b58aed35b7d59bf4bd313d531042092e908fd2af23d0f6cfc96d27c502f3f1"
+      "bytes": 9382,
+      "sha256": "9e5199eba08634ea0a9dd717f9993ae7001397ae41d06eef20edad5ed5846b80"
     },
     {
       "path": "reference/index.md",
@@ -603,8 +603,8 @@
     },
     {
       "path": "reference/locale-reference.md",
-      "bytes": 127289,
-      "sha256": "fe008281ef91012f15299ee8ca0d539f88ee1d7396af8c35296aef470e52e968"
+      "bytes": 128151,
+      "sha256": "93be9e3c221f276b6869185db34ac30d2a1078a8252542426771b1b0772725d7"
     },
     {
       "path": "reference/plugin-definition.md",

@@ -13,7 +13,7 @@
 
 <span id="方法需要返回什么"></span>
 
-数据源实现 3 个必选方法（`list` / `get` / `delete`）和 3 个可选方法（`rename` / `archive` / `unarchive`），TypeScript 类型可从 `@za38.03/agent-ui-plugins/conversation-service` 导入。
+数据源实现 3 个必选方法（`list` / `get` / `delete`）和 4 个可选方法（`rename` / `archive` / `unarchive` / `stream`），TypeScript 类型可从 `@za38.03/agent-ui-plugins/conversation-service` 导入。
 
 **`list({ cursor?, signal? })` 返回格式**（不分页时可直接返回 `conversations` 数组；分页时最后一页 `nextCursor` 返回 `null`）：
 
@@ -52,6 +52,7 @@
 - 助手正文开头的 `<think>...</think>` 会自动拆成推理块；工具调用通过 `tool_calls` + `type: "tool"` 消息恢复；含附件或 `@`/`/` 标签的历史见[附件历史回显](/development/attachment-upload.md#刷新后的历史回显)和[引用与结构化数据](/development/composer-sources.md#插件提供数据composer-组装请求)。
 - A2UI 表单通过 `tool` 消息的 `artifact.a2ui` 恢复卡片和已提交的字段值，见[在历史会话中回显已提交的表单](/development/a2ui.md#历史会话回显)。
 - 可选返回 `agentState` 字段，切入该会话时同步恢复 AG-UI 状态快照。
+- 支持续流时，`get()` 还要返回运行状态 `status`。只有 `"running"` 会触发 [`stream()`](#续流)。
 
 **管理方法**：`delete(id, { signal? })` 必选，`rename(id, title, { signal? })`、`archive(id, { signal? })`、`unarchive(id, { signal? })` 可选——成功不返回值，失败直接抛错。
 
@@ -171,7 +172,37 @@ export const conversationConnection: {
 
 - **进页打开指定会话**：传 `<Agent initialThreadId="thread-123" />`（仅首次挂载生效，见[打开已有会话](/development/agent-options.md#打开已有会话)）。
 - **分组与滚动分页**：传 `groupBy` / `groups` 自定义分组（见[会话列表插件](/plugins/conversation-thread-list.md#example-2)），传 `loadMoreMode="scroll"` 开启触底自动加载。
-- **刷新后不续连长任务（开发中）** <span id="刷新后继续观察长任务开发中"></span>：刷新页面仅恢复已保存历史，暂不自动重连未结束任务；同页切换时的后台运行见[后台 Thread](/development/multiple-agents.md#观察和控制后台-thread)。
+
+<span id="刷新后继续观察长任务开发中"></span>
+
+## 5. 刷新后继续接收回答 \{#续流}
+
+用 `<Agent syncThreadToUrl />` 让浏览器在刷新后打开同一会话，也可以[由业务指定会话 ID](/development/agent-options.md#打开已有会话)。后端需要在页面断开后保持任务运行。
+
+1. 在 `src/agent-ui/services/conversations/data-source.ts` 的 `get()` 中，把会话详情的运行状态映射到 `status`。新项目模板读取 `body.status`。列表的 `regular` / `archived` 只表示归档状态。
+2. 当详情的 `status` 为 `"running"` 且数据源提供了 `stream()`，框架会在加载历史后调用一次 `stream(threadId, { signal })`。其他状态或未实现该方法时，只展示历史。
+3. 运行中的历史应包含之前的完整对话和本轮用户提问。本轮助手回答由续流接口从 `RUN_STARTED` 开始完整重放，再接着推送实时事件直至本轮结束。如果请求到达时本轮已结束，服务端应回放到结束事件。不要重新执行 Agent。
+
+普通发送由 `<Agent endpoint={...} />` 配置。新项目的续流请求默认使用历史服务下的 `POST /stream`，请求体只有 `threadId`。如果后端约定只传 `threadId` 就是重新订阅，可把下面的地址改为普通发送的地址。保留项目的 `request`、鉴权和取消信号。
+
+```ts
+async stream(threadId, { signal }) {
+  const headers = new Headers(conversationConnection.headers());
+  headers.set('Accept', 'text/event-stream');
+  headers.set('Content-Type', 'application/json');
+  return request(`${baseUrl}/stream`, {
+    method: 'POST',
+    headers,
+    credentials: conversationConnection.credentials,
+    body: JSON.stringify({ threadId }),
+    signal,
+  });
+}
+```
+
+直接返回 `text/event-stream` 的原始 `Response`，框架负责解析 AG-UI。续流失败时保留已加载的历史，不自动重新发送。取消订阅会中止读取，后端任务是否停止取决于服务端约定。
+
+已有项目升级包后，原有的业务文件会保留。需要续流时，请自行补上 `get()` 的状态映射和 `stream()` 方法。
 
 ***
 
@@ -219,6 +250,8 @@ export const conversationConnection: {
   }
 }
 ```
+
+**续流**使用 `POST {endpoint}/stream`，请求体为 `{ "threadId": "thread-123" }`。当详情返回 `body.status: "running"` 时，历史消息应截至本轮用户提问。续流接口返回[本轮完整的 AG-UI SSE 事件](#续流)。
 
 <span id="重命名归档与取消归档"></span>
 
