@@ -10,6 +10,7 @@ import { spawnPnpmSync } from "./pnpm-process.mjs";
 import { publicModules, publicPackageName } from "./build-public-packages.mjs";
 import { publicTypeEntries } from "./public-package-types.mjs";
 import { checkPackageBuild, listPackageFiles } from "./package-build-integrity.mjs";
+import { listMcpSources } from "../packages/creator/scripts/package-mcp-sources.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 // This verifier packs with lifecycle scripts disabled below; enforce the same gate explicitly.
 for (const id of publicModules) await checkPackageBuild(id, root);
@@ -66,6 +67,16 @@ try {
   // Resolve from unpacked tarballs: workspace paths must not hide missing types
   // or legacy CRA/webpack (moduleResolution: node) entry metadata.
   const packedFiles = await listPackageFiles(packageRoot);
+  if (name === "creator") {
+    const prefix = "dist/mcp-sources/";
+    const expected = await listMcpSources(root);
+    assert.deepEqual(packedFiles.filter(file => file.startsWith(prefix)).map(file => file.slice(prefix.length)).sort(), expected);
+    for (const file of expected) {
+      const original = await readFile(path.join(root, file));
+      assert(original.equals(await readFile(path.join(packageRoot, prefix, file))), `MCP source changed: ${file}`);
+    }
+    console.log(`Verified ${expected.length} MCP source files in the Creator tarball.`);
+  }
   for (const [entry, target] of Object.entries(published.exports)) {
     if (typeof target?.types !== "string") continue;
     const entries = publicTypeEntries(entry, target.types, packedFiles);

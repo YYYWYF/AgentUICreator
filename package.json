@@ -35,6 +35,7 @@
     "verify:plugin-demand-build": "node scripts/verify-plugin-demand-build.mjs",
     "creator:demo": "node scripts/start-creator-workbench.mjs",
     "build:package": "node scripts/build-public-packages.mjs",
+    "mcp:package": "node packages/creator/scripts/package-mcp-sources.mjs",
     "release:version": "node scripts/version-packages.mjs",
     "release:version:set": "node scripts/set-package-versions.mjs",
     "verify:package": "node --test scripts/package-ownership.test.mjs && node scripts/verify-public-packages.mjs",

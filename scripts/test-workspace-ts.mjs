@@ -39,6 +39,7 @@ run(process.execPath, [
   "scripts/prepare-example-host.test.mjs",
   "scripts/plugin-presentation-usage.test.mjs",
   "scripts/package-build-integrity.test.mjs",
+  "scripts/package-mcp-sources.test.mjs",
   "scripts/clean-package-dist.test.mjs",
   "scripts/package-release-metadata.test.mjs",
   "scripts/version-packages.test.mjs",

@@ -7,8 +7,7 @@ import { publicModules } from "./build-public-packages.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifest = async name => JSON.parse(await readFile(path.join(root, "packages", name, "package.json"), "utf8"));
 test("Creator publishes Agent and Operator as one development package", async () => {
-  assert.equal(publicModules.length, 6);
-  assert(!publicModules.includes("operator"));
+  assert.deepEqual([...publicModules].sort(), ["core", "creator", "plugins", "renderer", "runtime"]);
   const creator = await manifest("creator");
   assert(!creator.dependencies[creator.name]);
   assert(!Object.keys(creator.optionalDependencies ?? {}).some(name => name.startsWith(creator.name + "-")));
