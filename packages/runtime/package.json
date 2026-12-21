@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-runtime",
-  "version": "0.0.18",
+  "version": "0.0.21",
   "description": "Canonical Conversation runtime adapter for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -64,7 +64,7 @@
     "@za38.03/agent-ui-renderer": "workspace:*"
   },
   "peerDependencies": {
-    "@za38.03/agent-ui-core": "0.0.18",
+    "@za38.03/agent-ui-core": "0.0.21",
     "react": ">=18 <20",
     "react-dom": ">=18 <20"
   },
@@ -1488,6 +1488,160 @@
                   "id": "creator-workbench-compatibility",
                   "version": "0.0.18",
                   "summary": "改善旧版浏览器中工作台、更新页面和悬浮窗口的显示，修复工作区恢复时的取消和超时处理。",
+                  "kind": "fix"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-21-0.0.21",
+          "publishedAt": "2026-12-21T08:34:24.948Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.21",
+              "requires": {},
+              "historyFrom": "0.0.18",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.21",
+              "requires": {},
+              "historyFrom": "0.0.18",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.21",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.21",
+                "@za38.03/agent-ui-renderer": "0.0.21"
+              },
+              "historyFrom": "0.0.18",
+              "changes": [
+                {
+                  "id": "thread-sse-connect",
+                  "version": "0.0.21",
+                  "summary": "移除旧的 resumeProvider、ConversationRunResume 和 ConversationAssistantRunUpdate。自定义会话绑定需改用 ConversationLoadedThread.connect，返回原始 AG-UI SSE 响应。",
+                  "kind": "breaking"
+                },
+                {
+                  "id": "thread-url-sync",
+                  "version": "0.0.21",
+                  "summary": "Agent 可通过 syncThreadToUrl 将会话 ID 同步到网址，刷新后打开同一会话。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "a2ui-live-actions",
+                  "version": "0.0.21",
+                  "summary": "提供 A2UI 交互接口，防止历史卡片或已失效的卡片触发新的会话操作。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "first-run-thread-delete",
+                  "version": "0.0.21",
+                  "summary": "新会话首次收到 RUN_STARTED 后，删除会话会同步到已接入的后端。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.21",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.21",
+                "@za38.03/agent-ui-renderer": "0.0.21",
+                "@za38.03/agent-ui-runtime": "0.0.21"
+              },
+              "historyFrom": "0.0.18",
+              "changes": [
+                {
+                  "id": "conversation-data-source-stream",
+                  "version": "0.0.21",
+                  "summary": "旧版续流接入需从 resumeProvider 迁移到会话数据源。让 get() 为运行中的会话返回 status 为 \"running\"，并实现 stream(threadId, { signal }) 返回原始 AG-UI SSE 响应。",
+                  "kind": "breaking",
+                  "pluginId": "conversation-service"
+                },
+                {
+                  "id": "interactive-a2ui",
+                  "version": "0.0.21",
+                  "summary": "新增可按需安装的 A2UI 插件，支持交互卡片、历史表单回显和标准组件定制。",
+                  "kind": "feature",
+                  "pluginId": "a2ui"
+                },
+                {
+                  "id": "round-auto-collapse",
+                  "version": "0.0.21",
+                  "summary": "支持按对话轮次自动折叠执行过程，并可自定义折叠按钮。",
+                  "kind": "feature",
+                  "pluginId": "conversation-surface"
+                },
+                {
+                  "id": "markdown-tool-results",
+                  "version": "0.0.21",
+                  "summary": "工具返回的文本按 Markdown 渲染，宽表格可横向滚动。",
+                  "kind": "fix",
+                  "pluginId": "tool-result"
+                },
+                {
+                  "id": "question-stream-skip",
+                  "version": "0.0.21",
+                  "summary": "修复流式生成提问和跳过作答时误报无法回答的问题。",
+                  "kind": "fix",
+                  "pluginId": "ask-user-question"
+                },
+                {
+                  "id": "history-incomplete-results",
+                  "version": "0.0.21",
+                  "summary": "历史工具调用和子任务缺少结果时，不再误显示为等待用户操作。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "legacy-browser-styles",
+                  "version": "0.0.21",
+                  "summary": "修复 Chrome 94 和 108 中部分透明色、布局和动画显示异常。",
+                  "kind": "fix"
+                }
+              ]
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.21",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.21",
+                "@za38.03/agent-ui-plugins": "0.0.21",
+                "@za38.03/agent-ui-runtime": "0.0.21"
+              },
+              "historyFrom": "0.0.18",
+              "changes": [
+                {
+                  "id": "za38-plugin-distribution",
+                  "version": "0.0.21",
+                  "summary": "支持通过 za38 打包和安装单个前端插件。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "creator-mcp-reference",
+                  "version": "0.0.21",
+                  "summary": "随包提供 MCP 参考源码。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "optional-a2ui-install",
+                  "version": "0.0.21",
+                  "summary": "支持按需安装和卸载 A2UI。暂不支持新接管其源码，已接管项目仍可同步实现。",
+                  "kind": "feature",
+                  "pluginId": "a2ui"
+                },
+                {
+                  "id": "za38-environment-detection",
+                  "version": "0.0.21",
+                  "summary": "改进 za38 对 Python 和后端依赖环境的检测。",
                   "kind": "fix"
                 }
               ]

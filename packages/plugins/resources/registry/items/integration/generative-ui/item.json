@@ -6,7 +6,7 @@
     "foundation/core"
   ],
   "packages": {
-    "@za38.03/agent-ui-plugins": "0.0.18"
+    "@za38.03/agent-ui-plugins": "0.0.21"
   },
   "upstream": {
     "project": "assistant-ui/assistant-ui",
