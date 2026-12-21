@@ -5,6 +5,7 @@ import { officialPackagePlugin } from "../source-catalog/index.js";
 import { projectRelativePath } from "./agent-ui-project-paths";
 import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { checkBusinessPlacement, sourcePlacements, type BusinessPlacement } from "./business-plugin-placement.js";
+import { collectBusinessResources } from "./business-plugin-resources";
 import { inspectBusinessResources } from "./business-plugin-locales";
 import { collectPluginProjectFacts } from "./registry-generator";
 import { TRANSACTION_JOURNAL_PATH } from "./app-ui-transaction";
@@ -52,56 +53,69 @@ export async function listBusinessPlugins(root: string) {
 
 /** Export one project-owned directory. All keys are relative to the plugin root. */
 export async function exportBusinessPlugin(root: string, pluginId: string) {
+  const [plugin] = await exportBusinessPlugins(root, [pluginId]);
+  return plugin!;
+}
+
+/** Analyze the project once, including unplaced parents in the selection. */
+export async function exportBusinessPlugins(root: string, ids: string[], businessId?: string) {
+  if (!ids.length || new Set(ids).size !== ids.length) throw new Error("BUSINESS_PLUGIN_CONFLICT");
   const { paths, config } = await resourcePaths(root);
   const facts = await collectPluginProjectFacts(root, config, paths);
   const { assets } = facts;
   const { locations } = await inspectPluginComposition(root);
-  const matches = assets.filter(item => item.pluginId === pluginId);
-  if (matches.length > 1) throw new Error("BUSINESS_PLUGIN_CONFLICT");
-  const [asset] = matches;
-  if (!asset || asset.directory !== pluginId || asset.ownership !== "project_source" || asset.application) {
-    throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
-  }
+  return Promise.all(ids.map(async pluginId => {
+    const matches = assets.filter(item => item.pluginId === pluginId);
+    if (matches.length > 1) throw new Error("BUSINESS_PLUGIN_CONFLICT");
+    const [asset] = matches;
+    if (!asset || asset.directory !== pluginId || asset.ownership !== "project_source" || asset.application) {
+      throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
+    }
 
-  const directory = path.join(paths.pluginsRoot, asset.directory);
-  await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, directory));
-  const files = await readCurrentPluginSource(directory, name => !name.startsWith(".") && name !== "node_modules");
-  const { manifest: local, placement: declared } = readBusinessManifest(pluginId, files);
-  if (facts.definitionIssuesByPath.has(asset.definitionPath)
-    || [...facts.dataMessageUIIssues, ...facts.declarations.issues].some(issue => issue.pluginId === pluginId)) {
-    throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE");
-  }
-  const visual = isVisualPluginManifest(local);
-  const compatibleSlots = assets.flatMap(parent => {
-    if (parent.pluginId === pluginId) return [];
-    return Object.entries(parent.childSlots ?? {}).flatMap(([slot, contract]) =>
-      (contract.mode === "renderer") === Boolean(local.requiresRenderScope)
-        && local.capabilities?.some(capability => contract.accepts?.anyOfCapabilities.includes(capability))
-        ? [parent.pluginId + "." + slot] : []);
-  });
-  const validDefault = declared?.type === "plugin_slot" && !compatibleSlots.includes(declared.parentPluginId + "." + declared.slot)
-    ? undefined : declared;
-  const candidates = visual && !validDefault ? sourcePlacements(pluginId, locations).filter(item =>
-    item.type !== "plugin_slot" || compatibleSlots.includes(item.parentPluginId + "." + item.slot)) : [];
-  const placement: BusinessPlacement = !visual ? { type: "application" } : validDefault
-    ?? (candidates.length === 1 ? candidates[0]! : { type: "none" });
-  const origin = !visual ? "application" : validDefault ? "declared" : placement.type === "none" ? "none" : "layout";
-  const { localization, missing, dependencies } = inspectBusinessResources(pluginId, files);
-  const manifest = {
-    schemaVersion: 1,
-    plugins: [{ id: pluginId, path: `plugins/${pluginId}`, required: true, ...(localization && { localization }) }],
-    composition: "composition.json",
-    dependencies: "dependencies.json",
-  } as const;
-  const composition = { schemaVersion: 1, instances: [{ key: pluginId, pluginId, placement }] };
-  return {
-    name: local.name, version: local.version, manifest, composition, candidates, origin, compatibleSlots,
-    dependencies: { dependencies }, files, missing,
-  };
+    const directory = path.join(paths.pluginsRoot, asset.directory);
+    await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, directory));
+    const files = await readCurrentPluginSource(directory, name => !name.startsWith(".") && name !== "node_modules");
+    const { manifest: local, placement: declared } = readBusinessManifest(pluginId, files);
+    if (facts.definitionIssuesByPath.has(asset.definitionPath)
+      || [...facts.dataMessageUIIssues, ...facts.declarations.issues].some(issue => issue.pluginId === pluginId)) {
+      throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE");
+    }
+    const visual = isVisualPluginManifest(local);
+    const compatibleSlots = assets.flatMap(parent => {
+      if (parent.pluginId === pluginId) return [];
+      return Object.entries(parent.childSlots ?? {}).flatMap(([slot, contract]) =>
+        (contract.mode === "renderer") === Boolean(local.requiresRenderScope)
+          && local.capabilities?.some(capability => contract.accepts?.anyOfCapabilities.includes(capability))
+          ? [parent.pluginId + "." + slot] : []);
+    });
+    const validDefault = declared?.type === "plugin_slot" && !compatibleSlots.includes(declared.parentPluginId + "." + declared.slot)
+      ? undefined : declared;
+    const candidates = visual && !validDefault ? sourcePlacements(pluginId, locations).filter(item =>
+      item.type !== "plugin_slot" || compatibleSlots.includes(item.parentPluginId + "." + item.slot)) : [];
+    const placement: BusinessPlacement = !visual ? { type: "application" } : validDefault
+      ?? (candidates.length === 1 ? candidates[0]! : { type: "none" });
+    const origin = !visual ? "application" : validDefault ? "declared" : placement.type === "none" ? "none" : "layout";
+    const { localization, missing, dependencies } = inspectBusinessResources(pluginId, files);
+    const shared = businessId ? await collectBusinessResources(root, paths.sourceRoot, businessId, pluginId, files) : undefined;
+    const declaration = facts.declarations.plugins.find(item => item.pluginId === pluginId);
+    const services = declaration && (declaration.provides.length || declaration.inject.length)
+      ? { provides: declaration.provides, inject: declaration.inject } : undefined;
+    const manifest = {
+      schemaVersion: 1,
+      plugins: [{ id: pluginId, path: `plugins/${pluginId}`, required: true, ...(localization && { localization }), ...(services && { services }) }],
+      composition: "composition.json",
+      dependencies: "dependencies.json",
+    } as const;
+    const composition = { schemaVersion: 1, instances: [{ key: pluginId, pluginId, placement }] };
+    return {
+      name: local.name, version: local.version, manifest, composition, candidates, origin, compatibleSlots,
+      dependencies: { dependencies: shared?.dependencies ?? dependencies }, files, missing,
+      resources: shared?.resources ?? new Map<string, Uint8Array>(),
+    };
+  }));
 }
 
-/** Resolve the target and placement without touching the project until confirmation. */
-export async function planBusinessPluginInstall(root: string, source: BusinessPluginSource) {
+export function validateBusinessSource(source: BusinessPluginSource) {
   const { pluginId, files, placement } = source;
   const { manifest, placement: declared } = readBusinessManifest(pluginId, files);
   const applicationOnly = !isVisualPluginManifest(manifest);
@@ -110,6 +124,13 @@ export async function planBusinessPluginInstall(root: string, source: BusinessPl
         || placement.anchorPluginId !== declared.anchorPluginId || placement.relation !== declared.relation))) {
     throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE");
   }
+  return { manifest, placement: declared };
+}
+
+/** Resolve the target and placement without touching the project until confirmation. */
+export async function planBusinessPluginInstall(root: string, source: BusinessPluginSource) {
+  const { pluginId, files, placement } = source;
+  const { manifest, placement: declared } = validateBusinessSource(source);
   const { paths, config } = await resourcePaths(root);
   const directory = path.join(paths.pluginsRoot, pluginId);
   const target = projectRelativePath(root, directory);
@@ -123,9 +144,7 @@ export async function planBusinessPluginInstall(root: string, source: BusinessPl
 
   const destination = checkBusinessPlacement(placement, manifest, preview.locations, assets);
   const afterPluginId = destination?.afterPluginId;
-  const entries = [...files].map(([relative, bytes]) => ({
-    relative, file: resolveProjectPath(directory, relative, "Business plugin file"), bytes,
-  }));
+  const group = planBusinessDirectory(root, directory, files);
   return {
     target, afterPluginId,
     async apply() {
@@ -134,23 +153,7 @@ export async function planBusinessPluginInstall(root: string, source: BusinessPl
           || await readFile(paths.appUIModelPath, "utf8") !== preview.source) {
         throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
       }
-      await assertNoSymbolicLinkTraversal(root, target);
-      // Exclusive creation must succeed before we can claim any files for cleanup.
-      await mkdir(directory);
-      const directories = new Set([directory]);
-      const written = new Map<string, Uint8Array>();
-      try {
-        for (const { relative, file, bytes } of entries) {
-          let folder = directory;
-          for (const part of relative.split("/").slice(0, -1)) {
-            folder = path.join(folder, part);
-            if (directories.has(folder)) continue;
-            await mkdir(folder);
-            directories.add(folder);
-          }
-          await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, file));
-          await writePluginFile(file, bytes, written);
-        }
+      await writeBusinessDirectories(root, [pluginId], [group], async () => {
         if (placement.type === "none") {
           await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, paths.generatedPluginRegistryPath));
           await writeGeneratedPluginRegistry(root, { initializeApplications: false, validatePluginId: pluginId });
@@ -159,16 +162,65 @@ export async function planBusinessPluginInstall(root: string, source: BusinessPl
             && placement.parentPluginId === declared.parentPluginId && placement.slot === declared.slot;
           await placeProjectPlugin(root, pluginId, preview, useDefault ? undefined : destination);
         }
-      } catch (error) {
-        try {
-          await cleanFailedInstall(root, pluginId, written, directories);
-        } catch (cleanupError) {
-          throw new Error("BUSINESS_PLUGIN_CLEANUP_INCOMPLETE", { cause: new AggregateError([error, cleanupError], target) });
-        }
-        throw error;
-      }
+      });
     },
   };
+}
+
+export function planBusinessDirectory(root: string, directory: string, files: Map<string, Uint8Array>) {
+  const target = projectRelativePath(root, directory);
+  const entries = [...files].map(([relative, bytes]) => ({
+    relative, file: resolveProjectPath(directory, relative, "Business plugin file"), bytes,
+  }));
+  return { target, directory, entries };
+}
+
+/** Claim only new directories and clean up only our own unchanged writes. */
+export async function writeBusinessDirectories(
+  root: string, ids: string[], groups: ReturnType<typeof planBusinessDirectory>[], commit: () => Promise<void>,
+) {
+  const directories = new Set<string>();
+  const written = new Map<string, Uint8Array>();
+  try {
+    for (const { target, directory, entries } of groups) {
+      await assertNoSymbolicLinkTraversal(root, target);
+      const created = await mkdir(path.dirname(directory), { recursive: true });
+      if (created) {
+        let folder = created;
+        directories.add(folder);
+        for (const part of path.relative(created, path.dirname(directory)).split(path.sep).filter(Boolean)) {
+          folder = path.join(folder, part);
+          directories.add(folder);
+        }
+      }
+      await mkdir(directory);
+      directories.add(directory);
+      for (const { relative, file, bytes } of entries) {
+        let folder = directory;
+        for (const part of relative.split("/").slice(0, -1)) {
+          folder = path.join(folder, part);
+          if (directories.has(folder)) continue;
+          await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, folder));
+          await mkdir(folder);
+          directories.add(folder);
+        }
+        await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, file));
+        await writePluginFile(file, bytes, written);
+      }
+    }
+    await commit();
+  } catch (error) {
+    if (directories.size) {
+      try {
+        await cleanFailedInstall(root, ids, written, directories);
+      } catch (cleanupError) {
+        throw new Error("BUSINESS_PLUGIN_CLEANUP_INCOMPLETE", {
+          cause: new AggregateError([error, cleanupError], groups.map(group => group.target).join(", ")),
+        });
+      }
+    }
+    throw error;
+  }
 }
 
 /** Track even a partial write, so cleanup can compare just the bytes we created. */
@@ -189,10 +241,10 @@ async function writePluginFile(file: string, bytes: Uint8Array, written: Map<str
 
 /** Keep files when a pending layout transaction or a concurrent edit may still need them. */
 async function cleanFailedInstall(
-  root: string, pluginId: string, written: Map<string, Uint8Array>, directories: Set<string>,
+  root: string, ids: string[], written: Map<string, Uint8Array>, directories: Set<string>,
 ) {
   if (await pathExists(path.join(root, TRANSACTION_JOURNAL_PATH))
-      || (await inspectPluginComposition(root)).locations.some(({ plugin }) => plugin.pluginId === pluginId)) {
+      || (await inspectPluginComposition(root)).locations.some(({ plugin }) => ids.includes(plugin.pluginId))) {
     throw new Error("BUSINESS_PLUGIN_LAYOUT_UNCERTAIN");
   }
   for (const [file, bytes] of written) {

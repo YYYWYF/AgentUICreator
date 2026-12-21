@@ -1,0 +1,145 @@
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { validRange } from "semver";
+import ts from "typescript-ui-audit";
+import { projectRelativePath } from "./agent-ui-project-paths";
+import { assertNoSymbolicLinkTraversal, assertSafeProjectRelativePath, resolveProjectPath } from "./source-registry/path-policy";
+import { detectResourcePackageManager, ensureResourcePackages, resourcePackageConflicts, type ResourcePackageRunner } from "./ensure-resource-packages";
+import { inspectAgentUIPackages } from "./source-registry/inspector";
+
+type Files = Map<string, Uint8Array>;
+export interface BusinessDependency { name: string; range?: string }
+const logical = path.posix;
+const roots = new Set(["shared", "services", "locales", "assets"]);
+const npmName = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/iu;
+
+function invalid(file: string): never {
+  throw new Error("BUSINESS_PLUGIN_RESOURCE_INVALID", { cause: file });
+}
+
+/** Keep ZIP names portable. Neither the publisher nor the ZIP can choose a host directory. */
+export function resourceDestination(id: string, file: string) {
+  assertSafeProjectRelativePath(file, "Business resource");
+  const [root, ...parts] = file.split("/");
+  if (!roots.has(root!) || !parts.length || parts.some(part => !part || part.startsWith(".") || part === "node_modules" || /[:*?"<>|]/u.test(part))) invalid(file);
+  const folder = root === "services" ? "services" : "shared";
+  return logical.join(folder, "business", id, root === "shared" || root === "services" ? parts.join("/") : file);
+}
+
+interface Reference { start: number; end: number; value: string }
+
+function references(file: string, source: string) {
+  const refs: Reference[] = [];
+  if (/\.(?:css|scss|less)$/iu.test(file)) {
+    for (const match of source.matchAll(/(?:url\(\s*|@import\s+)["']?([^"')\s;]+)/giu)) {
+      const value = match[1]!;
+      if (/^(?:data:|https?:|#|\/\/)/iu.test(value)) continue;
+      const end = match.index! + match[0].length;
+      refs.push({ start: end - value.length, end, value: value.startsWith(".") ? value : "./" + value });
+    }
+    return refs;
+  }
+  const module = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  function visit(node: ts.Node) {
+    const literal = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
+      : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(module) === "require")
+        ? node.arguments[0] : ts.isNewExpression(node) && node.expression.getText(module) === "URL"
+          && node.arguments?.[1]?.getText(module) === "import.meta.url" ? node.arguments[0] : undefined;
+    if (literal && ts.isStringLiteralLike(literal)) {
+      refs.push({ start: literal.getStart(module) + 1, end: literal.end - 1, value: literal.text });
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(module);
+  return refs;
+}
+
+/** Follow only referenced project resources. Rewrite relative imports for the installed tree. */
+export async function collectBusinessResources(root: string, sourceRoot: string, id: string, pluginId: string, files: Files) {
+  const prefix = "plugins/" + pluginId + "/";
+  const resources: Files = new Map();
+  const packages = new Set<string>();
+  const destination = (file: string) => file.startsWith(prefix) ? file : resourceDestination(id, file);
+  async function resolveFile(file: string) {
+    const base = file.replace(/\.js$/u, "");
+    for (const key of [file, ...[".ts", ".tsx", ".js", ".jsx", ".json", "/index.ts", "/index.tsx", "/index.js"].map(ext => base + ext)]) {
+      if (key.startsWith(prefix)) {
+        if (files.has(key.slice(prefix.length))) return;
+        continue;
+      }
+      destination(key);
+      if (resources.has(key)) return;
+      const absolute = resolveProjectPath(sourceRoot, key, "Business resource");
+      await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, absolute));
+      const info = await stat(absolute).catch(error => {
+        if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+      });
+      if (!info?.isFile()) continue;
+      const bytes = await readFile(absolute);
+      resources.set(key, bytes);
+      resources.set(key, await rewrite(key, bytes));
+      return;
+    }
+    invalid(file);
+  }
+  async function rewrite(file: string, bytes: Uint8Array) {
+    if (!/\.(?:[cm]?[jt]sx?|css|scss|less)$/iu.test(file)) return bytes;
+    const source = Buffer.from(bytes).toString("utf8");
+    let text = source;
+    for (const { start, end, value } of references(file, source).reverse()) {
+      if (!value.startsWith(".")) {
+        if (/^(?:react(?:-dom)?(?:\/|$)|@za38\.03\/agent-ui-)/u.test(value)) continue;
+        const name = value.split("/").slice(0, value.startsWith("@") ? 2 : 1).join("/");
+        if (!npmName.test(name)) invalid(value);
+        packages.add(name);
+        continue;
+      }
+      const [relative] = value.split(/[?#]/u);
+      const target = logical.join(logical.dirname(file), relative!);
+      if (!file.startsWith(prefix) && target.startsWith(prefix)) invalid(target);
+      await resolveFile(target);
+      const next = logical.relative(logical.dirname(destination(file)), destination(target));
+      const replacement = (next.startsWith(".") ? next : "./" + next) + value.slice(relative!.length);
+      if (replacement !== value) text = text.slice(0, start) + replacement + text.slice(end);
+    }
+    return text === source ? bytes : Buffer.from(text);
+  }
+  for (const [name, bytes] of files) files.set(name, await rewrite(prefix + name, bytes));
+  const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+  const dependencies = [...packages].sort().map(name => {
+    const range: unknown = manifest.dependencies?.[name] ?? manifest.optionalDependencies?.[name]
+      ?? manifest.peerDependencies?.[name] ?? manifest.devDependencies?.[name];
+    if (range !== undefined && (typeof range !== "string" || !validRange(range))) invalid(name);
+    return { name, range: typeof range === "string" ? range : "*" };
+  });
+  return { resources, dependencies };
+}
+
+/** Reuse the host manager without replacing existing direct declarations. */
+export async function planBusinessDependencies(root: string, dependencies: BusinessDependency[]) {
+  const closure = dependencies.map(({ name, range = "*" }) => {
+    if (!npmName.test(name) || !range.trim() || !validRange(range)) invalid(name);
+    return { packages: { [name]: range } };
+  });
+  const inspect = () => inspectAgentUIPackages(root, closure);
+  const { packages } = await inspect();
+  const conflicts = resourcePackageConflicts(packages);
+  if (conflicts.length) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", {
+    cause: conflicts.map(item => item.name + "@" + item.required).join(", "),
+  });
+  const manager = await detectResourcePackageManager(root);
+  const changes = packages.some(item => !item.installed || !item.declared);
+  return {
+    packages, manager, changes,
+    async apply(run?: ResourcePackageRunner) {
+      if (!packages.length) return [];
+      if (manager !== await detectResourcePackageManager(root) || JSON.stringify((await inspect()).packages) !== JSON.stringify(packages)) {
+        throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
+      }
+      if (changes) await ensureResourcePackages(root, closure, run);
+      const after = await inspect();
+      if (after.packages.some(item => !item.compatible || !item.declared)) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT");
+      return after.packages.map(item => item.name + "@" + item.installed);
+    },
+  };
+}

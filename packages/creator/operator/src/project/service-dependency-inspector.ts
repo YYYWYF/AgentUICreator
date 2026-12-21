@@ -35,6 +35,8 @@ type ServiceProperty = "provides" | "inject";
 const runtimeServiceContracts = new Set<string>([AGENT_UI_THEME_SERVICE, AGENT_UI_LOCALE_SERVICE, ...RUNTIME_PROVIDED_SERVICES]);
 
 export interface AnalyzedDeclarations {
+  /** Legacy registry metadata only. Excluded from activation and contract comparisons. */
+  legacyOptionalInject?: Map<string, string[]>;
   plugins: PluginServiceDeclaration[];
   issues: ProjectIssue[];
   seamPaths: Map<string, Set<string>>;
@@ -116,7 +118,7 @@ function parseServiceProperty(
   project: Project,
   definition: ObjectLiteralExpression,
   pluginId: string,
-  property: ServiceProperty,
+  property: ServiceProperty | "optionalInject",
   seamPaths: Map<string, Set<string>>,
   issues: ProjectIssue[],
 ): string[] {
@@ -185,6 +187,7 @@ export function analyzePluginServiceDeclarations(
   });
   const issues: ProjectIssue[] = [];
   const seamPaths = new Map<string, Set<string>>();
+  const legacyOptionalInject = new Map<string, string[]>();
 
   try {
     // Both thin applications and npm definitions may expose their canonical
@@ -267,12 +270,10 @@ export function analyzePluginServiceDeclarations(
           });
         }
       }
-      plugins.push({
-        pluginId: asset.pluginId,
-        provides,
-        inject,
-        optionalInject: [],
-      });
+      const optional = parseServiceProperty(projectRoot, managedSourceRoot, project, definition,
+        asset.pluginId, "optionalInject", new Map(), []);
+      if (optional.length) legacyOptionalInject.set(asset.pluginId, optional);
+      plugins.push({ pluginId: asset.pluginId, provides, inject, optionalInject: [] });
     });
   } finally {
     snapshot.dispose();
@@ -280,7 +281,7 @@ export function analyzePluginServiceDeclarations(
   }
 
   plugins.sort((left, right) => left.pluginId.localeCompare(right.pluginId));
-  return { plugins, issues, seamPaths };
+  return { plugins, issues, seamPaths, legacyOptionalInject };
 }
 
 function isActiveCandidate(

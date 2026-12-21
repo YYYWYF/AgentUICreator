@@ -1,5 +1,5 @@
 import type { PluginDefaultPlacement } from "../framework/contracts/ui-plugin.js";
-import type { AppUIPluginLocation } from "../framework/contracts/app-ui-model";
+import { buildLayoutRefIndex, type AppUIModel, type AppUIPluginLocation } from "../framework/contracts/app-ui-model";
 import { assertPluginSlotDestination } from "./app-ui-operations";
 import { nextPluginInstanceId } from "./plugin-commands";
 import type { PluginAsset } from "./types";
@@ -55,4 +55,22 @@ export function checkBusinessPlacement(
     afterPluginId: parent.plugin.slots?.[placement.slot]?.at(-1)?.pluginId,
     slot: { type: "plugin_slot" as const, parentInstanceId: parent.plugin.id, slot: placement.slot },
   };
+}
+
+/** Only expand a simple row with a known width floor and a flexible existing track. */
+export function businessRowSpace(model: AppUIModel, anchorId: string, locations: AppUIPluginLocation[], size: unknown) {
+  const width = typeof size === "number" ? size : typeof size === "string" && /^\d+(?:\.\d+)?px$/u.test(size) ? parseFloat(size) : 0;
+  const target = locations.find(({ plugin }) => plugin.enabled && plugin.pluginId === anchorId)?.target;
+  if (target?.type !== "layout_slot" || !(width > 0)) return;
+  const { entries } = buildLayoutRefIndex(model.root);
+  const anchor = entries.find(item => item.path === target.slotPath)?.parent;
+  if (anchor?.type !== "panel" || !anchor.minWidth || anchor.width !== undefined || anchor.resizable) return;
+  const row = entries.find(item => item.node === anchor)?.parent;
+  if (row?.type !== "row" || row.responsive || row.children.length !== 1
+    || (row.sizes && !["1fr", "minmax(0, 1fr)"].includes(String(row.sizes[0])))) return;
+  const wrapper = entries.find(item => item.node === row)?.parent;
+  if (wrapper?.type !== "panel" || !wrapper.minWidth || wrapper.collapsedWidth !== undefined) return;
+  const gap = row.gap ?? 0;
+  if (anchor.minWidth + gap + width > wrapper.minWidth) return;
+  return "≥" + wrapper.minWidth + "px → ≥" + anchor.minWidth + "px + " + gap + "px + " + width + "px";
 }

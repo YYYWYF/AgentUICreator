@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { z } from "zod";
-import type { BusinessPluginSource, exportBusinessPlugin } from "@za38.03/agent-ui-creator/project/dev";
+import type { BusinessPluginSource, exportBusinessPlugins } from "@za38.03/agent-ui-creator/project/dev";
 
 const businessId = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
 const backendPath = /^backend\/[^<>:"/\\|?*\u0000-\u001f]+\.[zZ][iI][pP]$/u;
@@ -18,26 +18,103 @@ const localization = z.object({ defaultLocale: locale, supportedLocales: z.array
   .refine(value => value.supportedLocales.includes(value.defaultLocale));
 const frontendManifest = z.object({
   schemaVersion: z.literal(1),
-  plugins: z.tuple([z.object({ id: z.string(), path: z.string(), required: z.literal(true), localization: localization.optional() })]),
+  plugins: z.array(z.object({
+    id: z.string().regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u), path: z.string(), required: z.boolean(),
+    services: z.object({ provides: z.array(z.string()), inject: z.array(z.string()) }).optional(),
+    localization: localization.optional(), resources: z.array(z.string()).optional(),
+  })).min(1),
   composition: z.literal("composition.json"),
   dependencies: z.literal("dependencies.json"),
 });
 export const placementSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("plugin_slot"), parentPluginId: z.string().min(1), slot: z.string().min(1) }),
+  z.strictObject({ type: z.literal("plugin_slot"), parentPluginId: z.string().min(1), slot: z.string().min(1) }),
   z.object({ type: z.literal("relative"), anchorPluginId: z.string().min(1), relation: z.enum(["before", "after", "above", "below"]) }),
   z.object({ type: z.literal("sibling"), anchorPluginId: z.string().min(1), relation: z.enum(["before", "after"]) }),
   z.object({ type: z.literal("application") }),
   z.object({ type: z.literal("none") }),
 ]);
+const internal = z.strictObject({ type: z.literal("plugin_slot"), parentKey: z.string().min(1), slot: z.string().min(1) });
 const composition = z.object({
   schemaVersion: z.literal(1),
-  instances: z.tuple([z.object({
-    key: z.string(), pluginId: z.string(),
-    placement: placementSchema,
-  })]),
+  instances: z.array(z.object({
+    key: z.string().min(1), pluginId: z.string(), placement: z.union([placementSchema, internal]),
+  })).min(1),
+});
+const dependencyManifest = z.object({
+  dependencies: z.array(z.object({ name: z.string().min(1), range: z.string().optional(), plugins: z.array(z.string()).min(1).optional() })),
 });
 
-type FrontendPlugin = Pick<Awaited<ReturnType<typeof exportBusinessPlugin>>, "name" | "version" | "manifest" | "composition" | "dependencies"> & Pick<BusinessPluginSource, "files">;
+type FrontendPlugin = {
+  name: string; version: string; files: Map<string, Uint8Array>;
+  manifest: z.infer<typeof frontendManifest>;
+  composition: z.infer<typeof composition>;
+  dependencies: z.infer<typeof dependencyManifest>;
+  bundle?: boolean;
+};
+
+function invalid(): never { throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST"); }
+
+/** Resolve package-local keys independently of array order or host instance IDs. */
+function resolveInstances(manifest: FrontendPlugin["manifest"], data: FrontendPlugin["composition"]) {
+  const ids = new Set(manifest.plugins.map(item => item.id));
+  const keys = new Map(data.instances.map(item => [item.key, item.pluginId]));
+  if (ids.size !== manifest.plugins.length || keys.size !== data.instances.length || keys.size !== ids.size) invalid();
+  const result = new Map<string, BusinessPluginSource["placement"]>();
+  for (const { pluginId, placement } of data.instances) {
+    if (!ids.has(pluginId) || result.has(pluginId)) invalid();
+    if ("parentKey" in placement) {
+      const parentPluginId = keys.get(placement.parentKey) ?? invalid();
+      result.set(pluginId, { type: "plugin_slot", parentPluginId, slot: placement.slot });
+    } else {
+      if ("parentPluginId" in placement && ids.has(placement.parentPluginId)) invalid();
+      result.set(pluginId, placement);
+    }
+  }
+  for (const id of ids) {
+    const seen = new Set<string>();
+    let current: string | undefined = id;
+    while (current && result.has(current)) {
+      if (seen.has(current)) invalid();
+      seen.add(current);
+      const ref: BusinessPluginSource["placement"] = result.get(current)!;
+      current = "parentPluginId" in ref ? ref.parentPluginId : "anchorPluginId" in ref ? ref.anchorPluginId : undefined;
+    }
+  }
+  return result;
+}
+
+/** Merge resource and dependency ownership while keeping the original single-plugin ZIP layout. */
+export function assembleFrontend(exports: Awaited<ReturnType<typeof exportBusinessPlugins>>, optional: Set<string>): FrontendPlugin {
+  const ids = new Set(exports.map(item => item.manifest.plugins[0].id));
+  const files = new Map<string, Uint8Array>();
+  const dependencies = new Map<string, { name: string; range: string; plugins: string[] }>();
+  const plugins = exports.map(item => {
+    const entry = item.manifest.plugins[0];
+    for (const [key, bytes] of item.files) files.set(entry.path + "/" + key, bytes);
+    for (const [key, bytes] of item.resources) files.set(key, bytes);
+    for (const dep of item.dependencies.dependencies) {
+      const name = dep.name;
+      const range = "range" in dep && typeof dep.range === "string" ? dep.range : "*";
+      const record = dependencies.get(name) ?? { name, range, plugins: [] };
+      record.plugins.push(entry.id);
+      dependencies.set(name, record);
+    }
+    return { ...entry, required: !optional.has(entry.id), ...(item.resources.size > 0 && { resources: [...item.resources.keys()] }) };
+  });
+  const instances = exports.map(item => {
+    const instance = item.composition.instances[0]!;
+    const placement = instance.placement;
+    return placement.type === "plugin_slot" && ids.has(placement.parentPluginId)
+      ? { ...instance, placement: { type: "plugin_slot" as const, parentKey: placement.parentPluginId, slot: placement.slot } }
+      : instance;
+  });
+  const first = exports[0] ?? invalid();
+  const manifest = frontendManifest.parse({ ...first.manifest, plugins });
+  const data = composition.parse({ schemaVersion: 1, instances });
+  resolveInstances(manifest, data);
+  return { name: first.name, version: first.version, manifest, composition: data, dependencies: { dependencies: [...dependencies.values()] }, files, bundle: true };
+}
+
 export interface BackendArchive { name: string; bytes: Uint8Array }
 
 const encode = (value: unknown) => strToU8(JSON.stringify(value, null, 2) + "\n");
@@ -72,7 +149,7 @@ export function packBusinessPlugin(
     entries["frontend/manifest.json"] = encode(plugin.manifest);
     entries["frontend/composition.json"] = encode(plugin.composition);
     entries["frontend/dependencies.json"] = encode(plugin.dependencies);
-    const prefix = `frontend/${plugin.manifest.plugins[0].path}/`;
+    const prefix = plugin.bundle ? "frontend/" : `frontend/${plugin.manifest.plugins[0]!.path}/`;
     for (const [file, bytes] of plugin.files) entries[prefix + file] = bytes;
   }
   if (backend && metadata.backend) {
@@ -122,19 +199,24 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     checkBackendZip(data);
     backend = { name: metadata.backend.archive.slice("backend/".length), bytes: data };
   }
-  if (!metadata.frontend) return { metadata, backend, source: undefined, localization: undefined, dependencies: [] };
+  if (!metadata.frontend) return { metadata, backend, source: undefined, localization: undefined, dependencies: [], plugins: [], resources: new Map<string, Uint8Array>() };
   const manifest = frontendManifest.parse(readJson(metadata.frontend.manifest));
-  const [plugin] = manifest.plugins;
-  const [instance] = composition.parse(readJson("frontend/" + manifest.composition)).instances;
-  const { dependencies } = z.object({ dependencies: z.array(z.object({ name: z.string().min(1) })) }).parse(readJson("frontend/" + manifest.dependencies));
-  if (plugin.id !== instance.pluginId || plugin.path !== `plugins/${plugin.id}`) {
-    throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST");
-  }
-  const prefix = `frontend/${plugin.path}/`;
-  const files = new Map<string, Uint8Array>();
-  for (const [file, content] of Object.entries(entries)) {
-    if (file.startsWith(prefix) && !file.endsWith("/")) files.set(file.slice(prefix.length), content);
-  }
-  const source: BusinessPluginSource = { pluginId: plugin.id, placement: instance.placement, files };
-  return { metadata, source, backend, localization: plugin.localization, dependencies };
+  const placements = resolveInstances(manifest, composition.parse(readJson("frontend/" + manifest.composition)));
+  const { dependencies } = dependencyManifest.parse(readJson("frontend/" + manifest.dependencies));
+  if (dependencies.some(dep => dep.plugins?.some(id => !placements.has(id)))) invalid();
+  const resources = new Map<string, Uint8Array>();
+  const plugins = manifest.plugins.map(plugin => {
+    if (plugin.path !== `plugins/${plugin.id}`) invalid();
+    for (const key of plugin.resources ?? []) {
+      resources.set(key, entries["frontend/" + key] ?? invalid());
+    }
+    const prefix = `frontend/${plugin.path}/`;
+    const files = new Map<string, Uint8Array>();
+    for (const [file, content] of Object.entries(entries)) {
+      if (file.startsWith(prefix) && !file.endsWith("/")) files.set(file.slice(prefix.length), content);
+    }
+    const source: BusinessPluginSource = { pluginId: plugin.id, placement: placements.get(plugin.id)!, files };
+    return { ...plugin, source };
+  });
+  return { metadata, source: plugins[0]!.source, backend, localization: plugins[0]!.localization, dependencies, plugins, resources };
 }

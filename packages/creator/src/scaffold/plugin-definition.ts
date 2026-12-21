@@ -12,7 +12,7 @@ const definition = z.strictObject({
   id: text, name: text, version: text, publisher: z.object({ id: text, name: text }),
   frontend: z.strictObject({
     project: z.enum([".", "./frontend"]),
-    plugins: z.tuple([z.strictObject({ id: text, required: z.literal(true) })]),
+    plugins: z.array(z.strictObject({ id: text, required: z.boolean(), placement: placementSchema.optional() })).min(1),
     placement: placementSchema.optional(),
   }).optional(),
   backend: z.union([z.strictObject({ project: text }), z.strictObject({ archive: text })]).optional(),
@@ -71,11 +71,22 @@ export async function choosePackage(
     const states: Record<string, string> = { enabled: messages.pluginEnabled, disabled: messages.pluginDisabled, unplaced: messages.pluginUnplaced };
     plugins.forEach((item, i) => process.stdout.write(`${i + 1}. ${item.pluginId}    ${item.name}    ${states[item.status]}\n`));
     const prior = old?.frontend;
-    const index = plugins.findIndex(item => item.pluginId === prior?.plugins[0].id);
-    if (prior && (index < 0 || prior.project !== project)) process.stdout.write(messages.pluginReselect + "\n");
-    const answer = await ask(messages.pluginChoose, index >= 0 && prior?.project === project ? String(index + 1) : undefined);
-    selected = plugins[Number(answer) - 1];
-    if (!selected) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+    const indices = prior?.plugins.map(item => plugins.findIndex(plugin => plugin.pluginId === item.id) + 1);
+    const valid = prior?.project === project && indices?.every(Boolean);
+    if (prior && !valid) process.stdout.write(messages.pluginReselect + "\n");
+    const answer = await ask(messages.pluginChoose, valid ? indices?.join(",") : undefined);
+    const choices = answer.split(",").map(index => plugins[Number(index) - 1]);
+    if (choices.includes(undefined) || new Set(choices).size !== choices.length) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+    const previousOptional = choices.flatMap((choice, i) =>
+      prior?.plugins.some(item => item.id === choice!.pluginId && !item.required) ? [i + 1] : []);
+    let optional: number[] = [];
+    if (choices.length > 1) {
+      choices.forEach((choice, i) => process.stdout.write(`${i + 1}. ${choice!.pluginId}\n`));
+      const input = await ask(messages.pluginOptional, previousOptional.join(",") || "0");
+      optional = input === "0" ? [] : input.split(",").map(Number);
+      if (optional.some(index => !choices[index - 1])) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+    }
+    selected = choices.map((item, i) => ({ ...item!, required: !optional.includes(i + 1) }));
   }
   let backend: Definition["backend"];
   if (scope !== "1") {
@@ -94,17 +105,27 @@ export async function choosePackage(
   validateBusinessId(id);
   const publisher = id.split(".")[0]!;
   const value = definition.parse({
-    id, name: await ask(messages.pluginName, old?.name ?? selected?.name),
-    version: await ask(messages.pluginVersion, old?.version ?? selected?.version ?? "1.0.0"),
+    id, name: await ask(messages.pluginName, old?.name ?? selected?.[0]?.name),
+    version: await ask(messages.pluginVersion, old?.version ?? selected?.[0]?.version ?? "1.0.0"),
     publisher: { id: publisher, name: await ask(messages.pluginPublisher, old?.publisher.name ?? publisher) },
-    ...(selected && { frontend: { project, plugins: [{ id: selected.pluginId, required: true }] } }),
+    ...(selected && { frontend: { project, plugins: selected.map(({ pluginId, required }) => ({ id: pluginId, required })) } }),
     ...(backend && { backend }),
   });
   return {
-    value, pluginId: selected?.pluginId,
-    priorPlacement: old?.frontend?.plugins[0].id === selected?.pluginId ? old?.frontend?.placement : undefined,
-    async save(placement?: BusinessPlacement) {
-      if (value.frontend && placement) value.frontend.placement = placement;
+    value,
+    priorPlacement(id: string) {
+      const prior = old?.frontend;
+      const item = prior?.plugins.find(plugin => plugin.id === id);
+      return item?.placement ?? (prior?.plugins.length === 1 && item ? prior.placement : undefined);
+    },
+    async save(placements: Map<string, BusinessPlacement>) {
+      if (value.frontend) {
+        for (const plugin of value.frontend.plugins) {
+          const placement = placements.get(plugin.id);
+          if (value.frontend.plugins.length === 1) value.frontend.placement = placement;
+          else plugin.placement = placement;
+        }
+      }
       const dir = await definitionFolder(root, true);
       const update = previous && previous.value.id === id ? previous : undefined;
       const file = update?.file ?? path.join(dir, id + ".json");

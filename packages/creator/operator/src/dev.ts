@@ -4,7 +4,7 @@ export { handleUIOperatorRequest, runUIOperatorCli } from "./handler";
 export { verifyUIProject, runUIProjectVerificationCli } from "./verify-ui";
 export { planBusinessPluginCreation, businessTemplates, type BusinessPluginInput } from "./project/business-plugin-create.js";
 export type { BusinessPlacement } from "./project/business-plugin-placement.js";
-export { listBusinessPlugins, exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "./project/business-plugin.js";
+export { listBusinessPlugins, exportBusinessPlugins, exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "./project/business-plugin.js";
 export { installDemoPlugin } from "./project/install-demo-plugin";
 export { inspectScenarioResources } from "./project/install-scenario-resources";
 export type { OfficialResourceInstallResult } from "./project/install-official-agent-ui-resource";
@@ -55,3 +55,4 @@ export { preparePluginEnablement, completePluginEnablement } from "./project/plu
 export type { PluginEnablementPreparation } from "./project/plugin-enablement";
 export { getAgentUIPluginSourceTargets, planAgentUIPluginSourceTakeover, applyAgentUIPluginSourceTakeover } from "./project/plugin-source-commands";
 export type { PluginSourceTakeoverPlan } from "./project/plugin-source-commands";
+export { planBusinessBundleInstall } from "./project/business-plugin-bundle.js";

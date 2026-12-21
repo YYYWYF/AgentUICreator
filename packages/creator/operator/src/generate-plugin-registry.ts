@@ -34,7 +34,7 @@ export async function writeGeneratedPluginRegistry(
     projectConfigOverride?: AgentUIProjectConfig;
     cancelMarker?: string | undefined;
     initializeApplications?: boolean;
-    validatePluginId?: string;
+    validatePluginId?: string | readonly string[];
     onCreatedPaths?: ((paths: readonly string[]) => void) | undefined;
   } = {},
 ): Promise<{
@@ -60,8 +60,8 @@ export async function writeGeneratedPluginRegistry(
   });
 
   // Newly registered plugins have no selected instance, so also check their source diagnostics.
-  if (options.validatePluginId) {
-    const id = options.validatePluginId;
+  const ids = options.validatePluginId;
+  for (const id of typeof ids === "string" ? [ids] : ids ?? []) {
     const issues = generation.sourceDiagnostics.filter(issue => issue.pluginId === id);
     if (issues.length || generation.assets.filter(asset => asset.pluginId === id).length !== 1) {
       throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE", { cause: issues });

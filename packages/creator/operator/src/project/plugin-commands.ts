@@ -11,6 +11,7 @@ import type { ThemeChange, ThemeTransactionResult } from "./agent-ui-theme";
 import { generatePluginRegistry } from "./registry-generator";
 import { collectPluginAssets } from "./plugin-assets";
 import { isVisualAsset } from "./creator-action-planners";
+import type { AppUIOperation } from "./app-ui-operations";
 import { mutateAppUIModel } from "./app-ui-transaction";
 
 /** Read-only derivation for the Host's shared AppUIModel/registry transaction. */
@@ -117,15 +118,22 @@ export async function placeProjectPlugin(
 
   const id = nextPluginInstanceId(pluginId, state.locations);
   const plugin = { id, pluginId, enabled: true };
-  return mutateAppUIModel(root, {
-    appUIModelHash: createHash("sha256").update(state.source).digest("hex"),
-    operations: [destination?.slot ? { type: "insert_plugin", target: destination.slot, plugin }
-      : destination?.sibling ? {
+  const slotRef = destination?.sibling && buildLayoutRefIndex(state.model.root).byPath.get(destination.sibling.path);
+  if (destination?.sibling && !slotRef) throw new Error("PLUGIN_COMMAND_STALE");
+  return commitPluginOperations(root, state.source, [destination?.slot ? { type: "insert_plugin", target: destination.slot, plugin }
+      : destination?.sibling && slotRef ? {
         type: "insert_plugin", plugin, index: destination.sibling.index,
-        target: { type: "layout_slot", slotRef: buildLayoutRefIndex(state.model.root).byPath.get(destination.sibling.path) },
+        target: { type: "layout_slot", slotRef },
       }
       : isVisualAsset(matches[0])
       ? { type: "insert_plugin_default", plugin }
-      : { type: "insert_plugin", target: { type: "application" }, plugin }],
+      : { type: "insert_plugin", target: { type: "application" }, plugin }]);
+}
+
+/** Bind the whole operation list to the exact model shown in the preview. */
+export function commitPluginOperations(root: string, source: string, operations: AppUIOperation[]) {
+  return mutateAppUIModel(root, {
+    appUIModelHash: createHash("sha256").update(source).digest("hex"),
+    operations,
   });
 }
