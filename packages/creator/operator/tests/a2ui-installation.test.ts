@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFile } from "node:child_process";
-import { appendFile, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -40,15 +40,6 @@ it.each(["npm", "owned"])("A2UI supports explicit installation, disabling, remov
     path.join(repositoryRoot, "packages/creator/operator/tests/support/prepare-host.mjs"), root, repositoryRoot, "assistant",
   ]);
   const { paths, config } = await resourcePaths(root);
-  if (ownership === "owned") {
-    const react = path.join(repositoryRoot, "packages/plugins/node_modules/@assistant-ui/react");
-    const manifestPath = path.join(root, "package.json");
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { dependencies: Record<string, string> };
-    const { version } = JSON.parse(await readFile(path.join(react, "package.json"), "utf8")) as { version: string };
-    manifest.dependencies["@assistant-ui/react"] = version;
-    await writeFile(manifestPath, JSON.stringify(manifest));
-    await symlink(react, path.join(root, "node_modules/@assistant-ui/react"), process.platform === "win32" ? "junction" : "dir");
-  }
   const directory = path.join(paths.pluginsRoot, "a2ui");
   const registry = () => readFile(paths.generatedPluginRegistryPath, "utf8");
   const modelHash = async () => sha256(await readFile(paths.appUIModelPath));
@@ -65,8 +56,11 @@ it.each(["npm", "owned"])("A2UI supports explicit installation, disabling, remov
   expect(await registry()).toContain("./a2ui/definition");
   expect(await readFile(path.join(directory, "definition.ts"), "utf8")).toContain("artifact:present:a2ui");
   if (ownership === "owned") {
-    const { planHash } = await planPluginSourceTakeover(root, { pluginId: "a2ui" });
+    const { planHash, dependencyChanges } = await planPluginSourceTakeover(root, { pluginId: "a2ui" });
+    expect(dependencyChanges).toEqual([]);
     await takeoverPluginSource(root, { pluginId: "a2ui", planHash }, runPackages);
+    await expect(stat(path.join(directory, "source/presentation"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(path.join(directory, "source/adapters/a2ui.tsx"), "utf8")).toContain("from '@za38.03/agent-ui-plugins'");
   }
   const application = path.join(directory, "index.tsx");
   await appendFile(application, "\n// Project customization\n");

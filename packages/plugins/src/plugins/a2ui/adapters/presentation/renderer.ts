@@ -5,6 +5,7 @@ import {
   createActionRegistry,
   renderGenerativeUI,
   styledGenerativeUILibrary,
+  a2uiMarkdown,
   applyA2uiOperations,
   convertSurfaceToUISpec,
   type GenerativeUILibrary,
@@ -121,7 +122,7 @@ function A2uiControl({ children }: { children: ReactNode }) {
 }
 
 const a2uiLibrary: GenerativeUILibrary = Object.fromEntries(
-  Object.entries(styledGenerativeUILibrary).map(([name, entry]) => [
+  Object.entries({ ...styledGenerativeUILibrary, Markdown: a2uiMarkdown }).map(([name, entry]) => [
     name,
     a2uiControlTypes.has(name)
       ? {

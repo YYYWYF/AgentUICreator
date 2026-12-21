@@ -111,7 +111,8 @@ test("official A2UI demos confirm an order, save edited values and keep the old 
 const customOperations = [
   { version: "v0.9", createSurface: { surfaceId: "review" } },
   { version: "v0.9", updateComponents: { surfaceId: "review", components: [
-    { id: "root", component: "Card", title: "Custom A2UI review", child: "badge" },
+    { id: "root", component: "Card", title: "Custom A2UI review", children: ["badge", "note"] },
+    { id: "note", component: "Text", text: "Original[^a] and repeated[^a].\n\n[^a]: Original note" },
     { id: "badge", component: "OrderBadge", status: "paid", action: { name: "acknowledge" } },
   ] } },
 ];
@@ -149,7 +150,6 @@ for (const ownership of ["npm", "project source"] as const) {
   test(`${ownership}: custom A2UI and Host present coexist, and restored cards stay read-only`, async ({ page }) => {
     const preview = await createConnectionHostFixture({
       projectChecks: ownership === "project source",
-      sourceDependencies: ownership === "project source",
       prepareHost: async root => {
         await installOfficialAgentUIResource(root, "a2ui");
         const wrapper = path.join(root, "src/agent-ui/plugins/a2ui/index.tsx");
@@ -212,9 +212,11 @@ for (const ownership of ["npm", "project source"] as const) {
           };
           function App() {
             const [revision, setRevision] = useState(0);
+            const [locale, setLocale] = useState<"zh-CN" | "en-US">("zh-CN");
             const toolkit = { present: { type: "backend", render: () => <p>Host present stays installed {revision}</p> } } as const;
             return <><button onClick={() => setRevision(value => value + 1)}>Rebuild toolkit</button>
-              <Agent endpoint="/a2ui-test" toolkit={toolkit} conversationDataSource={conversationDataSource} /></>;
+              <button onClick={() => setLocale("en-US")}>Switch to English</button>
+              <Agent locale={locale} onLocaleChange={setLocale} endpoint="/a2ui-test" toolkit={toolkit} conversationDataSource={conversationDataSource} /></>;
           }
           createRoot(document.getElementById("root")!).render(<App />);
         `);
@@ -264,6 +266,14 @@ for (const ownership of ["npm", "project source"] as const) {
       if (!await hostCard.isVisible()) await hostGroup.click();
       await expect(page.getByText("Host present stays installed")).toBeVisible();
       await page.getByRole("textbox", { name: "Badge note" }).fill("Unsaved note");
+      const notes = page.locator(".agent-ui-a2ui [data-footnotes]");
+      await expect(notes.locator("h2")).toHaveText("脚注");
+      await expect(notes.locator("[data-footnote-backref]").first()).toHaveAttribute("aria-label", "返回引用 1");
+      await expect(notes.locator("[data-footnote-backref]").last()).toHaveAttribute("aria-label", "返回引用 1-2");
+      await page.getByRole("button", { name: "Switch to English" }).click();
+      await expect(notes.locator("h2")).toHaveText("Footnotes");
+      await expect(notes.locator("[data-footnote-backref]").last()).toHaveAttribute("aria-label", "Back to reference 1-2");
+      await expect(notes).toContainText("Original note");
       await page.getByRole("button", { name: "Rebuild toolkit" }).click();
       await expect(page.getByText("Host present stays installed 1")).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Badge note" })).toHaveValue("Unsaved note");

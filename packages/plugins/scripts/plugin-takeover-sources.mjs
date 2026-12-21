@@ -178,6 +178,8 @@ export async function buildPluginTakeoverSources(delivery) {
   };
   const route = async (file, specifier, names) => {
     if (specifier === `${packageName}/contracts`) return `${runtimePackage}/contracts`;
+    // An explicitly shared public facade stays in npm, including its hooks and locale tables.
+    if (specifier === packageName && delivery.takeoverSharedDependencies?.includes(specifier)) return specifier;
     let resolved;
     if ([packageName, `${packageName}/plugin-support`, `${packageName}/composer-support`, `${packageName}/lexical`, `${packageName}/theme`].includes(specifier)) {
       resolved = specifier === `${packageName}/theme` ? "src/theme/theme-contract.ts" : specifier === packageName ? "src/public.tsx" : "src/" + specifier.split("/").at(-1) + (specifier.endsWith("lexical") ? ".tsx" : ".ts");

@@ -8610,21 +8610,21 @@
       "path": "reference/locale-reference.md",
       "title": "文案字段参考",
       "summary": "查找可覆盖的界面文案字段及其中英文默认值。配置步骤和代码示例见语言与文案。 按功能查找下面的字段，再构造 Agent.locales 覆盖对象。当前项目安装版本的 AgentUILocaleOverrides 类型是可用字段的依据，编辑器可以补全字段并检查拼写；网站清单对应当前文档版本。",
-      "sha256": "067029232a8c2b3e32fa2aaac6044eb61930af21ed9c2d925b7857f2a71fb928",
+      "sha256": "fe008281ef91012f15299ee8ca0d539f88ee1d7396af8c35296aef470e52e968",
       "sections": [
         {
           "id": "s1",
           "title": "文案字段参考",
           "level": 1,
           "start": 0,
-          "end": 120035
+          "end": 120435
         },
         {
           "id": "s7",
           "title": "界面文案",
           "level": 2,
           "start": 193,
-          "end": 67414
+          "end": 67814
         },
         {
           "id": "s17",
@@ -8645,56 +8645,56 @@
           "title": "工具、任务与人工确认",
           "level": 3,
           "start": 31089,
-          "end": 52506
+          "end": 52906
         },
         {
-          "id": "s281",
+          "id": "s283",
           "title": "搜索与检索",
           "level": 3,
-          "start": 52506,
-          "end": 55178
+          "start": 52906,
+          "end": 55578
         },
         {
-          "id": "s304",
+          "id": "s306",
           "title": "图片、音视频与文件",
           "level": 3,
-          "start": 55178,
-          "end": 58000
+          "start": 55578,
+          "end": 58400
         },
         {
-          "id": "s330",
+          "id": "s332",
           "title": "主题、语言与通用控件",
           "level": 3,
-          "start": 58000,
-          "end": 61153
+          "start": 58400,
+          "end": 61553
         },
         {
-          "id": "s361",
+          "id": "s363",
           "title": "工作台侧栏",
           "level": 3,
-          "start": 61153,
-          "end": 62877
+          "start": 61553,
+          "end": 63277
         },
         {
-          "id": "s380",
+          "id": "s382",
           "title": "登录与账号",
           "level": 3,
-          "start": 62877,
-          "end": 64592
+          "start": 63277,
+          "end": 64992
         },
         {
-          "id": "s396",
+          "id": "s398",
           "title": "运行状态与错误",
           "level": 3,
-          "start": 64592,
-          "end": 67414
+          "start": 64992,
+          "end": 67814
         },
         {
-          "id": "s417",
+          "id": "s419",
           "title": "示例与演示页面",
           "level": 2,
-          "start": 67414,
-          "end": 120035
+          "start": 67814,
+          "end": 120435
         }
       ]
     },

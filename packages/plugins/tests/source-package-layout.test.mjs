@@ -199,8 +199,10 @@ it("binds takeover integrity to final runtime entries including appended utility
   expect(question.application.registration).toEqual({ kind: "tool", name: "ask_user_question" });
   const a2ui = catalog.plugins.find(plugin => plugin.id === "a2ui");
   expect(a2ui.takeover.sharedDependencies).toEqual(expect.arrayContaining([
-    "@za38.03/agent-ui-plugins/generative-ui", "@za38.03/agent-ui-plugins/generative-ui.css",
+    "@za38.03/agent-ui-plugins", "@za38.03/agent-ui-plugins/generative-ui", "@za38.03/agent-ui-plugins/generative-ui.css",
   ]));
+  expect(a2ui.takeover.requiredDependencies).toEqual({});
+  expect(a2ui.takeover.files.filter(file => file.target.startsWith("presentation/"))).toEqual([]);
   expect(a2ui.takeover.compatibility).toMatchObject({ pluginSupport: 1, generativeUi: 1 });
   for (const plugin of catalog.plugins) expect(catalog.sharedApis, plugin.id).toMatchObject(plugin.takeover.compatibility);
   expect(a2ui.application).toMatchObject({ hostApplication: false, files: [], registration: { kind: "tool", name: "artifact:present:a2ui" } });

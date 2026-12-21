@@ -14,7 +14,7 @@ title: "文案字段参考"
 
 <!-- locale-reference:start -->
 
-以下 40 个命名空间、495 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
+以下 40 个命名空间、497 个字段从 Plugins 的中英文词典自动生成，按功能分组。字段路径相对于每种语言的覆盖对象，例如 `composer.placeholder` 对应 `locales['zh-CN'].composer.placeholder`。
 
 默认值以字符串字面量展示，`""` 表示空字符串，`\n` 表示换行；引号不属于文案。这里只列出 npm 的默认值，项目和 Host 的已有覆盖可能使实际显示不同。字段是否显示取决于启用的插件、组件和当前状态。
 
@@ -179,6 +179,8 @@ title: "文案字段参考"
 | `a2ui.readOnly` | <code>"此卡片为只读展示。"</code> | <code>"This card is read-only."</code> |
 | `a2ui.mixedInputs` | <code>"此卡片同时包含自定义组件和输入控件，当前版本以只读方式展示。"</code> | <code>"This card combines custom components and inputs. It is read-only in this version."</code> |
 | `a2ui.actionFailed` | <code>"操作发送失败，请重试。"</code> | <code>"The action could not be sent. Try again."</code> |
+| `a2ui.footnotes` | <code>"脚注"</code> | <code>"Footnotes"</code> |
+| `a2ui.backToReference` | <code>"返回引用 &#123;reference&#125;"</code> | <code>"Back to reference &#123;reference&#125;"</code> |
 | `toolPresentation.replyQueued` | <code>"回复已排队，尚未发送"</code> | <code>"Reply queued, not sent yet"</code> |
 | `toolPresentation.alternativeAnswerPlaceholder` | <code>"或输入回答"</code> | <code>"Or type an answer"</code> |
 | `toolPresentation.request` | <code>"请求："</code> | <code>"Request:"</code> |

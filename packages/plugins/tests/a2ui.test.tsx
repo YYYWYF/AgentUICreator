@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AgentUILocaleProvider } from '../src/locale';
 import { messageGroupBy, taskAwareGroupBy } from '../src/plugins/conversation-surface/adapters/presentation/thread/assistant-message-groups';
 import { a2uiSchema, defineA2uiComponent, createA2uiReadOnlyRenderer, createA2uiRenderer, hasA2uiControls, hasA2uiMixedInputs } from '../src/plugins/a2ui/adapters/presentation/renderer';
 import { CanonicalA2ui } from '../src/plugins/a2ui/adapters/presentation/a2ui';
@@ -44,6 +45,26 @@ it('routes only matching artifacts without claiming the original tool or its fal
   expect(artifactToolUI({ ...card, toolName: 'other' }, tools)).toBeUndefined();
   expect(projectToolTimeline([card, plain], tools).summarized.map(call => call.toolCallId)).toEqual(['host']);
   expect(projectToolTimeline([card], {}).summarized).toHaveLength(1);
+});
+
+it.each([
+  { locale: 'zh-CN', heading: '脚注', back: '返回引用', messages: undefined },
+  { locale: 'en-US', heading: 'Footnotes', back: 'Back to reference', messages: undefined },
+  { locale: 'zh-CN', heading: '说明', back: '回到正文', messages: { a2ui: { footnotes: '说明', backToReference: '回到正文 {reference}' } } },
+] as const)('localizes native Markdown footnotes and preserves GFM and authored content ($heading)', ({ locale, heading, back, messages }) => {
+  const input = surface('Text');
+  input.artifact.a2ui[1]!.updateComponents!.components[1]!.text =
+    '~~Original~~[^a] again[^a] and another[^b].\n\n[^a]: Footnotes\n\n[^b]: Back to reference';
+  const markup = renderToStaticMarkup(
+    <AgentUILocaleProvider locale={locale} messages={messages}>{createA2uiReadOnlyRenderer()(input)}</AgentUILocaleProvider>,
+  );
+  const html = new DOMParser().parseFromString(markup, 'text/html');
+  expect(html.querySelector('[data-aui="markdown"] del')?.textContent).toBe('Original');
+  expect(html.querySelector('[data-footnotes] h2')?.textContent).toBe(heading);
+  expect(Array.from(html.querySelectorAll('[data-footnote-backref]'), link => link.getAttribute('aria-label')))
+    .toEqual([`${back} 1`, `${back} 1-2`, `${back} 2`]);
+  expect(html.querySelector('[data-footnotes] ol')?.textContent).toContain('Footnotes');
+  expect(html.querySelector('[data-footnotes] ol')?.textContent).toContain('Back to reference');
 });
 
 it('forwards application appearance and accessibility props in read-only mode', () => {
