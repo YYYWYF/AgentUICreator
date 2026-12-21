@@ -28,6 +28,17 @@ export interface TimelineCall {
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
+
+// Deep Agents 的主会话历史可能只保留 task 调用。已有子对话、实时运行和审批仍走原有路径。
+export function missingHistoryTaskName(part: TimelinePart): string | undefined {
+  if (part.type !== "tool-call" || part.toolName !== "task" || part.messages !== undefined ||
+      part.status?.type !== "incomplete" || part.status.reason !== "tool-calls" ||
+      part.result !== undefined || part.isError || part.approval != null || part.interrupt != null ||
+      ("error" in part.status && part.status.error != null)) return undefined;
+  const name = record(part.args).subagent_type;
+  return typeof name === "string" ? name.trim() || undefined : undefined;
+}
+
 function toolTarget(part: TimelinePart): string {
   const args = record(part.args);
   // Targets are presentation data, not a source of tool semantics. Preserve
@@ -55,6 +66,8 @@ export function projectToolTimeline(parts: readonly TimelinePart[], namedTools: 
   const calls: TimelineCall[] = [];
   parts.forEach((part, index) => {
     if (part.type !== "tool-call" || !part.toolCallId || seen.has(part.toolCallId)) return;
+    // 缺少结果的历史调用由只读卡片展示，时间线不再从参数提取路径、命令等摘要。
+    if (part.status?.type === "incomplete" && part.status.reason === "tool-calls" && part.result === undefined) return;
     seen.add(part.toolCallId);
     const status = part.isError ? "incomplete" : part.status?.type ?? "unknown";
     const protectedCall = status === "incomplete" || hasPendingToolAction(part) || hasToolResultParts(part.result);

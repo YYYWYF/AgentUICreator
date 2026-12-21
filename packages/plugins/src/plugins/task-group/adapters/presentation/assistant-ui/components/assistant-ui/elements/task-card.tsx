@@ -4,17 +4,20 @@
 import { useLocale } from '../../../../../../locale.js';
 
 import { Children, type ComponentProps, type ReactNode, useState } from 'react';
-import { Ban, CheckIcon, ChevronRightIcon, Loader2Icon, XIcon } from 'lucide-react';
+import { Ban, CircleDashedIcon, CheckIcon, ChevronRightIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { cn } from '../../../../../vendor-generated/assistant-ui/lib/utils.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { mono, paper } from '../../../../../vendor-generated/assistant-ui/components/assistant-ui/elements/surfaces.js';
 
-export type TaskCardState = 'working' | 'waiting' | 'done' | 'failed' | 'cancelled';
+export type TaskCardState = 'working' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'missing-result';
 
 const isRenderable = (node: ReactNode) => node !== undefined && node !== null && node !== false && node !== true;
 
 // 任务状态图标（完成 / 失败 / 取消 / 进行中 / 等待中）。
 export function TaskStateIcon({ state, className }: { state: TaskCardState; className?: string }) {
+  if (state === 'missing-result') {
+    return <CircleDashedIcon aria-hidden className={cn('text-muted-foreground size-3.5 shrink-0', className)} />;
+  }
   if (state === 'done') {
     return <CheckIcon aria-hidden className={cn('size-3.5 shrink-0 text-emerald-500', className)} />;
   }
@@ -87,7 +90,7 @@ export function TaskCard({
 }) {
   const messages = useLocale('tasks');
   const hasTranscript = Children.toArray(children).length > 0;
-  const hasDetails = hasTranscript || isRenderable(result);
+  const hasDetails = hasTranscript || (state !== 'missing-result' && isRenderable(result));
   const inert = open !== undefined && onOpenChange === undefined;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
@@ -122,6 +125,7 @@ export function TaskCard({
               failed: messages.failedState,
               done: messages.doneState,
               cancelled: messages.cancelledState,
+              'missing-result': messages.missingResultState,
             }[state]
           }
         </span>
@@ -170,7 +174,7 @@ export function TaskCard({
           {children}
         </div>
       )}
-      {isRenderable(result) && isOpen && (
+      {isRenderable(result) && (isOpen || state === 'missing-result') && (
         <div
           data-agent-ui-owned=''
           data-slot='task-card-result'

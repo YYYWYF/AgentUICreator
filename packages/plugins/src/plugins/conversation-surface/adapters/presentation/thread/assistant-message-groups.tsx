@@ -5,7 +5,7 @@ import { isTaskPart } from '../../../../../internal/adapters-generated/assistant
 import { ConversationCanonicalToolGroup } from '../../../../tool-group/adapters/presentation/tool-group.js';
 import { groupPartByType, useAuiState } from '@assistant-ui/react';
 import { type FC, type PropsWithChildren } from 'react';
-import { hasPendingToolAction } from '../../../../../internal/tool-timeline-projection.js';
+import { hasPendingToolAction, missingHistoryTaskName } from '../../../../../internal/tool-timeline-projection.js';
 import { useConversationCommandDecisions } from '../../../../../internal/conversation-command-decisions.js';
 import { type ThreadGroupPart, type ThreadComponents } from './thread-context.js';
 
@@ -24,7 +24,8 @@ export const taskAwareGroupBy = (
   context?: Parameters<typeof messageGroupBy>[1],
 ): readonly ThreadGroupKey[] => {
   const path = messageGroupBy(part, context);
-  return part.type === 'tool-call' && isTaskPart(part) && path.length > 0 && !context?.toolUIs?.[part.toolName]?.length
+  return part.type === 'tool-call' && path.length > 0 && !context?.toolUIs?.[part.toolName]?.length &&
+    (isTaskPart(part) || missingHistoryTaskName(part) !== undefined)
     ? TASK_GROUP_PATH
     : path;
 };

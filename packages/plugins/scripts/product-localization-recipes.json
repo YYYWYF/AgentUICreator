@@ -694,7 +694,7 @@
       },
       {
         "before": "<span className=\"sr-only\">{state}</span>",
-        "after": "<span className=\"sr-only\">{{ working: messages.working, waiting: messages.waitingState, failed: messages.failedState, done: messages.doneState, cancelled: messages.cancelledState }[state]}</span>",
+        "after": "<span className=\"sr-only\">{{ working: messages.working, waiting: messages.waitingState, failed: messages.failedState, done: messages.doneState, cancelled: messages.cancelledState, \"missing-result\": messages.missingResultState }[state]}</span>",
         "expectedCount": 1
       }
     ]

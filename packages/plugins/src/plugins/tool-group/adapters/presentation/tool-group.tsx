@@ -28,7 +28,9 @@ export function ConversationCanonicalToolGroup({
   ...rootProps
 }: ConversationCanonicalToolGroupProps) {
   const requiresAction = group.requiresAction ?? group.status.type === 'requires-action';
-  const [open, setOpen] = useState(defaultExpanded ?? requiresAction);
+  const missingResult = group.status.type === 'incomplete' &&
+    'reason' in group.status && group.status.reason === 'tool-calls';
+  const [open, setOpen] = useState(defaultExpanded ?? (requiresAction || missingResult));
   const [previousRequiresAction, setPreviousRequiresAction] = useState(requiresAction);
   if (requiresAction !== previousRequiresAction) {
     setPreviousRequiresAction(requiresAction);

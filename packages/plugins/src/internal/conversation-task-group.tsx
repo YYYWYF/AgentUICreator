@@ -28,6 +28,7 @@ import { resolveConversationTurnGroup } from "./conversation-turn.js";
 import { TaskDisclosureScopeContext, useTaskDisclosure } from "./task-disclosure-context.js";
 
 import { useConversationToolRenderer } from "./tool-renderer-context.js";
+import { missingHistoryTaskName } from "./tool-timeline-projection.js";
 import { hasToolResultParts } from "../plugins/tool-result/adapters/presentation/result/content.js";
 import {
   ReasoningRoot, ReasoningTrigger, ReasoningContent, ReasoningText,
@@ -100,7 +101,8 @@ function hasFailedChild(part: Pick<TaskPart, "messages">): boolean {
     message.status.type === "incomplete" && message.status.reason === "error") === true;
 }
 
-function taskCardState(part: Pick<TaskPart, "status" | "isError" | "messages">) {
+function taskCardState(part: TaskPart) {
+  if (missingHistoryTaskName(part)) return "missing-result";
   const state = taskStateOf(part.status, part.isError);
   return state === "done" && hasFailedChild(part) ? "failed" : state;
 }
@@ -185,8 +187,14 @@ function TaskCardComposition({ part }: { part: TaskPart }) {
 
 function TaskLane({ index }: { index: number }) {
   const aui = useAui();
+  const labels = useLocale("tasks");
   const part = useAuiState((s) => s.message.parts[index]);
   if (part?.type !== "tool-call") return null;
+  const expert = missingHistoryTaskName(part);
+  if (expert) {
+    // 仅在原任务卡片的结果区提示，不写入工具结果，也不显示内部任务描述。
+    return <TaskCardShell label={expert} state="missing-result" result={labels.missingResult} />;
+  }
   const client = aui.message.part({ toolCallId: part.toolCallId });
   return <TaskCardComposition part={{ ...part,
     addResult: client.addToolResult,

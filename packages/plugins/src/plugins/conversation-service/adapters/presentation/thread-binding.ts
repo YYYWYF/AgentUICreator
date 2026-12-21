@@ -124,6 +124,25 @@ function emptyLoadedThread<TState>(): ConversationLoadedThread<TState> {
   return { messages: [] };
 }
 
+// 历史中只有调用、没有结果时，assistant-ui 会推断为等待前端操作。
+// 历史调用只标记结果缺失，保留原调用及同一消息中已返回的结果。
+function asReadOnlyHistory(message: ConversationMessage): ConversationMessage {
+  const { status } = message;
+  if (
+    message.role !== "assistant" ||
+    typeof status !== "object" || status === null ||
+    !("type" in status) || status.type !== "requires-action" ||
+    !("reason" in status) || status.reason !== "tool-calls"
+  ) return message;
+
+  const pending = message.content.filter(part => part.type === "tool-call" && part.result === undefined);
+  if (!pending.length || pending.some(part =>
+    part.approval != null || part.interrupt != null || part.decisionRequest != null
+  )) return message;
+
+  return { ...message, status: { type: "incomplete", reason: "tool-calls" } };
+}
+
 // 运行时桥接入口：把业务历史列表接到标准会话生命周期和恢复能力。
 export function createConversationServiceThreadBinding<TState = unknown>(
   initialThreadId?: string,
@@ -181,7 +200,7 @@ export function createConversationServiceThreadBinding<TState = unknown>(
       : undefined;
     const state = detail.agentState as TState | undefined;
     return {
-      messages,
+      messages: messages.map(asReadOnlyHistory),
       ...(state === undefined ? {} : { state }),
       ...(connect === undefined ? {} : { connect }),
     };

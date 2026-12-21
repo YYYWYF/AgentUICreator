@@ -103,6 +103,22 @@ const user = (id: string): ThreadMessage => ({
 });
 
 describe("Subagent presentation with ToolTimeline", () => {
+  it("never shows a missing history result while a Deep Agents task streams or finishes", async () => {
+    const call = { ...tool("task-live"), toolName: "task", args: { subagent_type: "researcher" }, result: undefined };
+    const { container, runtime } = await mount([call], true, true, { type: "running" });
+    expect(container.querySelector('[data-state="missing-result"], [data-slot="tool-missing-result"]')).toBeNull();
+    const running = { ...call, messages: [message([{ type: "text", text: "Partial research" }])] };
+    await act(async () => runtime.thread.reset([message([running], { type: "running" })]));
+    expect(container.querySelector('[data-slot="task-card"]')?.getAttribute("data-state")).toBe("working");
+    expect(container.querySelector('[data-slot="task-card-result"]')).toBeNull();
+    await act(async () => runtime.thread.reset([message([{ ...running, result: "Research finished" }])]));
+    const card = container.querySelector('[data-slot="task-card"]')!;
+    expect(card.getAttribute("data-state")).toBe("done");
+    await act(async () => card.querySelector("button")!.click());
+    expect(card.querySelector('[data-slot="task-card-result"]')?.textContent).toBe("Research finished");
+    expect(container.textContent).not.toContain("interrupted");
+  });
+
   it("omits elapsed time from the task header even when timing is available", async () => {
     const { container } = await mount([nestedTask({ timing: { startedAt: 1000, completedAt: 4200 } })], true, true);
     const toggle = container.querySelector<HTMLButtonElement>('[data-slot="task-card"] > button')!;

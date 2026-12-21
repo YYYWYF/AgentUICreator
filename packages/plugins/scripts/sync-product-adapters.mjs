@@ -137,16 +137,22 @@ export function applyProductAdaptations(source, localPath) {
   source = source.replace(/\r\n/g, "\n");
   let installed = applyReactRefForwarding(applyThreadListGroupIdentity(applyAgentUIPortalContainerBridge(source, localPath), localPath), localPath);
   if (localPath === "components/assistant-ui/elements/task-card.tsx") {
-    // Keep the product's collapsed failure summary and fold the result with the transcript.
+    // Missing history has no transcript to expand. Keep its read-only result visible.
     for (const [before, after] of [
+      ['  | "cancelled";', '  | "cancelled"\n  | "missing-result";'],
+      ['  Ban,\n', '  Ban,\n  CircleDashedIcon,\n'],
+      ['  if (state === "done") {', `  if (state === "missing-result") {
+        return <CircleDashedIcon aria-hidden className={cn("text-muted-foreground size-3.5 shrink-0", className)} />;
+      }
+      if (state === "done") {`],
       ['  actions,\n', '  actions,\n  summary,\n'],
       ['"state" | "result"', '"state" | "summary" | "result"'],
       ['  actions?: ReactNode | undefined;', '  actions?: ReactNode | undefined;\n  summary?: ReactNode | undefined;'],
-      ['  const inert =', '  const hasDetails = hasTranscript || isRenderable(result);\n  const inert ='],
+      ['  const inert =', '  const hasDetails = hasTranscript || (state !== "missing-result" && isRenderable(result));\n  const inert ='],
       ['{hasTranscript ? isOpen', '{hasDetails ? isOpen'],
       ['{!hasTranscript || inert}', '{!hasDetails || inert}'],
       ['{hasTranscript && (', '{hasDetails && ('],
-      ['{isRenderable(result) && (', '{isRenderable(result) && isOpen && ('],
+      ['{isRenderable(result) && (', '{isRenderable(result) && (isOpen || state === "missing-result") && ('],
       ['{isRenderable(actions) && (', `{isRenderable(summary) && (
         <div data-slot="task-card-summary" className="border-border/60 border-t px-3.5 py-2 text-xs leading-relaxed">{summary}</div>
       )}

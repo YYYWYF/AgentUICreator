@@ -13,8 +13,10 @@ import {
 } from 'react';
 import type { UIPluginElementProps } from '../../../../public.js';
 import {
+  AlertCircleIcon,
   cn,
   useConversationCommandDecisionRecord,
+  useLocale,
   type ToolCallMessagePartStatus,
 } from '../../../../plugin-support.js';
 import {
@@ -95,7 +97,33 @@ type FallbackProps = ToolCallCardProps & {
 };
 
 // 工具卡片主实现：串联折叠状态、审批交互、结果解析，并按配置交给默认或自定义渲染器。
-const ToolFallbackImpl: FC<FallbackProps> = ({
+const ToolFallbackImpl: FC<FallbackProps> = (props) => {
+  const labels = useLocale('toolPresentation');
+  const { status, args, toolName } = props;
+  if (
+    status.type === 'incomplete' && status.reason === 'tool-calls' &&
+    status.error == null && !props.isError && props.result === undefined &&
+    !props.approval && !props.interrupt && !props.decisionRequest
+  ) {
+    const expert = typeof args === 'object' && args !== null &&
+      'subagent_type' in args && typeof args.subagent_type === 'string'
+      ? args.subagent_type.trim() : undefined;
+    return (
+      <div data-agent-ui-owned='' data-slot='tool-missing-result'
+        className={cn('text-muted-foreground flex items-start gap-2 py-1.5 text-sm', props.className)}
+        style={props.style}>
+        <AlertCircleIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+        <div className='min-w-0 wrap-anywhere'>
+          <div className='font-medium'>{expert || toolName}</div>
+          <div>{labels.missingResult}</div>
+        </div>
+      </div>
+    );
+  }
+  return <InteractiveToolCard {...props} />;
+};
+
+const InteractiveToolCard: FC<FallbackProps> = ({
   messageId,
   partIndex,
   toolCallId,

@@ -183,7 +183,7 @@
     {
       "localPath": "components/assistant-ui/elements/task-card.tsx",
       "upstreamInstalledSha256": "0e7519b26f10e012034c8b7f1103ed32f47f6f955be6d69a888e07eca7359663",
-      "installedSha256": "01f6ca62f9563d0de32bf622196a1dd796b57c056096a62220d980c06446dc8b"
+      "installedSha256": "4a57d051bcfe31c514dff27943a2af0637d4bcff0f4eaea4b36d990569132f8d"
     },
     {
       "localPath": "components/assistant-ui/elements/thinking-indicator.tsx",
