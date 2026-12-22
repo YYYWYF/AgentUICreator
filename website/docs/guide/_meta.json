@@ -108,6 +108,11 @@
       },
       {
         "type": "custom-link",
+        "label": "Umi 4 开发面板",
+        "link": "/guide/creator-dock-umi"
+      },
+      {
+        "type": "custom-link",
         "label": "CLI 参数",
         "link": "/guide/cli"
       }

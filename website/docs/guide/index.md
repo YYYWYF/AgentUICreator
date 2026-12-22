@@ -43,7 +43,7 @@ Creator 会检查当前工程，再修改对应代码。需要补充服务信息
 
 | 配置项 | 功能 | 配置说明 |
 | --- | --- | --- |
-| 开发页面入口 | 在自己的页面中展开 Creator，边看效果边修改 | 首次按[开始使用](/start/)安装；其他构建工具见 [Rsbuild / Webpack](/guide/creator-dock-rsbuild-webpack) |
+| 开发页面入口 | 在自己的页面中展开 Creator，边看效果边修改 | 首次按[开始使用](/start/)安装，其他工程见 [Umi 4](/guide/creator-dock-umi) 或 [Rsbuild / Webpack / CRACO](/guide/creator-dock-rsbuild-webpack) |
 | 模型地址、密钥和模型名 | 让 Creator 理解需求、分析工程和编写代码 | [模型与工具配置](/guide/configuration) |
 | 业务 Agent 的 AG-UI 地址 | 让生成的助理处理真实业务对话 | [连接 Agent](/development/connect-agent) |
 | Mock 场景（可选） | 后端未就绪时，测试流式回复、工具调用、审批和异常状态，无需模型密钥 | [Mock 服务](/mock/) |

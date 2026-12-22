@@ -100,4 +100,4 @@ CREATOR_CONTEXT_SUMMARY_MAX_TOKENS=8192
 | CLI `--port` / 进程变量 `CREATOR_PORT` | 指定 Creator 服务端口，CLI 参数优先。 |
 | Dock 的 `creatorUrl` / 进程变量 `CREATOR_DOCK_URL` | 让开发页面连接 Creator，显式 `creatorUrl` 优先，与服务端口保持一致。 |
 
-启动示例和参数见 [CLI](/guide/cli)，页面入口按 [Vite](/guide/creator-dock-vite) 或 [Rsbuild / Webpack](/guide/creator-dock-rsbuild-webpack) 配置。
+启动示例和参数见 [CLI](/guide/cli)，页面入口按 [Vite](/guide/creator-dock-vite)、[Umi 4](/guide/creator-dock-umi) 或 [Rsbuild / Webpack / CRACO](/guide/creator-dock-rsbuild-webpack) 配置。

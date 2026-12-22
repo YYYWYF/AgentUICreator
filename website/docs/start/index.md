@@ -75,7 +75,7 @@ export default defineConfig(async ({ command }) => {
 ```
 
 :::tip 使用其他构建工具？
-Rsbuild、Webpack 5 或 CRACO / CRA 工程按[Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack)配置，Vite 更多参数见[Vite 开发面板接入](/guide/creator-dock-vite#配置开发面板)。
+Umi 4 工程按 [Umi 4 开发面板接入](/guide/creator-dock-umi#配置开发面板)配置。其他工程见 [Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack)，Vite 更多参数见 [Vite 开发面板接入](/guide/creator-dock-vite#配置开发面板)。
 :::
 
 ### 启动 Creator 和工程开发服务
@@ -252,8 +252,8 @@ import tailwindcss from '@tailwindcss/vite';
 const plugins: PluginOption[] = [react(), tailwindcss()];
 ```
 
-:::tip 使用 Rsbuild / Webpack 5 / CRACO？
-查看对应标签页的样式配置：[React 工程样式配置](/development/react#按构建工具配置样式)（含 [Rsbuild](/development/react#rsbuild-样式配置)、[Webpack 5](/development/react#webpack-5-样式配置)、[CRACO](/development/react#craco--cra-样式配置)）。
+:::tip 使用其他构建工具？
+查看 [React 工程样式配置](/development/react#按构建工具配置样式) 中的 [Umi 4](/development/react#umi-4-样式配置)、[Rsbuild](/development/react#rsbuild-样式配置)、[Webpack 5](/development/react#webpack-5-样式配置) 或 [CRACO](/development/react#craco--cra-样式配置) 标签页。
 :::
 
 完成后重启工程开发服务，继续挂载助理。样式配置用于助理界面的开发和生产构建，需要保留在工程中。
