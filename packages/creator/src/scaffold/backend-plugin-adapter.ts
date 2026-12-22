@@ -7,6 +7,8 @@ import {
   backendScaffoldTool, formatBackendInstallCommand, inspectBackendEnvironment,
   type BackendEnvironmentDependencies, type BackendToolConfiguration,
 } from "./backend-environment.js";
+import { shellCommandLines } from "./command-hints.js";
+import type { zhCN } from "../ui/i18n/zh-CN.js";
 import type { BackendArchive } from "./plugin-archive.js";
 import { pythonProbeEnv } from "./python-environment.js";
 
@@ -16,6 +18,7 @@ type Execute = (python: string, args: string[], cwd: string, signal: AbortSignal
 export interface BackendPluginDependencies extends BackendEnvironmentDependencies {
   tool?: Readonly<BackendToolConfiguration>;
   execute?: Execute;
+  messages?: typeof zhCN.scaffold;
 }
 
 const executePython: Execute = async (python, args, cwd, signal) => {
@@ -38,8 +41,16 @@ async function prepare(operation: "pack" | "install", dependencies: BackendPlugi
   if (python.status !== "ready") throw new Error("BUSINESS_PLUGIN_PYTHON_REQUIRED");
   const executable = python.installation.executable;
   if (packageStatus !== "ready") {
-    const hint = packageStatus === "missing" ? formatBackendInstallCommand(executable, tool.installCommand) : null;
-    throw new Error("BUSINESS_PLUGIN_TOOL_UNAVAILABLE", { cause: [executable, hint].filter(Boolean).join("\n") });
+    const instruction = packageStatus === "missing" ? tool.installCommand : packageStatus === "outdated" ? tool.upgradeCommand : null;
+    const hint = formatBackendInstallCommand(executable, instruction);
+    const { messages } = dependencies;
+    const lines = hint && messages ? shellCommandLines(hint, {
+      single: packageStatus === "missing" ? messages.backendInstallCommand : messages.backendUpgradeCommand,
+      alternatives: packageStatus === "missing" ? messages.backendInstallCommandAlternatives : messages.backendUpgradeCommandAlternatives,
+      cmd: messages.shellCommandCmd,
+      powerShell: messages.shellCommandPowerShell,
+    }) : [executable];
+    throw new Error("BUSINESS_PLUGIN_TOOL_UNAVAILABLE", { cause: lines.join("\n") });
   }
   const execute = dependencies.execute ?? executePython;
   return async (root: string, transfer: string, signal: AbortSignal) => {

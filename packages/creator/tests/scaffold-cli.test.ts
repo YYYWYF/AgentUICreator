@@ -31,7 +31,7 @@ it.each([{ name: "both", flags: [] }, { name: "backend only", flags: ["--fronten
     env: { ...process.env, PATH: "", VIRTUAL_ENV: "", CONDA_PREFIX: "", ZA38_PYTHON: "" },
   })).rejects.toMatchObject({
     code: 1,
-    stdout: expect.stringMatching(/No usable Python found[\s\S]*Backend package: Pending[\s\S]*Backend installation command[\s\S]*Pending[\s\S]*Backend creation command: Pending/),
+    stdout: expect.stringMatching(/No usable Python found[\s\S]*Backend package: za38-02-agent-core-cli[\s\S]*Backend creation command: Pending/),
     stderr: expect.stringContaining("No project files were created"),
   });
   expect(await readdir(parent)).toEqual([]);
@@ -57,12 +57,12 @@ it.each([{ name: "default", flags: [] }, { name: "explicit frontend", flags: ["-
   const target = path.join(parent, "应用");
   const yaml = path.join(parent, "backend.yaml");
   await writeFile(yaml, "personal_agent:\n  model:\n    host: https://model.invalid/chat/completions\n    api_key: SECRET_SENTINEL\n");
-  const result = await execute(process.execPath, [bin("za38-cli"), "create", target, ...flags, "--template", "assistant", "--backend-config", yaml, "--locale", "en-US"], {
+  const result = await execute(process.execPath, [bin("za38-cli"), "create", target, ...flags, "--no-install", "--template", "assistant", "--backend-config", yaml, "--locale", "en-US"], {
     env: { ...process.env, PATH: "", npm_config_registry: "http://127.0.0.1:1" }, timeout: 30_000,
   });
   expect(result.stdout).not.toContain("Python");
   expect(result.stdout).not.toContain("Backend package:");
-  expect(result.stdout).toContain("/personal_agent");
+  expect(result.stdout).toContain("/personal_agent/chat-agui");
   expect(result.stdout).not.toContain("SECRET_SENTINEL");
   const root = target;
   expect(await readdir(root)).toEqual(expect.arrayContaining(["package.json", "vite.config.ts", "tsconfig.json", "index.html", "src"]));
@@ -74,7 +74,7 @@ it.each([{ name: "default", flags: [] }, { name: "explicit frontend", flags: ["-
   expect(await readFile(path.join(root, "README.md"), "utf8")).toContain("`src/backend-connection.json`");
   expect(await readFile(path.join(root, ".agent-ui/.gitignore"), "utf8")).toContain("creator/");
   expect(await readFile(path.join(root, ".gitignore"), "utf8")).toBe(await readFile(new URL("../templates/agent-ui-host/gitignore", import.meta.url), "utf8"));
-  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/personal_agent" });
+  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/personal_agent/chat-agui" });
   await expect(readdir(path.join(root, "node_modules"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(readFile(path.join(root, "package-lock.json"))).rejects.toMatchObject({ code: "ENOENT" });
 });

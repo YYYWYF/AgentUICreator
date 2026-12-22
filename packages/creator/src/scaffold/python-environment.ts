@@ -23,7 +23,10 @@ const PROBE_SCRIPT = `import json,sys; print("${PROBE_MARKER}" + json.dumps({"ve
 const PYTHON_PROBE_TIMEOUT_MS = 10_000;
 const UV_PROBE_TIMEOUT_MS = 15_000;
 const PROBE_MAX_BUFFER = 64 * 1024;
-const PYTHON_COMMAND_NAMES = ["python", "python3", "python3.12", "python3.13", "python3.14"] as const;
+/** The backend package requires Python 3.11 or newer. */
+const MINIMUM_PYTHON_MINOR = 11;
+const PYTHON_COMMAND_NAMES = ["python", "python3", "python3.14", "python3.13", "python3.12", "python3.11"] as const;
+const PY_LAUNCHER_ARGS = ["-3.14", "-3.13", "-3.12", "-3.11", "-3"] as const;
 
 function pathApi(platform: NodeJS.Platform) {
   return platform === "win32" ? path.win32 : path.posix;
@@ -46,6 +49,13 @@ function normalizePathKey(value: string, platform: NodeJS.Platform): string {
 
 export function isWindowsBatchCommand(command: string, platform: NodeJS.Platform = process.platform): boolean {
   return platform === "win32" && /\.(?:bat|cmd)$/iu.test(command);
+}
+
+/** Microsoft Store app-execution aliases are reparse stubs. Running an
+ * uninstalled one can terminate the caller's process tree on Windows, so a
+ * resolved alias never counts as an interpreter. */
+export function isWindowsStoreAlias(resolved: string): boolean {
+  return resolved.replaceAll("/", "\\").toLowerCase().includes("\\microsoft\\windowsapps\\");
 }
 
 /** Keep Windows launcher checks offline, including when the parent enables installs. */
@@ -238,13 +248,17 @@ function commonPythonPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): s
   const locations: string[] = [];
   if (platform === "darwin") {
     locations.push(
+      "/opt/homebrew/opt/python@3.11/bin/python3.11",
       "/opt/homebrew/opt/python@3.12/bin/python3.12",
+      "/opt/homebrew/bin/python3.11",
       "/opt/homebrew/bin/python3.12",
       "/opt/homebrew/bin/python3.13",
       "/opt/homebrew/bin/python3.14",
+      "/usr/local/bin/python3.11",
       "/usr/local/bin/python3.12",
       "/usr/local/bin/python3.13",
       "/usr/local/bin/python3.14",
+      "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3.11",
       "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
       "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13",
       "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
@@ -256,6 +270,7 @@ function commonPythonPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): s
       locations.push(
         paths.join(home, ".pyenv", "shims", "python"),
         paths.join(home, ".pyenv", "shims", "python3"),
+        paths.join(home, ".local", "bin", "python3.11"),
         paths.join(home, ".local", "bin", "python3.12"),
         paths.join(home, ".local", "bin", "python3.13"),
         paths.join(home, ".local", "bin", "python3.14"),
@@ -272,6 +287,7 @@ function commonPythonPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): s
     const localAppData = readEnv(env, "LOCALAPPDATA", "win32");
     if (localAppData) {
       locations.push(
+        paths.join(localAppData, "Programs", "Python", "Python311", "python.exe"),
         paths.join(localAppData, "Programs", "Python", "Python312", "python.exe"),
         paths.join(localAppData, "Programs", "Python", "Python313", "python.exe"),
         paths.join(localAppData, "Programs", "Python", "Python314", "python.exe"),
@@ -302,9 +318,9 @@ export function buildPythonCandidates(
   if (!fileExists) {
     for (const command of PYTHON_COMMAND_NAMES) add({ command, args: [] });
     if (platform === "win32") {
-      for (const versionArg of ["-3.12", "-3.13", "-3.14", "-3"]) add({ command: "py", args: [versionArg] });
+      for (const versionArg of PY_LAUNCHER_ARGS) add({ command: "py", args: [versionArg] });
     }
-    add({ command: "uv", args: ["run", "--offline", "--no-project", "--no-python-downloads", "--python", ">=3.12", "python"] });
+    add({ command: "uv", args: ["run", "--offline", "--no-project", "--no-python-downloads", "--python", ">=3.11", "python"] });
     return candidates;
   }
 
@@ -345,7 +361,7 @@ export function buildPythonCandidates(
   if (pathEntries.length > 0) {
     if (platform === "win32") {
       const pyResolved = resolveCommandOnPath("py", pathEntries, "win32", env, fileExists)[0] ?? "py";
-      for (const versionArg of ["-3.12", "-3.13", "-3.14", "-3"]) add({ command: pyResolved, args: [versionArg] });
+      for (const versionArg of PY_LAUNCHER_ARGS) add({ command: pyResolved, args: [versionArg] });
     }
     for (const location of commonPythonPaths(platform, env)) {
       if (fileExists(location)) add({ command: location, args: [] });
@@ -356,7 +372,7 @@ export function buildPythonCandidates(
       : (() => { const home = readEnv(env, "HOME", platform); return home ? paths.join(home, ".local", "bin", "uv") : undefined; })();
     const uvResolved = uvFromPath ?? (uvFallback && fileExists(uvFallback) ? uvFallback : undefined);
     if (uvResolved) {
-      add({ command: uvResolved, args: ["run", "--offline", "--no-project", "--no-python-downloads", "--python", ">=3.12", "python"] });
+      add({ command: uvResolved, args: ["run", "--offline", "--no-project", "--no-python-downloads", "--python", ">=3.11", "python"] });
     }
   }
 
@@ -380,11 +396,13 @@ export async function inspectPythonEnvironment(
 
   let newest: PythonInstallation | undefined;
   for (const candidate of candidates) {
+    if (platform === "win32" && isWindowsStoreAlias(candidate.command)) continue;
     const output = await runner(candidate);
     const found = output === undefined ? undefined : installation(candidate, output);
     if (!found) continue;
+    if (platform === "win32" && isWindowsStoreAlias(found.executable)) continue;
     const [major, minor] = found.version;
-    if (major > 3 || (major === 3 && minor >= 12)) {
+    if (major > 3 || (major === 3 && minor >= MINIMUM_PYTHON_MINOR)) {
       return { status: "ready", installation: found };
     }
     if (!newest || major > newest.version[0] || (major === newest.version[0] && (minor > newest.version[1] || (minor === newest.version[1] && found.version[2] > newest.version[2])))) {

@@ -4,10 +4,10 @@ import type { AgentUIMode } from "@za38.03/agent-ui-creator/bootstrap";
 import { scaffoldReactAgentUIProject, type ScaffoldAgentUIConnection, type ScaffoldReactProjectInput } from "@za38.03/agent-ui-creator/project/dev";
 import { readBackendChatEndpoint } from "./backend-config.js";
 
-/** Write into the fresh directory reserved by the workspace. Return the actual
- * generated YAML, not a model URL. */
+/** Write into the fresh directory reserved by the workspace. Return the
+ * generated AG-UI endpoint, or the YAML the frontend derives it from. */
 export interface BackendScaffoldAdapter {
-  create(projectRoot: string): Promise<{ configPath: string; origin?: string }>;
+  create(projectRoot: string): Promise<{ endpoint?: string; origin?: string; configPath?: string }>;
 }
 
 export interface WorkspaceLayout {
@@ -36,6 +36,8 @@ export interface CreateWorkspaceInput {
   locale: "en-US" | "zh-CN";
   readme: string | ((layout: WorkspaceLayout) => string);
   backendConfigPath?: string;
+  /** Frontend proxy origin when the backend is external or uses a custom port. */
+  backendOrigin?: string;
 }
 
 export interface CreateWorkspaceDependencies {
@@ -53,8 +55,10 @@ export async function createWorkspace(input: CreateWorkspaceInput, dependencies:
   await mkdir(root);
   if (layout.backend && layout.backend.directory !== ".") await mkdir(layout.backend.projectRoot);
   const backend = layout.backend ? await dependencies.backend!.create(layout.backend.projectRoot) : undefined;
-  const endpoint = configuredEndpoint ?? (backend ? await readBackendChatEndpoint(backend.configPath) : undefined);
-  const connection: ScaffoldAgentUIConnection | undefined = endpoint ? { endpoint, ...(backend?.origin ? { origin: backend.origin } : {}) } : undefined;
+  const backendEndpoint = backend?.endpoint ?? (backend?.configPath ? await readBackendChatEndpoint(backend.configPath) : undefined);
+  const endpoint = configuredEndpoint ?? backendEndpoint;
+  const origin = backend?.origin ?? input.backendOrigin;
+  const connection: ScaffoldAgentUIConnection | undefined = endpoint ? { endpoint, ...(origin ? { origin } : {}) } : undefined;
   let frontend: Awaited<ReturnType<typeof scaffoldReactAgentUIProject>> | undefined;
   if (layout.frontend) {
     const frontendInput: ScaffoldReactProjectInput = {
@@ -78,5 +82,5 @@ export async function createWorkspace(input: CreateWorkspaceInput, dependencies:
     try { await writeFile(path.join(root, name), content, { flag: "wx" }); }
     catch (error) { if (!(error && typeof error === "object" && "code" in error && error.code === "EEXIST")) throw error; }
   }
-  return { projectRoot: root, frontend, backend: layout.backend ? { projectRoot: layout.backend.projectRoot } : undefined, chatEndpoint: endpoint ?? "/chat" };
+  return { projectRoot: root, frontend, backend: layout.backend ? { projectRoot: layout.backend.projectRoot } : undefined, chatEndpoint: endpoint ?? "/chat-agui" };
 }

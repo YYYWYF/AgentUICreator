@@ -308,7 +308,7 @@ it("plans both sides, confirms once and applies the frontend only after a positi
       return "success";
     });
     const confirm = vi.fn(async () => true);
-    const ctx = { root, inspectPython, tool, probePackage: async () => "ready" as const, execute: load, confirm };
+    const ctx = { root, inspectPython, tool, probePackage: async () => ({ status: "ready" as const, version: "0.1.8" }), execute: load, confirm };
     await expect(runPluginCLI(["install", "../combined.zip"], { ...ctx, root: target })).rejects.toThrow("TARGET_REQUIRED");
     expect(confirm).not.toHaveBeenCalled();
     await runPluginCLI(install, { ...ctx, confirm: cancel });

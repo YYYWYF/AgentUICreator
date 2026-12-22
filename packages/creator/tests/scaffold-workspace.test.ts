@@ -53,7 +53,7 @@ describe("za38 workspace creation", () => {
     const result = await createWorkspace({ ...options, readme: layout => "Frontend: " + layout.frontend?.directory }, { frontend: createFrontend, backend });
     expect(createFrontend).toHaveBeenCalledWith({
       projectRoot: path.join(options.projectRoot, "frontend"), mode: "embedded", locale: "zh-CN", creatorConfigRoot: "..",
-      connection: { endpoint: "/personal_agent", origin: "http://127.0.0.1:8765" },
+      connection: { endpoint: "/personal_agent/chat-agui", origin: "http://127.0.0.1:8765" },
     });
     expect(result.backend?.projectRoot).toBe(path.join(options.projectRoot, "backend"));
     expect(await readdir(options.projectRoot)).toEqual([".agent-ui", ".gitignore", "README.md", "backend", "frontend"]);
@@ -84,7 +84,7 @@ describe("za38 workspace creation", () => {
     expect(result.frontend?.projectRoot).toBe(root);
     expect(JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))).toMatchObject({ scripts: { "dev:creator": "agent-ui-creator --project . --config-root .." } });
     expect(JSON.parse(await readFile(path.join(root, ".agent-ui/project.json"), "utf8"))).toEqual({ sourceRoot: "src/agent-ui" });
-    expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/personal_agent", origin: "http://127.0.0.1:8765" });
+    expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/personal_agent/chat-agui", origin: "http://127.0.0.1:8765" });
     await expect(readFile(path.join(options.projectRoot, ".agent-ui/project.json"))).rejects.toMatchObject({ code: "ENOENT" });
   });
   it("reads an explicitly supplied YAML before writing and passes only the endpoint", async () => {
@@ -93,7 +93,7 @@ describe("za38 workspace creation", () => {
     await writeFile(configPath, "personal_agent:\n  model:\n    api_key: SECRET_SENTINEL\n");
     const createFrontend = frontend();
     await createWorkspace({ ...options, backendConfigPath: configPath }, { frontend: createFrontend });
-    expect(createFrontend.mock.calls[0]?.[0].connection).toEqual({ endpoint: "/personal_agent" });
+    expect(createFrontend.mock.calls[0]?.[0].connection).toEqual({ endpoint: "/personal_agent/chat-agui" });
     expect(await readdir(options.projectRoot)).not.toContain("my.yaml");
   });
   it("leaves no directory when an ambiguous backend configuration is supplied", async () => {

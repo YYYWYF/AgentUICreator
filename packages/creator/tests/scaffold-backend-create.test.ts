@@ -1,0 +1,83 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as environment from "../src/scaffold/backend-environment.js";
+import { runCreateCLI } from "../src/scaffold/create-cli.js";
+import * as installer from "../src/scaffold/dependency-install.js";
+
+// Keep the workspace writer and both adapters real. No interpreter or registry is needed.
+const execute = vi.hoisted(() => vi.fn((
+  _exe: string, _args: string[], _options: { cwd: string }, done: (error: Error | null) => void,
+) => done(null)));
+vi.mock("node:child_process", async importOriginal => ({
+  ...await importOriginal<typeof import("node:child_process")>(), execFile: execute,
+}));
+
+const python = { command: "python", args: [], executable: "C:\\开发 环境\\python.exe", version: [3, 11, 7] } as const;
+let parent: string;
+let root: string;
+beforeEach(async () => {
+  parent = await mkdtemp(path.join(os.tmpdir(), "za38 模拟 "));
+  root = path.join(parent, "app");
+  vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  vi.spyOn(environment, "inspectBackendEnvironment").mockResolvedValue({
+    python: { status: "ready", installation: python }, packageStatus: "ready", packageVersion: "0.1.8",
+    tool: environment.backendScaffoldTool, ready: true,
+  });
+  vi.spyOn(installer, "installFrontendDependencies").mockResolvedValue("installed");
+  vi.spyOn(installer, "installBackendDependencies").mockResolvedValue("installed");
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  execute.mockClear();
+  await rm(parent, { recursive: true, force: true, maxRetries: 3 });
+});
+
+it("generates a multi-Agent workspace, selects the frontend route and skips both installs", async () => {
+  const spec = path.join(parent, "Agent 配置.yaml");
+  await writeFile(spec, "first: {}\nsecond:\n  api_key: SECRET_SENTINEL\n");
+  const backend = path.join(root, "backend");
+  await runCreateCLI([root, "-y", "--backend-spec", spec, "--backend-agent", "second", "--backend-port", "8123", "--no-install"], {
+    probeLatest: async () => undefined,
+  });
+  expect(execute).toHaveBeenCalledExactlyOnceWith(python.executable, [
+    "-m", "za38_02_agent_core_cli", "generate", spec, "-o", backend, "--force",
+  ], expect.objectContaining({ cwd: backend }), expect.any(Function));
+  expect(JSON.parse(await readFile(path.join(root, "frontend/src/backend-connection.json"), "utf8"))).toEqual({
+    endpoint: "/second/chat-agui", origin: "http://127.0.0.1:8123",
+  });
+  expect(JSON.parse(await readFile(path.join(root, ".agent-ui/workspace.json"), "utf8"))).toMatchObject({
+    frontend: { directory: "frontend" }, backend: { directory: "backend" },
+  });
+  expect(installer.installBackendDependencies).not.toHaveBeenCalled();
+  expect(installer.installFrontendDependencies).not.toHaveBeenCalled();
+});
+
+it("runs init and installs inside each project even when a newer backend CLI is available", async () => {
+  const backend = path.join(root, "backend");
+  await runCreateCLI([root, "--backend", "-y"], { probeLatest: async () => "0.1.9" });
+  expect(execute).toHaveBeenCalledExactlyOnceWith(python.executable, [
+    "-m", "za38_02_agent_core_cli", "init", backend,
+  ], expect.objectContaining({ cwd: backend }), expect.any(Function));
+  expect(installer.installBackendDependencies).toHaveBeenCalledWith(backend, "3.11");
+  expect(installer.installFrontendDependencies).toHaveBeenCalledWith(path.join(root, "frontend"));
+  expect(JSON.parse(await readFile(path.join(root, "frontend/src/backend-connection.json"), "utf8"))).toEqual({
+    endpoint: "/chat-agui", origin: "http://127.0.0.1:8080",
+  });
+});
+
+it("keeps the workspace and stops on cancellation before the frontend install", async () => {
+  vi.mocked(installer.installBackendDependencies).mockResolvedValue("cancelled");
+  await expect(runCreateCLI([root, "--backend", "-y"], { probeLatest: async () => undefined })).rejects.toThrow("已取消安装依赖");
+  expect(installer.installFrontendDependencies).not.toHaveBeenCalled();
+  await expect(readFile(path.join(root, ".agent-ui/workspace.json"), "utf8")).resolves.toContain("backend");
+});
+
+it("handles Windows pnpm entries with spaces and falls back to the cmd shim", () => {
+  const entry = "D:\\开发 工具\\pnpm.cjs";
+  expect(installer.frontendInstallInvocation("win32", { npm_execpath: entry })).toEqual({ command: process.execPath, args: [entry, "install"] });
+  const exe = "D:\\开发 工具\\pnpm.exe";
+  expect(installer.frontendInstallInvocation("win32", { npm_execpath: exe })).toEqual({ command: exe, args: ["install"] });
+  expect(installer.frontendInstallInvocation("win32", {})).toEqual({ command: "cmd.exe", args: ["/d", "/c", "pnpm", "install"] });
+});

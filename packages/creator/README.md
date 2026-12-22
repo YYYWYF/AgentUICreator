@@ -5,6 +5,19 @@
 
 以下适用于 React + Vite 项目。安装和使用 Creator 最低要求 Node.js `20.0.0`，也支持 Node.js 22 和 Node.js 24（最低 `24.22.1`）；声明范围为 `^20.0.0 || ^22.0.0 || ^24.22.1`。Creator Agent 和 Operator 工具均使用 TypeScript，随同一个 npm 包交付。工程结构见 [Creator TS 发行](docs/typescript-distribution.md)。
 
+## 一键创建前端 + 后端工程
+
+安装本包后，可以用同一个 `za38` 命令生成前端工程和 Python 后端工程：
+
+```sh
+za38 create my-app                    # 交互选择前端、后端或两者
+za38 create my-app --backend          # 前端 + 后端
+za38 create my-app --backend-spec ./spec.yaml   # 从 YAML 生成后端
+za38 create my-app --backend --backend-port 8081 --no-install
+```
+
+前端使用包内 Host 模板和所选 Shell；后端调用已安装的 `za38-02-agent-core-cli`，要求 Python 3.11+ 和后端 CLI 0.1.8+。默认优先使用 PATH 中的 `python`；后端包装在其他虚拟环境或解释器时，用 `--python <路径>` 或环境变量 `ZA38_PYTHON` 指定，`--python` 优先。`--backend` 用 `init` 生成单 Agent 骨架，接口为 `/chat-agui`；`--backend-spec` 用 `generate` 按 YAML 生成后端，接口为 `/<Agent>/chat-agui`，多顶层 Agent 时用 `--backend-agent` 选择前端连接的 Agent。环境不满足时只打印安装或升级命令（Windows 按终端给出 `cmd` 与 `PowerShell` 两条可选写法，选当前终端那条），不会修改本机 Python 环境；发现已安装版本落后于最新版时会提示 `za38 backend upgrade`（不影响创建）。默认在生成后用 `pnpm install` / `uv sync` 安装依赖，`--no-install` 只生成文件。仅前端/仅后端用法、目录布局、对话接口和 `--backend-port` 说明见 [docs/scaffold.md](docs/scaffold.md)。
+
 ## 1. 安装
 
 在你的工程目录执行：

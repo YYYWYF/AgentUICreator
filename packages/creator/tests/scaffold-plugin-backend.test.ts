@@ -52,7 +52,7 @@ const environment = {
   inspectPython: async (): Promise<PythonEnvironment> => ({
     status: "ready", installation: { command: "python", executable: "python-selected", args: [], version: [3, 12, 4] },
   }),
-  probePackage: async () => "ready" as const,
+  probePackage: async () => ({ status: "ready" as const, version: "0.1.8" }),
 };
 
 it("exports one ZIP and loads it in an explicit backend project, cleaning staging after each operation", () =>
@@ -97,7 +97,9 @@ it("rejects conflicting inputs, missing or ambiguous output and an unavailable b
     await expect(runPluginCLI(["pack", "--id=-.-", ...args.slice(3)], ctx)).rejects.toThrow("INVALID_ID");
     expect(inspectPython).not.toHaveBeenCalled();
     const execute = vi.fn(async () => "ok");
-    await expect(runPluginCLI(args, { ...ctx, execute, probePackage: async () => "missing" })).rejects.toThrow("TOOL_UNAVAILABLE");
+    await expect(runPluginCLI(args, { ...ctx, execute, probePackage: async () => ({ status: "missing" }) })).rejects.toThrow(/python-selected.*-m pip install .*TOOL_UNAVAILABLE/su);
+    await expect(runPluginCLI(args, { ...ctx, execute, probePackage: async () => ({ status: "ready", version: "0.1.7" }) }))
+      .rejects.toThrow(/python-selected.*-m pip install --upgrade .*TOOL_UNAVAILABLE/su);
     expect(execute).not.toHaveBeenCalled();
     await writeFile(path.join(root, output), bytes);
     await expect(runPluginCLI(args, { ...ctx, execute })).rejects.toThrow("BUSINESS_PLUGIN_OUTPUT_EXISTS");
