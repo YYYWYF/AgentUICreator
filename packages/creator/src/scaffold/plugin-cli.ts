@@ -1,11 +1,12 @@
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { exportBusinessPlugins, planBusinessBundleInstall, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
 import { z } from "zod";
 import { exportBackendPlugin, planBackendPluginInstall, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
 import { authoringPrompt, choosePlacement, createPlugin, describePlacement, resourceSummary } from "./plugin-authoring.js";
 import { choosePackage, type Ask } from "./plugin-definition.js";
+import { installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { assembleFrontend, packBusinessPlugin, readBusinessPluginArchive, validateBusinessId, type BackendArchive } from "./plugin-archive.js";
@@ -41,6 +42,7 @@ function parsePluginArgs(args: string[]) {
     name: { type: "string" }, release: { type: "string" }, python: { type: "string" },
     "backend-archive": { type: "string" }, "backend-project": { type: "string" },
     template: { type: "string" }, npm: { type: "string" }, export: { type: "string" }, placement: { type: "string" },
+    "frontend-project": { type: "string" }, scope: { type: "string" }, restore: { type: "string" },
     optional: { type: "string" }, select: { type: "string" }, "install-only": { type: "boolean" },
     help: { type: "boolean", short: "h" },
   } });
@@ -75,8 +77,8 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   const prompt = authoringPrompt(abort.signal, messages);
   try {
     if (action !== "create" && (values.template || values.npm || values.export)) throw new Error(messages.pluginHelp);
-    if ((action !== "pack" && values.optional) || (action !== "install" && (values.select || values["install-only"]))
-      || (action === "create" && values.placement) || (values.placement && values["install-only"])) throw new Error(messages.pluginHelp);
+    if ((action !== "pack" && values.optional) || (action !== "install" && (values.select || values["install-only"] || values.scope || values["frontend-project"] || values.restore))
+      || (action === "create" && values.placement) || ((values.placement || values.restore) && values["install-only"])) throw new Error(messages.pluginHelp);
     if (action === "create") {
       if (values.id || values.name || values.release || values.out || values.python || values["backend-archive"] || values["backend-project"]) {
         throw new Error(messages.pluginHelp);
@@ -91,7 +93,11 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     const errors: Record<string, string> = locale.pluginErrors;
     if (!Object.hasOwn(errors, code)) throw error;
     const detail = error.cause instanceof AggregateError ? error.cause.message
-      : ["BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID", "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT"].includes(code) ? error.cause : undefined;
+      : [
+        "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
+        "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
+        "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT",
+      ].includes(code) ? error.cause : undefined;
     throw new Error(`${errors[code]}${detail ? ` (${detail})` : ""} [${code}]`, { cause: error });
   } finally {
     prompt.close();
@@ -204,73 +210,113 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
 
 async function install(input: string, options: Options, ctx: Context, signal: AbortSignal, ask: Ask) {
   const { root, messages } = ctx;
-  if (options.id || options.out || options.name || options.release || options["backend-archive"]) {
-    throw new Error(messages.pluginHelp);
-  }
+  if (options.id || options.out || options.name || options.release || options["backend-archive"]
+    || (options.scope && !["frontend", "backend", "both"].includes(options.scope))) throw new Error(messages.pluginHelp);
   const archive = readBusinessPluginArchive(await readFile(path.resolve(root, input)));
   const { metadata, source, backend } = archive;
-  if (!backend && (options.python || options["backend-project"])) throw new Error(messages.pluginHelp);
-  const layout = await readWorkspace(root);
-  const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
-  let installBackend: (() => Promise<void>) | undefined;
-  if (backend) {
-    const load = await planBackendPluginInstall(backend, ctx);
-    // Outside a workspace, a combined package has no implicit backend target.
-    const standalone = !layout && !source ? "." : undefined;
-    const directory = options["backend-project"] ?? layout?.backend?.directory ?? standalone;
-    const target = await projectDirectory(root, directory);
-    preview.push(`${messages.pluginBackendTarget}    ${target}    (${backend.name})`, messages.pluginBackendEffects);
-    installBackend = () => load(target, signal);
+  const withFrontend = !!source && options.scope !== "backend";
+  const withBackend = !!backend && options.scope !== "frontend";
+  if ((!withBackend && !withFrontend) || (options.scope === "both" && !(source && backend))
+    || (!withBackend && (options.python || options["backend-project"]))
+    || (!withFrontend && (options.select || options["install-only"] || options.placement || options.restore || options["frontend-project"]))) {
+    throw new Error(messages.pluginHelp);
   }
-  let plan: Awaited<ReturnType<typeof planBusinessBundleInstall>> | undefined;
-  if (source) {
-    const target = layout ? await projectDirectory(root, layout.frontend?.directory) : root;
-    const frontend = await planFrontend(target, archive, options, messages, ask, Boolean(process.stdin.isTTY && !ctx.confirm));
-    plan = frontend.plan;
+  const layout = await readWorkspace(root);
+  const store = await installationRecords(root, metadata.id, withFrontend);
+  const { current, peers } = store;
+  const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
+  const receipt = { status: "installed" as const, version: metadata.version };
+  function checkVersion(previous: typeof receipt | undefined) {
+    if (previous && previous.version !== metadata.version) {
+      throw new Error("BUSINESS_PLUGIN_VERSION_CONFLICT", { cause: previous.version + " → " + metadata.version });
+    }
+  }
+  let installBackend: (() => Promise<void>) | undefined;
+  let backendKey: string | undefined;
+  if (backend && withBackend) {
+    const standalone = !layout && !source ? "." : undefined;
+    const target = await installationTarget(root, options["backend-project"] ?? layout?.backend?.directory ?? standalone);
+    backendKey = target.key;
+    const prior = current.backend[target.key];
+    checkVersion(prior);
+    preview.push(messages.pluginBackendTarget + "    " + target.project + "    (" + backend.name + ")");
+    if (prior) preview.push(messages.pluginBackendSkipped);
+    else {
+      const load = await planBackendPluginInstall(backend, ctx);
+      preview.push(messages.pluginBackendEffects);
+      installBackend = () => load(target.project, signal);
+    }
+  }
+  let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
+  let frontendKey: string | undefined;
+  if (withFrontend) {
+    const target = await installationTarget(root, options["frontend-project"] ?? (layout ? layout.frontend?.directory : "."));
+    frontendKey = target.key;
+    checkVersion(current.frontend[target.key]);
+    const interactive = Boolean(process.stdin.isTTY && !ctx.confirm);
+    frontend = await planFrontend(target, archive, options, messages, ask, interactive, [current, ...peers], backendKey);
     preview.push(...frontend.preview);
-  } else if (options.select || options["install-only"] || options.placement) throw new Error(messages.pluginHelp);
+  }
   process.stdout.write(preview.join("\n") + "\n");
   signal.throwIfAborted();
+  if (!installBackend && !frontend?.changes) {
+    process.stdout.write(messages.pluginNoChanges + "\n");
+    return;
+  }
   const confirmed = ctx.confirm ? await ctx.confirm(messages.pluginConfirm, signal) : /^y(es)?$/iu.test(await ask(messages.pluginConfirm));
   if (!confirmed) {
     process.stdout.write(messages.pluginCancelled + "\n");
     return;
   }
   signal.throwIfAborted();
-  if (installBackend) {
+  await store.unchanged();
+  let next = current;
+  if (installBackend && backendKey) {
     await installBackend();
+    next = { ...next, backend: { ...next.backend, [backendKey]: receipt } };
+    await store.save(next);
     process.stdout.write(messages.pluginBackendLoaded + "\n");
   }
-  if (plan && source) {
+  if (frontend?.changes && frontendKey) {
     signal.throwIfAborted();
-    const resolved = await plan.apply();
-    if (resolved.length) process.stdout.write(resolved.join(", ") + "\n");
-    for (const item of plan.items) {
+    const resolved = await frontend.plan.apply();
+    await store.save({ ...next, frontend: { ...next.frontend, [frontendKey]: frontend.record } });
+    if (resolved.length) process.stdout.write([...new Set(resolved)].join(", ") + "\n");
+    for (const item of frontend.plan.items) {
       process.stdout.write(messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : "") + "\n");
     }
   }
 }
 
 async function planFrontend(
-  target: string, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages, ask: Ask, interactive: boolean,
+  target: { key: string; project: string }, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages, ask: Ask, interactive: boolean,
+  records: InstallationRecord[], backendKey: string | undefined,
 ) {
   const { metadata, plugins, resources, dependencies } = archive;
+  const previous = records[0]!.frontend[target.key];
+  const history = records.flatMap(record => (record.frontend[target.key]?.plugins ?? [])
+    .map(plugin => ({ ...plugin, businessId: record.id })));
+  const installed = new Set(previous?.plugins.map(item => item.pluginId));
   const optional = plugins.filter(plugin => !plugin.required).map(plugin => plugin.id);
   if (optional.length) process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
-  const choice = options.select ?? (interactive && optional.length ? await ask(messages.pluginSelect, "all") : "all");
+  const initial = previous ? optional.filter(id => installed.has(id)).join(",") || "none" : "all";
+  const choice = options.select ?? (interactive && optional.length ? await ask(messages.pluginSelect, initial) : initial);
   const selected = choice === "all" ? optional : choice === "none" ? [] : choice.split(",");
   if (selected.some(id => !optional.includes(id))) throw new Error(messages.pluginSelect);
-  const items = plugins.filter(item => item.required || selected.includes(item.id));
+  const items = plugins.filter(item => item.required || installed.has(item.id) || selected.includes(item.id));
   const ids = items.map(item => item.id);
   if (!ids.length) throw new Error(messages.pluginSelect);
-  const manual = options["install-only"] || (interactive && plugins.length > 1 && !options.placement
+  const manual = options["install-only"] || (interactive && !options.restore && plugins.length > 1 && !options.placement
     && /^y(es)?$/iu.test(await ask(messages.pluginOnly, "n")));
   let placement = options.placement;
-  if (interactive && !manual && !placement && plugins.length > 1) {
+  if (interactive && !manual && !placement && !options.restore && plugins.length > 1) {
     for (const item of items) process.stdout.write(item.id + "    " + describePlacement(item.source.placement, messages) + "\n");
     placement = await ask(messages.pluginAdjust);
   }
   const choices = placementOptions(placement, ids);
+  const restore = options.restore?.split(",") ?? [];
+  if (restore.some(id => !ids.includes(id))) throw new Error(messages.pluginHelp);
+  for (const [id, value] of choices) if (value !== "none") restore.push(id);
   const files = new Map<string, Uint8Array>();
   for (const item of items) {
     for (const key of item.resources ?? []) files.set(key, resources.get(key)!);
@@ -283,16 +329,26 @@ async function planFrontend(
     }
   }
   const packages = dependencies.filter(dep => !dep.plugins || dep.plugins.some(id => ids.includes(id)))
-    .map(({ name, range }) => ({ name, range: range ?? "*" }));
-  const plan = await planBusinessBundleInstall(target, metadata.id, items.map(item => item.source), files, packages);
-  const preview: string[] = [];
-  preview.push(messages.pluginProject + "    " + target);
+    .map(dep => ({ name: dep.name, range: dep.range ?? "*", ...(dep.plugins && { plugins: dep.plugins }) }));
+  const sources = items.map(item => ({ ...item.source, resources: item.resources ?? [] }));
+  const plan = await planBusinessBundleInstall(target.project, metadata.id, sources, files, packages, history, restore);
+  const layout = path.posix.join(target.key, plan.layout);
+  const shared = records.flatMap(record => Object.entries(record.frontend)
+    .filter(([key, entry]) => entry.layout === layout && (record.id !== metadata.id || key !== target.key)).map(([key]) => record.id + "@" + key));
+  const preview = [
+    messages.pluginProject + "    " + target.project, messages.pluginLayoutScope + "    " + layout, messages.pluginLayoutImpact,
+  ];
+  if (shared.length) preview.push(messages.pluginSharedLayout + "    " + shared.join(", "));
   for (const [i, item] of items.entries()) {
     const result = plan.items[i]!;
     const after = result.afterPluginId ? " (" + messages.pluginAfter + " " + result.afterPluginId + ")" : "";
-    preview.push(messages.pluginTarget + "    " + result.target + "/",
-      describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""),
-      ...resourceSummary(messages, item.localization, []));
+    const action = !result.owner ? messages.pluginTarget : result.owner === metadata.id ? messages.pluginKeepSource : messages.pluginReuse;
+    preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
+    if (result.preserve) {
+      preview.push(result.instances ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
+        : messages.pluginKeepAbsent + "    --restore " + item.id);
+    } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
+    preview.push(...resourceSummary(messages, item.localization, []));
     if (result.reason) {
       const reason = result.reason === "BUSINESS_PLUGIN_SPACE_UNKNOWN" ? messages.pluginSpaceUnknown : result.reason;
       preview.push(messages.pluginManual + "    " + reason);
@@ -305,5 +361,18 @@ async function planFrontend(
   for (const pkg of plan.npm.packages) preview.push([pkg.name + "@" + pkg.required,
     pkg.declared ?? messages.pluginAdd, pkg.installed ?? messages.pluginMissing].join("    "));
   if (plan.npm.changes) preview.push(plan.npm.manager + "    " + messages.pluginManagerEffects);
-  return { preview, plan };
+  const installedPlugins = new Map(previous?.plugins.map(plugin => [plugin.pluginId, plugin]));
+  for (const [i, item] of plan.items.entries()) {
+    const { pluginId, layoutStatus, files, resources, dependencies, owner } = item;
+    installedPlugins.set(pluginId, {
+      pluginId, layoutStatus, required: items[i]!.required, files, resources, dependencies,
+      ...(owner && owner !== metadata.id && { sharedFrom: owner }),
+    });
+  }
+  const backendTarget = backendKey ?? previous?.backendTarget;
+  const record: InstalledFrontend = {
+    version: metadata.version, status: "installed", layout, plugins: [...installedPlugins.values()],
+    ...(backendTarget && { backendTarget }),
+  };
+  return { preview, plan, record, changes: plan.changes || !isDeepStrictEqual(previous, record) };
 }

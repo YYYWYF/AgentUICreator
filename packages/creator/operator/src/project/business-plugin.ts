@@ -175,14 +175,14 @@ export function planBusinessDirectory(root: string, directory: string, files: Ma
   return { target, directory, entries };
 }
 
-/** Claim only new directories and clean up only our own unchanged writes. */
+/** Existing business resource folders can receive new files. Only clean up paths we created. */
 export async function writeBusinessDirectories(
-  root: string, ids: string[], groups: ReturnType<typeof planBusinessDirectory>[], commit: () => Promise<void>,
+  root: string, ids: string[], groups: (ReturnType<typeof planBusinessDirectory> & { extend?: boolean })[], commit: () => Promise<void>,
 ) {
   const directories = new Set<string>();
   const written = new Map<string, Uint8Array>();
   try {
-    for (const { target, directory, entries } of groups) {
+    for (const { target, directory, entries, extend } of groups) {
       await assertNoSymbolicLinkTraversal(root, target);
       const created = await mkdir(path.dirname(directory), { recursive: true });
       if (created) {
@@ -193,14 +193,17 @@ export async function writeBusinessDirectories(
           directories.add(folder);
         }
       }
-      await mkdir(directory);
-      directories.add(directory);
+      if (!extend) {
+        await mkdir(directory);
+        directories.add(directory);
+      }
       for (const { relative, file, bytes } of entries) {
         let folder = directory;
         for (const part of relative.split("/").slice(0, -1)) {
           folder = path.join(folder, part);
           if (directories.has(folder)) continue;
           await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, folder));
+          if (extend && await pathExists(folder)) continue;
           await mkdir(folder);
           directories.add(folder);
         }
@@ -210,7 +213,7 @@ export async function writeBusinessDirectories(
     }
     await commit();
   } catch (error) {
-    if (directories.size) {
+    if (directories.size || written.size) {
       try {
         await cleanFailedInstall(root, ids, written, directories);
       } catch (cleanupError) {

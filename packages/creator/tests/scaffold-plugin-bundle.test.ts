@@ -159,3 +159,44 @@ it("round trips internal keys, filters resources and activates one candidate com
     expect(existsSync(path.join(root, ui, "plugins/entry"))).toBe(false);
   } finally { await rm(temp, { recursive: true, force: true }); }
 }, 180_000);
+
+it("supplements selections per target and reuses only compatible, self-contained implementations", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 多目标 "));
+  try {
+    const author = path.join(root, "author");
+    const zip = await authorPackage(author);
+    const customer = path.join(root, "apps/customer");
+    const advisor = path.join(root, "apps/advisor");
+    await Promise.all([host(customer), host(advisor)]);
+    const ctx = { root, confirm: async () => true };
+    const install = (file: string, ...args: string[]) => runPluginCLI(["install", file, "--frontend-project", "apps/customer", ...args], ctx);
+    const record = async (id: string) => JSON.parse(await readFile(path.join(root, ".za38/plugins", id + ".json"), "utf8"));
+    await install(zip, "--select", "none");
+    await runPluginCLI(["install", zip, "--frontend-project", "apps/advisor", "--select", "detail,panel"], ctx);
+    const first = (await record("demo.group")).frontend;
+    expect(first["apps/customer"].plugins).toHaveLength(3);
+    expect(first["apps/advisor"].plugins).toHaveLength(5);
+    await install(zip);
+    expect((await record("demo.group")).frontend).toEqual(first);
+    await install(zip, "--select", "panel");
+    const second = (await record("demo.group")).frontend;
+    expect(second["apps/customer"].plugins).toHaveLength(4);
+    expect(second["apps/advisor"]).toEqual(first["apps/advisor"]);
+    expect(existsSync(path.join(customer, ui, "plugins/detail"))).toBe(false);
+    expect(existsSync(path.join(customer, ui, "plugins/panel"))).toBe(true);
+    const other = path.join(author, "other.zip");
+    await runPluginCLI(["pack", "card,entry", "--id", "second.team", "--optional", "entry", "--out", other], { root: author });
+    const before = await readFile(path.join(customer, layout), "utf8");
+    await expect(install(other)).rejects.toThrow("PRIVATE_RESOURCE");
+    await runPluginCLI(["install", other, "--select", "none", "--frontend-project", "apps/customer"], { root, confirm: async () => false });
+    expect(existsSync(path.join(root, ".za38/plugins/second.team.json"))).toBe(false);
+    await install(other, "--select", "none");
+    expect((await record("second.team")).frontend["apps/customer"].plugins).toMatchObject([
+      { pluginId: "card", sharedFrom: "demo.group", layoutStatus: "placed" },
+    ]);
+    expect(await readFile(path.join(customer, layout), "utf8")).toBe(before);
+    await put(customer, "plugins/card/definition.ts", "// local change");
+    await expect(install(other)).rejects.toThrow("CONFLICT");
+    expect(await readFile(path.join(customer, ui, "plugins/card/definition.ts"), "utf8")).toBe("// local change");
+  } finally { await rm(root, { recursive: true, force: true }); }
+}, 120_000);

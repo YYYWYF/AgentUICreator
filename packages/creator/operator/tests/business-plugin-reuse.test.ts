@@ -1,0 +1,33 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { expect, it } from "vitest";
+import { businessResourceWrites, checkBusinessImplementation, type BusinessReference } from "../src/project/business-plugin-reuse";
+import { planBusinessDirectory, writeBusinessDirectories } from "../src/project/business-plugin";
+
+it("compares actual files and extends only owned resource directories", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "za38 reuse "));
+  try {
+    const dir = path.join(root, "plugin");
+    await mkdir(dir);
+    const file = path.join(dir, "a.ts");
+    await writeFile(file, "original");
+    const files = new Map([["a.ts", Buffer.from("original")]]);
+    const group = planBusinessDirectory(root, dir, files);
+    const ref: BusinessReference = {
+      businessId: "a.test", pluginId: "test", layoutStatus: "placed", resources: [], files: ["plugin/a.ts"], dependencies: [],
+    };
+    expect(await checkBusinessImplementation(root, group, "b.test", [ref], [], [])).toBe("a.test");
+    await expect(checkBusinessImplementation(root, group, "b.test", [], [], [])).rejects.toThrow("CONFLICT");
+    await expect(checkBusinessImplementation(root, group, "b.test", [ref], ["private"], [])).rejects.toThrow("PRIVATE_RESOURCE");
+    await writeFile(file, "edited");
+    await expect(checkBusinessImplementation(root, group, "a.test", [ref], [], [])).rejects.toThrow("CONFLICT");
+    await writeFile(file, "original");
+    files.set("b.ts", Buffer.from("additional"));
+    const writes = await businessResourceWrites(root, planBusinessDirectory(root, dir, files), new Set(ref.files));
+    expect(writes.entries.map(item => item.relative)).toEqual(["b.ts"]);
+    await writeBusinessDirectories(root, [], [writes], async () => {});
+    expect(await readFile(file, "utf8")).toBe("original");
+    expect(await readFile(path.join(dir, "b.ts"), "utf8")).toBe("additional");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

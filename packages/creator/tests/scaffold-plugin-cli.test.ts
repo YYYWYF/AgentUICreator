@@ -315,8 +315,41 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     expect(load).toHaveBeenCalledTimes(4);
     expect(await readFile(layout, "utf8")).toContain('"pluginId": "test-action"');
     expect(existsSync(path.join(target, plugin, "definition.ts"))).toBe(true);
-    await expect(runPluginCLI(install, ctx)).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+    const installed = await readFile(layout, "utf8");
+    inspectPython.mockClear();
+    await runPluginCLI(install, ctx);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(await readFile(layout, "utf8")).toBe(installed);
+    const advisor = path.join(root, "apps/投顾 前端");
+    await copyHost(advisor);
+    await runPluginCLI([...install, "--frontend-project", "./apps/投顾 前端"], ctx);
+    expect(await readFile(path.join(advisor, "src/agent-ui/app-ui.json"), "utf8")).toContain('"pluginId": "test-action"');
+    const record = JSON.parse(await readFile(path.join(root, ".za38/plugins/team.business.json"), "utf8"));
+    expect(Object.keys(record.frontend).sort()).toEqual(["apps/投顾 前端", "frontend"]);
+    expect(record.frontend["apps/投顾 前端"].backendTarget).toBe("backend");
+    expect(record.frontend.frontend.backendTarget).toBe("backend");
+    expect(Object.keys(record.backend)).toEqual(["backend"]);
+    expect(inspectPython).not.toHaveBeenCalled();
     expect(load).toHaveBeenCalledTimes(4);
+
+    // A frontend-only choice on a combined archive needs no backend command or Python.
+    const partial = path.join(root, "partial");
+    await copyHost(partial);
+    const scoped = { ...ctx, root: partial };
+    const args = ["install", "../combined.zip"];
+    await runPluginCLI([...args, "--scope", "frontend"], scoped);
+    const partialRecord = async () => JSON.parse(await readFile(path.join(partial, ".za38/plugins/team.business.json"), "utf8"));
+    expect((await partialRecord()).backend).toEqual({});
+    expect(inspectPython).not.toHaveBeenCalled();
+    await mkdir(path.join(partial, "agent"));
+    const frontendOnly = (await partialRecord()).frontend;
+    load.mockResolvedValueOnce("success");
+    await runPluginCLI([...args, "--scope", "backend", "--backend-project", "agent"], scoped);
+    expect((await partialRecord()).frontend).toEqual(frontendOnly);
+    expect((await partialRecord()).backend.agent.status).toBe("installed");
+    await runPluginCLI([...args, "--backend-project", "./agent"], scoped);
+    expect((await partialRecord()).frontend["."].backendTarget).toBe("agent");
+    expect(load).toHaveBeenCalledTimes(5);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -387,3 +420,70 @@ it("uses the declared slot first, extracts a disabled instance and honors a cust
       expect(await readFile(path.join(installed, "manifest.json"), "utf8")).toBe(JSON.stringify(manifest));
     });
   }), 60_000);
+
+it("keeps manual, moved, disabled and deleted instances until explicitly restored", () => withHost(async (root, directory) => {
+  const author = path.join(root, "author");
+  await copyHost(author);
+  await mkdir(path.join(author, plugin, "ui"), { recursive: true });
+  for (const [file, contents] of Object.entries(sourceFiles)) await writeFile(path.join(author, plugin, file), contents);
+  await runPluginCLI(["pack", "test-action", "--id", "demo.layout", "--out", "../plugin.zip"], { root: author });
+  const confirm = vi.fn(async () => true);
+  const install = (...args: string[]) => runPluginCLI(["install", "plugin.zip", ...args], { root, confirm });
+  const file = path.join(root, "src/agent-ui/app-ui.json");
+  const record = async () => JSON.parse(await readFile(path.join(root, ".za38/plugins/demo.layout.json"), "utf8")).frontend["."];
+  const before = await readFile(file, "utf8");
+  await install("--install-only");
+  expect((await record()).plugins[0].layoutStatus).toBe("notPlaced");
+  const model = JSON.parse(before);
+  const slots = model.root.children[1].children[0].child.plugins[0].slots.composer[0].slots;
+  slots.leadingActions.unshift({ pluginId: "test-action", id: "manual", enabled: false });
+  await writeFile(file, JSON.stringify(model));
+  await install();
+  expect((await record()).plugins[0].layoutStatus).toBe("placed");
+  expect(await readFile(file, "utf8")).toBe(JSON.stringify(model));
+  slots.trailingActions = [slots.leadingActions.shift(), { pluginId: "test-action", id: "manual-2" }];
+  await writeFile(file, JSON.stringify(model));
+  confirm.mockClear();
+  await install("--restore", "test-action");
+  expect(await readFile(file, "utf8")).toBe(JSON.stringify(model));
+  await writeFile(file, before);
+  await install();
+  expect(confirm).not.toHaveBeenCalled();
+  expect(await readFile(file, "utf8")).toBe(before);
+  await install("--restore", "test-action");
+  expect(confirm).toHaveBeenCalledOnce();
+  expect((await readFile(file, "utf8")).match(/"pluginId": "test-action"/gu)).toHaveLength(1);
+  expect(await readFile(path.join(directory, "definition.ts"), "utf8")).toBe(sourceFiles["definition.ts"]);
+}), 90_000);
+
+it("checks npm ranges and adapter exports before sharing across publishers", () => withHost(async root => {
+  const author = path.join(root, "author");
+  await copyHost(author);
+  const build = async (id: string, range: string) => {
+    const file = path.join(author, "package.json");
+    const pkg = JSON.parse(await readFile(file, "utf8"));
+    pkg.dependencies["lucide-react"] = range;
+    await writeFile(file, JSON.stringify(pkg));
+    await runPluginCLI(["pack", "npm-button", "--id", id, "--out", "../" + id + ".zip"], { root: author });
+  };
+  const install = (id: string) => runPluginCLI(["install", id + ".zip"], { root, confirm: async () => true });
+  const dir = "src/agent-ui/plugins/npm-button";
+  await mkdir(path.join(author, dir), { recursive: true });
+  await writeFile(path.join(author, dir, "manifest.json"), sourceFiles["manifest.json"].replace("test-action", "npm-button"));
+  await writeFile(path.join(author, dir, "definition.ts"), sourceFiles["definition.ts"].replace(
+    'import { Component } from "./ui/action.js";', 'import { Circle as Component } from "lucide-react";'));
+  await build("team-a.button", "^1");
+  await install("team-a.button");
+  await build("team-b.button", ">=1 <2");
+  await install("team-b.button");
+  const ref = JSON.parse(await readFile(path.join(root, ".za38/plugins/team-b.button.json"), "utf8")).frontend["."].plugins[0];
+  expect(ref.sharedFrom).toBe("team-a.button");
+  expect(ref.dependencies).toEqual([{ name: "lucide-react", range: ">=1 <2" }]);
+  await build("team-c.button", "^2");
+  await expect(install("team-c.button")).rejects.toThrow("DEPENDENCY_CONFLICT");
+  const definition = path.join(author, dir, "definition.ts");
+  await writeFile(definition, (await readFile(definition, "utf8")).replace("Circle", "Square"));
+  await build("team-d.button", "^1");
+  await expect(install("team-d.button")).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+  expect(await readFile(path.join(root, dir, "definition.ts"), "utf8")).toContain("Circle");
+}), 90_000);

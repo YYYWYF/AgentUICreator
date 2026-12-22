@@ -13,7 +13,7 @@ import { resourcePaths } from "./optional-resource-paths";
 import { verifyPluginChildSlots } from "./plugin-child-slot-verifier";
 import { verifyPluginStyles } from "./plugin-style-verifier";
 import { verifyPluginPortalImports } from "./plugin-portal-verifier";
-import { pathExists } from "./plugin-assets";
+import { businessResourceWrites, checkBusinessImplementation, type BusinessReference } from "./business-plugin-reuse.js";
 import { commitPluginOperations, inspectPluginComposition, nextPluginInstanceId } from "./plugin-commands";
 import { collectPluginProjectFacts, generatePluginRegistryFromFacts } from "./registry-generator";
 import { assertNoSymbolicLinkTraversal, resolveProjectPath } from "./source-registry/path-policy";
@@ -182,7 +182,9 @@ async function planComposition(preview: Preview, sources: BusinessPluginSource[]
 
 /** Preview all selected files, dependencies and activation changes before a single confirmation. */
 export async function planBusinessBundleInstall(
-  root: string, businessId: string, sources: BusinessPluginSource[], resources: Map<string, Uint8Array>, dependencies: BusinessDependency[],
+  root: string, businessId: string, sources: (BusinessPluginSource & { resources?: string[] })[],
+  resources: Map<string, Uint8Array>, dependencies: (BusinessDependency & { plugins?: string[] })[],
+  history: BusinessReference[] = [], restore: string[] = [],
 ) {
   const ids = sources.map(item => item.pluginId);
   if (!ids.length || new Set(ids).size !== ids.length || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(businessId)) {
@@ -206,22 +208,54 @@ export async function planBusinessBundleInstall(
     shared.set(base, files);
     mappings.set(key, projectRelativePath(root, path.join(paths.sourceRoot, dest)));
   }
-  for (const [folder, files] of shared) groups.push(planBusinessDirectory(root, path.join(paths.sourceRoot, folder), files));
+  const resourceGroups = [...shared].map(([folder, files]) => planBusinessDirectory(root, path.join(paths.sourceRoot, folder), files));
+  const owned = new Set(history.filter(ref => ref.businessId === businessId).flatMap(ref => ref.resources));
+  const candidates = sources.map((source, i) => {
+    const group = groups[i]!;
+    const refs = history.filter(ref => ref.pluginId === source.pluginId);
+    const previous = refs.find(ref => ref.businessId === businessId);
+    const instances = preview.locations.filter(({ plugin }) => plugin.pluginId === source.pluginId);
+    const wasPlaced = refs.some(ref => ref.layoutStatus === "placed");
+    const preserve = instances.length > 0 || (!restore.includes(source.pluginId) && (wasPlaced || !!previous));
+    const packages = dependencies.filter(dep => !dep.plugins || dep.plugins.includes(source.pluginId))
+      .map(({ name, range }) => ({ name, range: range ?? "*" }));
+    const files = (source.resources ?? []).map(key => {
+      const destination = mappings.get(key);
+      if (!destination) throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST");
+      return destination;
+    });
+    return { group, source, refs, previous, instances, wasPlaced, preserve, packages, files };
+  });
   async function checkTargets() {
-    for (const group of groups) {
-      await assertNoSymbolicLinkTraversal(root, group.target);
-      if (await pathExists(group.directory)) throw new Error("BUSINESS_PLUGIN_CONFLICT");
+    const writes: (Group & { extend?: boolean })[] = [];
+    for (const { group, refs, files, packages } of candidates) {
+      const owner = await checkBusinessImplementation(root, group, businessId, refs, files, packages);
+      if (!owner) writes.push(group);
+    }
+    for (const group of resourceGroups) {
+      const change = await businessResourceWrites(root, group, owned);
+      if (change.entries.length) writes.push(change);
     }
     await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, paths.generatedPluginRegistryPath));
+    return writes;
   }
-  await checkTargets();
+  const writes = await checkTargets();
   const host = await collectPluginProjectFacts(root, config, paths);
-  if (host.assets.some(asset => ids.includes(asset.pluginId)) || preview.locations.some(({ plugin }) => ids.includes(plugin.pluginId))) {
-    throw new Error("BUSINESS_PLUGIN_CONFLICT");
+  for (const { source, refs, instances } of candidates) {
+    const assets = host.assets.filter(asset => asset.pluginId === source.pluginId);
+    const [asset] = assets;
+    const reusable = assets.length === 1 && asset?.directory === source.pluginId && !asset.application
+      && asset.ownership === "project_source" && !host.definitionIssuesByPath.has(asset.definitionPath);
+    if (refs.length ? !reusable : assets.length > 0 || instances.length > 0) {
+      throw new Error("BUSINESS_PLUGIN_CONFLICT", { cause: source.pluginId });
+    }
   }
-  const facts = await incomingFacts(groups, ids, host, paths.sourceRoot);
-  const { decisions, operations, alternatives } = await planComposition(preview, sources, facts);
-  const npm = await planBusinessDependencies(root, dependencies);
+  const newIds = candidates.filter(item => !item.refs.length).map(item => item.source.pluginId);
+  const facts = newIds.length ? await incomingFacts([...groups, ...resourceGroups], newIds, host, paths.sourceRoot) : host;
+  const active = candidates.filter(item => !item.preserve).map(item => item.source);
+  const { decisions, operations, alternatives } = await planComposition(preview, active, facts);
+  const priorDependencies = history.filter(ref => ids.includes(ref.pluginId)).flatMap(ref => ref.dependencies);
+  const npm = await planBusinessDependencies(root, [...dependencies, ...priorDependencies]);
   async function checkPreview() {
     const current = await resourcePaths(root);
     if (current.paths.appUIModelPath !== paths.appUIModelPath || current.paths.pluginsRoot !== paths.pluginsRoot
@@ -229,10 +263,20 @@ export async function planBusinessBundleInstall(
     await checkTargets();
   }
   return {
-    items: ids.map((pluginId, i) => {
+    layout: preview.relative,
+    changes: writes.length > 0 || operations.length > 0 || npm.changes,
+    items: candidates.map(({ source, group, refs, instances, preserve, previous, wasPlaced, files, packages }) => {
+      const { pluginId } = source;
       const declaration = facts.declarations.plugins.find(item => item.pluginId === pluginId);
+      const decision = decisions.get(pluginId);
+      const owner = refs.find(ref => !ref.sharedFrom)?.businessId;
+      const layoutStatus: BusinessReference["layoutStatus"] = instances.length || wasPlaced || (decision && !decision.reason)
+        ? "placed" : preserve && previous ? previous.layoutStatus : decision?.reason ? "pendingManual" : "notPlaced";
       return {
-        pluginId, target: groups[i]!.target, slots: alternatives.get(pluginId), ...decisions.get(pluginId),
+        pluginId, target: group.target, slots: alternatives.get(pluginId), ...decision,
+        owner, preserve, instances: instances.length, disabled: instances.filter(item => !item.plugin.enabled).length,
+        layoutStatus, files: group.entries.map(item => group.target + "/" + item.relative),
+        resources: files, dependencies: packages,
         provides: declaration?.provides ?? [], inject: declaration?.inject ?? [],
       };
     }),
@@ -241,7 +285,8 @@ export async function planBusinessBundleInstall(
       await checkPreview();
       const resolved = await npm.apply(run);
       if (npm.changes) await checkPreview();
-      await writeBusinessDirectories(root, ids, groups, async () => {
+      if (!operations.length && !writes.length) return resolved;
+      await writeBusinessDirectories(root, newIds, writes, async () => {
         if (operations.length) await commitPluginOperations(root, preview.source, operations);
         else await writeGeneratedPluginRegistry(root, { initializeApplications: false, validatePluginId: ids });
       });

@@ -34,11 +34,11 @@ export function checkBusinessPlacement(
 ) {
   if (placement.type === "none" || placement.type === "application") return;
   const parentId = placement.type === "plugin_slot" ? placement.parentPluginId : placement.anchorPluginId;
-  const parents = locations.filter(({ plugin }) => plugin.pluginId === parentId && plugin.enabled !== false);
+  const parents = locations.filter(({ plugin }) => plugin.pluginId === parentId);
   const definitions = assets.filter(asset => asset.pluginId === parentId);
   const [parent] = parents;
   const [definition] = definitions;
-  if (!parent || parents.length !== 1 || !definition || definitions.length !== 1) {
+  if (!parent || parent.plugin.enabled === false || parents.length !== 1 || !definition || definitions.length !== 1) {
     throw new Error("BUSINESS_PLUGIN_PARENT_UNAVAILABLE");
   }
   if (placement.type === "sibling") {
