@@ -56,3 +56,5 @@ export type { PluginEnablementPreparation } from "./project/plugin-enablement";
 export { getAgentUIPluginSourceTargets, planAgentUIPluginSourceTakeover, applyAgentUIPluginSourceTakeover } from "./project/plugin-source-commands";
 export type { PluginSourceTakeoverPlan } from "./project/plugin-source-commands";
 export { planBusinessBundleInstall } from "./project/business-plugin-bundle.js";
+export { acquireInstallationLock } from "./project/operator-lock.js";
+export { businessProjectState, recoverBusinessTransaction, reconcileBusinessWrites } from "./project/business-plugin-recovery.js";

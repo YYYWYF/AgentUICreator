@@ -131,9 +131,9 @@ export async function placeProjectPlugin(
 }
 
 /** Bind the whole operation list to the exact model shown in the preview. */
-export function commitPluginOperations(root: string, source: string, operations: AppUIOperation[]) {
+export function commitPluginOperations(root: string, source: string, operations: AppUIOperation[], options?: Parameters<typeof mutateAppUIModel>[2]) {
   return mutateAppUIModel(root, {
     appUIModelHash: createHash("sha256").update(source).digest("hex"),
     operations,
-  });
+  }, options);
 }

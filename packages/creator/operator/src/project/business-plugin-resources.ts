@@ -172,13 +172,15 @@ export async function planBusinessDependencies(root: string, dependencies: Busin
   if (incompatible.length) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", { cause: incompatible.join(", ") });
   const manager = await detectResourcePackageManager(root);
   const changes = packages.some(item => !item.installed || !item.declared);
+  async function checkPreview() {
+    if (packages.length && (manager !== await detectResourcePackageManager(root)
+      || JSON.stringify((await inspect()).packages) !== JSON.stringify(packages))) throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
+  }
   return {
-    packages, manager, changes,
+    packages, manager, changes, checkPreview,
     async apply(run?: ResourcePackageRunner) {
       if (!packages.length) return [];
-      if (manager !== await detectResourcePackageManager(root) || JSON.stringify((await inspect()).packages) !== JSON.stringify(packages)) {
-        throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
-      }
+      await checkPreview();
       if (changes) await ensureResourcePackages(root, closure, run);
       const after = await inspect();
       if (after.packages.some(item => !item.compatible || !item.declared)) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT");

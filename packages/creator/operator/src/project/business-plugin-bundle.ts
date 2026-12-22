@@ -1,4 +1,6 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
+import { businessProjectState } from "./business-plugin-recovery";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel, type AppUIPluginNode } from "../framework/contracts/app-ui-model";
@@ -257,6 +259,8 @@ export async function planBusinessBundleInstall(
     throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST");
   }
   const { paths, config } = await resourcePaths(root);
+  const initial = await businessProjectState(root);
+  if (initial.journal !== null) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED");
   const preview = await inspectPluginComposition(root);
   const groups = sources.map(source => {
     validateBusinessSource(source);
@@ -322,13 +326,18 @@ export async function planBusinessBundleInstall(
   const { decisions, operations, alternatives } = await planComposition(preview, active, facts);
   const priorDependencies = history.filter(ref => ids.includes(ref.pluginId)).flatMap(ref => ref.dependencies);
   const npm = await planBusinessDependencies(root, [...dependencies, ...priorDependencies]);
+  async function checkOutputs() {
+    if (!isDeepStrictEqual(initial, await businessProjectState(root))) throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
+  }
   async function checkPreview() {
+    await checkOutputs();
     const current = await resourcePaths(root);
     if (current.paths.appUIModelPath !== paths.appUIModelPath || current.paths.pluginsRoot !== paths.pluginsRoot
       || await readFile(paths.appUIModelPath, "utf8") !== preview.source) throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
     await checkTargets();
   }
   return {
+    initial: initial.outputs, async checkPreview() { await checkPreview(); await npm.checkPreview(); },
     layout: preview.relative,
     changes: writes.length > 0 || operations.length > 0 || npm.changes,
     items: candidates.map(({ source, group, refs, instances, preserve, previous, wasPlaced, files, packages }) => {
@@ -347,15 +356,45 @@ export async function planBusinessBundleInstall(
       };
     }),
     mappings, npm,
-    async apply(run?: Parameters<typeof npm.apply>[0]) {
+    async apply(run?: Parameters<typeof npm.apply>[0], progress?: {
+      dependencies(): Promise<void>;
+      created(relative: string): Promise<void>;
+      verify(): Promise<void>;
+      prepared(transactionId: string | null, changes: readonly { relativePath: string; after: string }[]): Promise<void>;
+    }) {
       await checkPreview();
       const resolved = await npm.apply(run);
       if (npm.changes) await checkPreview();
+      await progress?.dependencies();
       if (!operations.length && !writes.length) return resolved;
+      const verify = async (journalPrepared = false) => {
+        if (journalPrepared) {
+          if (!isDeepStrictEqual(initial.outputs, (await businessProjectState(root)).outputs)) throw new Error("BUSINESS_PLUGIN_LAYOUT_CHANGED");
+        } else await checkOutputs();
+        await progress?.verify();
+        for (const group of [...groups, ...resourceGroups]) {
+          for (const entry of group.entries) {
+            await assertNoSymbolicLinkTraversal(root, group.target + "/" + entry.relative);
+            if (!(await readFile(entry.file)).equals(entry.bytes)) throw new Error("BUSINESS_PLUGIN_CONFLICT", { cause: group.target });
+          }
+        }
+      };
       await writeBusinessDirectories(root, newIds, writes, async () => {
-        if (operations.length) await commitPluginOperations(root, preview.source, operations);
-        else await writeGeneratedPluginRegistry(root, { initializeApplications: false, validatePluginId: ids });
-      });
+        await verify();
+        if (operations.length) {
+          await commitPluginOperations(root, preview.source, operations, {
+            onPrepared: progress?.prepared, beforeCommit: () => verify(true),
+          });
+        } else {
+          await writeGeneratedPluginRegistry(root, {
+            initializeApplications: false, validatePluginId: ids,
+            beforeRegistryWrite: async (relativePath, after) => {
+              await progress?.prepared(null, [{ relativePath, after }]);
+              await verify();
+            },
+          });
+        }
+      }, progress?.created);
       return resolved;
     },
   };

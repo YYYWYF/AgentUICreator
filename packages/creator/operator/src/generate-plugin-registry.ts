@@ -34,6 +34,7 @@ export async function writeGeneratedPluginRegistry(
     projectConfigOverride?: AgentUIProjectConfig;
     cancelMarker?: string | undefined;
     initializeApplications?: boolean;
+    beforeRegistryWrite?: ((file: string, after: string) => Promise<void>) | undefined;
     validatePluginId?: string | readonly string[];
     onCreatedPaths?: ((paths: readonly string[]) => void) | undefined;
   } = {},
@@ -99,6 +100,7 @@ export async function writeGeneratedPluginRegistry(
       "utf8",
     );
     await assertCreatorCommitAllowed(projectRoot, options.cancelMarker);
+    await options.beforeRegistryWrite?.(relativePath, generation.capabilityCatalog.source);
     await rename(temporaryPath, registryPath);
   } catch (error) {
     await unlink(temporaryPath).catch(() => undefined);

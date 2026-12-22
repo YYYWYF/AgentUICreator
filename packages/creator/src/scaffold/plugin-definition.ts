@@ -1,10 +1,11 @@
-import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { listBusinessPlugins, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
 import { backendDefinition, resolveBackendSource } from "./backend-plugin-source.js";
 import { releaseSnapshotSchema } from "./plugin-release.js";
+import { publishFile } from "./plugin-publication.js";
 import { placementSchema, validateBusinessId } from "./plugin-archive.js";
 
 export type Ask = (prompt: string, initial?: string) => Promise<string>;
@@ -178,7 +179,7 @@ export async function choosePackage(
       const item = prior?.plugins.find(plugin => plugin.id === id);
       return item?.placement ?? (prior?.plugins.length === 1 && item ? prior.placement : undefined);
     },
-    async save(placements: Map<string, BusinessPlacement>) {
+    async save(placements: Map<string, BusinessPlacement>, signal?: AbortSignal) {
       if (value.frontend) {
         for (const plugin of value.frontend.plugins) {
           const placement = placements.get(plugin.id);
@@ -194,13 +195,9 @@ export async function choosePackage(
       const dir = await definitionFolder(root, true);
       const update = previous && previous.value.id === id ? previous : undefined;
       const file = update?.file ?? path.join(dir, id + ".json");
-      if (update) {
-        const stat = await lstat(file).catch(() => undefined);
-        if (!stat?.isFile() || await readFile(file, "utf8") !== update.original) {
-          throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-        }
-      }
-      await writeFile(file, JSON.stringify(value, null, 2) + "\n", { flag: update ? "w" : "wx" });
+      const cleanup = await publishFile(file, Buffer.from(JSON.stringify(value, null, 2) + "\n"),
+        bytes => definition.parse(JSON.parse(bytes.toString())), signal, update?.original);
+      if (cleanup) process.stderr.write(messages.pluginTempCleanup + " " + cleanup + "\n");
       process.stdout.write(messages.pluginSaved + " " + file + "\n");
     },
   };

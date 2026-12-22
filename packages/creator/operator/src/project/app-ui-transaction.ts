@@ -123,6 +123,7 @@ export interface AppUITransactionTestOptions {
   /** Host-only permanent-deletion authority. Never accepted in the Tool input schema. */
   purgePluginId?: string;
   simulateCrashAfterRename?: number | undefined;
+  onPrepared?: ((transactionId: string, changes: readonly { relativePath: string; after: string }[]) => Promise<void>) | undefined;
   beforeCommit?: (() => Promise<void>) | undefined;
   afterCommitStarted?: (() => Promise<void>) | undefined;
 }
@@ -416,7 +417,7 @@ function parseJournal(input: unknown, appUIModelPath: string, compositionRevisio
     transactionId: z.string().uuid(),
     files: z.array(
       z.strictObject({
-        relativePath: z.string().refine((value) => [appUIModelPath, compositionRevisionPath, registryPath].includes(value)),
+        relativePath: z.string().transform(value => value.replaceAll("\\", "/")).refine((value) => [appUIModelPath, compositionRevisionPath, registryPath].includes(value)),
         temporaryPath: z.string().min(1),
         before: stateSchema,
         after: stateSchema,
@@ -460,8 +461,8 @@ export async function recoverPendingAppUITransaction(
   try {
     const projectConfig = await readAgentUIProjectConfig(projectRoot);
     const paths = resolveAgentUIProjectPaths(projectRoot, projectConfig.config);
-    const appUIModelPath = path.relative(projectRoot, paths.appUIModelPath);
-    const compositionRevisionPath = path.join(path.dirname(appUIModelPath), "composition-revision.generated.json");
+    const appUIModelPath = projectRelativePath(projectRoot, paths.appUIModelPath);
+    const compositionRevisionPath = path.posix.join(path.posix.dirname(appUIModelPath), COMPOSITION_REVISION_PATH);
     const registryPath = projectRelativePath(projectRoot, paths.generatedPluginRegistryPath);
     journal = parseJournal(JSON.parse(source) as unknown, appUIModelPath, compositionRevisionPath, registryPath);
   } catch (error) {
@@ -478,7 +479,8 @@ export async function recoverPendingAppUITransaction(
   );
   for (const file of journal.files) {
     const temporaryPath = path.resolve(file.temporaryPath);
-    if (!temporaryPath.startsWith(`${controlDirectory}${path.sep}`)) {
+    const expected = path.join(controlDirectory, journal.transactionId + "-" + path.posix.basename(file.relativePath) + ".tmp");
+    if (path.relative(expected, temporaryPath) !== "") {
       throw new AppUITransactionError(
         "APP_UI_TRANSACTION_JOURNAL_INVALID",
         "The pending AppUI transaction journal references an invalid temporary path.",
@@ -583,7 +585,7 @@ export async function commitFiles(
   cancelMarker?: string,
 ): Promise<void> {
   const files: JournalFile[] = changes.map((change) => ({
-    relativePath: change.relativePath,
+    relativePath: change.relativePath.replaceAll("\\", "/"),
     temporaryPath: path.join(
       projectRoot,
       TRANSACTION_DIRECTORY_PATH,
@@ -601,6 +603,7 @@ export async function commitFiles(
   let renameCount = 0;
   try {
     await ensureOperatorDirectory(projectRoot);
+    await options.onPrepared?.(transactionId, changes);
     await writeJournal(projectRoot, journal);
     for (const file of files) {
       await writeFile(file.temporaryPath, file.after.source!, "utf8");

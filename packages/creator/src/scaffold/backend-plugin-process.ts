@@ -118,3 +118,13 @@ export function parsePluginResponse<K extends PluginCommand>(command: K, result:
   throw new PluginProcessError(uncertain && !rejected, reason,
     [context, diagnostic(match?.[2] ?? stderr)].filter(Boolean).join(" "));
 }
+
+/** For a future private-scope retry, require the original scope, an explicit failure and independent proof of absence. */
+export function verifiedRetryScopes(
+  requested: readonly { scope: string; target: string }[], batch: NonNullable<PluginProcessError["batch"]>,
+  verifiedAbsent: ReadonlySet<string>,
+): string[] {
+  const failures = new Set(batch.failures.map(item => item.scope));
+  return requested.filter(({ scope, target }) => failures.has(scope) && verifiedAbsent.has(scope)
+    && !batch.results.some(item => sameAbsolutePath(item.target, target))).map(item => item.scope);
+}

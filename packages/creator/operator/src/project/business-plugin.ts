@@ -192,24 +192,29 @@ export function planBusinessDirectory(root: string, directory: string, files: Ma
 /** Existing business resource folders can receive new files. Only clean up paths we created. */
 export async function writeBusinessDirectories(
   root: string, ids: string[], groups: (ReturnType<typeof planBusinessDirectory> & { extend?: boolean })[], commit: () => Promise<void>,
+  createdPath?: (relative: string) => Promise<void>,
 ) {
   const directories = new Set<string>();
   const written = new Map<string, Uint8Array>();
+  const track = async (directory: string) => {
+    directories.add(directory);
+    await createdPath?.(projectRelativePath(root, directory));
+  };
   try {
     for (const { target, directory, entries, extend } of groups) {
       await assertNoSymbolicLinkTraversal(root, target);
       const created = await mkdir(path.dirname(directory), { recursive: true });
       if (created) {
         let folder = created;
-        directories.add(folder);
+        await track(folder);
         for (const part of path.relative(created, path.dirname(directory)).split(path.sep).filter(Boolean)) {
           folder = path.join(folder, part);
-          directories.add(folder);
+          await track(folder);
         }
       }
       if (!extend) {
         await mkdir(directory);
-        directories.add(directory);
+        await track(directory);
       }
       for (const { relative, file, bytes } of entries) {
         let folder = directory;
@@ -219,10 +224,11 @@ export async function writeBusinessDirectories(
           await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, folder));
           if (extend && await pathExists(folder)) continue;
           await mkdir(folder);
-          directories.add(folder);
+          await track(folder);
         }
         await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, file));
         await writePluginFile(file, bytes, written);
+        await createdPath?.(projectRelativePath(root, file));
       }
     }
     await commit();

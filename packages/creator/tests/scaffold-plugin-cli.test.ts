@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -698,3 +698,111 @@ it("releases 1.0.1 without replacing 1.0.0 or saving unconfirmed defaults, then 
     expect(confirmed).not.toHaveBeenCalled();
     expect(await readFile(recordPath)).toEqual(installed);
   }), 120_000);
+
+async function recoveryArchive(root: string, directory: string) {
+  await mkdir(path.join(directory, "ui"), { recursive: true });
+  for (const [file, contents] of Object.entries(sourceFiles)) await writeFile(path.join(directory, file), contents);
+  await runPluginCLI(["pack", "test-action", "--id", "team.resume", "--out", "resume.zip"], { root });
+  await rm(directory, { recursive: true });
+  return ["install", "resume.zip"];
+}
+
+it.each(["dependencies", "prepared", "committed", "cleanup", "registry"])("resumes %s without repeating committed effects", phase =>
+  withHost(async (root, directory) => {
+    const args = await recoveryArchive(root, directory);
+    if (phase === "registry") args.push("--install-only");
+    const layout = path.join(root, "src/agent-ui/app-ui.json");
+    const before = await readFile(layout);
+    const record = path.join(root, ".za38/plugins/team.resume.json");
+    const ctx = { root, confirm: async () => true };
+    await expect(runPluginCLI(args, { ...ctx, checkpoint: async point => {
+      if (point === (phase === "registry" ? "committed" : phase)) throw new Error("interrupted");
+    } })).rejects.toThrow("interrupted");
+    const stopped = await readFile(layout);
+    expect(existsSync(record)).toBe(phase === "cleanup");
+    await runPluginCLI(args, { root, confirm: async () => false });
+    expect(await readFile(layout)).toEqual(stopped);
+    const checkpoint = vi.fn(async () => {});
+    await runPluginCLI(args, { ...ctx, checkpoint });
+    if (phase === "committed" || phase === "registry" || phase === "cleanup") {
+      expect(checkpoint).not.toHaveBeenCalled();
+      expect(await readFile(layout)).toEqual(stopped);
+    }
+    expect(existsSync(record)).toBe(true);
+    expect(await readdir(path.join(root, ".za38/local/installations"))).toEqual([]);
+    if (phase === "registry") expect(await readFile(layout)).toEqual(before);
+    else expect((await readFile(layout, "utf8")).match(/"pluginId": "test-action"/gu)).toHaveLength(1);
+  }), 90000);
+
+it("preserves edits made during confirmation and refuses unrelated recovery", () => withHost(async (root, directory) => {
+  const args = await recoveryArchive(root, directory);
+  for (const name of ["package.json", "yarn.lock", "src/agent-ui/plugins/registry.generated.ts", "src/agent-ui/composition-revision.generated.json"]) {
+    const file = path.join(root, name);
+    const original = existsSync(file) ? await readFile(file, "utf8") : undefined;
+    await expect(runPluginCLI(args, { root, confirm: async () => {
+      await writeFile(file, (original ?? "") + " ");
+      return true;
+    } })).rejects.toThrow("CHANGED");
+    expect(existsSync(directory)).toBe(false);
+    expect(await readFile(file, "utf8")).toBe((original ?? "") + " ");
+    if (original === undefined) await rm(file);
+    else await writeFile(file, original);
+  }
+  const ctx = { root, confirm: async () => true };
+  await expect(runPluginCLI(args, { ...ctx, checkpoint: async phase => {
+    if (phase === "committed") throw new Error("interrupted");
+  } })).rejects.toThrow("interrupted");
+  const model = path.join(root, "src/agent-ui/app-ui.json");
+  const edited = await readFile(model, "utf8") + " ";
+  await writeFile(model, edited);
+  await expect(runPluginCLI(args, ctx)).rejects.toThrow("RECOVERY_REQUIRED");
+  expect(await readFile(model, "utf8")).toBe(edited);
+  expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(false);
+}), 90000);
+
+it("recovers a child process exit between source files and protects an intervening edit", () => withHost(async (root, directory) => {
+  const args = await recoveryArchive(root, directory);
+  const entry = new URL("../dist/scaffold/plugin-cli.js", import.meta.url).href;
+  const child = [
+    "const { runPluginCLI } = await import(process.argv[1]);",
+    "let count = 0;",
+    "await runPluginCLI(process.argv.slice(2), { confirm: async () => true,",
+    "  checkpoint: async phase => { if (phase === 'sources' && ++count === 2) process.exit(42); } });",
+  ].join("\n");
+  await expect(execute(process.execPath, ["--input-type=module", "-e", child, entry, ...args], { cwd: root })).rejects.toMatchObject({ code: 42 });
+  const file = path.join(directory, (await readdir(directory))[0]!);
+  const bytes = await readFile(file);
+  await writeFile(file, "edited");
+  const ctx = { root, confirm: async () => true };
+  await expect(runPluginCLI(args, ctx)).rejects.toThrow("RECOVERY_REQUIRED");
+  expect(await readFile(file, "utf8")).toBe("edited");
+  await writeFile(file, bytes);
+  await runPluginCLI(args, ctx);
+  expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(true);
+}), 90000);
+
+it("checks real dependency state after an interrupted manager without replaying a completed command", () =>
+  withHost(async (root, directory) => {
+    const args = await recoveryArchive(root, directory);
+    const zip = path.join(root, "resume.zip");
+    const entries = unzipSync(await readFile(zip));
+    entries["frontend/dependencies.json"] = strToU8(JSON.stringify({ dependencies: [{ name: "react", range: "^19" }] }));
+    await writeFile(zip, zipSync(entries));
+    const file = path.join(root, "package.json");
+    const original = await readFile(file);
+    const manifest = JSON.parse(original.toString()) as { dependencies: Record<string, string> };
+    delete manifest.dependencies.react;
+    await writeFile(file, JSON.stringify(manifest));
+    const runPackages = vi.fn(async () => {
+      const folder = path.join(root, ".za38/local/installations");
+      const task = JSON.parse(await readFile(path.join(folder, (await readdir(folder))[0]!), "utf8")) as { backup: Record<string, string> };
+      expect(task.backup["package.json"]).toBe((await readFile(file)).toString("base64"));
+      await writeFile(file, original);
+      throw new Error("interrupted manager");
+    });
+    const ctx = { root, confirm: async () => true, runPackages };
+    await expect(runPluginCLI(args, ctx)).rejects.toThrow("interrupted manager");
+    await runPluginCLI(args, ctx);
+    expect(runPackages).toHaveBeenCalledOnce();
+    expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(true);
+  }), 90000);

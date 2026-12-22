@@ -339,3 +339,85 @@ it("identifies the target, installed inner plugin and outer versions before prob
     expect(confirm).not.toHaveBeenCalled();
     expect(await readFile(file, "utf8")).toBe(JSON.stringify(record));
   }));
+
+it("reconciles a confirmed receipt after a record failure, then only retries cleanup", () =>
+  temporaryProject(async root => {
+    const ctx = await offline(root);
+    let loads = 0;
+    const execute = async (_: string, args: string[], cwd: string) => {
+      if (args[3] === "list" && loads) return listed(cwd);
+      if (args[3] === "install") {
+        loads++;
+        await mkdir(path.join(root, ".za38/plugins"), { recursive: true });
+        await writeFile(path.join(root, ".za38/plugins/peer.app.json"), JSON.stringify({ id: "peer.app", frontend: {}, backend: {} }));
+      }
+      return backendReply(args, cwd);
+    };
+    const pending = path.join(root, ".za38/local/installations/project-crm.pending.json");
+    await expect(runPluginCLI(install, { ...ctx, execute })).rejects.toThrow("BACKEND_RECORD");
+    const marker = await readFile(pending);
+    await runPluginCLI(install, { ...ctx, execute, confirm: async () => false });
+    expect(await readFile(pending)).toEqual(marker);
+    await runPluginCLI(install, { ...ctx, execute });
+    expect(loads).toBe(1);
+    expect(existsSync(pending)).toBe(false);
+    await writeFile(pending, marker);
+    const inspectPython = vi.fn(ctx.inspectPython);
+    await runPluginCLI(install, { ...ctx, inspectPython, execute });
+    expect(inspectPython).not.toHaveBeenCalled();
+    expect(existsSync(pending)).toBe(false);
+  }));
+
+it("limits simulated batch retries to explicitly failed, independently absent scopes", async () => {
+  const { verifiedRetryScopes } = await import("../src/scaffold/backend-plugin-process.js");
+  const scopes = ["saved", "failed", "uncertain"].map(scope => ({ scope, target: path.resolve(scope, "plugin", "crm") }));
+  const batch = { ok: false as const, results: [{ name: "crm", version: "1", target: scopes[0]!.target }],
+    failures: ["saved", "failed", "uncertain", "new-agent"].map(scope => ({ scope, code: "backup_failed", message: "", exit_code: 1 })) };
+  expect(verifiedRetryScopes(scopes, batch, new Set(["saved", "failed", "new-agent"]))).toEqual(["failed"]);
+});
+
+it("takes the workspace ticket after confirmation, serializing even unrelated backend targets", () =>
+  temporaryProject(async root => {
+    const ctx = await offline(root);
+    for (const project of ["first", "second"]) await mkdir(path.join(root, project));
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let entered!: () => void;
+    const firstStarted = new Promise<void>(resolve => { entered = resolve; });
+    const writes: string[] = [];
+    const execute = async (_: string, args: string[], cwd: string) => {
+      if (args[3] === "install") {
+        writes.push(path.basename(cwd));
+        entered();
+        await gate;
+      }
+      return backendReply(args, cwd);
+    };
+    const first = runPluginCLI([...install, "--backend-project", "first"], { ...ctx, execute, confirm: async () => {
+      expect(existsSync(path.join(root, ".za38/local/locks"))).toBe(false);
+      return true;
+    } });
+    await firstStarted;
+    const second = runPluginCLI([...install, "--backend-project", "second"], { ...ctx, execute });
+    const folder = path.join(root, ".za38/local/locks");
+    try {
+      await vi.waitFor(async () => expect((await readdir(folder)).filter(name => name.endsWith(".json"))).toHaveLength(2));
+      expect(writes).toEqual(["first"]);
+    } finally { release(); }
+    await first;
+    await expect(second).rejects.toThrow("RECORD_CHANGED");
+    expect(writes).toEqual(["first"]);
+    expect(await readdir(folder)).toEqual([]);
+  }));
+
+it("reports an unsaved definition separately after a successful ZIP publication", () =>
+  temporaryProject(async root => {
+    await writeFile(path.join(root, "agent.zip"), bytes);
+    const folder = path.join(root, ".za38/packaging/team.agent.json");
+    await mkdir(folder, { recursive: true });
+    const run = executeFile(process.execPath, [bin, "plugin", "pack"], { cwd: root, timeout: 30000 });
+    run.child.stdin?.end(["2", "1", "agent.zip", "team.agent", "Demo", "1.0.0", "Team", "y", "y"].join("\n") + "\n");
+    await expect(run).rejects.toMatchObject({ stderr: expect.stringContaining("DEFINITION_NOT_SAVED") });
+    expect(unzipSync(await readFile(path.join(root, output)))["backend/agent.zip"]).toEqual(bytes);
+    expect(await readdir(folder)).toEqual([]);
+  }));

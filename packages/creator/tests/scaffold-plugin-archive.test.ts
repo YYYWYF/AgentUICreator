@@ -81,3 +81,18 @@ it("keeps the backend ZIP intact and requires a unique portable module path", ()
     "plugin.json": strToU8(JSON.stringify({ ...result.metadata, backend: undefined })),
   }))).toThrow("INVALID_MANIFEST");
 });
+
+it("rejects unsafe, duplicate and oversized outer entries before extraction", () => {
+  const packed = packBusinessPlugin("team.demo", { name: "Demo", version: "1" }, {
+    name: "agent.zip", bytes: zipSync({ "agent.txt": strToU8("opaque") }),
+  });
+  for (const name of ["../escape", "C:\\escape", "aux.txt", ".env.local", "key.pem", "PLUGIN.JSON", "constructor"]) {
+    expect(() => readBusinessPluginArchive(zipSync({ ...unzipSync(packed), [name]: strToU8("x") }))).toThrow("INVALID_ZIP");
+  }
+  const duplicate = Buffer.from(zipSync({ ...unzipSync(packed), "second.json": strToU8("x") }));
+  duplicate.write("plugin.json", duplicate.lastIndexOf("second.json"));
+  expect(() => readBusinessPluginArchive(duplicate)).toThrow("INVALID_ZIP");
+  const inflated = Buffer.from(packed);
+  inflated.writeUInt32LE(0x70000000, inflated.lastIndexOf("PK\x01\x02") + 24);
+  expect(() => readBusinessPluginArchive(inflated)).toThrow("INVALID_ZIP");
+});

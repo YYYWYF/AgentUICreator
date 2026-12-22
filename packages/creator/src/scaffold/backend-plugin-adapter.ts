@@ -62,7 +62,7 @@ async function prepare(dependencies: Context, signal: AbortSignal) {
   return { executable, run };
 }
 
-function digest(bytes: Uint8Array) {
+export function digest(bytes: Uint8Array) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
@@ -152,7 +152,8 @@ async function ensureAbsent(root: string, name: string, list: PluginResponse<"li
 
 /** Preview outside the project. Re-stage from the original bytes only after confirmation. */
 export async function planBackendPluginInstall(
-  archive: BackendArchive, project: string, legacy: boolean, dependencies: Context, signal: AbortSignal,
+  archive: BackendArchive, project: string, legacy: boolean, dependencies: Context & { root: string }, signal: AbortSignal,
+  business: { id: string; version: string; key: string },
 ) {
   const { run, executable } = await prepare(dependencies, signal);
   const { messages } = dependencies;
@@ -171,7 +172,7 @@ export async function planBackendPluginInstall(
   });
   const { name, version } = inspect.manifest;
   const plugin = { name, version, scope: "project" as const };
-  const operation = await backendOperation(project, name);
+  const operation = await backendOperation(project, dependencies.root, business, plugin, inspect.archive_sha256);
   const list = () => run(root, "list", ["--project", root]);
   const installed = await list();
   const preview = [
@@ -180,11 +181,19 @@ export async function planBackendPluginInstall(
     ...details(messages, inspect), ...describeList(messages, installed, name), executable, messages.pluginBackendPython,
     messages.pluginBackendEffects, path.join(root, "plugin", name),
   ];
-  let target: string;
+  const target = path.join(root, "plugin", name);
+  let resume: boolean;
   try {
-    await operation.preview();
+    resume = await operation.preview();
     if (legacy) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
-    target = await ensureAbsent(root, name, installed);
+    if (resume) {
+      const matches = installed.plugins.filter(entry => entry.scope === "project"
+        && (entry.name === name || entry.dir_name === name || sameAbsolutePath(entry.path, target)));
+      const [entry] = matches;
+      if (matches.length !== 1 || !entry?.valid || entry.name !== name || entry.version !== version
+        || entry.dir_name !== name || !sameAbsolutePath(entry.path, target)) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
+      preview.push(messages.pluginReceiptOnly);
+    } else await ensureAbsent(root, name, installed);
   } catch (error) {
     process.stdout.write(preview.join("\n") + "\n");
     throw error;
@@ -192,13 +201,26 @@ export async function planBackendPluginInstall(
   return {
     preview, plugin,
     async apply(revalidate: () => Promise<void>, save: () => Promise<void>) {
-      await operation.locked(async (mark, clear) => {
+      await operation.locked(async ({ start, confirm, clear, partial }) => {
         if (!isDeepStrictEqual(installed, await list())) throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+        const finish = async () => {
+          try {
+            await operation.checkTarget();
+            if (!resume) await confirm();
+            await save();
+          } catch (cause) { throw new Error("BUSINESS_PLUGIN_BACKEND_RECORD", { cause }); }
+          try { await clear(); }
+          catch (cause) { throw new Error("BUSINESS_PLUGIN_CLEANUP_PENDING", { cause }); }
+        };
+        if (resume) {
+          await revalidate();
+          return finish();
+        }
         await ensureAbsent(root, name, installed);
         await stage(async file => {
           await revalidate();
           signal.throwIfAborted();
-          await mark();
+          await start();
           if (signal.aborted) {
             await clear();
             signal.throwIfAborted();
@@ -211,6 +233,9 @@ export async function planBackendPluginInstall(
               throw new PluginProcessError(true, "receipt_mismatch", "install");
             }
           } catch (error) {
+            if (error instanceof PluginProcessError && error.batch) {
+              await partial(error.batch.results.map(item => diagnostic(item.target)), error.batch.failures.map(item => diagnostic(item.scope)));
+            }
             if (error instanceof PluginProcessError && !error.unknownOutcome) await clear();
             else if (!signal.aborted) {
               // Reconcile for the operator. A matching list entry alone cannot prove ownership.
@@ -221,8 +246,7 @@ export async function planBackendPluginInstall(
             throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN", { cause: error });
           }
           process.stdout.write([...details(messages, result), messages.pluginBackendLoaded].join("\n") + "\n");
-          try { await operation.checkTarget(); await save(); await clear(); }
-          catch (cause) { throw new Error("BUSINESS_PLUGIN_BACKEND_RECORD", { cause }); }
+          await finish();
         });
       });
     },

@@ -1,3 +1,4 @@
+import { acquireInstallationLock } from "@za38.03/agent-ui-creator/project/dev";
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +24,7 @@ const receipt = z.strictObject({ version: z.string().min(1), status: z.literal("
 const backend = receipt.extend({
   plugin: z.strictObject({ scope: z.literal("project"), name: backendName, version: z.string().min(1) }).optional(),
 });
-const frontend = receipt.extend({ layout: relative, backendTarget: relative.optional(), plugins: z.array(plugin) });
+export const frontend = receipt.extend({ layout: relative, backendTarget: relative.optional(), plugins: z.array(plugin) });
 const schema = z.strictObject({
   id: z.string().regex(businessId), frontend: z.record(relative, frontend), backend: z.record(relative, backend),
 });
@@ -126,53 +127,102 @@ export async function installationRecords(root: string, id: string, includePeers
   };
 }
 
-/** The lock and uncertain-write marker belong to the physical project, even across workspaces. */
-export async function backendOperation(project: string, name: string) {
-  const root = await realpath(project);
-  const before = await lstat(root, { bigint: true });
-  const lock = path.join(root, ".za38-plugin.lock");
-  const progress = [".za38", "local", "installations"];
-  const pending = path.join(await recordDirectory(root, false, progress), "project-" + backendName.parse(name).toLowerCase() + ".pending.json");
-  async function checkTarget() {
-    const actual = await realpath(project).catch(() => undefined);
-    const now = actual && await lstat(actual, { bigint: true });
-    if (actual !== root || !now || before.dev !== now.dev || before.ino !== now.ino || before.birthtimeNs !== now.birthtimeNs) {
-      throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
-    }
+const progress = [".za38", "local", "installations"];
+
+/** Compare again inside the owning lock before changing a pending task. */
+export async function progressFile(root: string, name: string) {
+  const file = path.join(await recordDirectory(root, false, progress), name + ".pending.json");
+  async function read() {
     await recordDirectory(root, false, progress);
+    const stat = await optionalStat(file);
+    if (!stat) return;
+    if (!stat.isFile()) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED", { cause: file });
+    return readFile(file, "utf8");
   }
-  async function checkPending() {
-    if (await optionalStat(pending)) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW", { cause: pending });
+  let source = await read();
+  async function unchanged() {
+    if (await read() !== source) throw new Error("BUSINESS_PLUGIN_RECORD_CHANGED");
   }
+  return {
+    file, source, unchanged,
+    async write(data: unknown) {
+      await recordDirectory(root, true, progress);
+      const temp = file + "." + randomUUID() + ".tmp";
+      const next = JSON.stringify(data) + "\n";
+      try {
+        await writeFile(temp, next, { flag: "wx", mode: 0o600 });
+        await unchanged();
+        await rename(temp, file);
+        source = next;
+        await unchanged();
+      } finally { await rm(temp, { force: true }); }
+    },
+    async clear() {
+      await unchanged();
+      await rm(file);
+      source = undefined;
+    },
+  };
+}
+
+export async function pathIdentity(file: string) {
+  const info = await lstat(file, { bigint: true });
+  return [info.dev, info.ino, info.birthtimeNs].join("-");
+}
+
+/** Serialize by physical backend even when callers have different workspace roots. */
+export async function backendOperation(
+  project: string, workspace: string, business: { id: string; version: string; key: string },
+  plugin: NonNullable<InstallationRecord["backend"][string]["plugin"]>, digest: string,
+) {
+  const root = await realpath(project);
+  const identity = {
+    ...business, plugin, digest, project: await pathIdentity(root), workspace: await pathIdentity(await realpath(workspace)),
+  };
+  const task = await progressFile(root, "project-" + backendName.parse(plugin.name).toLowerCase());
+  const lock = path.join(root, ".za38-plugin.lock");
+  async function checkTarget() {
+    if (await realpath(project).catch(() => undefined) !== root || await pathIdentity(root) !== identity.project
+      || await pathIdentity(await realpath(workspace)) !== identity.workspace) throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+    if (await optionalStat(lock)) throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
+    await task.unchanged();
+  }
+  const confirmed = { identity, phase: "confirmed" };
   return {
     checkTarget,
     async preview() {
       await checkTarget();
-      if (await optionalStat(lock)) throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
-      await checkPending();
-    },
-    async locked(run: (mark: () => Promise<void>, clear: () => Promise<void>) => Promise<void>) {
-      await checkTarget();
-      const token = String(process.pid) + " " + randomUUID();
-      try { await writeFile(lock, token, { flag: "wx" }); }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
-        throw error;
+      if (task.source === undefined) return false;
+      try {
+        const value: unknown = JSON.parse(task.source);
+        if (isDeepStrictEqual(value, confirmed)) return true;
+        if (value && typeof value === "object" && "pid" in value && typeof value.pid === "number") {
+          const folder = await recordDirectory(root, false, [".za38", "local", "locks", "backend"]);
+          if (await optionalStat(folder) && (await readdir(folder)).some(name => name.startsWith(value.pid + "."))) {
+            try { process.kill(value.pid, 0); }
+            catch { throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW"); }
+            throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: folder });
+          }
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message === "BUSINESS_PLUGIN_BACKEND_BUSY") throw error;
       }
+      throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW", { cause: task.file });
+    },
+    async locked(run: (actions: {
+      start(): Promise<void>; confirm(): Promise<void>; clear(): Promise<void>;
+      partial(results: string[], failures: string[]): Promise<void>;
+    }) => Promise<void>) {
+      const release = await acquireInstallationLock(root, "backend");
       try {
         await checkTarget();
-        await checkPending();
-        await run(async () => {
-          await checkTarget();
-          await recordDirectory(root, true, progress);
-          await writeFile(pending, JSON.stringify({ scope: "project", name, pid: process.pid }) + "\n", { flag: "wx" });
-        }, async () => {
-          await checkTarget();
-          await rm(pending);
+        await run({
+          start: () => task.write({ identity, phase: "running", pid: process.pid }),
+          confirm: () => task.write(confirmed),
+          partial: (results, failures) => task.write({ identity, phase: "partial", results, failures }),
+          clear: async () => { await checkTarget(); await task.clear(); },
         });
-      } finally {
-        if (await readFile(lock, "utf8") === token) await rm(lock);
-      }
+      } finally { await release(); }
     },
   };
 }
