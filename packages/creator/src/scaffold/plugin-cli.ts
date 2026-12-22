@@ -245,30 +245,38 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       throw new Error("BUSINESS_PLUGIN_VERSION_CONFLICT", { cause: previous.version + " → " + metadata.version });
     }
   }
-  let installBackend: (() => Promise<void>) | undefined;
+  let backendTarget: { key: string; project: string } | undefined;
   let backendKey: string | undefined;
+  let priorBackend: typeof receipt | undefined;
   if (backend && withBackend) {
     const standalone = !layout && !source ? "." : undefined;
-    const target = await installationTarget(root, options["backend-project"] ?? layout?.backend?.directory ?? standalone);
-    backendKey = target.key;
-    const prior = current.backend[target.key];
-    checkVersion(prior);
-    preview.push(messages.pluginBackendTarget + "    " + target.project + "    (" + backend.name + ")");
-    if (prior) preview.push(messages.pluginBackendSkipped);
+    backendTarget = await installationTarget(root, options["backend-project"] ?? layout?.backend?.directory ?? standalone);
+    backendKey = backendTarget.key;
+    priorBackend = current.backend[backendTarget.key];
+    checkVersion(priorBackend);
+  }
+  let frontendTarget: { key: string; project: string } | undefined;
+  let frontendKey: string | undefined;
+  if (withFrontend) {
+    frontendTarget = await installationTarget(root, options["frontend-project"] ?? (layout ? layout.frontend?.directory : "."));
+    frontendKey = frontendTarget.key;
+    checkVersion(current.frontend[frontendTarget.key]);
+  }
+  let installBackend: (() => Promise<void>) | undefined;
+  if (backend && withBackend && backendTarget) {
+    preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
+    if (priorBackend) preview.push(messages.pluginBackendSkipped);
     else {
       const load = await planBackendPluginInstall(backend, ctx);
       preview.push(messages.pluginBackendEffects);
-      installBackend = () => load(target.project, signal);
+      const project = backendTarget.project;
+      installBackend = () => load(project, signal);
     }
   }
   let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
-  let frontendKey: string | undefined;
-  if (withFrontend) {
-    const target = await installationTarget(root, options["frontend-project"] ?? (layout ? layout.frontend?.directory : "."));
-    frontendKey = target.key;
-    checkVersion(current.frontend[target.key]);
+  if (withFrontend && frontendTarget) {
     const interactive = Boolean(process.stdin.isTTY && !ctx.confirm);
-    frontend = await planFrontend(target, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey);
+    frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey);
     preview.push(...frontend.preview);
   }
   process.stdout.write(preview.join("\n") + "\n");
@@ -340,6 +348,7 @@ async function planFrontend(
   const restore = splitList(options.restore) ?? [];
   if (restore.some(id => !ids.includes(id))) throw new Error(messages.pluginHelp);
   for (const [id, value] of choices) if (value !== "none") restore.push(id);
+  const canRestore = new Set(items.filter(item => item.source.placement.type !== "none").map(item => item.id));
   const files = new Map<string, Uint8Array>();
   for (const item of items) {
     for (const key of item.resources ?? []) files.set(key, resources.get(key)!);
@@ -369,8 +378,11 @@ async function planFrontend(
     const action = !result.owner ? messages.pluginTarget : result.owner === metadata.id ? messages.pluginKeepSource : messages.pluginReuse;
     preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
     if (result.preserve) {
-      preview.push(result.instances ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
-        : messages.pluginKeepAbsent + "    --restore " + item.id);
+      preview.push(result.instances
+        ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
+        : canRestore.has(item.id)
+          ? messages.pluginKeepAbsent + "    --restore " + item.id
+          : messages.pluginKeepAbsentManual);
     } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
     preview.push(...resourceSummary(messages, item.localization, []));
     if (result.reason) {

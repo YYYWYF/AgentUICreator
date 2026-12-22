@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { validRange } from "semver";
+import { intersects, Range, validRange } from "semver";
 import ts from "typescript-ui-audit";
 import { projectRelativePath } from "./agent-ui-project-paths";
 import { assertNoSymbolicLinkTraversal, assertSafeProjectRelativePath, resolveProjectPath } from "./source-registry/path-policy";
@@ -138,10 +138,25 @@ export async function collectBusinessResources(root: string, sourceRoot: string,
   return { resources, dependencies };
 }
 
+function hasCommonRange(ranges: readonly string[]): boolean {
+  let alternatives = [""];
+  for (const range of ranges) {
+    const sets = new Range(range).set.map(set => set.map(comparator => comparator.value).filter(Boolean).join(" "));
+    alternatives = alternatives.flatMap(left => sets.map(right => `${left} ${right}`.trim()))
+      .filter(candidate => intersects(candidate || "*", candidate || "*"));
+    if (!alternatives.length) return false;
+  }
+  return true;
+}
+
 /** Reuse the host manager without replacing existing direct declarations. */
 export async function planBusinessDependencies(root: string, dependencies: BusinessDependency[]) {
+  const rangesByName = new Map<string, Set<string>>();
   const closure = dependencies.map(({ name, range = "*" }) => {
     if (!npmName.test(name) || !range.trim() || !validRange(range)) invalid(name);
+    const set = rangesByName.get(name) ?? new Set<string>();
+    set.add(range);
+    rangesByName.set(name, set);
     return { packages: { [name]: range } };
   });
   const inspect = () => inspectAgentUIPackages(root, closure);
@@ -150,6 +165,11 @@ export async function planBusinessDependencies(root: string, dependencies: Busin
   if (conflicts.length) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", {
     cause: conflicts.map(item => item.name + "@" + item.required).join(", "),
   });
+  const incompatible = [...rangesByName].flatMap(([name, ranges]) => {
+    const list = [...ranges];
+    return list.length > 1 && !hasCommonRange(list) ? list.map(range => `${name}@${range}`) : [];
+  });
+  if (incompatible.length) throw new Error("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", { cause: incompatible.join(", ") });
   const manager = await detectResourcePackageManager(root);
   const changes = packages.some(item => !item.installed || !item.declared);
   return {

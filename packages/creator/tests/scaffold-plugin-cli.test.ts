@@ -358,6 +358,22 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     await runPluginCLI([...args, "--scope", "backend", "--backend-project", "agent"], scoped);
     expect((await partialRecord()).frontend).toEqual(frontendOnly);
     expect((await partialRecord()).backend.agent.status).toBe("installed");
+
+    // Invalid frontend targets and frontend version conflicts fail before probing Python.
+    inspectPython.mockClear();
+    await expect(runPluginCLI([...install, "--frontend-project", "missing-app"], ctx))
+      .rejects.toThrow("BUSINESS_PLUGIN_TARGET_REQUIRED");
+    expect(inspectPython).not.toHaveBeenCalled();
+    await mkdir(path.join(root, "backend-v2"));
+    const recordPath = path.join(root, ".za38/plugins/team.business.json");
+    const savedRecord = await readFile(recordPath, "utf8");
+    const bumped = JSON.parse(savedRecord) as { frontend: Record<string, { version: string }> };
+    bumped.frontend.frontend!.version = "9.9.9";
+    await writeFile(recordPath, JSON.stringify(bumped));
+    await expect(runPluginCLI([...install, "--backend-project", "backend-v2"], ctx))
+      .rejects.toThrow("BUSINESS_PLUGIN_VERSION_CONFLICT");
+    expect(inspectPython).not.toHaveBeenCalled();
+    await writeFile(recordPath, savedRecord);
     await runPluginCLI([...args, "--backend-project", "./agent"], scoped);
     expect((await partialRecord()).frontend["."].backendTarget).toBe("agent");
     expect(load).toHaveBeenCalledTimes(5);
@@ -520,6 +536,24 @@ it("keeps manual, moved, disabled and deleted instances until explicitly restore
   expect(confirm).toHaveBeenCalledOnce();
   expect((await readFile(file, "utf8")).match(/"pluginId": "test-action"/gu)).toHaveLength(1);
   expect(await readFile(path.join(directory, "definition.ts"), "utf8")).toBe(sourceFiles["definition.ts"]);
+
+  // A plugin packed without a recommended placement should suggest --placement rather than --restore.
+  await runPluginCLI(["pack", "test-action", "--id", "demo.manual", "--placement", "none", "--out", "../manual.zip"], { root: author });
+  const manualRoot = path.join(root, "manual-host");
+  await copyHost(manualRoot);
+  await runPluginCLI(["install", "../manual.zip"], { root: manualRoot, confirm: async () => true });
+  let previewOutput = "";
+  const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+    previewOutput += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    return true;
+  });
+  try {
+    await runPluginCLI(["install", "../manual.zip"], { root: manualRoot, confirm: async () => true });
+  } finally {
+    writeSpy.mockRestore();
+  }
+  expect(previewOutput).toContain("--placement");
+  expect(previewOutput).not.toContain("--restore test-action");
 }), 90_000);
 
 it("checks npm ranges and adapter exports before sharing across publishers", () => withHost(async root => {

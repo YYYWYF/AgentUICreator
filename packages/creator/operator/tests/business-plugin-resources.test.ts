@@ -105,3 +105,24 @@ it("handles CSS @import url(), root URLs, barrel directory imports, path collisi
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("rejects mutually incompatible required npm ranges even without node_modules or semver host declarations", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 dep conflict "));
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "app",
+      dependencies: { "demo-lib": "latest", "wild-lib": "*" },
+    }));
+    await expect(planBusinessDependencies(root, [
+      { name: "demo-lib", range: "^1.0.0" },
+      { name: "demo-lib", range: "^2.0.0" },
+    ])).rejects.toThrow("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT");
+    await expect(planBusinessDependencies(root, [
+      { name: "wild-lib", range: "1 || 2" },
+      { name: "wild-lib", range: "2 || 3" },
+      { name: "wild-lib", range: "1 || 3" },
+    ])).rejects.toThrow("BUSINESS_PLUGIN_DEPENDENCY_CONFLICT");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

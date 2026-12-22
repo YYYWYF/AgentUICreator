@@ -214,6 +214,7 @@ export const enUS = {
     pluginReuse: "Confirm to reuse the implementation owned by",
     pluginKeepInstances: "Keep existing positions and enablement. Instance count",
     pluginKeepAbsent: "Leave unplaced. To apply the recommended placement, add",
+    pluginKeepAbsentManual: "Leave unplaced. Use --placement to choose a slot or edit app-ui.json later.",
     pluginConfirm: "Install plugin? [y/N] ",
     pluginCancelled: "Installation cancelled.",
     pluginOperationCancelled: "Operation cancelled.",

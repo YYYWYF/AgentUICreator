@@ -29,5 +29,17 @@ it("compares actual files and extends only owned resource directories", async ()
     await writeBusinessDirectories(root, [], [writes], async () => {});
     expect(await readFile(file, "utf8")).toBe("original");
     expect(await readFile(path.join(dir, "b.ts"), "utf8")).toBe("additional");
+
+    // Replacing a recorded resource file with a directory or removing a recorded plugin directory must report conflict.
+    await rm(file);
+    await mkdir(file);
+    await expect(businessResourceWrites(root, planBusinessDirectory(root, dir, files), new Set(ref.files)))
+      .rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+    await rm(dir, { recursive: true, force: true });
+    await expect(checkBusinessImplementation(root, group, "a.test", [ref], [], []))
+      .rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
+    await writeFile(dir, "not a directory");
+    await expect(checkBusinessImplementation(root, group, "a.test", [ref], [], []))
+      .rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
   } finally { await rm(root, { recursive: true, force: true }); }
 });

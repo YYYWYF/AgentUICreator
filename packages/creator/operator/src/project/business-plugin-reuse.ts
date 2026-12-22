@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { readCurrentPluginSource } from "./current-plugin-source.js";
 import { pathExists } from "./plugin-assets.js";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy.js";
@@ -19,6 +19,13 @@ function conflict(target: string): never {
   throw new Error("BUSINESS_PLUGIN_CONFLICT", { cause: target });
 }
 
+async function optionalStat(file: string) {
+  return lstat(file).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  });
+}
+
 /** A record identifies the owner. Actual bytes, including the manifest and npm adapter, decide reuse. */
 export async function checkBusinessImplementation(
   root: string, group: Group, businessId: string, references: BusinessReference[],
@@ -34,6 +41,8 @@ export async function checkBusinessImplementation(
   if (owner.businessId !== businessId && (resources.length || owner.resources.length)) {
     throw new Error("BUSINESS_PLUGIN_PRIVATE_RESOURCE", { cause: group.target });
   }
+  const dirStat = await optionalStat(group.directory);
+  if (!dirStat?.isDirectory()) conflict(group.target);
   const files = await readCurrentPluginSource(group.directory, name => !name.startsWith(".") && name !== "node_modules");
   if (files.size !== group.entries.length || group.entries.some(entry => !files.get(entry.relative)?.equals(entry.bytes))) {
     conflict(group.target);
@@ -51,7 +60,9 @@ export async function checkBusinessImplementation(
 /** Append new resources for supplemental selections without taking over untracked files. */
 export async function businessResourceWrites(root: string, group: Group, owned: Set<string>) {
   await assertNoSymbolicLinkTraversal(root, group.target);
-  const exists = await pathExists(group.directory);
+  const dirStat = await optionalStat(group.directory);
+  if (dirStat && !dirStat.isDirectory()) conflict(group.target);
+  const exists = Boolean(dirStat);
   const recorded = [...owned].some(file => file.startsWith(group.target + "/"));
   if (exists !== recorded) conflict(group.target);
   if (!exists) return group;
@@ -60,7 +71,8 @@ export async function businessResourceWrites(root: string, group: Group, owned: 
     const target = group.target + "/" + entry.relative;
     await assertNoSymbolicLinkTraversal(root, target);
     if (owned.has(target)) {
-      if (!await pathExists(entry.file) || !(await readFile(entry.file)).equals(entry.bytes)) conflict(target);
+      const fileStat = await optionalStat(entry.file);
+      if (!fileStat?.isFile() || !(await readFile(entry.file)).equals(entry.bytes)) conflict(target);
     } else {
       if (await pathExists(entry.file)) conflict(target);
       entries.push(entry);

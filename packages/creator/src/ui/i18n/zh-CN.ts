@@ -214,6 +214,7 @@ export const zhCN = {
     pluginReuse: "确认后将复用以下业务包的实现，保留原归属",
     pluginKeepInstances: "保留现有位置和启停状态，实例数",
     pluginKeepAbsent: "保留未放置状态。若要按推荐位置放置，请加",
+    pluginKeepAbsentManual: "保留未放置状态。后续可加 --placement 指定插槽或手动编辑 app-ui.json。",
     pluginConfirm: "确认安装？[y/N] ",
     pluginCancelled: "已取消安装。",
     pluginOperationCancelled: "已取消操作。",

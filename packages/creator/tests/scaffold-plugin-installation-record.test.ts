@@ -34,7 +34,13 @@ it("resolves physical aliases and saves only confirmed workspace-relative target
     await store.save({ ...store.current, backend: { ...store.current.backend, agent: { status: "installed", version: "2" } } });
     await expect(stale.unchanged()).rejects.toThrow("RECORD_CHANGED");
     expect(Object.keys(store.current.backend)).toEqual([".", "agent"]);
+    const withPeers = await installationRecords(root, id, true);
+    const peer = await installationRecords(root, "new.peer", true);
+    await peer.save({ ...peer.current, backend: { ".": { status: "installed", version: "1.0.0" } } });
+    await expect(withPeers.unchanged()).rejects.toThrow("RECORD_CHANGED");
+    await writeFile(file, JSON.stringify({ id, frontend: {}, backend: { "apps/a/": { status: "installed", version: "1.0.0" } } }));
+    await expect(installationRecords(root, id, false)).rejects.toThrow("RECORD_INVALID");
     await writeFile(file, "{}");
-    await expect(store.unchanged()).rejects.toThrow("RECORD_INVALID");
+    await expect(installationRecords(root, id, false)).rejects.toThrow("RECORD_INVALID");
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -5,8 +5,9 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { validateBusinessId } from "./plugin-archive.js";
 
+const businessId = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
 const relative = z.string().min(1).refine(value => !value.includes("\\") && !path.win32.isAbsolute(value)
-  && !value.includes(":") && value !== ".." && !value.startsWith("../") && path.posix.normalize(value) === value);
+  && !value.includes(":") && value !== ".." && !value.startsWith("../") && !value.endsWith("/") && path.posix.normalize(value) === value);
 const plugin = z.strictObject({
   pluginId: z.string().min(1),
   layoutStatus: z.enum(["placed", "notPlaced", "pendingManual"]),
@@ -14,12 +15,12 @@ const plugin = z.strictObject({
   files: z.array(relative),
   resources: z.array(relative),
   dependencies: z.array(z.strictObject({ name: z.string(), range: z.string() })),
-  sharedFrom: z.string().optional(),
+  sharedFrom: z.string().regex(businessId).optional(),
 });
 const receipt = z.strictObject({ version: z.string().min(1), status: z.literal("installed") });
 const frontend = receipt.extend({ layout: relative, backendTarget: relative.optional(), plugins: z.array(plugin) });
 const schema = z.strictObject({
-  id: z.string(), frontend: z.record(relative, frontend), backend: z.record(relative, receipt),
+  id: z.string().regex(businessId), frontend: z.record(relative, frontend), backend: z.record(relative, receipt),
 });
 export type InstallationRecord = z.infer<typeof schema>;
 export type InstalledFrontend = z.infer<typeof frontend>;
@@ -46,8 +47,8 @@ export async function installationTarget(root: string, directory: string | undef
 }
 
 async function optionalStat(file: string) {
-  return lstat(file).catch(error => {
-    if (error.code !== "ENOENT") throw error;
+  return lstat(file).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return undefined;
   });
 }
@@ -81,16 +82,21 @@ export async function installationRecords(root: string, id: string, includePeers
       throw new Error("BUSINESS_PLUGIN_RECORD_INVALID", { cause });
     }
   }
+  async function peerFiles(): Promise<string[]> {
+    if (!includePeers || !await optionalStat(folder)) return [];
+    return (await readdir(folder)).filter(name => name.endsWith(".json") && name !== id + ".json").sort();
+  }
   let current = await load(id);
+  const initialPeerFiles = await peerFiles();
   const peers: InstallationRecord[] = [];
-  if (includePeers && await optionalStat(folder)) {
-    for (const name of (await readdir(folder)).sort()) {
-      if (!name.endsWith(".json") || name === id + ".json") continue;
-      peers.push(await load(name.slice(0, -5)));
-    }
+  for (const name of initialPeerFiles) {
+    peers.push(await load(name.slice(0, -5)));
   }
   const unchanged = async () => {
     await recordDirectory(root);
+    if (includePeers && !isDeepStrictEqual(await peerFiles(), initialPeerFiles)) {
+      throw new Error("BUSINESS_PLUGIN_RECORD_CHANGED");
+    }
     for (const snapshot of [current, ...peers]) {
       if (!isDeepStrictEqual(await load(snapshot.id), snapshot)) throw new Error("BUSINESS_PLUGIN_RECORD_CHANGED");
     }
