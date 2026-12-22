@@ -45,23 +45,24 @@ function inspectLocaleFolder(
   return { localization: { defaultLocale, supportedLocales }, missing };
 }
 
-/** Validate shared locale dictionaries referenced under shared/locales or locales/. */
-export function inspectSharedLocales(pluginId: string, resources: Map<string, Uint8Array>) {
+/** Only advertise languages available in every local and shared dictionary. */
+export function inspectSharedLocales(
+  pluginId: string, resources: Map<string, Uint8Array>, local?: ReturnType<typeof inspectLocaleFolder>,
+) {
   const folders = new Set<string>();
   for (const key of resources.keys()) {
     const match = /^((?:shared\/)?locales(?:\/[^/]+)*)\/(?:zh-CN|en-US)\.json$/u.exec(key);
     if (match) folders.add(match[1]!);
   }
   const results = [...folders].sort().map(folder => inspectLocaleFolder(pluginId, resources, folder, new Set()));
+  if (local?.localization) results.push(local);
   const missing = [...new Set(results.flatMap(item => item.missing))];
-  const supported = results.map(item => item.localization).filter((item): item is { defaultLocale: Locale; supportedLocales: Locale[] } => Boolean(item));
-  const localization = supported.length === 1 ? supported[0] : supported.length > 1
-    ? {
-      defaultLocale: supported[0]!.defaultLocale,
-      supportedLocales: locales.filter(locale => supported.every(item => item.supportedLocales.includes(locale))),
-    } : undefined;
+  const supportedLocales = locales.filter(locale => results.length > 0
+    && results.every(item => item.localization?.supportedLocales.includes(locale)));
+  const [defaultLocale] = supportedLocales;
   return {
-    localization: localization && localization.supportedLocales.includes(localization.defaultLocale) ? localization : supported[0],
+    localization: defaultLocale ? { defaultLocale, supportedLocales } : undefined,
+    ...(!defaultLocale && results.length > 0 && { noCommonLocale: true }),
     missing,
   };
 }

@@ -120,19 +120,34 @@ export function assembleFrontend(exports: Awaited<ReturnType<typeof exportBusine
   const first = exports[0] ?? invalid();
   const manifest = parseManifest(frontendManifest, { ...first.manifest, plugins }, true);
   const data = parseManifest(composition, { schemaVersion: 1, instances }, true);
-  resolveInstances(manifest, data);
+  const placements = resolveInstances(manifest, data);
   const requiredPlugins = manifest.plugins.filter(item => item.required);
   if (!requiredPlugins.length) throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
   const optionalIds = new Set(manifest.plugins.filter(item => !item.required).map(item => item.id));
   const requiredProvided = new Set(requiredPlugins.flatMap(item => item.services?.provides ?? []));
   const optionalProvided = new Set(manifest.plugins.filter(item => !item.required).flatMap(item => item.services?.provides ?? []));
-  const keyToId = new Map(data.instances.map(item => [item.key, item.pluginId]));
-  for (const instance of data.instances) {
-    if (optionalIds.has(instance.pluginId)) continue;
-    if ("parentKey" in instance.placement) {
-      const parentId = keyToId.get(instance.placement.parentKey);
-      if (parentId && optionalIds.has(parentId)) {
-        throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY", { cause: `${instance.pluginId} → ${parentId}` });
+  const requiredChildren = new Set<string>();
+  const optionalChildren = new Set<string>();
+  for (const item of exports) {
+    const id = item.manifest.plugins[0].id;
+    const placement = placements.get(id)!;
+    const anchor = "parentPluginId" in placement ? placement.parentPluginId
+      : "anchorPluginId" in placement ? placement.anchorPluginId : undefined;
+    if (!optionalIds.has(id) && anchor && optionalIds.has(anchor)) {
+      throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY", { cause: `${id} → ${anchor}` });
+    }
+    if (placement.type === "plugin_slot") {
+      const key = placement.parentPluginId + "." + placement.slot;
+      if (item.compatibleSlots.includes(key)) (optionalIds.has(id) ? optionalChildren : requiredChildren).add(key);
+    }
+  }
+  for (const item of exports) {
+    const id = item.manifest.plugins[0].id;
+    if (optionalIds.has(id) || placements.get(id)?.type === "none") continue;
+    for (const slot of item.requiredSlots) {
+      const key = id + "." + slot;
+      if (optionalChildren.has(key) && !requiredChildren.has(key)) {
+        throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY", { cause: key });
       }
     }
   }

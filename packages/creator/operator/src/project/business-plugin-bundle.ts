@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel, type AppUIPluginNode } from "../framework/contracts/app-ui-model";
@@ -46,17 +46,37 @@ async function copyHostServices(from: string, to: string, staged: Set<string>, r
   }
 }
 
+/** List the Host's local and ancestor package directories in resolution order. */
+export function previewModulePaths(root: string, paths = path): string[] {
+  const directories: string[] = [];
+  let current = paths.resolve(root);
+  while (true) {
+    if (paths.basename(current) !== "node_modules") directories.push(paths.join(current, "node_modules"));
+    const parent = paths.dirname(current);
+    if (current === parent) return directories;
+    current = parent;
+  }
+}
+
+/** Mirror lookup precedence so a partial local install can still resolve hoisted dependencies. */
+async function stageHostModules(root: string, temp: string): Promise<string> {
+  let stage = temp;
+  for (const modules of previewModulePaths(root).reverse()) {
+    if (!await pathExists(modules)) continue;
+    stage = path.join(stage, "app");
+    await mkdir(stage);
+    await symlink(modules, path.join(stage, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  }
+  return stage;
+}
+
 /** Run the existing static analyzers without installing or importing archive code in the host. */
 async function incomingFacts(root: string, groups: Group[], ids: string[], host: PluginProjectFacts, sourceRoot: string) {
-  const stage = await mkdtemp(path.join(tmpdir(), "za38-bundle-"));
-  const linkedModules = path.join(stage, "node_modules");
+  const temp = await mkdtemp(path.join(tmpdir(), "za38-bundle-"));
   try {
+    const stage = await stageHostModules(root, temp);
     await writeFile(path.join(stage, "tsconfig.json"), JSON.stringify({ compilerOptions: { module: "ESNext", moduleResolution: "Bundler" } }));
     await writeFile(path.join(stage, "package.json"), "{}");
-    const hostModules = path.join(root, "node_modules");
-    if (await pathExists(hostModules)) {
-      await symlink(hostModules, linkedModules, process.platform === "win32" ? "junction" : "dir");
-    }
     const paths = resolveAgentUIProjectPaths(stage, { sourceRoot: "src/agent-ui" });
     const config = operatorConfigForPaths(paths);
     const staged = new Set<string>();
@@ -102,8 +122,7 @@ async function incomingFacts(root: string, groups: Group[], ids: string[], host:
       },
     };
   } finally {
-    await unlink(linkedModules).catch(() => undefined);
-    await rm(stage, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
   }
 }
 

@@ -5,6 +5,15 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { collectBusinessResources, planBusinessDependencies, resourceDestination } from "../src/project/business-plugin-resources";
 import { resourcePackageInvocation } from "../src/project/ensure-resource-packages";
+import { previewModulePaths } from "../src/project/business-plugin-bundle";
+
+it.each(["D:\\", "\\\\server\\share\\"])("searches local and hoisted modules up to the Windows root %s", root => {
+  const workspace = path.win32.join(root, "项目 space");
+  const app = path.win32.join(workspace, "app");
+  expect(previewModulePaths(app, path.win32)).toEqual(
+    [app, workspace, root].map(dir => path.win32.join(dir, "node_modules")),
+  );
+});
 
 it("maps only portable resource paths on Windows and keeps package arguments separate", () => {
   expect(path.win32.join("D:\\界面 src", resourceDestination("demo.group", "services/select.ts")))

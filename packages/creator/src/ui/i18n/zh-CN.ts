@@ -133,6 +133,7 @@ export const zhCN = {
     pluginLocales: "支持语言",
     pluginFallback: "未翻译的词条回退到",
     pluginSingleLanguage: "仅提供单语言，其他语言使用默认词条。",
+    pluginNoCommonLocale: "各组词典没有共同支持的语言，打包清单将省略语言声明。",
     pluginMissingTranslations: "以下词条使用默认翻译",
     pluginExternal: "安装时核对以下依赖，请自行验证组件库的语言支持。",
     pluginSharedResources: "共享资源",

@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { listBusinessPlugins, planBusinessBundleInstall, verifyUIProject } from "@za38.03/agent-ui-creator/project/dev";
+import { exportBusinessPlugins, listBusinessPlugins, planBusinessBundleInstall, verifyUIProject } from "@za38.03/agent-ui-creator/project/dev";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it } from "vitest";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
-import { readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
+import { assembleFrontend, readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
 
 const bin = fileURLToPath(new URL("../dist/za38-cli.js", import.meta.url));
 const execute = promisify(execFile);
@@ -17,12 +17,12 @@ const ui = "src/agent-ui";
 const layout = ui + "/app-ui.json";
 const registry = ui + "/plugins/registry.generated.ts";
 
-async function host(root: string, example = "creator-assistant-host") {
+async function host(root: string, example = "creator-assistant-host", modulesRoot = root) {
   const source = fileURLToPath(new URL("../../../examples/" + example + "/", import.meta.url));
   for (const name of ["src", ".agent-ui", "package.json", "tsconfig.json", "index.html", "vite.config.ts"]) {
     await cp(path.join(source, name), path.join(root, name), { recursive: true });
   }
-  await symlink(path.join(source, "node_modules"), path.join(root, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  await symlink(path.join(source, "node_modules"), path.join(modulesRoot, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 }
 
 async function put(root: string, file: string, body: string) {
@@ -31,7 +31,7 @@ async function put(root: string, file: string, body: string) {
   await writeFile(dest, body);
 }
 
-async function authorPackage(root: string) {
+async function authorPlugins(root: string) {
   await host(root);
   const plugins = ["entry", "detail", "panel", "card", "provider", "spare"];
   const specs = {
@@ -72,10 +72,30 @@ async function authorPackage(root: string) {
       "export default definition;",
     ].join("\n"));
   }
+  return plugins;
+}
+
+async function authorPackage(root: string) {
+  const plugins = await authorPlugins(root);
   const zip = path.join(root, "group.zip");
   await runPluginCLI(["pack", plugins.join(","), "--optional", "panel,detail,spare", "--id", "demo.group", "--out", zip], { root });
   return zip;
 }
+
+it("requires a non-optional child for a required slot and non-optional placement anchors", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 required "));
+  try {
+    await authorPlugins(root);
+    const items = await exportBusinessPlugins(root, ["panel", "detail", "spare", "entry"], "demo.required");
+    const assemble = (...optional: string[]) => () => assembleFrontend(items, new Set(optional));
+    expect(assemble("spare")).not.toThrow();
+    expect.soft(assemble("detail", "spare")).toThrow("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
+    for (const type of ["sibling", "relative"] as const) {
+      items[0]!.composition.instances[0]!.placement = { type, anchorPluginId: "entry", relation: "after" };
+      expect.soft(assemble("entry")).toThrow("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 it("round trips internal keys, filters resources and activates one candidate composition on all three templates", async () => {
   const temp = await mkdtemp(path.join(tmpdir(), "za38 组合 "));
@@ -272,6 +292,16 @@ it("resolves host runtime and custom service constants, validates optional depen
     expect(archive.plugins.find(p => p.id === "host-consumer")?.localization).toEqual({
       defaultLocale: "zh-CN", supportedLocales: ["zh-CN", "en-US"],
     });
+
+    // A workspace app may have its own node_modules while Runtime is hoisted.
+    const workspace = path.join(temp, "工作区");
+    const app = path.join(workspace, "apps", "chat");
+    await host(app, "creator-assistant-host", workspace);
+    await mkdir(path.join(app, "node_modules"));
+    const consumer = archive.plugins.find(p => p.id === "host-consumer")!;
+    const plan = await planBusinessBundleInstall(app, archive.metadata.id, [consumer.source], archive.resources, []);
+    expect(plan.items[0]?.inject).toEqual(["agent-ui.theme"]);
+    expect(plan.items[0]?.reason).toBeUndefined();
 
     // Reject overriding placement on an application-only plugin.
     await expect(runPluginCLI([

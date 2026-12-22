@@ -86,7 +86,7 @@ export async function choosePlacement(
     if (option) throw new Error(messages.pluginHelp);
     return;
   }
-  if (plugin.candidates.length > 1) {
+  if (plugin.candidates.length > 1 || (prior?.type === "sibling" && samePlacement(placement, prior))) {
     plugin.candidates.forEach((item, i) => process.stdout.write(`${i + 1}. ${describePlacement(item, messages)}\n`));
   }
   const shouldPrompt = wizard || (placement.type === "none" && Boolean(process.stdin.isTTY));
@@ -103,7 +103,7 @@ export async function choosePlacement(
       else stalePrior = true;
     } else if (prior.type === "sibling" || prior.type === "relative") {
       const candidateIndex = plugin.candidates.findIndex(item => samePlacement(item, prior));
-      if (candidateIndex >= 0) saved = plugin.candidates.length > 1 ? String(candidateIndex + 1) : "auto";
+      if (candidateIndex >= 0) saved = String(candidateIndex + 1);
       else if (samePlacement(placement, prior)) saved = "auto";
       else stalePrior = true;
     }

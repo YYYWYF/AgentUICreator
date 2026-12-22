@@ -64,6 +64,16 @@ async function withHost(run: (root: string, directory: string) => Promise<void>)
   }
 }
 
+it("checks local locale imports before rewriting shared resources", () => withHost(async (root, directory) => {
+  await mkdir(directory);
+  await writeFile(path.join(directory, "manifest.json"), sourceFiles["manifest.json"]);
+  await writeFile(path.join(directory, "definition.ts"), sourceFiles["definition.ts"]);
+  await mkdir(path.join(directory, "ui"));
+  await writeFile(path.join(directory, "ui/action.ts"), 'import "../locales/missing.json";\n' + sourceFiles["ui/action.ts"]);
+  await expect(runPluginCLI(["pack", "test-action", "--id", "demo.locale"], { root }))
+    .rejects.toThrow("BUSINESS_PLUGIN_LOCALE_INVALID");
+}));
+
 it("rejects incompatible destinations and existing plugins before writing", () => withHost(async (root, directory) => {
   const plan = (input: BusinessPluginSource) => planBusinessPluginInstall(root, input);
   await expect(plan(source({}, "unknownSlot"))).rejects.toThrow(/does not declare/);
@@ -464,6 +474,17 @@ it("restores a saved sibling placement on reuse and localizes sibling labels", (
     expect(secondArchive.source?.placement).toEqual({ type: "sibling", anchorPluginId: "conversation-surface", relation: "after" });
     const saved = JSON.parse(await readFile(path.join(author, ".za38/packaging/demo.card.json"), "utf8"));
     expect(saved.frontend.placement).toEqual({ type: "sibling", anchorPluginId: "conversation-surface", relation: "after" });
+
+    // Temporarily removing the other candidate must not erase the explicit selection.
+    const siblings = model.root.children[0].children[0]!.plugins;
+    const removed = siblings.pop()!;
+    await writeFile(layoutPath, JSON.stringify(model));
+    await cli(["pack"], ["1", "", "", "", "", "1.0.2", "", "", "y", "y"]);
+    siblings.push(removed);
+    await writeFile(layoutPath, JSON.stringify(model));
+    await cli(["pack"], ["1", "", "", "", "", "1.0.3", "", "", "y", "y"]);
+    const restored = readBusinessPluginArchive(await readFile(path.join(author, "demo.card-1.0.3.zip")));
+    expect(restored.source?.placement).toEqual(firstArchive.source?.placement);
   }), 60_000);
 
 it("keeps manual, moved, disabled and deleted instances until explicitly restored", () => withHost(async (root, directory) => {

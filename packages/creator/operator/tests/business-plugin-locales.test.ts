@@ -64,3 +64,22 @@ it("validates shared bundle locale folders and reports missing fallback keys", (
   shared.set("locales/en-US.json", Buffer.from('{"title":"Expert","hint":"Hi {other}"}'));
   expect(() => inspectSharedLocales("card", shared)).toThrow("LOCALE_INVALID");
 });
+
+it("reports only common languages across shared folders and local dictionaries", () => {
+  const en = Buffer.from('{"label":"Title"}');
+  const zh = Buffer.from('{"label":"标题"}');
+  const shared = new Map([
+    ["locales/a/zh-CN.json", zh], ["locales/a/en-US.json", en], ["shared/locales/b/en-US.json", en],
+  ]);
+  const english = { defaultLocale: "en-US", supportedLocales: ["en-US"] };
+  expect(inspectSharedLocales("card", shared).localization).toEqual(english);
+  const local = businessPluginFiles({ pluginId: "card", template: "view" });
+  const inspect = () => inspectSharedLocales("card", shared, inspectBusinessResources("card", local));
+  expect(inspect().localization).toEqual(english);
+  shared.delete("locales/a/en-US.json");
+  expect(inspect()).toMatchObject({ localization: undefined, noCommonLocale: true });
+  shared.delete("shared/locales/b/en-US.json");
+  local.delete("locales/zh-CN.json");
+  local.set("locales/messages.ts", Buffer.from('import en from "./en-US.json"; export function messages() { return en; }'));
+  expect(inspect().localization).toBeUndefined();
+});

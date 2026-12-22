@@ -81,6 +81,7 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
       throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE");
     }
     const visual = isVisualPluginManifest(local);
+    const requiredSlots = Object.entries(asset.childSlots ?? {}).filter(([, contract]) => !contract.optional).map(([slot]) => slot);
     const compatibleSlots = assets.flatMap(parent => {
       if (parent.pluginId === pluginId) return [];
       return Object.entries(parent.childSlots ?? {}).flatMap(([slot, contract]) =>
@@ -95,11 +96,10 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
     const placement: BusinessPlacement = !visual ? { type: "application" } : validDefault
       ?? (candidates.length === 1 ? candidates[0]! : { type: "none" });
     const origin = !visual ? "application" : validDefault ? "declared" : placement.type === "none" ? "none" : "layout";
-    const { localization: localLocale, missing: localMissing, dependencies } = inspectBusinessResources(pluginId, files);
+    const localResources = inspectBusinessResources(pluginId, files);
     const shared = businessId ? await collectBusinessResources(root, paths.sourceRoot, businessId, pluginId, files) : undefined;
-    const sharedLocale = shared ? inspectSharedLocales(pluginId, shared.resources) : undefined;
-    const localization = localLocale ?? sharedLocale?.localization;
-    const missing = [...new Set([...localMissing, ...(sharedLocale?.missing ?? [])])];
+    const resources = shared?.resources ?? new Map<string, Uint8Array>();
+    const { localization, missing, noCommonLocale } = inspectSharedLocales(pluginId, resources, localResources);
     const declaration = facts.declarations.plugins.find(item => item.pluginId === pluginId);
     const services = declaration && (declaration.provides.length || declaration.inject.length)
       ? { provides: declaration.provides, inject: declaration.inject } : undefined;
@@ -111,9 +111,8 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
     } as const;
     const composition = { schemaVersion: 1, instances: [{ key: pluginId, pluginId, placement }] };
     return {
-      name: local.name, version: local.version, manifest, composition, candidates, origin, compatibleSlots,
-      dependencies: { dependencies: shared?.dependencies ?? dependencies }, files, missing,
-      resources: shared?.resources ?? new Map<string, Uint8Array>(),
+      name: local.name, version: local.version, manifest, composition, candidates, origin, compatibleSlots, requiredSlots,
+      dependencies: { dependencies: shared?.dependencies ?? localResources.dependencies }, files, missing, noCommonLocale, resources,
     };
   }));
   if (businessId) {

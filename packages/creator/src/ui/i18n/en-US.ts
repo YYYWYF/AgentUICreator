@@ -133,6 +133,7 @@ export const enUS = {
     pluginLocales: "Languages",
     pluginFallback: "Fallback language",
     pluginSingleLanguage: "Only one language is available. Other locales use its messages.",
+    pluginNoCommonLocale: "The dictionaries have no language in common. The package manifest will omit language metadata.",
     pluginMissingTranslations: "These keys fall back to the default language",
     pluginExternal: "Installation will check these dependencies. Verify library localization separately.",
     pluginSharedResources: "Shared resources",

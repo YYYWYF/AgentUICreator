@@ -189,6 +189,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
         process.stdout.write(describePlacement(override, messages) + "\n");
       }
       const lines = resourceSummary(messages, item.manifest.plugins[0].localization, item.dependencies.dependencies, item.missing);
+      if (item.noCommonLocale) lines.push(messages.pluginNoCommonLocale);
       for (const line of lines) process.stdout.write(line + "\n");
       if (item.resources.size) {
         process.stdout.write(`${messages.pluginSharedResources}    ${[...item.resources.keys()].join(", ")}\n${messages.pluginCrossBundleLimit}\n`);
