@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIPluginNode } from "../framework/contracts/app-ui-model";
+import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel, type AppUIPluginNode } from "../framework/contracts/app-ui-model";
 import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { projectRelativePath, resolveAgentUIProjectPaths, operatorConfigForPaths } from "./agent-ui-project-paths";
 import { applyAppUIOperations, type AppUIOperation } from "./app-ui-operations";
@@ -13,6 +13,7 @@ import { resourcePaths } from "./optional-resource-paths";
 import { verifyPluginChildSlots } from "./plugin-child-slot-verifier";
 import { verifyPluginStyles } from "./plugin-style-verifier";
 import { verifyPluginPortalImports } from "./plugin-portal-verifier";
+import { pathExists } from "./plugin-assets";
 import { businessResourceWrites, checkBusinessImplementation, type BusinessReference } from "./business-plugin-reuse.js";
 import { commitPluginOperations, inspectPluginComposition, nextPluginInstanceId } from "./plugin-commands";
 import { collectPluginProjectFacts, generatePluginRegistryFromFacts } from "./registry-generator";
@@ -23,21 +24,52 @@ type Group = ReturnType<typeof planBusinessDirectory>;
 type Preview = Awaited<ReturnType<typeof inspectPluginComposition>>;
 type Decision = { reason?: string; afterPluginId?: string | undefined; size?: string | undefined };
 
+async function copyHostServices(from: string, to: string, staged: Set<string>, root: string, sourceRoot: string) {
+  const entries = await readdir(from, { withFileTypes: true }).catch((error: unknown) => {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    if (entry.isSymbolicLink() || entry.name.startsWith(".")) continue;
+    const src = path.join(from, entry.name);
+    const dst = path.join(to, entry.name);
+    if (entry.isDirectory()) {
+      await copyHostServices(src, dst, staged, root, sourceRoot);
+    } else if (entry.isFile() && /\.[cm]?tsx?$/u.test(entry.name)) {
+      const key = projectRelativePath(sourceRoot, src);
+      if (staged.has(key)) continue;
+      await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, src));
+      await mkdir(path.dirname(dst), { recursive: true });
+      await writeFile(dst, await readFile(src), { flag: "wx" });
+    }
+  }
+}
+
 /** Run the existing static analyzers without installing or importing archive code in the host. */
-async function incomingFacts(groups: Group[], ids: string[], host: PluginProjectFacts, sourceRoot: string) {
+async function incomingFacts(root: string, groups: Group[], ids: string[], host: PluginProjectFacts, sourceRoot: string) {
   const stage = await mkdtemp(path.join(tmpdir(), "za38-bundle-"));
+  const linkedModules = path.join(stage, "node_modules");
   try {
     await writeFile(path.join(stage, "tsconfig.json"), JSON.stringify({ compilerOptions: { module: "ESNext", moduleResolution: "Bundler" } }));
     await writeFile(path.join(stage, "package.json"), "{}");
+    const hostModules = path.join(root, "node_modules");
+    if (await pathExists(hostModules)) {
+      await symlink(hostModules, linkedModules, process.platform === "win32" ? "junction" : "dir");
+    }
     const paths = resolveAgentUIProjectPaths(stage, { sourceRoot: "src/agent-ui" });
     const config = operatorConfigForPaths(paths);
+    const staged = new Set<string>();
     for (const group of groups) {
       for (const { file, bytes } of group.entries) {
-        const dest = resolveProjectPath(paths.sourceRoot, projectRelativePath(sourceRoot, file), "Business preview");
+        const key = projectRelativePath(sourceRoot, file);
+        staged.add(key);
+        const dest = resolveProjectPath(paths.sourceRoot, key, "Business preview");
         await mkdir(path.dirname(dest), { recursive: true });
         await writeFile(dest, bytes, { flag: "wx" });
       }
     }
+    await copyHostServices(path.join(sourceRoot, "services"), path.join(paths.sourceRoot, "services"), staged, root, sourceRoot);
     const facts = await collectPluginProjectFacts(stage, config, paths);
     const selected = facts.assets.filter(asset => ids.includes(asset.pluginId));
     if (selected.some(asset => facts.definitionIssuesByPath.has(asset.definitionPath))) {
@@ -52,16 +84,25 @@ async function incomingFacts(groups: Group[], ids: string[], host: PluginProject
       || [...facts.dataMessageUIIssues, ...facts.declarations.issues].some(issue => ids.includes(issue.pluginId ?? ""))) {
       throw new Error("BUSINESS_PLUGIN_INVALID_SOURCE");
     }
+    const seamPaths = new Map<string, Set<string>>();
+    for (const map of [host.declarations.seamPaths, facts.declarations.seamPaths]) {
+      for (const [service, files] of map) {
+        const merged = seamPaths.get(service) ?? new Set<string>();
+        for (const file of files) merged.add(file);
+        seamPaths.set(service, merged);
+      }
+    }
     return {
       ...host, assets: [...host.assets, ...selected],
       declarations: {
         ...host.declarations,
         plugins: [...host.declarations.plugins, ...facts.declarations.plugins.filter(item => ids.includes(item.pluginId))],
         legacyOptionalInject: new Map([...(host.declarations.legacyOptionalInject ?? []), ...(facts.declarations.legacyOptionalInject ?? [])]),
-        seamPaths: new Map([...host.declarations.seamPaths, ...facts.declarations.seamPaths]),
+        seamPaths,
       },
     };
   } finally {
+    await unlink(linkedModules).catch(() => undefined);
     await rm(stage, { recursive: true, force: true });
   }
 }
@@ -79,8 +120,14 @@ function requiredGroup(
     const asset = facts.assets.find(entry => entry.pluginId === pluginId)!;
     for (const [slot, contract] of Object.entries(asset.childSlots ?? {})) {
       if (contract.optional) continue;
-      const child = [...pending].find(({ placement }) => placement.type === "plugin_slot"
-        && placement.parentPluginId === pluginId && placement.slot === slot);
+      const child = [...pending].find(candidate => {
+        if (candidate.placement.type !== "plugin_slot"
+          || candidate.placement.parentPluginId !== pluginId || candidate.placement.slot !== slot) return false;
+        const childAsset = facts.assets.find(entry => entry.pluginId === candidate.pluginId);
+        if (!childAsset) return false;
+        return (contract.mode === "renderer") === Boolean(childAsset.manifest.requiresRenderScope)
+          && (!contract.accepts || childAsset.manifest.capabilities?.some(cap => contract.accepts!.anyOfCapabilities.includes(cap)) === true);
+      });
       if (child) node.slots = { ...node.slots, [slot]: [build(child)] };
     }
     return node;
@@ -105,7 +152,7 @@ async function planComposition(preview: Preview, sources: BusinessPluginSource[]
       const locations = collectAppUIPluginLocations(model);
       const { plugin, members } = requiredGroup(source, pending, facts, locations);
       let next: AppUIOperation[];
-      let candidate;
+      let candidate: AppUIModel;
       const decision: Decision = {};
       try {
         const target = checkBusinessPlacement(placement, asset.manifest, locations, facts.assets);
@@ -251,7 +298,7 @@ export async function planBusinessBundleInstall(
     }
   }
   const newIds = candidates.filter(item => !item.refs.length).map(item => item.source.pluginId);
-  const facts = newIds.length ? await incomingFacts([...groups, ...resourceGroups], newIds, host, paths.sourceRoot) : host;
+  const facts = newIds.length ? await incomingFacts(root, [...groups, ...resourceGroups], newIds, host, paths.sourceRoot) : host;
   const active = candidates.filter(item => !item.preserve).map(item => item.source);
   const { decisions, operations, alternatives } = await planComposition(preview, active, facts);
   const priorDependencies = history.filter(ref => ids.includes(ref.pluginId)).flatMap(ref => ref.dependencies);

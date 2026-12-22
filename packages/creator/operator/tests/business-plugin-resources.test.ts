@@ -56,3 +56,43 @@ it("collects transitive imports once, retains host declarations and checks the i
       .rejects.toThrow("DEPENDENCY_CONFLICT");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+it("handles CSS @import url(), root URLs, barrel directory imports, path collisions and unresolved aliases", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "za38 res-edge "));
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    await mkdir(path.join(root, "src/shared"), { recursive: true });
+    await mkdir(path.join(root, "src/locales"), { recursive: true });
+    await mkdir(path.join(root, "src/assets"), { recursive: true });
+    await mkdir(path.join(root, "src/shared/assets"), { recursive: true });
+    await writeFile(path.join(root, "src/locales/index.ts"), 'export const title = "ok";\n');
+    await writeFile(path.join(root, "src/shared/part.css"), '.b { background: url("/static/logo.png"); }\n');
+    await writeFile(path.join(root, "src/shared/main.css"), '@import url("./part.css");\n.a { background: url("../assets/icon.svg"); }\n');
+    await writeFile(path.join(root, "src/assets/icon.svg"), "<svg/>");
+    await writeFile(path.join(root, "src/shared/assets/icon.svg"), "<svg/>");
+
+    const okFiles = new Map<string, Uint8Array>([
+      ["index.ts", Buffer.from('import "../../locales";\nimport "../../shared/main.css";\n')],
+    ]);
+    const ok = await collectBusinessResources(root, path.join(root, "src"), "demo.group", "view", okFiles);
+    expect([...ok.resources.keys()].sort()).toEqual(["assets/icon.svg", "locales/index.ts", "shared/main.css", "shared/part.css"]);
+    expect(Buffer.from(okFiles.get("index.ts")!).toString("utf8")).toContain('import "../../shared/business/demo.group/locales";');
+    expect(Buffer.from(ok.resources.get("shared/main.css")!).toString("utf8")).toContain('@import url("./part.css");');
+    expect(Buffer.from(ok.resources.get("shared/main.css")!).toString("utf8")).toContain('url("./assets/icon.svg")');
+    expect(Buffer.from(ok.resources.get("shared/part.css")!).toString("utf8")).toContain('url("/static/logo.png")');
+
+    const collisionFiles = new Map<string, Uint8Array>([
+      ["index.ts", Buffer.from('import "../../assets/icon.svg";\nimport "../../shared/assets/icon.svg";\n')],
+    ]);
+    await expect(collectBusinessResources(root, path.join(root, "src"), "demo.group", "view", collisionFiles))
+      .rejects.toThrow("BUSINESS_PLUGIN_RESOURCE_INVALID");
+
+    const aliasFiles = new Map<string, Uint8Array>([
+      ["index.ts", Buffer.from('import { x } from "@app/utils";\nexport { x };\n')],
+    ]);
+    await expect(collectBusinessResources(root, path.join(root, "src"), "demo.group", "view", aliasFiles))
+      .rejects.toThrow("BUSINESS_PLUGIN_RESOURCE_INVALID");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

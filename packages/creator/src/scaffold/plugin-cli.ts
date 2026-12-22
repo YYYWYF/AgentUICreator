@@ -68,7 +68,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     throw new Error(messages.pluginHelp);
   }
   const context = {
-    ...dependencies, root: dependencies.root ?? process.cwd(), messages,
+    ...dependencies, root: dependencies.root ?? process.cwd(), messages, errors: locale.pluginErrors as Record<string, string>,
     ...(values.python && { explicitPython: values.python.trim() }),
   };
   const abort = new AbortController();
@@ -96,7 +96,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       : [
         "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
         "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
-        "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT",
+        "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",
       ].includes(code) ? error.cause : undefined;
     throw new Error(`${errors[code]}${detail ? ` (${detail})` : ""} [${code}]`, { cause: error });
   } finally {
@@ -105,7 +105,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   }
 }
 
-type Context = PluginDependencies & { root: string; messages: Messages };
+type Context = PluginDependencies & { root: string; messages: Messages; errors: Record<string, string> };
 
 // Only the layouts written by createWorkspace are eligible for implicit selection.
 const workspace = z.object({
@@ -136,10 +136,18 @@ async function frontendRoot(root: string) {
   return layout ? projectDirectory(root, layout.frontend?.directory) : root;
 }
 
+function splitList(input: string | undefined) {
+  return input ? input.split(",").map(token => token.trim()) : undefined;
+}
+
 function placementOptions(input: string | undefined, ids: string[]) {
   const choices = new Map<string, string>();
-  if (input) for (const token of input.split(",")) {
-    const [id, value, extra] = token.includes("=") ? token.split("=") : [ids.length === 1 ? ids[0] : undefined, token];
+  if (input) for (const raw of input.split(",")) {
+    const token = raw.trim();
+    const eq = token.indexOf("=");
+    const [id, value, extra] = eq >= 0
+      ? [token.slice(0, eq).trim(), token.slice(eq + 1).trim(), token.indexOf("=", eq + 1) >= 0 ? "" : undefined]
+      : [ids.length === 1 ? ids[0] : undefined, token, undefined];
     if (!id || !ids.includes(id) || !value || extra !== undefined || choices.has(id)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     choices.set(id, value);
   }
@@ -152,9 +160,9 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   const layout = interactive ? await readWorkspace(root) : undefined;
   const selection = interactive ? await choosePackage(root, () => frontendRoot(root), ask, messages, layout?.backend?.directory) : undefined;
   const definition = selection?.value;
-  const ids = definition?.frontend?.plugins.map(item => item.id) ?? input?.split(",") ?? [];
-  const optional = new Set(definition?.frontend?.plugins.filter(item => !item.required).map(item => item.id) ?? options.optional?.split(",") ?? []);
-  if ([...optional].some(id => !ids.includes(id)) || (interactive && options.optional)) throw new Error(messages.pluginHelp);
+  const ids = definition?.frontend?.plugins.map(item => item.id) ?? splitList(input) ?? [];
+  const optional = new Set(definition?.frontend?.plugins.filter(item => !item.required).map(item => item.id) ?? splitList(options.optional) ?? []);
+  if (ids.some(item => !item) || [...optional].some(id => !ids.includes(id)) || (interactive && options.optional)) throw new Error(messages.pluginHelp);
   const id = definition?.id ?? options.id;
   const name = definition?.name ?? options.name;
   const release = definition?.version ?? options.release;
@@ -182,6 +190,9 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
       }
       const lines = resourceSummary(messages, item.manifest.plugins[0].localization, item.dependencies.dependencies, item.missing);
       for (const line of lines) process.stdout.write(line + "\n");
+      if (item.resources.size) {
+        process.stdout.write(`${messages.pluginSharedResources}    ${[...item.resources.keys()].join(", ")}\n${messages.pluginCrossBundleLimit}\n`);
+      }
     }
     const bundle = assembleFrontend(exported, optional);
     plugin = { ...bundle, name: name ?? bundle.name, version: release ?? bundle.version };
@@ -256,7 +267,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     frontendKey = target.key;
     checkVersion(current.frontend[target.key]);
     const interactive = Boolean(process.stdin.isTTY && !ctx.confirm);
-    frontend = await planFrontend(target, archive, options, messages, ask, interactive, [current, ...peers], backendKey);
+    frontend = await planFrontend(target, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey);
     preview.push(...frontend.preview);
   }
   process.stdout.write(preview.join("\n") + "\n");
@@ -290,9 +301,18 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   }
 }
 
+function formatManualReason(reason: string, messages: Messages, errors: Record<string, string>) {
+  const [code, ...rest] = reason.split(" ");
+  if (code === "BUSINESS_PLUGIN_SPACE_UNKNOWN") return `${messages.pluginSpaceUnknown} [${code}]`;
+  if (code && Object.hasOwn(errors, code)) {
+    return `${errors[code]}${rest.length ? ` (${rest.join(" ")})` : ""} [${code}]`;
+  }
+  return reason;
+}
+
 async function planFrontend(
-  target: { key: string; project: string }, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages, ask: Ask, interactive: boolean,
-  records: InstallationRecord[], backendKey: string | undefined,
+  target: { key: string; project: string }, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages,
+  errors: Record<string, string>, ask: Ask, interactive: boolean, records: InstallationRecord[], backendKey: string | undefined,
 ) {
   const { metadata, plugins, resources, dependencies } = archive;
   const previous = records[0]!.frontend[target.key];
@@ -302,21 +322,21 @@ async function planFrontend(
   const optional = plugins.filter(plugin => !plugin.required).map(plugin => plugin.id);
   if (optional.length) process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
   const initial = previous ? optional.filter(id => installed.has(id)).join(",") || "none" : "all";
-  const choice = options.select ?? (interactive && optional.length ? await ask(messages.pluginSelect, initial) : initial);
-  const selected = choice === "all" ? optional : choice === "none" ? [] : choice.split(",");
+  const choice = (options.select ?? (interactive && optional.length ? await ask(messages.pluginSelect, initial) : initial)).trim();
+  const selected = choice === "all" ? optional : choice === "none" ? [] : choice.split(",").map(id => id.trim());
   if (selected.some(id => !optional.includes(id))) throw new Error(messages.pluginSelect);
   const items = plugins.filter(item => item.required || installed.has(item.id) || selected.includes(item.id));
   const ids = items.map(item => item.id);
   if (!ids.length) throw new Error(messages.pluginSelect);
-  const manual = options["install-only"] || (interactive && !options.restore && plugins.length > 1 && !options.placement
+  const manual = options["install-only"] || (interactive && !options.restore && !options.placement
     && /^y(es)?$/iu.test(await ask(messages.pluginOnly, "n")));
   let placement = options.placement;
-  if (interactive && !manual && !placement && !options.restore && plugins.length > 1) {
+  if (interactive && !manual && !placement && !options.restore && items.some(item => item.source.placement.type !== "application")) {
     for (const item of items) process.stdout.write(item.id + "    " + describePlacement(item.source.placement, messages) + "\n");
     placement = await ask(messages.pluginAdjust);
   }
   const choices = placementOptions(placement, ids);
-  const restore = options.restore?.split(",") ?? [];
+  const restore = splitList(options.restore) ?? [];
   if (restore.some(id => !ids.includes(id))) throw new Error(messages.pluginHelp);
   for (const [id, value] of choices) if (value !== "none") restore.push(id);
   const files = new Map<string, Uint8Array>();
@@ -325,6 +345,7 @@ async function planFrontend(
     const override = choices.get(item.id);
     if (manual || override === "none") item.source.placement = { type: "none" };
     else if (override) {
+      if (item.source.placement.type === "application") throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
       const match = /^([a-z0-9-]+)\.([\w-]+)$/u.exec(override);
       if (!match) throw new Error(messages.pluginChoosePlacement);
       item.source.placement = { type: "plugin_slot", parentPluginId: match[1]!, slot: match[2]! };
@@ -352,11 +373,10 @@ async function planFrontend(
     } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
     preview.push(...resourceSummary(messages, item.localization, []));
     if (result.reason) {
-      const reason = result.reason === "BUSINESS_PLUGIN_SPACE_UNKNOWN" ? messages.pluginSpaceUnknown : result.reason;
-      preview.push(messages.pluginManual + "    " + reason);
+      preview.push(messages.pluginManual + "    " + formatManualReason(result.reason, messages, errors));
     }
-    if (result.provides.length) preview.push("provides    " + result.provides.join(", "));
-    if (result.inject.length) preview.push("inject    " + result.inject.join(", "));
+    if (result.provides.length) preview.push(messages.pluginProvides + "    " + result.provides.join(", "));
+    if (result.inject.length) preview.push(messages.pluginInject + "    " + result.inject.join(", "));
     if (!manual && result.slots) preview.push(messages.pluginSlots + "    " + result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", "));
     for (const key of item.resources ?? []) preview.push(key + " → " + plan.mappings.get(key));
   }

@@ -5,8 +5,8 @@ import { officialPackagePlugin } from "../source-catalog/index.js";
 import { projectRelativePath } from "./agent-ui-project-paths";
 import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { checkBusinessPlacement, sourcePlacements, type BusinessPlacement } from "./business-plugin-placement.js";
-import { collectBusinessResources } from "./business-plugin-resources";
-import { inspectBusinessResources } from "./business-plugin-locales";
+import { collectBusinessResources, resourceDestination } from "./business-plugin-resources";
+import { inspectBusinessResources, inspectSharedLocales } from "./business-plugin-locales";
 import { collectPluginProjectFacts } from "./registry-generator";
 import { TRANSACTION_JOURNAL_PATH } from "./app-ui-transaction";
 import { isVisualPluginManifest } from "./creator-action-planners";
@@ -64,7 +64,7 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
   const facts = await collectPluginProjectFacts(root, config, paths);
   const { assets } = facts;
   const { locations } = await inspectPluginComposition(root);
-  return Promise.all(ids.map(async pluginId => {
+  const exported = await Promise.all(ids.map(async pluginId => {
     const matches = assets.filter(item => item.pluginId === pluginId);
     if (matches.length > 1) throw new Error("BUSINESS_PLUGIN_CONFLICT");
     const [asset] = matches;
@@ -95,8 +95,11 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
     const placement: BusinessPlacement = !visual ? { type: "application" } : validDefault
       ?? (candidates.length === 1 ? candidates[0]! : { type: "none" });
     const origin = !visual ? "application" : validDefault ? "declared" : placement.type === "none" ? "none" : "layout";
-    const { localization, missing, dependencies } = inspectBusinessResources(pluginId, files);
+    const { localization: localLocale, missing: localMissing, dependencies } = inspectBusinessResources(pluginId, files);
     const shared = businessId ? await collectBusinessResources(root, paths.sourceRoot, businessId, pluginId, files) : undefined;
+    const sharedLocale = shared ? inspectSharedLocales(pluginId, shared.resources) : undefined;
+    const localization = localLocale ?? sharedLocale?.localization;
+    const missing = [...new Set([...localMissing, ...(sharedLocale?.missing ?? [])])];
     const declaration = facts.declarations.plugins.find(item => item.pluginId === pluginId);
     const services = declaration && (declaration.provides.length || declaration.inject.length)
       ? { provides: declaration.provides, inject: declaration.inject } : undefined;
@@ -113,6 +116,18 @@ export async function exportBusinessPlugins(root: string, ids: string[], busines
       resources: shared?.resources ?? new Map<string, Uint8Array>(),
     };
   }));
+  if (businessId) {
+    const seen = new Map<string, string>();
+    for (const item of exported) {
+      for (const key of item.resources.keys()) {
+        const dest = resourceDestination(businessId, key);
+        const prior = seen.get(dest);
+        if (prior && prior !== key) throw new Error("BUSINESS_PLUGIN_RESOURCE_INVALID", { cause: `${prior}, ${key}` });
+        seen.set(dest, key);
+      }
+    }
+  }
+  return exported;
 }
 
 export function validateBusinessSource(source: BusinessPluginSource) {

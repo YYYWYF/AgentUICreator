@@ -62,7 +62,7 @@ export async function choosePackage(
   const old = previous?.value;
   const scope = await ask(messages.pluginScope, old?.backend ? old.frontend ? "3" : "2" : "1");
   if (!["1", "2", "3"].includes(scope)) throw new Error(messages.invalidContent);
-  let selected;
+  let selected: (Awaited<ReturnType<typeof listBusinessPlugins>>[number] & { required: boolean })[] | undefined;
   let project: "." | "./frontend" = ".";
   if (scope !== "2") {
     const target = await frontend();
@@ -84,8 +84,10 @@ export async function choosePackage(
     if (choices.length > 1) {
       choices.forEach((choice, i) => process.stdout.write(`${i + 1}. ${choice!.pluginId}\n`));
       const input = await ask(messages.pluginOptional, previousOptional.join(",") || "0");
-      optional = input === "0" ? [] : input.split(",").map(Number);
-      if (optional.some(index => !choices[index - 1])) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      optional = input === "0" ? [] : input.split(",").map(token => Number(token.trim()));
+      if (optional.some(index => !choices[index - 1]) || new Set(optional).size === choices.length) {
+        throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      }
     }
     selected = choices.map((item, i) => ({ ...item!, required: !optional.includes(i + 1) }));
   }

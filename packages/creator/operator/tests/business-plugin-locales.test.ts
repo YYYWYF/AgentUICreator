@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 import { businessPluginFiles } from "../src/project/business-plugin-create";
-import { inspectBusinessResources } from "../src/project/business-plugin-locales";
+import { inspectBusinessResources, inspectSharedLocales } from "../src/project/business-plugin-locales";
 import { sourcePlacements } from "../src/project/business-plugin-placement";
 import { collectAppUIPluginLocations, parseAppUIModel } from "../src/framework/contracts/app-ui-model";
 
@@ -50,4 +50,17 @@ it("extracts slot and sibling candidates, including disabled instances, without 
     { type: "plugin_slot", parentPluginId: "parent", slot: "actions" },
     { type: "sibling", anchorPluginId: "parent", relation: "after" },
   ]);
+});
+
+it("validates shared bundle locale folders and reports missing fallback keys", () => {
+  const shared = new Map<string, Uint8Array>([
+    ["locales/zh-CN.json", Buffer.from('{"title":"专家","hint":"你好 {user}"}')],
+    ["locales/en-US.json", Buffer.from('{"title":"Expert"}')],
+  ]);
+  expect(inspectSharedLocales("card", shared)).toEqual({
+    localization: { defaultLocale: "zh-CN", supportedLocales: ["zh-CN", "en-US"] },
+    missing: ["hint"],
+  });
+  shared.set("locales/en-US.json", Buffer.from('{"title":"Expert","hint":"Hi {other}"}'));
+  expect(() => inspectSharedLocales("card", shared)).toThrow("LOCALE_INVALID");
 });

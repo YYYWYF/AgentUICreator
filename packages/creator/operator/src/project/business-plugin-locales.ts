@@ -9,6 +9,63 @@ function placeholders(text: string) {
   return (text.match(/\{[\w.-]+\}/gu) ?? []).sort().join("|");
 }
 
+function inspectLocaleFolder(
+  pluginId: string, files: Map<string, Uint8Array>, folder: string, required: Set<string>,
+) {
+  const fail = (file: string, key = ""): never => {
+    throw new Error("BUSINESS_PLUGIN_LOCALE_INVALID", { cause: [pluginId, file, key].filter(Boolean).join(" / ") });
+  };
+  const decoder = new TextDecoder();
+  const keyFor = (locale: Locale) => `${folder}/${locale}.json`;
+  const supportedLocales = locales.filter(locale => files.has(keyFor(locale)));
+  const [defaultLocale, other] = supportedLocales;
+  if (!defaultLocale) return { localization: undefined, missing: [] as string[] };
+  function dictionary(locale: Locale): Dictionary {
+    const file = keyFor(locale);
+    let data: unknown;
+    try { data = JSON.parse(decoder.decode(files.get(file))); }
+    catch { return fail(file); }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return fail(file);
+    for (const [key, value] of Object.entries(data)) {
+      if (typeof value !== "string" || !value.trim()) fail(file, key);
+    }
+    return data as Dictionary;
+  }
+  const base = dictionary(defaultLocale);
+  const translation = other && dictionary(other);
+  if (!Object.keys(base).length) fail(keyFor(defaultLocale));
+  for (const key of [...required, ...Object.keys(translation ?? {})]) {
+    if (!Object.hasOwn(base, key)) fail(keyFor(defaultLocale), key);
+  }
+  const missing: string[] = [];
+  if (translation) for (const [key, value] of Object.entries(base)) {
+    if (!Object.hasOwn(translation, key)) missing.push(key);
+    else if (placeholders(value) !== placeholders(translation[key]!)) fail(keyFor(other), key);
+  }
+  return { localization: { defaultLocale, supportedLocales }, missing };
+}
+
+/** Validate shared locale dictionaries referenced under shared/locales or locales/. */
+export function inspectSharedLocales(pluginId: string, resources: Map<string, Uint8Array>) {
+  const folders = new Set<string>();
+  for (const key of resources.keys()) {
+    const match = /^((?:shared\/)?locales(?:\/[^/]+)*)\/(?:zh-CN|en-US)\.json$/u.exec(key);
+    if (match) folders.add(match[1]!);
+  }
+  const results = [...folders].sort().map(folder => inspectLocaleFolder(pluginId, resources, folder, new Set()));
+  const missing = [...new Set(results.flatMap(item => item.missing))];
+  const supported = results.map(item => item.localization).filter((item): item is { defaultLocale: Locale; supportedLocales: Locale[] } => Boolean(item));
+  const localization = supported.length === 1 ? supported[0] : supported.length > 1
+    ? {
+      defaultLocale: supported[0]!.defaultLocale,
+      supportedLocales: locales.filter(locale => supported.every(item => item.supportedLocales.includes(locale))),
+    } : undefined;
+  return {
+    localization: localization && localization.supportedLocales.includes(localization.defaultLocale) ? localization : supported[0],
+    missing,
+  };
+}
+
 /** Inspect static resources without importing or evaluating project modules. */
 export function inspectBusinessResources(pluginId: string, files: Map<string, Uint8Array>) {
   const fail = (file: string, key = ""): never => {
@@ -43,30 +100,6 @@ export function inspectBusinessResources(pluginId: string, files: Map<string, Ui
     visit(module);
   }
   const dependencies = [...packages].sort().map(name => ({ name }));
-  const supportedLocales = locales.filter(locale => files.has(`locales/${locale}.json`));
-  const [defaultLocale, other] = supportedLocales;
-  if (!defaultLocale) return { dependencies, localization: undefined, missing: [] };
-  function dictionary(locale: Locale): Dictionary {
-    const file = `locales/${locale}.json`;
-    let data: unknown;
-    try { data = JSON.parse(decoder.decode(files.get(file))); }
-    catch { return fail(file); }
-    if (!data || typeof data !== "object" || Array.isArray(data)) return fail(file);
-    for (const [key, value] of Object.entries(data)) {
-      if (typeof value !== "string" || !value.trim()) fail(file, key);
-    }
-    return data as Dictionary;
-  }
-  const base = dictionary(defaultLocale);
-  const translation = other && dictionary(other);
-  if (!Object.keys(base).length) fail(`locales/${defaultLocale}.json`);
-  for (const key of [...required, ...Object.keys(translation ?? {})]) {
-    if (!Object.hasOwn(base, key)) fail(`locales/${defaultLocale}.json`, key);
-  }
-  const missing: string[] = [];
-  if (translation) for (const [key, value] of Object.entries(base)) {
-    if (!Object.hasOwn(translation, key)) missing.push(key);
-    else if (placeholders(value) !== placeholders(translation[key]!)) fail(`locales/${other}.json`, key);
-  }
-  return { dependencies, localization: { defaultLocale, supportedLocales }, missing };
+  const { localization, missing } = inspectLocaleFolder(pluginId, files, "locales", required);
+  return { dependencies, localization, missing };
 }

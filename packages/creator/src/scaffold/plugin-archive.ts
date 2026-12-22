@@ -118,9 +118,31 @@ export function assembleFrontend(exports: Awaited<ReturnType<typeof exportBusine
       : instance;
   });
   const first = exports[0] ?? invalid();
-  const manifest = frontendManifest.parse({ ...first.manifest, plugins });
-  const data = composition.parse({ schemaVersion: 1, instances });
+  const manifest = parseManifest(frontendManifest, { ...first.manifest, plugins }, true);
+  const data = parseManifest(composition, { schemaVersion: 1, instances }, true);
   resolveInstances(manifest, data);
+  const requiredPlugins = manifest.plugins.filter(item => item.required);
+  if (!requiredPlugins.length) throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
+  const optionalIds = new Set(manifest.plugins.filter(item => !item.required).map(item => item.id));
+  const requiredProvided = new Set(requiredPlugins.flatMap(item => item.services?.provides ?? []));
+  const optionalProvided = new Set(manifest.plugins.filter(item => !item.required).flatMap(item => item.services?.provides ?? []));
+  const keyToId = new Map(data.instances.map(item => [item.key, item.pluginId]));
+  for (const instance of data.instances) {
+    if (optionalIds.has(instance.pluginId)) continue;
+    if ("parentKey" in instance.placement) {
+      const parentId = keyToId.get(instance.placement.parentKey);
+      if (parentId && optionalIds.has(parentId)) {
+        throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY", { cause: `${instance.pluginId} → ${parentId}` });
+      }
+    }
+  }
+  for (const item of requiredPlugins) {
+    for (const service of item.services?.inject ?? []) {
+      if (optionalProvided.has(service) && !requiredProvided.has(service)) {
+        throw new Error("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY", { cause: `${item.id} → ${service}` });
+      }
+    }
+  }
   return { name: first.name, version: first.version, manifest, composition: data, dependencies: { dependencies: [...dependencies.values()] }, files, bundle: true };
 }
 

@@ -200,3 +200,116 @@ it("supplements selections per target and reuses only compatible, self-contained
     expect(await readFile(path.join(customer, ui, "plugins/card/definition.ts"), "utf8")).toBe("// local change");
   } finally { await rm(root, { recursive: true, force: true }); }
 }, 120_000);
+
+it("resolves host runtime and custom service constants, validates optional dependencies, trims CLI lists and rejects application placements", async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), "za38 p4fix "));
+  try {
+    const author = path.join(temp, "author");
+    const target = path.join(temp, "target");
+    await Promise.all([host(author), host(target)]);
+    await put(author, "shared/helper.ts", 'export const helper = "ok";\n');
+    await put(author, "locales/zh-CN.json", JSON.stringify({ title: "标题", detail: "详情 {name}" }));
+    await put(author, "locales/en-US.json", JSON.stringify({ title: "Title" }));
+    await put(author, "locales/index.ts", 'import zh from "./zh-CN.json";\nimport en from "./en-US.json";\nexport { zh, en };\n');
+    await put(author, "services/bundle-only.ts", 'export const BUNDLE_ONLY = "business.only";\n');
+
+    await put(author, "plugins/host-consumer/manifest.json", JSON.stringify({
+      id: "host-consumer", name: "Host Consumer", description: "Uses host runtime service", version: "1.0.0",
+      capabilities: ["conversation-composer-leading-action"],
+      authoring: { intents: ["consume"], defaultPlacement: { type: "plugin_slot", parentPluginId: "composer", slot: "leadingActions" } },
+    }));
+    await put(author, "plugins/host-consumer/definition.ts", [
+      'import { AGENT_UI_THEME_SERVICE } from "@za38.03/agent-ui-runtime/ui/services/agent-ui-theme";',
+      'import "../../shared/helper";',
+      'import "../../locales";',
+      'import manifest from "./manifest.json";',
+      'import { parseUIPluginManifest, type UIPluginDefinition } from "@za38.03/agent-ui-plugins/contracts";',
+      "const definition: UIPluginDefinition = { manifest: parseUIPluginManifest(manifest), inject: [AGENT_UI_THEME_SERVICE], Component: () => null };",
+      "export default definition;",
+    ].join("\n"));
+
+    await put(author, "plugins/custom-consumer/manifest.json", JSON.stringify({
+      id: "custom-consumer", name: "Custom Consumer", description: "Uses bundle service", version: "1.0.0",
+      capabilities: ["conversation-composer-trailing-action"],
+      authoring: { intents: ["consume"], defaultPlacement: { type: "plugin_slot", parentPluginId: "composer", slot: "trailingActions" } },
+    }));
+    await put(author, "plugins/custom-consumer/definition.ts", [
+      'import { BUNDLE_ONLY } from "../../services/bundle-only";',
+      'import manifest from "./manifest.json";',
+      'import { parseUIPluginManifest, type UIPluginDefinition } from "@za38.03/agent-ui-plugins/contracts";',
+      "const definition: UIPluginDefinition = { manifest: parseUIPluginManifest(manifest), inject: [BUNDLE_ONLY], Component: () => null };",
+      "export default definition;",
+    ].join("\n"));
+
+    await put(author, "plugins/bundle-provider/manifest.json", JSON.stringify({
+      id: "bundle-provider", name: "Bundle Provider", description: "Provides bundle service", version: "1.0.0",
+      capabilities: ["headless"],
+    }));
+    await put(author, "plugins/bundle-provider/definition.ts", [
+      'import { BUNDLE_ONLY } from "../../services/bundle-only";',
+      'import manifest from "./manifest.json";',
+      'import { parseUIPluginManifest, type UIPluginDefinition } from "@za38.03/agent-ui-plugins/contracts";',
+      "const definition: UIPluginDefinition = { manifest: parseUIPluginManifest(manifest), provides: [BUNDLE_ONLY], setup({ services }) { return services.provide(BUNDLE_ONLY, {}); }, Component: () => null };",
+      "export default definition;",
+    ].join("\n"));
+
+    // Reject packing all plugins as optional or making a required service provider optional.
+    await expect(runPluginCLI([
+      "pack", "host-consumer", "--optional", "host-consumer", "--id", "demo.allopt", "--out", path.join(temp, "allopt.zip"),
+    ], { root: author })).rejects.toThrow("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
+    await expect(runPluginCLI([
+      "pack", "custom-consumer, bundle-provider", "--optional", "bundle-provider", "--id", "demo.optdep", "--out", path.join(temp, "optdep.zip"),
+    ], { root: author })).rejects.toThrow("BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY");
+
+    // Pack with whitespace around comma-separated IDs and inspect shared-resource disclosure + shared locale metadata.
+    const zip = path.join(temp, "host-services.zip");
+    const packed = await execute(process.execPath, [
+      bin, "plugin", "pack", "host-consumer, custom-consumer, bundle-provider", "--optional", "custom-consumer", "--id", "demo.services", "--out", zip,
+    ], { cwd: author });
+    expect(packed.stdout).toContain("共享资源");
+    expect(packed.stdout).toContain("不能直接复用");
+    const archive = readBusinessPluginArchive(await readFile(zip));
+    expect(archive.plugins.find(p => p.id === "host-consumer")?.localization).toEqual({
+      defaultLocale: "zh-CN", supportedLocales: ["zh-CN", "en-US"],
+    });
+
+    // Reject overriding placement on an application-only plugin.
+    await expect(runPluginCLI([
+      "install", zip, "--placement", "bundle-provider=composer.leadingActions",
+    ], { root: target, confirm: async () => true })).rejects.toThrow("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
+
+    // Install with whitespace in --select and --placement, verifying host Runtime services resolve cleanly.
+    const run = execute(process.execPath, [
+      bin, "plugin", "install", zip, "--select", " custom-consumer ", "--placement", " host-consumer = composer.trailingActions ",
+    ], { cwd: target });
+    run.child.stdin?.end("y\n");
+    const { stdout } = await run;
+    expect(stdout).toContain("提供服务");
+    expect(stdout).toContain("依赖服务");
+    const model = await readFile(path.join(target, layout), "utf8");
+    expect(model).toContain('"pluginId": "host-consumer"');
+    expect(model).toContain('"pluginId": "custom-consumer"');
+    expect(model).toContain('"pluginId": "bundle-provider"');
+
+    // Verify incomingFacts resolves a host-owned services/ constant directly.
+    await put(target, "services/host-note.ts", 'export const HOST_NOTE = "host.note";\n');
+    const hostServicePlan = await planBusinessBundleInstall(target, "demo.hostsvc", [{
+      pluginId: "host-note-provider",
+      placement: { type: "application" },
+      files: new Map<string, Uint8Array>([
+        ["manifest.json", strToU8(JSON.stringify({ id: "host-note-provider", name: "Host Note", description: "Uses host service file", version: "1.0.0", capabilities: ["headless"] }))],
+        ["definition.ts", strToU8([
+          'import { HOST_NOTE } from "../../services/host-note";',
+          'import manifest from "./manifest.json";',
+          'import { parseUIPluginManifest, type UIPluginDefinition } from "@za38.03/agent-ui-plugins/contracts";',
+          "const definition: UIPluginDefinition = { manifest: parseUIPluginManifest(manifest), provides: [HOST_NOTE], setup({ services }) { return services.provide(HOST_NOTE, {}); }, Component: () => null };",
+          "export default definition;",
+        ].join("\n"))],
+      ]),
+    }], new Map(), []);
+    expect(hostServicePlan.items[0]?.provides).toEqual(["host.note"]);
+    expect(hostServicePlan.items[0]?.reason).toBeUndefined();
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 120_000);

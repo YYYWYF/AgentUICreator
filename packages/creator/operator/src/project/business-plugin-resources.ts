@@ -31,11 +31,13 @@ interface Reference { start: number; end: number; value: string }
 function references(file: string, source: string) {
   const refs: Reference[] = [];
   if (/\.(?:css|scss|less)$/iu.test(file)) {
-    for (const match of source.matchAll(/(?:url\(\s*|@import\s+)["']?([^"')\s;]+)/giu)) {
-      const value = match[1]!;
-      if (/^(?:data:|https?:|#|\/\/)/iu.test(value)) continue;
-      const end = match.index! + match[0].length;
-      refs.push({ start: end - value.length, end, value: value.startsWith(".") ? value : "./" + value });
+    const pattern = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^"')\s;]+))\s*\)|@import\s+(?!url\s*\()(?:"([^"]+)"|'([^']+)')/giu;
+    for (const match of source.matchAll(pattern)) {
+      const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5];
+      if (!value || /^(?:data:|https?:|#|\/\/|\/)/iu.test(value)) continue;
+      const offset = match[0].lastIndexOf(value);
+      const start = match.index! + offset;
+      refs.push({ start, end: start + value.length, value: value.startsWith(".") ? value : "./" + value });
     }
     return refs;
   }
@@ -60,25 +62,31 @@ export async function collectBusinessResources(root: string, sourceRoot: string,
   const resources: Files = new Map();
   const packages = new Set<string>();
   const destination = (file: string) => file.startsWith(prefix) ? file : resourceDestination(id, file);
-  async function resolveFile(file: string) {
+  const tryDestination = (file: string) => {
+    try { return destination(file); }
+    catch { return undefined; }
+  };
+  async function resolveFile(file: string): Promise<string> {
     const base = file.replace(/\.js$/u, "");
     for (const key of [file, ...[".ts", ".tsx", ".js", ".jsx", ".json", "/index.ts", "/index.tsx", "/index.js"].map(ext => base + ext)]) {
       if (key.startsWith(prefix)) {
-        if (files.has(key.slice(prefix.length))) return;
+        if (files.has(key.slice(prefix.length))) return key;
         continue;
       }
-      destination(key);
-      if (resources.has(key)) return;
+      if (!tryDestination(key)) continue;
+      if (resources.has(key)) return key;
       const absolute = resolveProjectPath(sourceRoot, key, "Business resource");
       await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, absolute));
-      const info = await stat(absolute).catch(error => {
-        if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+      const info = await stat(absolute).catch((error: unknown) => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+        return undefined;
       });
       if (!info?.isFile()) continue;
       const bytes = await readFile(absolute);
       resources.set(key, bytes);
       resources.set(key, await rewrite(key, bytes));
-      return;
+      return key;
     }
     invalid(file);
   }
@@ -97,21 +105,36 @@ export async function collectBusinessResources(root: string, sourceRoot: string,
       const [relative] = value.split(/[?#]/u);
       const target = logical.join(logical.dirname(file), relative!);
       if (!file.startsWith(prefix) && target.startsWith(prefix)) invalid(target);
-      await resolveFile(target);
-      const next = logical.relative(logical.dirname(destination(file)), destination(target));
+      const resolved = await resolveFile(target);
+      const resolvedDest = tryDestination(target) ?? logical.dirname(destination(resolved));
+      const next = logical.relative(logical.dirname(destination(file)), resolvedDest);
       const replacement = (next.startsWith(".") ? next : "./" + next) + value.slice(relative!.length);
       if (replacement !== value) text = text.slice(0, start) + replacement + text.slice(end);
     }
     return text === source ? bytes : Buffer.from(text);
   }
   for (const [name, bytes] of files) files.set(name, await rewrite(prefix + name, bytes));
-  const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
-  const dependencies = [...packages].sort().map(name => {
+  const seen = new Map<string, string>();
+  for (const key of resources.keys()) {
+    const dest = resourceDestination(id, key);
+    const prior = seen.get(dest);
+    if (prior && prior !== key) invalid(`${prior}, ${key}`);
+    seen.set(dest, key);
+  }
+  const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")) as Record<string, Record<string, unknown> | undefined>;
+  const dependencies: BusinessDependency[] = [];
+  for (const name of [...packages].sort()) {
     const range: unknown = manifest.dependencies?.[name] ?? manifest.optionalDependencies?.[name]
       ?? manifest.peerDependencies?.[name] ?? manifest.devDependencies?.[name];
-    if (range !== undefined && (typeof range !== "string" || !validRange(range))) invalid(name);
-    return { name, range: typeof range === "string" ? range : "*" };
-  });
+    if (range !== undefined) {
+      if (typeof range !== "string" || !validRange(range)) invalid(name);
+      dependencies.push({ name, range });
+      continue;
+    }
+    const installed = await stat(path.join(root, "node_modules", ...name.split("/"), "package.json")).then(info => info.isFile(), () => false);
+    if (!installed) invalid(name);
+    dependencies.push({ name, range: "*" });
+  }
   return { resources, dependencies };
 }
 
