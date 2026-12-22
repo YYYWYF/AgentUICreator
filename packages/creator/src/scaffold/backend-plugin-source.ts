@@ -54,10 +54,13 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
   let source = prior.source;
   if (!source || wizard) {
     const choices = await candidates(project);
-    if (source && !choices.includes(source)) source = undefined;
+    if (source && !choices.includes(source)) {
+      if (wizard) process.stdout.write(wizard.messages.pluginReselect + "    " + source + "\n");
+      source = undefined;
+    }
     if (wizard) {
       choices.forEach((name, i) => process.stdout.write(String(i + 1) + ". " + name + "\n"));
-      const initial = source ? String(choices.indexOf(source) + 1) : choices.length === 1 ? "1" : undefined;
+      const initial = source ? String(choices.indexOf(source) + 1) : !prior.source && choices.length === 1 ? "1" : undefined;
       const answer = await wizard.ask(wizard.messages.pluginBackendSource, initial);
       source = /^\d+$/u.test(answer) ? choices[Number(answer) - 1] : answer;
     } else if (choices.length === 1) source = choices[0];
@@ -69,11 +72,12 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
   const selected = { ...prior, source: path.relative(project, folder).split(path.sep).join("/") || "." };
   if (wizard) {
     const { ask, messages } = wizard;
-    selected.name = await ask(messages.pluginBackendName, prior.name ?? (!plugin && backendName.safeParse(basename).success ? basename : undefined)) || undefined;
-    selected.version = await ask(messages.pluginBackendVersion, prior.version ?? (plugin ? undefined : "0.1.0")) || undefined;
+    const defaults = !prior.source || prior.source === selected.source ? prior : undefined;
+    selected.name = await ask(messages.pluginBackendName, defaults?.name ?? (!plugin && backendName.safeParse(basename).success ? basename : undefined)) || undefined;
+    selected.version = await ask(messages.pluginBackendVersion, defaults?.version ?? (plugin ? undefined : "0.1.0")) || undefined;
     selected.dependencies = [];
     for (;;) {
-      const value = await ask(messages.pluginBackendDependency, prior.dependencies?.[selected.dependencies.length]);
+      const value = await ask(messages.pluginBackendDependency, defaults?.dependencies?.[selected.dependencies.length]);
       if (!value || value === "-") break;
       selected.dependencies.push(value);
     }

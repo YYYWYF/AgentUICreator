@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "@za38.03/agent-ui-creator/project/dev";
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import { backendReply } from "./backend-plugin-fixture.js";
 import { readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
@@ -604,3 +604,97 @@ it("checks npm ranges and adapter exports before sharing across publishers", () 
   await expect(install("team-d.button")).rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
   expect(await readFile(path.join(root, dir, "definition.ts"), "utf8")).toContain("Circle");
 }), 90_000);
+
+it("releases 1.0.1 without replacing 1.0.0 or saving unconfirmed defaults, then installs both independently", () =>
+  withHost(async author => {
+    const cli = (args: string[], answers: string[] = []) => {
+      const run = execute(process.execPath, [bin, "plugin", ...args], { cwd: author, timeout: 30_000 });
+      run.child.stdin?.end(answers.join("\n") + "\n");
+      return run;
+    };
+    const first = path.join(author, "demo.expert-1.0.0.zip");
+    const second = path.join(author, "demo.expert-1.0.1.zip");
+    const file = path.join(author, ".za38/packaging/demo.expert.json");
+    const create = (id: string) => cli(["create", id, "--template", "action"]);
+    await create("expert-trigger");
+    await cli(["pack"], ["1", "1", "demo.expert", "Experts", "1.0.0", "Team", "", "y", "y"]);
+    const original = await readFile(first);
+    const definition = await readFile(file);
+    await create("expert-recommend");
+    await create("fund-query");
+    const answers = ["1", "", "2,1", "2", "", "", "1.0.1", "", "", ""];
+    await cli(["pack"], [...answers, "n"]);
+    expect(existsSync(second)).toBe(false);
+    const { stdout } = await cli(["pack"], [...answers, "y", "n"]);
+    expect(stdout).toContain("1.0.0 → 1.0.1");
+    expect(stdout).toMatch(/expert-recommend.*新增.*可选/u);
+    expect(await readFile(file)).toEqual(definition);
+    expect(await readFile(first)).toEqual(original);
+    const next = await readFile(second);
+    const archive = readBusinessPluginArchive(next);
+    expect(archive.plugins.map(item => [item.id, item.required])).toEqual([["expert-trigger", true], ["expert-recommend", false]]);
+    await expect(cli(["pack"], [...answers, "y", "y"])).rejects.toMatchObject({ stderr: expect.stringContaining("OUTPUT_EXISTS") });
+    expect(await readFile(second)).toEqual(next);
+    expect(await readFile(file)).toEqual(definition);
+    for (const [dir, zip] of [["old", first], ["new", second]] as const) {
+      const root = path.join(author, dir);
+      await copyHost(root);
+      await runPluginCLI(["install", zip], { root, confirm: async () => true });
+      const layout = await readFile(path.join(root, "src/agent-ui/app-ui.json"), "utf8");
+      expect(layout).toContain("expert-trigger");
+      expect(layout.includes("expert-recommend")).toBe(dir === "new");
+      expect(layout).not.toContain("fund-query");
+      const receipt = path.join(root, ".za38/plugins/demo.expert.json");
+      const record = await readFile(receipt);
+      const local = path.join(root, "src/agent-ui/plugins/expert-trigger/definition.ts");
+      const customized = await readFile(local, "utf8") + "\n// Local customization\n";
+      await writeFile(local, customized);
+      const confirm = vi.fn(async () => true);
+      await expect(runPluginCLI(["install", dir === "old" ? second : first], { root, confirm }))
+        .rejects.toThrow(dir === "old" ? /demo\.expert.*old.*1\.0\.0 → 1\.0\.1.*VERSION_CONFLICT/su
+          : /demo\.expert.*new.*1\.0\.1 → 1\.0\.0.*VERSION_CONFLICT/su);
+      await expect(runPluginCLI(["install", zip], { root, confirm })).rejects.toThrow(/expert-trigger.*CONFLICT/su);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(await readFile(receipt)).toEqual(record);
+      expect(await readFile(local, "utf8")).toBe(customized);
+      expect(await readFile(path.join(root, "src/agent-ui/app-ui.json"), "utf8")).toBe(layout);
+    }
+    const partial = path.join(author, "partial");
+    await copyHost(partial);
+    await runPluginCLI(["install", second, "--select", "none"], { root: partial, confirm: async () => true });
+    const filePath = path.join(partial, "src/agent-ui/plugins/expert-trigger/definition.ts");
+    const originalFile = await readFile(filePath, "utf8");
+    await writeFile(filePath, originalFile + "\n// Keep this\n");
+    const supplement = () => runPluginCLI(["install", second, "--select", "expert-recommend"], {
+      root: partial, confirm: async () => true,
+    });
+    await expect(supplement()).rejects.toThrow("CONFLICT");
+    expect(await readFile(filePath, "utf8")).toContain("Keep this");
+    const added = path.join(partial, "src/agent-ui/plugins/expert-recommend/definition.ts");
+    expect(existsSync(added)).toBe(false);
+    await writeFile(filePath, originalFile);
+    await supplement();
+    expect(existsSync(added)).toBe(true);
+    expect(await readFile(filePath, "utf8")).toBe(originalFile);
+    // Same outer version, but the delivery no longer describes the installed selection.
+    const confirmed = vi.fn(async () => true);
+    const recordPath = path.join(partial, ".za38/plugins/demo.expert.json");
+    const installed = await readFile(recordPath);
+    for (const bytes of [original, next]) {
+      const entries = unzipSync(bytes);
+      const metadata = JSON.parse(strFromU8(entries["plugin.json"]!)) as { version: string };
+      metadata.version = "1.0.1";
+      entries["plugin.json"] = strToU8(JSON.stringify(metadata));
+      if (bytes === next) {
+        const manifest = JSON.parse(strFromU8(entries["frontend/manifest.json"]!)) as { plugins: { required: boolean }[] };
+        manifest.plugins[1]!.required = true;
+        entries["frontend/manifest.json"] = strToU8(JSON.stringify(manifest));
+      }
+      const repack = path.join(author, "same-version.zip");
+      await writeFile(repack, zipSync(entries));
+      await expect(runPluginCLI(["install", repack], { root: partial, confirm: confirmed }))
+        .rejects.toThrow(/expert-recommend.*RELEASE_CHANGED/su);
+    }
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(await readFile(recordPath)).toEqual(installed);
+  }), 120_000);

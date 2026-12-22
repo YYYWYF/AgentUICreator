@@ -5,6 +5,7 @@ import { exportBusinessPlugins, planBusinessBundleInstall, type BusinessPlacemen
 import { z } from "zod";
 import { exportBackendPlugin, planBackendPluginInstall, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
 import { diagnostic, PluginProcessError } from "./backend-plugin-process.js";
+import { releasePreview, releaseSnapshot } from "./plugin-release.js";
 import { resolveBackendSource } from "./backend-plugin-source.js";
 import { authoringPrompt, choosePlacement, createPlugin, describePlacement, resourceSummary } from "./plugin-authoring.js";
 import { choosePackage, type Ask } from "./plugin-definition.js";
@@ -101,7 +102,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     const detail = error instanceof PluginProcessError ? backendDiagnostic(error, messages)
       : error.cause instanceof AggregateError ? error.cause.message
       : [
-        "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
+        "BUSINESS_PLUGIN_RELEASE_CHANGED", "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
         "BUSINESS_PLUGIN_BACKEND_BUSY", "BUSINESS_PLUGIN_BACKEND_REVIEW", "BUSINESS_PLUGIN_BACKEND_SOURCE", "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
         "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",
       ].includes(code) ? error.cause : undefined;
@@ -231,6 +232,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
   if (await lstat(output).catch(() => undefined)) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
   let backend: BackendArchive | undefined;
+  let backendManifest: Awaited<ReturnType<typeof exportBackendPlugin>>["manifest"] | undefined;
   if (archive) backend = { name: path.basename(archive), bytes: await readFile(path.resolve(root, archive)) };
   if (project) {
     const directory = await projectDirectory(root, project);
@@ -239,10 +241,15 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
       version: options["backend-version"], dependencies: options["backend-dependency"],
     };
     const selected = await resolveBackendSource(directory, prior);
-    backend = await exportBackendPlugin(directory, selected, signal, ctx);
+    const exported = await exportBackendPlugin(directory, selected, signal, ctx);
+    backend = exported;
+    backendManifest = exported.manifest;
   }
   let save = false;
   if (selection) {
+    selection.value.lastExport = releaseSnapshot("dependencies" in plugin ? plugin.dependencies.dependencies : [], backendManifest);
+    const preview = releasePreview(selection.previous, selection.value, messages);
+    process.stdout.write(preview.join("\n") + "\n");
     process.stdout.write([id, plugin.name, plugin.version, ids.join(","), archive ?? project, output].filter(Boolean).join("    ") + "\n");
     if (!/^y(es)?$/iu.test(await ask(messages.pluginPackConfirm))) {
       process.stdout.write(messages.pluginOperationCancelled + "\n");
@@ -276,10 +283,11 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   const { current, peers } = store;
   const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
   const receipt = { status: "installed" as const, version: metadata.version };
-  function checkVersion(previous: typeof receipt | undefined) {
-    if (previous && previous.version !== metadata.version) {
-      throw new Error("BUSINESS_PLUGIN_VERSION_CONFLICT", { cause: previous.version + " → " + metadata.version });
-    }
+  // Resolve all selected targets before probing Python or planning any new writes.
+  const conflicts: string[] = [];
+  function checkVersion(label: string, project: string, previous: typeof receipt | undefined, identity?: string) {
+    if (!previous || previous.version === metadata.version) return;
+    conflicts.push([label, project, previous.version + " → " + metadata.version, identity].filter(Boolean).join("    "));
   }
   const backendDirectory = options["backend-project"] ?? layout?.backend?.directory ?? (!layout && !source ? "." : undefined);
   const frontendDirectory = options["frontend-project"] ?? (layout ? layout.frontend?.directory : ".");
@@ -290,14 +298,32 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     backendTarget = await installationTarget(root, backendDirectory);
     backendKey = backendTarget.key;
     priorBackend = current.backend[backendTarget.key];
-    checkVersion(priorBackend);
+    const installed = priorBackend?.plugin;
+    checkVersion(messages.pluginBackendTarget, backendTarget.project, priorBackend,
+      installed && [messages.pluginReleaseBackend, installed.name, installed.version].join(" "));
   }
   let frontendTarget: { key: string; project: string } | undefined;
   let frontendKey: string | undefined;
   if (withFrontend) {
     frontendTarget = await installationTarget(root, frontendDirectory);
     frontendKey = frontendTarget.key;
-    checkVersion(current.frontend[frontendTarget.key]);
+    checkVersion(messages.pluginFrontendTarget, frontendTarget.project, current.frontend[frontendTarget.key]);
+  }
+  if (conflicts.length) {
+    throw new Error("BUSINESS_PLUGIN_VERSION_CONFLICT", { cause: [metadata.id, ...conflicts].join("\n") });
+  }
+  if (frontendTarget) {
+    const previous = current.frontend[frontendTarget.key];
+    if (previous) {
+      const roles = new Map(archive.plugins.map(item => [item.id, item.required]));
+      const changed = previous.plugins.filter(item => roles.get(item.pluginId) !== item.required);
+      if (changed.length) {
+        throw new Error("BUSINESS_PLUGIN_RELEASE_CHANGED", {
+          cause: [metadata.id, metadata.version, frontendTarget.project, ...changed.map(item => item.pluginId)].join("    "),
+        });
+      }
+      preview.push([messages.pluginInstalledScope, ...previous.plugins.map(item => item.pluginId)].join("    "));
+    }
   }
   let installBackend: Awaited<ReturnType<typeof planBackendPluginInstall>> | undefined;
   if (backend && withBackend && backendTarget) {
@@ -305,7 +331,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     if (priorBackend?.plugin) {
       const previous = await backendOperation(backendTarget.project, priorBackend.plugin.name);
       await previous.preview();
-      preview.push(messages.pluginBackendSkipped);
+      preview.push([messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
     } else {
       installBackend = await planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal);
       preview.push(...installBackend.preview);
@@ -411,6 +437,9 @@ async function planFrontend(
   const sources = items.map(item => ({ ...item.source, resources: item.resources ?? [] }));
   const plan = await planBusinessBundleInstall(target.project, metadata.id, sources, files, packages, history, restore);
   const layout = path.posix.join(target.key, plan.layout);
+  if (previous && previous.layout !== layout) {
+    throw new Error("BUSINESS_PLUGIN_RELEASE_CHANGED", { cause: metadata.id + "    " + previous.layout + " → " + layout });
+  }
   const shared = records.flatMap(record => Object.entries(record.frontend)
     .filter(([key, entry]) => entry.layout === layout && (record.id !== metadata.id || key !== target.key)).map(([key]) => record.id + "@" + key));
   const preview = [

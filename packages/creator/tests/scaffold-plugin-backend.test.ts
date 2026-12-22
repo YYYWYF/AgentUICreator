@@ -318,3 +318,24 @@ it("uses an existing plugin's identity without inferring it from the archive or 
     await runPluginCLI([...pack, "--backend-project", "."], { root, ...environment, execute });
     expect(execute).toHaveBeenCalledOnce();
   }));
+
+it("identifies the target, installed inner plugin and outer versions before probing for a different release", () =>
+  temporaryProject(async root => {
+    await offline(root);
+    await mkdir(path.join(root, "agent"));
+    const folder = path.join(root, ".za38/plugins");
+    await mkdir(folder, { recursive: true });
+    const record = { id: "team.agent", frontend: {}, backend: { agent: {
+      status: "installed", version: "1.0.1", plugin: { scope: "project", name: "crm", version: "0.2.0" },
+    } } };
+    const file = path.join(folder, "team.agent.json");
+    await writeFile(file, JSON.stringify(record));
+    const inspectPython = vi.fn(environment.inspectPython);
+    const confirm = vi.fn(async () => true);
+    const args = [...install, "--locale", "en-US", "--backend-project", "agent"];
+    await expect(runPluginCLI(args, { root, inspectPython, confirm }))
+      .rejects.toThrow(/team\.agent.*Backend.*agent.*1\.0\.1 → 1\.0\.0.*crm.*0\.2\.0.*VERSION_CONFLICT/su);
+    expect(inspectPython).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await readFile(file, "utf8")).toBe(JSON.stringify(record));
+  }));

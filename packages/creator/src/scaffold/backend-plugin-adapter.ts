@@ -121,7 +121,7 @@ export async function exportBackendPlugin(
       messages.pluginBackendFiles, ...result.files, ...result.warnings.map(item => messages.pluginBackendWarnings + " " + diagnostic(item)),
       messages.pluginBackendReview,
     ].join("\n") + "\n");
-    return { name: "plugin.zip", bytes };
+    return { name: "plugin.zip", bytes, manifest: result.manifest };
   });
 }
 
