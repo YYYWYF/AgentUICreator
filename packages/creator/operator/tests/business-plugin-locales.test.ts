@@ -32,6 +32,9 @@ it("reports language coverage, fallback keys, broken references and mismatched p
 it("reports the npm dependency and skips services without copy", () => {
   const npm = businessPluginFiles({ pluginId: "card", template: "view", npm: "@team/components/card", member: "Card" });
   expect(inspectBusinessResources("card", npm).dependencies).toEqual([{ name: "@team/components" }]);
+  const dotted = businessPluginFiles({ pluginId: "chart", template: "view" });
+  dotted.set("index.tsx", Buffer.from('import Chart from "chart.js/auto"; import merge from "lodash.merge"; export const x = [Chart, merge];'));
+  expect(inspectBusinessResources("chart", dotted).dependencies).toEqual([{ name: "chart.js" }, { name: "lodash.merge" }]);
   const service = businessPluginFiles({ pluginId: "data", template: "service" });
   expect(inspectBusinessResources("data", service).localization).toBeUndefined();
 });

@@ -54,6 +54,15 @@ type FrontendPlugin = {
 
 function invalid(): never { throw new Error("BUSINESS_PLUGIN_INVALID_MANIFEST"); }
 
+function parseManifest<T>(schema: z.ZodType<T>, value: unknown, checkVersion = false): T {
+  if (checkVersion && value && typeof value === "object" && "schemaVersion" in value && value.schemaVersion !== 1) {
+    throw new Error("BUSINESS_PLUGIN_UNSUPPORTED_VERSION");
+  }
+  const result = schema.safeParse(value);
+  if (!result.success) invalid();
+  return result.data;
+}
+
 /** Resolve package-local keys independently of array order or host instance IDs. */
 function resolveInstances(manifest: FrontendPlugin["manifest"], data: FrontendPlugin["composition"]) {
   const ids = new Set(manifest.plugins.map(item => item.id));
@@ -200,17 +209,26 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     backend = { name: metadata.backend.archive.slice("backend/".length), bytes: data };
   }
   if (!metadata.frontend) return { metadata, backend, source: undefined, localization: undefined, dependencies: [], plugins: [], resources: new Map<string, Uint8Array>() };
-  const manifest = frontendManifest.parse(readJson(metadata.frontend.manifest));
-  const placements = resolveInstances(manifest, composition.parse(readJson("frontend/" + manifest.composition)));
-  const { dependencies } = dependencyManifest.parse(readJson("frontend/" + manifest.dependencies));
+  const manifest = parseManifest(frontendManifest, readJson(metadata.frontend.manifest), true);
+  const placements = resolveInstances(manifest, parseManifest(composition, readJson("frontend/" + manifest.composition), true));
+  const { dependencies } = parseManifest(dependencyManifest, readJson("frontend/" + manifest.dependencies));
   if (dependencies.some(dep => dep.plugins?.some(id => !placements.has(id)))) invalid();
+  const allowedFrontendFiles = new Set([
+    metadata.frontend.manifest,
+    "frontend/" + manifest.composition,
+    "frontend/" + manifest.dependencies,
+  ]);
+  const allowedPluginPrefixes: string[] = [];
   const resources = new Map<string, Uint8Array>();
   const plugins = manifest.plugins.map(plugin => {
     if (plugin.path !== `plugins/${plugin.id}`) invalid();
     for (const key of plugin.resources ?? []) {
-      resources.set(key, entries["frontend/" + key] ?? invalid());
+      const archivePath = "frontend/" + key;
+      allowedFrontendFiles.add(archivePath);
+      resources.set(key, entries[archivePath] ?? invalid());
     }
     const prefix = `frontend/${plugin.path}/`;
+    allowedPluginPrefixes.push(prefix);
     const files = new Map<string, Uint8Array>();
     for (const [file, content] of Object.entries(entries)) {
       if (file.startsWith(prefix) && !file.endsWith("/")) files.set(file.slice(prefix.length), content);
@@ -218,5 +236,10 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     const source: BusinessPluginSource = { pluginId: plugin.id, placement: placements.get(plugin.id)!, files };
     return { ...plugin, source };
   });
+  for (const file of Object.keys(entries)) {
+    if (!file.startsWith("frontend/") || file.endsWith("/")) continue;
+    if (allowedFrontendFiles.has(file) || allowedPluginPrefixes.some(prefix => file.startsWith(prefix))) continue;
+    throw new Error("BUSINESS_PLUGIN_UNSUPPORTED_MODULE");
+  }
   return { metadata, source: plugins[0]!.source, backend, localization: plugins[0]!.localization, dependencies, plugins, resources };
 }

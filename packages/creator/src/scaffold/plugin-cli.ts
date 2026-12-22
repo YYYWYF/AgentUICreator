@@ -149,7 +149,8 @@ function placementOptions(input: string | undefined, ids: string[]) {
 async function pack(input: string | undefined, options: Options, ctx: Context, signal: AbortSignal, ask: Ask) {
   const { root, messages } = ctx;
   const interactive = !input && !options.id && !options.name && !options.release && !options["backend-archive"] && !options["backend-project"];
-  const selection = interactive ? await choosePackage(root, () => frontendRoot(root), ask, messages) : undefined;
+  const layout = interactive ? await readWorkspace(root) : undefined;
+  const selection = interactive ? await choosePackage(root, () => frontendRoot(root), ask, messages, layout?.backend?.directory) : undefined;
   const definition = selection?.value;
   const ids = definition?.frontend?.plugins.map(item => item.id) ?? input?.split(",") ?? [];
   const optional = new Set(definition?.frontend?.plugins.filter(item => !item.required).map(item => item.id) ?? options.optional?.split(",") ?? []);
@@ -190,11 +191,12 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   }
   if (out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
   const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
+  if (await lstat(output).catch(() => undefined)) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
   let save = false;
   if (selection) {
     process.stdout.write([id, plugin.name, plugin.version, ids.join(","), archive ?? project, output].filter(Boolean).join("    ") + "\n");
     if (!/^y(es)?$/iu.test(await ask(messages.pluginPackConfirm))) {
-      process.stdout.write(messages.pluginCancelled + "\n");
+      process.stdout.write(messages.pluginOperationCancelled + "\n");
       return;
     }
     save = /^y(es)?$/iu.test(await ask(messages.pluginSave));

@@ -48,6 +48,16 @@ it("round-trips one frontend delivery with portable paths and the declared slot"
     expect(() => readBusinessPluginArchive(rewrite({ id: invalid }))).toThrow();
   }
   expect(readBusinessPluginArchive(rewrite({ id: "a.b" })).metadata.id).toBe("a.b");
+  expect(() => readBusinessPluginArchive(zipSync({ ...entries, "frontend/manifest.json": strToU8(JSON.stringify({ schemaVersion: 2 })) })))
+    .toThrow("BUSINESS_PLUGIN_UNSUPPORTED_VERSION");
+  expect(() => readBusinessPluginArchive(zipSync({ ...entries, "frontend/manifest.json": strToU8(JSON.stringify({ schemaVersion: 1, plugins: [] })) })))
+    .toThrow("BUSINESS_PLUGIN_INVALID_MANIFEST");
+  expect(() => readBusinessPluginArchive(zipSync({ ...entries, "frontend/composition.json": strToU8(JSON.stringify({ schemaVersion: 1, instances: [] })) })))
+    .toThrow("BUSINESS_PLUGIN_INVALID_MANIFEST");
+  expect(() => readBusinessPluginArchive(zipSync({ ...entries, "frontend/dependencies.json": strToU8(JSON.stringify({ dependencies: [{ name: "" }] })) })))
+    .toThrow("BUSINESS_PLUGIN_INVALID_MANIFEST");
+  expect(() => readBusinessPluginArchive(zipSync({ ...entries, "frontend/plugins/extra/index.ts": strToU8("export {};") })))
+    .toThrow("BUSINESS_PLUGIN_UNSUPPORTED_MODULE");
 });
 
 it("keeps the backend ZIP intact and requires a unique portable module path", () => {

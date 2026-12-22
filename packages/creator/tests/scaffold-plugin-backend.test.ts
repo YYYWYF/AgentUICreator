@@ -99,6 +99,10 @@ it("rejects conflicting inputs, missing or ambiguous output and an unavailable b
     const execute = vi.fn(async () => "ok");
     await expect(runPluginCLI(args, { ...ctx, execute, probePackage: async () => "missing" })).rejects.toThrow("TOOL_UNAVAILABLE");
     expect(execute).not.toHaveBeenCalled();
+    await writeFile(path.join(root, output), bytes);
+    await expect(runPluginCLI(args, { ...ctx, execute })).rejects.toThrow("BUSINESS_PLUGIN_OUTPUT_EXISTS");
+    expect(execute).not.toHaveBeenCalled();
+    await rm(path.join(root, output));
     await expect(runPluginCLI(args, { ...ctx, execute })).rejects.toThrow("EXPORT_INVALID");
     let staging = "";
     await expect(runPluginCLI(args, { ...ctx, execute: async (_, argv) => {

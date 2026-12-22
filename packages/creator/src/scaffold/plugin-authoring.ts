@@ -19,7 +19,7 @@ export function authoringPrompt(signal: AbortSignal, messages: Messages) {
     }
     process.stdout.write(question + (initial ? ` [${initial}]` : "") + " ");
     const answer = await lines!.next();
-    if (answer.done) throw new Error(messages.pluginCancelled);
+    if (answer.done) throw new Error(messages.pluginOperationCancelled);
     return answer.value.trim() || initial || "";
   };
   return { ask, close: () => reader?.close() };
@@ -39,7 +39,7 @@ export async function createPlugin(
   const plan = await planBusinessPluginCreation(root, { pluginId, template, ...(npm && { npm }), ...(member && { member }) });
   process.stdout.write(`${plan.target}/    ${template}    ${npm || messages.pluginLocal}\n`);
   if (wizard && !/^y(es)?$/iu.test(await ask(messages.pluginCreateConfirm))) {
-    process.stdout.write(messages.pluginCancelled + "\n");
+    process.stdout.write(messages.pluginOperationCancelled + "\n");
     return;
   }
   signal.throwIfAborted();
@@ -47,12 +47,27 @@ export async function createPlugin(
   process.stdout.write(messages.pluginCreated + " " + pluginId + "\n");
 }
 
+function samePlacement(a: BusinessPlacement, b: BusinessPlacement): boolean {
+  if (a.type !== b.type) return false;
+  if (a.type === "plugin_slot" && b.type === "plugin_slot") return a.parentPluginId === b.parentPluginId && a.slot === b.slot;
+  if (a.type === "sibling" && b.type === "sibling") return a.anchorPluginId === b.anchorPluginId && a.relation === b.relation;
+  if (a.type === "relative" && b.type === "relative") return a.anchorPluginId === b.anchorPluginId && a.relation === b.relation;
+  return true;
+}
+
 export function describePlacement(placement: BusinessPlacement, messages: Messages) {
+  const relations = {
+    before: messages.pluginRelationBefore,
+    after: messages.pluginRelationAfter,
+    above: messages.pluginRelationAbove,
+    below: messages.pluginRelationBelow,
+  } as const;
   switch (placement.type) {
     case "application": return messages.pluginApplication;
     case "none": return messages.pluginNoPlacement;
     case "plugin_slot": return `${messages.pluginPlacement}    ${placement.parentPluginId} → ${placement.slot}`;
-    default: return `${placement.type}    ${placement.relation} ${placement.anchorPluginId}`;
+    case "sibling": return `${messages.pluginPlacementSibling}    ${relations[placement.relation]} ${placement.anchorPluginId}`;
+    default: return `${messages.pluginPlacementRelative}    ${relations[placement.relation]} ${placement.anchorPluginId}`;
   }
 }
 
@@ -74,13 +89,27 @@ export async function choosePlacement(
   if (plugin.candidates.length > 1) {
     plugin.candidates.forEach((item, i) => process.stdout.write(`${i + 1}. ${describePlacement(item, messages)}\n`));
   }
-  if (!option && (wizard || placement.type === "none") && plugin.compatibleSlots.length) {
+  const shouldPrompt = wizard || (placement.type === "none" && Boolean(process.stdin.isTTY));
+  if (!option && shouldPrompt && plugin.compatibleSlots.length) {
     process.stdout.write(messages.pluginSlots + " " + plugin.compatibleSlots.join(", ") + "\n");
   }
-  const previous = prior?.type === "plugin_slot" ? prior.parentPluginId + "." + prior.slot : undefined;
-  const saved = previous && plugin.compatibleSlots.includes(previous) ? previous : prior?.type === "none" ? "none" : undefined;
-  if (previous && !saved) process.stdout.write(messages.pluginReselect + "\n");
-  const choice = option ?? (wizard || placement.type === "none"
+  let saved: string | undefined;
+  let stalePrior = false;
+  if (prior) {
+    if (prior.type === "none") saved = "none";
+    else if (prior.type === "plugin_slot") {
+      const slotKey = prior.parentPluginId + "." + prior.slot;
+      if (plugin.compatibleSlots.includes(slotKey)) saved = slotKey;
+      else stalePrior = true;
+    } else if (prior.type === "sibling" || prior.type === "relative") {
+      const candidateIndex = plugin.candidates.findIndex(item => samePlacement(item, prior));
+      if (candidateIndex >= 0) saved = plugin.candidates.length > 1 ? String(candidateIndex + 1) : "auto";
+      else if (samePlacement(placement, prior)) saved = "auto";
+      else stalePrior = true;
+    }
+  }
+  if (stalePrior) process.stdout.write(messages.pluginReselect + "\n");
+  const choice = option ?? (shouldPrompt
     ? await ask(messages.pluginChoosePlacement, saved ?? (placement.type === "none" ? "none" : "auto")) : "auto");
   if (choice === "auto") return;
   if (choice === "none") return { type: "none" } as const;

@@ -30,7 +30,7 @@ export function inspectBusinessResources(pluginId: string, files: Map<string, Ui
             const base = relative.replace(/\.js$/u, "");
             if (![relative, base + ".ts", base + ".tsx", base + ".js", base + "/index.ts"].some(key => files.has(key))) fail(file, specifier);
           }
-        } else if (/^(?:@[\w.-]+\/)?[\w-]+(?:\/|$)/u.test(specifier) && !/^(?:react(?:-dom)?(?:\/|$)|@za38\.03\/agent-ui-)/u.test(specifier)) {
+        } else if (/^(?:@[\w.-]+\/)?[\w][\w.-]*(?:\/|$)/u.test(specifier) && !/^(?:react(?:-dom)?(?:\/|$)|@za38\.03\/agent-ui-)/u.test(specifier)) {
           packages.add(specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/"));
         }
       }

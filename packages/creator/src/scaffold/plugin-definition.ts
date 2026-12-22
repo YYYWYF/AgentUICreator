@@ -55,8 +55,9 @@ async function chooseDefinition(root: string, ask: Ask, messages: Messages) {
 
 /** Re-scan the selected project. A saved definition supplies defaults, never execution authority. */
 export async function choosePackage(
-  root: string, frontend: () => Promise<string>, ask: Ask, messages: Messages,
+  root: string, frontend: () => Promise<string>, ask: Ask, messages: Messages, defaultBackendDirectory?: string,
 ) {
+  const resolvedRoot = path.resolve(root);
   const previous = await chooseDefinition(root, ask, messages);
   const old = previous?.value;
   const scope = await ask(messages.pluginScope, old?.backend ? old.frontend ? "3" : "2" : "1");
@@ -65,7 +66,7 @@ export async function choosePackage(
   let project: "." | "./frontend" = ".";
   if (scope !== "2") {
     const target = await frontend();
-    project = target === root ? "." : "./frontend";
+    project = path.resolve(target) === resolvedRoot ? "." : "./frontend";
     const plugins = await listBusinessPlugins(target);
     if (!plugins.length) throw new Error("BUSINESS_PLUGIN_NO_CANDIDATES");
     const states: Record<string, string> = { enabled: messages.pluginEnabled, disabled: messages.pluginDisabled, unplaced: messages.pluginUnplaced };
@@ -93,10 +94,11 @@ export async function choosePackage(
     const prior = old?.backend;
     const mode = await ask(messages.pluginBackendMode, prior && "project" in prior ? "2" : "1");
     if (mode !== "1" && mode !== "2") throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-    const last = prior && (mode === "1" && "archive" in prior ? prior.archive : mode === "2" && "project" in prior ? prior.project : undefined);
+    const last = (prior && (mode === "1" && "archive" in prior ? prior.archive : mode === "2" && "project" in prior ? prior.project : undefined))
+      ?? (mode === "2" ? defaultBackendDirectory : undefined);
     const input = await ask(messages.pluginBackendPath, last);
     if (!input) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-    const relative = path.relative(root, path.resolve(root, input)).split(path.sep).join("/") || ".";
+    const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, input)).split(path.sep).join("/") || ".";
     if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     backend = mode === "1" ? { archive: relative } : { project: relative };
     process.stdout.write(messages.pluginWholeBackend + "\n");
@@ -104,13 +106,15 @@ export async function choosePackage(
   const id = await ask(messages.pluginBusinessId, old?.id);
   validateBusinessId(id);
   const publisher = id.split(".")[0]!;
-  const value = definition.parse({
+  const parsed = definition.safeParse({
     id, name: await ask(messages.pluginName, old?.name ?? selected?.[0]?.name),
     version: await ask(messages.pluginVersion, old?.version ?? selected?.[0]?.version ?? "1.0.0"),
     publisher: { id: publisher, name: await ask(messages.pluginPublisher, old?.publisher.name ?? publisher) },
     ...(selected && { frontend: { project, plugins: selected.map(({ pluginId, required }) => ({ id: pluginId, required })) } }),
     ...(backend && { backend }),
   });
+  if (!parsed.success) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+  const value = parsed.data;
   return {
     value,
     priorPlacement(id: string) {
@@ -129,8 +133,11 @@ export async function choosePackage(
       const dir = await definitionFolder(root, true);
       const update = previous && previous.value.id === id ? previous : undefined;
       const file = update?.file ?? path.join(dir, id + ".json");
-      if (update && (!(await lstat(file)).isFile() || await readFile(file, "utf8") !== update.original)) {
-        throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      if (update) {
+        const stat = await lstat(file).catch(() => undefined);
+        if (!stat?.isFile() || await readFile(file, "utf8") !== update.original) {
+          throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+        }
       }
       await writeFile(file, JSON.stringify(value, null, 2) + "\n", { flag: update ? "w" : "wx" });
       process.stdout.write(messages.pluginSaved + " " + file + "\n");

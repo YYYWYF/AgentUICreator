@@ -9,6 +9,7 @@ import { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSou
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import { backendScaffoldTool } from "../src/scaffold/backend-environment.js";
+import { readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
 import type { PythonEnvironment } from "../src/scaffold/python-environment.js";
 
@@ -368,9 +369,16 @@ it("creates, saves two definitions, revises the selection and installs from the 
     }
     const layout = "src/agent-ui/app-ui.json";
     const before = await readFile(path.join(author, layout), "utf8");
+    const cancelCreate = await cli(author, ["create"], ["cancelled-view", "1", "", "n"]);
+    expect(cancelCreate.stdout).toContain("已取消操作");
+    expect(cancelCreate.stdout).not.toContain("已取消安装");
     await cli(author, ["create"], ["my-action", "2", "", "y"]);
     await cli(author, ["create", "my-view", "--template", "view"]);
     expect(await readFile(path.join(author, layout), "utf8")).toBe(before);
+    await cli(author, ["pack", "my-view", "--id", "demo.non-interactive", "--out", "non-interactive.zip"]);
+    expect(readBusinessPluginArchive(await readFile(path.join(author, "non-interactive.zip"))).source?.placement).toEqual({ type: "none" });
+    await expect(cli(author, ["pack"], ["2", "1", "non-interactive.zip", "demo.empty", "", "1.0.0", "demo"]))
+      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("BUSINESS_PLUGIN_DEFINITION_INVALID") });
     const packaged = await cli(author, ["pack"], ["1", "1", "demo.action", "操作", "", "业务团队", "", "y", "y"]);
     expect(packaged.stdout).toContain("composer → leadingActions");
     const definition = (id: string) => readFile(path.join(author, ".za38/packaging", id + ".json"), "utf8");
@@ -419,6 +427,43 @@ it("uses the declared slot first, extracts a disabled instance and honors a cust
       expect(after).toMatch(/"trailingActions": \[[^\]]*"pluginId": "test-action"/u);
       expect(await readFile(path.join(installed, "manifest.json"), "utf8")).toBe(JSON.stringify(manifest));
     });
+  }), 60_000);
+
+it("restores a saved sibling placement on reuse and localizes sibling labels", () =>
+  withHost(async author => {
+    const cli = (args: string[], answers: string[]) => {
+      const run = execute(process.execPath, [bin, "plugin", ...args], { cwd: author, timeout: 30_000 });
+      run.child.stdin?.end(answers.join("\n") + "\n");
+      return run;
+    };
+    await cli(["create", "my-card", "--template", "view"], []);
+    const layoutPath = path.join(author, "src/agent-ui/app-ui.json");
+    const model = JSON.parse(await readFile(layoutPath, "utf8")) as {
+      root: {
+        children: [
+          { children: Array<{ plugins: Array<{ id?: string; pluginId: string }> }> },
+          { children: Array<{ child: { plugins: Array<{ id?: string; pluginId: string }> } }> },
+        ];
+      };
+    };
+    // Place two instances in layout slots so choosePlacement presents numbered sibling candidates.
+    model.root.children[0].children[0]!.plugins.push({ id: "my-card-a", pluginId: "my-card" });
+    model.root.children[1].children[0]!.child.plugins.push({ id: "my-card-b", pluginId: "my-card" });
+    await writeFile(layoutPath, JSON.stringify(model, null, 2));
+
+    const first = await cli(["pack"], ["1", "1", "demo.card", "卡片", "1.0.0", "demo", "2", "y", "y"]);
+    expect(first.stdout).toContain("同级位置");
+    expect(first.stdout).toContain("位于之后");
+    const firstArchive = readBusinessPluginArchive(await readFile(path.join(author, "demo.card-1.0.0.zip")));
+    expect(firstArchive.source?.placement).toEqual({ type: "sibling", anchorPluginId: "conversation-surface", relation: "after" });
+
+    // Reuse saved definition and press Enter at placement prompt; sibling placement must be preserved.
+    const second = await cli(["pack"], ["1", "", "", "", "", "1.0.1", "", "", "y", "y"]);
+    expect(second.stdout).toContain("同级位置");
+    const secondArchive = readBusinessPluginArchive(await readFile(path.join(author, "demo.card-1.0.1.zip")));
+    expect(secondArchive.source?.placement).toEqual({ type: "sibling", anchorPluginId: "conversation-surface", relation: "after" });
+    const saved = JSON.parse(await readFile(path.join(author, ".za38/packaging/demo.card.json"), "utf8"));
+    expect(saved.frontend.placement).toEqual({ type: "sibling", anchorPluginId: "conversation-surface", relation: "after" });
   }), 60_000);
 
 it("keeps manual, moved, disabled and deleted instances until explicitly restored", () => withHost(async (root, directory) => {
