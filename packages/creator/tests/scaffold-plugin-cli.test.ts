@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "@za38.03/agent-ui-creator/project/dev";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it, vi } from "vitest";
-import { backendScaffoldTool } from "../src/scaffold/backend-environment.js";
+import { backendReply } from "./backend-plugin-fixture.js";
 import { readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
 import type { PythonEnvironment } from "../src/scaffold/python-environment.js";
@@ -294,34 +294,51 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     const layout = path.join(target, "src/agent-ui/app-ui.json");
     const before = await readFile(layout, "utf8");
     const install = ["install", "combined.zip"];
-    await expect(execute(process.execPath, [bin, "plugin", ...install], { cwd: root }))
-      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("BUSINESS_PLUGIN_INSTALL_PENDING") });
-    const tool = { ...backendScaffoldTool, packageName: "fixture", pluginInstallCommand: {
-      args: (project: string, file: string) => [project, file],
-      result: (text: string) => text === "success" || text === "failed" ? text : "unknown" as const,
-    } };
-    const load = vi.fn(async (_python: string, args: string[]): Promise<string> => {
-      expect(args[0]).toBe(backend);
-      expect(new Uint8Array(await readFile(args[1]!))).toEqual(bytes);
+    await expect(execute(process.execPath, [bin, "plugin", ...install], {
+      cwd: root, env: { ...process.env, ZA38_PYTHON: path.join(root, "missing") },
+    })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("BUSINESS_PLUGIN_PYTHON_REQUIRED") });
+    const load = vi.fn(async (args: string[], cwd: string) => {
+      expect(args[6]).toBe(cwd);
+      expect(new Uint8Array(await readFile(args[4]!))).toEqual(bytes);
       expect(existsSync(path.join(target, plugin))).toBe(false);
       expect(await readFile(layout, "utf8")).toBe(before);
-      return "success";
+      return backendReply(args, cwd);
     });
     const confirm = vi.fn(async () => true);
-    const ctx = { root, inspectPython, tool, probePackage: async () => ({ status: "ready" as const, version: "0.1.8" }), execute: load, confirm };
+    const ctx = {
+      root, inspectPython, probePackage: async () => ({ status: "ready" as const, version: "0.1.15" }), confirm,
+      execute: (_: string, args: string[], cwd: string) => args[3] === "install" ? load(args, cwd) : backendReply(args, cwd),
+    };
     await expect(runPluginCLI(["install", "../combined.zip"], { ...ctx, root: target })).rejects.toThrow("TARGET_REQUIRED");
     expect(confirm).not.toHaveBeenCalled();
     await runPluginCLI(install, { ...ctx, confirm: cancel });
     expect(load).not.toHaveBeenCalled();
-    load.mockResolvedValueOnce("failed").mockResolvedValueOnce("no receipt").mockRejectedValueOnce(new Error("exit 1"));
+    load.mockResolvedValueOnce({ code: 2, stdout: "", stderr: "plugin_exists: conflict" })
+      .mockResolvedValueOnce({ code: 1, stdout: "no receipt", stderr: "" })
+      .mockRejectedValueOnce(new Error("exit 1"));
     for (const code of ["BACKEND_FAILED", "BACKEND_UNKNOWN", "BACKEND_UNKNOWN"]) {
       await expect(runPluginCLI(install, ctx)).rejects.toThrow(code);
       expect(existsSync(path.join(target, plugin))).toBe(false);
       expect(await readFile(layout, "utf8")).toBe(before);
-      expect(existsSync(path.dirname(load.mock.lastCall![1][1]!))).toBe(false);
+      expect(existsSync(path.dirname(load.mock.lastCall![0][4]!))).toBe(false);
+      if (code === "BACKEND_UNKNOWN") {
+        await expect(runPluginCLI(install, ctx)).rejects.toThrow("BACKEND_REVIEW");
+        // Simulate manual verification of the unchanged fixture before the next independent attempt.
+        await rm(path.join(backend, ".za38/local/installations/project-crm.pending.json"));
+      }
     }
+    // A concurrent frontend edit invalidates only the frontend step. The receipt survives.
+    load.mockImplementationOnce(async (args, cwd) => {
+      await writeFile(layout, before + " ");
+      return backendReply(args, cwd);
+    });
+    await expect(runPluginCLI(install, ctx)).rejects.toThrow();
+    expect(existsSync(path.join(target, plugin))).toBe(false);
+    await writeFile(layout, before);
     confirm.mockClear();
+    inspectPython.mockClear();
     await runPluginCLI(install, ctx);
+    expect(inspectPython).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenCalledOnce();
     expect(load).toHaveBeenCalledTimes(4);
     expect(await readFile(layout, "utf8")).toContain('"pluginId": "test-action"');
@@ -354,7 +371,7 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     expect(inspectPython).not.toHaveBeenCalled();
     await mkdir(path.join(partial, "agent"));
     const frontendOnly = (await partialRecord()).frontend;
-    load.mockResolvedValueOnce("success");
+    load.mockImplementationOnce(backendReply);
     await runPluginCLI([...args, "--scope", "backend", "--backend-project", "agent"], scoped);
     expect((await partialRecord()).frontend).toEqual(frontendOnly);
     expect((await partialRecord()).backend.agent.status).toBe("installed");

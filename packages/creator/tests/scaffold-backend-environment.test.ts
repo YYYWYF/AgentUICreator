@@ -1,5 +1,4 @@
-import { exportBackendPlugin, planBackendPluginInstall } from "../src/scaffold/backend-plugin-adapter.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   backendScaffoldTool,
   formatBackendCreateCommand,
@@ -38,8 +37,6 @@ describe("inspectBackendEnvironment", () => {
       installCommand: "python -m pip install za38-02-agent-core-cli",
       upgradeCommand: "python -m pip install --upgrade za38-02-agent-core-cli",
       createCommand: "python -m za38_02_agent_core_cli init",
-      pluginPackCommand: null,
-      pluginInstallCommand: null,
     });
   });
 
@@ -199,21 +196,11 @@ describe("shell command lines", () => {
   });
 });
 
-it("keeps plugin operations independent of creation and binds them to the probed Python", async () => {
-  const command = { args: (root: string, zip: string) => ["-m", "fixture", root, zip], result: () => "success" as const };
-  const probePackage = vi.fn(async () => packageVersion(MIN_BACKEND_CLI_VERSION));
-  const execute = vi.fn(async () => "");
-  const dependencies = {
-    tool: { ...configured, createCommand: null, pluginInstallCommand: command },
-    inspectPython: pythonReady, probePackage, execute,
-  };
-  const signal = new AbortController().signal;
-  const root = "C:\\开发 目录\\agent";
-  await expect(exportBackendPlugin(root, signal, dependencies)).rejects.toThrow("PACK_PENDING");
-  expect(probePackage).not.toHaveBeenCalled();
-  const apply = await planBackendPluginInstall({ name: "agent.zip", bytes: new Uint8Array() }, dependencies);
-  expect(probePackage).toHaveBeenCalledWith(python, configured.packageName);
-  expect(execute).not.toHaveBeenCalled();
-  await apply(root, signal);
-  expect(execute).toHaveBeenCalledWith(python.executable, ["-m", "fixture", root, expect.stringMatching(/agent\.zip$/u)], root, signal);
+it("keeps the plugin baseline independent of project creation", async () => {
+  const tool = { ...configured, createCommand: null };
+  for (const version of ["0.1.8", "0.1.14", "0.1.15"]) {
+    const dependencies = { inspectPython: pythonReady, probePackage: async () => packageVersion(version) };
+    expect((await inspectBackendEnvironment(configured, dependencies)).ready).toBe(true);
+    expect((await inspectBackendEnvironment(tool, dependencies, "plugin")).ready).toBe(version === "0.1.15");
+  }
 });

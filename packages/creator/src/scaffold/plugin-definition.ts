@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { listBusinessPlugins, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
+import { backendDefinition, resolveBackendSource } from "./backend-plugin-source.js";
 import { placementSchema, validateBusinessId } from "./plugin-archive.js";
 
 export type Ask = (prompt: string, initial?: string) => Promise<string>;
@@ -15,7 +16,7 @@ const definition = z.strictObject({
     plugins: z.array(z.strictObject({ id: text, required: z.boolean(), placement: placementSchema.optional() })).min(1),
     placement: placementSchema.optional(),
   }).optional(),
-  backend: z.union([z.strictObject({ project: text }), z.strictObject({ archive: text })]).optional(),
+  backend: z.union([backendDefinition, z.strictObject({ archive: text })]).optional(),
 });
 type Definition = z.infer<typeof definition>;
 
@@ -102,8 +103,11 @@ export async function choosePackage(
     if (!input) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, input)).split(path.sep).join("/") || ".";
     if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-    backend = mode === "1" ? { archive: relative } : { project: relative };
-    process.stdout.write(messages.pluginWholeBackend + "\n");
+    if (mode === "1") backend = { archive: relative };
+    else {
+      const existing = prior && "project" in prior && prior.project === relative ? prior : { project: relative };
+      backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask, messages })).options;
+    }
   }
   const id = await ask(messages.pluginBusinessId, old?.id);
   validateBusinessId(id);

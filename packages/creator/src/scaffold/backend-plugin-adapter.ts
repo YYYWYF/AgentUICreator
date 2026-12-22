@@ -1,8 +1,14 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { isDeepStrictEqual } from "node:util";
+import {
+  diagnostic, executePython, parsePluginResponse, PluginProcessError, sameAbsolutePath,
+  type PluginCommand, type PluginResponse,
+} from "./backend-plugin-process.js";
+import type { resolveBackendSource } from "./backend-plugin-source.js";
+import { backendOperation } from "./plugin-installation-record.js";
 import {
   backendScaffoldTool, formatBackendInstallCommand, inspectBackendEnvironment,
   type BackendEnvironmentDependencies, type BackendToolConfiguration,
@@ -10,41 +16,35 @@ import {
 import { shellCommandLines } from "./command-hints.js";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
 import type { BackendArchive } from "./plugin-archive.js";
-import { pythonProbeEnv } from "./python-environment.js";
 
-const executeFile = promisify(execFile);
-type Execute = (python: string, args: string[], cwd: string, signal: AbortSignal) => Promise<string>;
-
+type Messages = typeof zhCN.scaffold;
 export interface BackendPluginDependencies extends BackendEnvironmentDependencies {
   tool?: Readonly<BackendToolConfiguration>;
-  execute?: Execute;
-  messages?: typeof zhCN.scaffold;
+  execute?: typeof executePython;
 }
 
-const executePython: Execute = async (python, args, cwd, signal) => {
-  const { stdout } = await executeFile(python, args, { cwd, signal, windowsHide: true, env: pythonProbeEnv() });
-  return stdout;
-};
-
-async function withStaging<T>(run: (directory: string) => Promise<T>): Promise<T> {
+async function withStaging<T>(messages: Messages, run: (directory: string) => Promise<T>): Promise<T> {
   const directory = await mkdtemp(path.join(tmpdir(), "za38-plugin-"));
-  try { return await run(directory); }
-  finally { await rm(directory, { recursive: true, force: true, maxRetries: 3 }); }
+  try { return await run(await realpath(directory)); }
+  finally {
+    try { await rm(directory, { recursive: true, force: true, maxRetries: 3 }); }
+    catch { process.stderr.write(messages.pluginBackendCleanup + " " + directory + "\n"); }
+  }
 }
 
-/** Bind only the requested operation to the same interpreter used by the package probe. */
-async function prepare(operation: "pack" | "install", dependencies: BackendPluginDependencies) {
+type Context = BackendPluginDependencies & { messages: Messages };
+
+async function prepare(dependencies: Context, signal: AbortSignal) {
+  signal.throwIfAborted();
   const tool = dependencies.tool ?? backendScaffoldTool;
-  const command = operation === "pack" ? tool.pluginPackCommand : tool.pluginInstallCommand;
-  if (!command) throw new Error(operation === "pack" ? "BUSINESS_PLUGIN_PACK_PENDING" : "BUSINESS_PLUGIN_INSTALL_PENDING");
-  const { python, packageStatus } = await inspectBackendEnvironment(tool, dependencies);
+  const { python, packageStatus } = await inspectBackendEnvironment(tool, dependencies, "plugin");
   if (python.status !== "ready") throw new Error("BUSINESS_PLUGIN_PYTHON_REQUIRED");
   const executable = python.installation.executable;
   if (packageStatus !== "ready") {
     const instruction = packageStatus === "missing" ? tool.installCommand : packageStatus === "outdated" ? tool.upgradeCommand : null;
     const hint = formatBackendInstallCommand(executable, instruction);
     const { messages } = dependencies;
-    const lines = hint && messages ? shellCommandLines(hint, {
+    const lines = hint ? shellCommandLines(hint, {
       single: packageStatus === "missing" ? messages.backendInstallCommand : messages.backendUpgradeCommand,
       alternatives: packageStatus === "missing" ? messages.backendInstallCommandAlternatives : messages.backendUpgradeCommandAlternatives,
       cmd: messages.shellCommandCmd,
@@ -53,39 +53,178 @@ async function prepare(operation: "pack" | "install", dependencies: BackendPlugi
     throw new Error("BUSINESS_PLUGIN_TOOL_UNAVAILABLE", { cause: lines.join("\n") });
   }
   const execute = dependencies.execute ?? executePython;
-  return async (root: string, transfer: string, signal: AbortSignal) => {
+  async function run<K extends PluginCommand>(root: string, command: K, args: string[]) {
     signal.throwIfAborted();
-    let result: ReturnType<typeof command.result>;
-    try {
-      const stdout = await execute(executable, command.args(root, transfer), root, signal);
-      result = command.result(stdout);
-    } catch (cause) {
-      // An interrupted process or a non-zero exit cannot prove the project is unchanged.
-      throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN", { cause });
-    }
-    if (result === "failed") throw new Error("BUSINESS_PLUGIN_BACKEND_FAILED");
-    if (result !== "success" || signal.aborted) throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN");
+    const argv = ["-m", "za38_02_agent_core_cli", "plugin", command, ...args, "--json"];
+    const result = await execute(executable, argv, root, signal);
+    return parsePluginResponse(command, result);
+  }
+  return { executable, run };
+}
+
+function digest(bytes: Uint8Array) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function details(messages: Messages, result: PluginResponse<"inspect" | "install">) {
+  const lines = result.warnings.map(message => messages.pluginBackendWarnings + " " + diagnostic(message));
+  const append = (label: string, values?: string[]) => {
+    if (values?.length) lines.push(label + "    " + values.join(", "));
   };
+  append(messages.pluginBackendMissing, result.dependencies?.filter(dep => !dep.ok).map(dep => dep.requirement.split("@", 1)[0]!.trim()));
+  append(messages.pluginBackendUndeclared, result.undeclared_modules);
+  if (result.core && !result.core.ok) {
+    const label = result.core.ok === null ? messages.pluginBackendUnknown : messages.pluginBackendIncompatible;
+    lines.push(label + "    " + diagnostic(result.core.message));
+  }
+  if ("env" in result && result.env) {
+    append(messages.pluginBackendMissingEnv, result.env.missing.map(item => item.name));
+    append(messages.pluginBackendEmptyEnv, result.env.empty.map(item => item.name));
+    append(messages.pluginBackendWrittenEnv, result.env.written);
+  }
+  if ("backup" in result && result.backup) lines.push(messages.pluginBackendBackup + "    " + result.backup);
+  return lines;
 }
 
-/** Export the whole Agent project into an empty directory and accept one ZIP only. */
-export async function exportBackendPlugin(root: string, signal: AbortSignal, dependencies: BackendPluginDependencies) {
-  const run = await prepare("pack", dependencies);
-  return withStaging(async directory => {
-    await run(root, directory, signal);
-    const files = (await readdir(directory, { withFileTypes: true })).filter(file => file.isFile() && /\.zip$/iu.test(file.name));
-    const [file] = files;
-    if (!file || files.length !== 1) throw new Error("BUSINESS_PLUGIN_EXPORT_INVALID");
-    return { name: file.name, bytes: await readFile(path.join(directory, file.name)) };
+function describeManifest(messages: Messages, manifest: PluginResponse<"pack">["manifest"]) {
+  const lines = [manifest.name + " " + manifest.version, messages.pluginBackendAssets + "    " + manifest.assets.join(", ")];
+  if (manifest.title) lines.push(diagnostic(manifest.title));
+  if (manifest.description) lines.push(diagnostic(manifest.description));
+  if (manifest.env?.length) lines.push(messages.pluginBackendEnv + "    " + manifest.env.map(item => item.name).join(", "));
+  return lines;
+}
+
+/** Review the backend's actual payload. Only the requested regular file may be returned. */
+export async function exportBackendPlugin(
+  root: string, selected: Awaited<ReturnType<typeof resolveBackendSource>>, signal: AbortSignal, dependencies: Context,
+) {
+  const { run, executable } = await prepare(dependencies, signal);
+  const { messages } = dependencies;
+  const { name, version, dependencies: requirements } = selected.options;
+  return withStaging(messages, async directory => {
+    const archive = path.join(directory, "plugin.zip");
+    const args = [selected.folder, "-o", archive];
+    if (name) args.push("--name", name);
+    if (version) args.push("--version", version);
+    for (const dependency of requirements ?? []) args.push("--dependency", dependency);
+    const result = await run(root, "pack", args);
+    const entries = await readdir(directory, { withFileTypes: true });
+    if (!sameAbsolutePath(result.archive, archive) || entries.length !== 1 || !entries[0]?.isFile()
+      || entries[0].name !== "plugin.zip" || (await lstat(archive)).nlink !== 1 || !sameAbsolutePath(await realpath(archive), archive)
+      || (name && result.manifest.name !== name) || (version && result.manifest.version !== version)) {
+      throw new Error("BUSINESS_PLUGIN_EXPORT_INVALID");
+    }
+    const bytes = await readFile(archive);
+    if (result.sha256 !== digest(bytes)) throw new Error("BUSINESS_PLUGIN_EXPORT_INVALID");
+    process.stdout.write([
+      executable, selected.folder, ...describeManifest(messages, result.manifest), "SHA-256 " + result.sha256,
+      messages.pluginBackendFiles, ...result.files, ...result.warnings.map(item => messages.pluginBackendWarnings + " " + diagnostic(item)),
+      messages.pluginBackendReview,
+    ].join("\n") + "\n");
+    return { name: "plugin.zip", bytes };
   });
 }
 
-/** Check readiness before confirmation. Only the confirmed operation stages and loads the ZIP. */
-export async function planBackendPluginInstall(archive: BackendArchive, dependencies: BackendPluginDependencies) {
-  const run = await prepare("install", dependencies);
-  return (root: string, signal: AbortSignal) => withStaging(async directory => {
-    const file = path.join(directory, archive.name);
+function describeList(messages: Messages, list: PluginResponse<"list">, name: string) {
+  const lines = [messages.pluginBackendInstalled + "    " + list.plugins.length];
+  for (const entry of list.plugins) {
+    lines.push([entry.scope, diagnostic(entry.title || entry.name), entry.name, diagnostic(entry.version ?? "?"), entry.dir_name, entry.path].join("    "));
+    if (!entry.valid) lines.push(messages.pluginBackendBroken + "    " + diagnostic(entry.error ?? entry.dir_name));
+    if (entry.shadowed_by.length) lines.push(messages.pluginBackendShadow + "    " + entry.shadowed_by.join(", "));
+    if (!entry.shadowed_by.length && entry.scope !== "project" && entry.name === name) lines.push(messages.pluginBackendShadow + "    " + entry.scope);
+  }
+  return lines;
+}
+
+async function ensureAbsent(root: string, name: string, list: PluginResponse<"list">) {
+  const folder = path.join(root, "plugin");
+  const target = path.join(folder, name);
+  const collision = list.plugins.some(item => item.scope === "project" &&
+    (item.name === name || item.dir_name === name || sameAbsolutePath(item.path, target)));
+  const exists = async (file: string) => lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return undefined;
+  });
+  const parent = await exists(folder);
+  if (collision || (parent && !parent.isDirectory()) || await exists(target)) throw new Error("BUSINESS_PLUGIN_BACKEND_CONFLICT");
+  return target;
+}
+
+/** Preview outside the project. Re-stage from the original bytes only after confirmation. */
+export async function planBackendPluginInstall(
+  archive: BackendArchive, project: string, legacy: boolean, dependencies: Context, signal: AbortSignal,
+) {
+  const { run, executable } = await prepare(dependencies, signal);
+  const { messages } = dependencies;
+  const root = await realpath(project);
+  const stage = <T>(action: (file: string) => Promise<T>) => withStaging(messages, async directory => {
+    const file = path.join(directory, "plugin.zip");
     await writeFile(file, archive.bytes, { flag: "wx" });
-    await run(root, file, signal);
+    return action(file);
   });
+  const inspect = await stage(async file => {
+    const result = await run(root, "inspect", [file]);
+    if (!sameAbsolutePath(result.source, file) || result.archive_sha256 !== digest(archive.bytes)) {
+      throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+    }
+    return result;
+  });
+  const { name, version } = inspect.manifest;
+  const plugin = { name, version, scope: "project" as const };
+  const operation = await backendOperation(project, name);
+  const list = () => run(root, "list", ["--project", root]);
+  const installed = await list();
+  const preview = [
+    ...describeManifest(messages, inspect.manifest), "SHA-256 " + inspect.archive_sha256,
+    messages.pluginBackendFiles + " " + inspect.file_count + "    " + messages.pluginBackendSize + " " + inspect.uncompressed_size,
+    ...details(messages, inspect), ...describeList(messages, installed, name), executable, messages.pluginBackendPython,
+    messages.pluginBackendEffects, path.join(root, "plugin", name),
+  ];
+  let target: string;
+  try {
+    await operation.preview();
+    if (legacy) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
+    target = await ensureAbsent(root, name, installed);
+  } catch (error) {
+    process.stdout.write(preview.join("\n") + "\n");
+    throw error;
+  }
+  return {
+    preview, plugin,
+    async apply(revalidate: () => Promise<void>, save: () => Promise<void>) {
+      await operation.locked(async (mark, clear) => {
+        if (!isDeepStrictEqual(installed, await list())) throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+        await ensureAbsent(root, name, installed);
+        await stage(async file => {
+          await revalidate();
+          signal.throwIfAborted();
+          await mark();
+          if (signal.aborted) {
+            await clear();
+            signal.throwIfAborted();
+          }
+          let result: PluginResponse<"install">;
+          try {
+            result = await run(root, "install", [file, "--project", root, "--sha256", inspect.archive_sha256]);
+            if (result.name !== name || result.version !== version || result.archive_sha256 !== inspect.archive_sha256
+              || !sameAbsolutePath(result.target, target) || !sameAbsolutePath(result.source, file)) {
+              throw new PluginProcessError(true, "receipt_mismatch", "install");
+            }
+          } catch (error) {
+            if (error instanceof PluginProcessError && !error.unknownOutcome) await clear();
+            else if (!signal.aborted) {
+              // Reconcile for the operator. A matching list entry alone cannot prove ownership.
+              try { process.stdout.write(describeList(messages, await list(), name).join("\n") + "\n"); }
+              catch { process.stderr.write(messages.pluginBackendReceiptHint + "\n"); }
+            }
+            if (error instanceof PluginProcessError) throw error;
+            throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN", { cause: error });
+          }
+          process.stdout.write([...details(messages, result), messages.pluginBackendLoaded].join("\n") + "\n");
+          try { await operation.checkTarget(); await save(); await clear(); }
+          catch (cause) { throw new Error("BUSINESS_PLUGIN_BACKEND_RECORD", { cause }); }
+        });
+      });
+    },
+  };
 }

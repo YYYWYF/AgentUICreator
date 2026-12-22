@@ -4,9 +4,11 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 import { exportBusinessPlugins, planBusinessBundleInstall, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
 import { z } from "zod";
 import { exportBackendPlugin, planBackendPluginInstall, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
+import { diagnostic, PluginProcessError } from "./backend-plugin-process.js";
+import { resolveBackendSource } from "./backend-plugin-source.js";
 import { authoringPrompt, choosePlacement, createPlugin, describePlacement, resourceSummary } from "./plugin-authoring.js";
 import { choosePackage, type Ask } from "./plugin-definition.js";
-import { installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
+import { backendOperation, installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { assembleFrontend, packBusinessPlugin, readBusinessPluginArchive, validateBusinessId, type BackendArchive } from "./plugin-archive.js";
@@ -41,6 +43,8 @@ function parsePluginArgs(args: string[]) {
     id: { type: "string" }, out: { type: "string" }, locale: { type: "string" },
     name: { type: "string" }, release: { type: "string" }, python: { type: "string" },
     "backend-archive": { type: "string" }, "backend-project": { type: "string" },
+    "backend-source": { type: "string" }, "backend-name": { type: "string" }, "backend-version": { type: "string" },
+    "backend-dependency": { type: "string", multiple: true },
     template: { type: "string" }, npm: { type: "string" }, export: { type: "string" }, placement: { type: "string" },
     "frontend-project": { type: "string" }, scope: { type: "string" }, restore: { type: "string" },
     optional: { type: "string" }, select: { type: "string" }, "install-only": { type: "boolean" },
@@ -76,6 +80,8 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   process.once("SIGINT", stop);
   const prompt = authoringPrompt(abort.signal, messages);
   try {
+    const sourceOptions = values["backend-source"] || values["backend-name"] || values["backend-version"] || values["backend-dependency"];
+    if (sourceOptions && (action !== "pack" || !values["backend-project"] || values["backend-archive"])) throw new Error(messages.pluginHelp);
     if (action !== "create" && (values.template || values.npm || values.export)) throw new Error(messages.pluginHelp);
     if ((action !== "pack" && values.optional) || (action !== "install" && (values.select || values["install-only"] || values.scope || values["frontend-project"] || values.restore))
       || (action === "create" && values.placement) || ((values.placement || values.restore) && values["install-only"])) throw new Error(messages.pluginHelp);
@@ -92,10 +98,11 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     const code = pluginErrorCode(error);
     const errors: Record<string, string> = locale.pluginErrors;
     if (!Object.hasOwn(errors, code)) throw error;
-    const detail = error.cause instanceof AggregateError ? error.cause.message
+    const detail = error instanceof PluginProcessError ? backendDiagnostic(error, messages)
+      : error.cause instanceof AggregateError ? error.cause.message
       : [
         "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
-        "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
+        "BUSINESS_PLUGIN_BACKEND_BUSY", "BUSINESS_PLUGIN_BACKEND_REVIEW", "BUSINESS_PLUGIN_BACKEND_SOURCE", "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
         "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",
       ].includes(code) ? error.cause : undefined;
     throw new Error(`${errors[code]}${detail ? ` (${detail})` : ""} [${code}]`, { cause: error });
@@ -103,6 +110,25 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     prompt.close();
     process.off("SIGINT", stop);
   }
+}
+
+function backendDiagnostic(error: PluginProcessError, messages: Messages) {
+  const { reason, batch } = error;
+  let hint = messages.pluginBackendReceiptHint;
+  if (reason === "start_failed") hint = messages.pluginBackendStartHint;
+  else if (["missing_name", "invalid_name", "invalid_version", "invalid_dependency", "unknown_source", "empty_source",
+    "source_not_found", "output_exists", "invalid_output"].includes(reason)) hint = messages.pluginBackendSourceHint;
+  else if (["plugin_exists", "not_a_project", "agent_not_found", "no_agents", "unsafe_target", "not_installed",
+    "downgrade_not_allowed", "invalid_options"].includes(reason)) hint = messages.pluginBackendTargetHint;
+  else if (["dependency_install_failed", "env_write_failed", "backup_failed", "remove_failed"].includes(reason)) hint = messages.pluginBackendWriteHint;
+  else if (["missing_manifest", "name_mismatch", "invalid_manifest", "unsupported_schema", "invalid_env", "invalid_assets",
+    "invalid_archive", "empty_archive", "unsafe_path", "symlink_entry", "encrypted_entry", "duplicate_entry", "path_conflict",
+    "case_conflict", "invalid_sha256", "archive_too_large", "uncompressed_too_large", "file_too_large", "too_many_files", "hash_mismatch",
+    "missing_file", "unexpected_file"].includes(reason)) hint = messages.pluginBackendArchiveHint;
+  return [hint, reason, error.detail,
+    ...(batch?.results.map(item => messages.pluginBackendInstalled + " " + diagnostic(item.target)) ?? []),
+    ...(batch?.failures.map(item => [diagnostic(item.scope), diagnostic(item.code), item.exit_code, diagnostic(item.message)].join(" ")) ?? []),
+  ].join(" ");
 }
 
 type Context = PluginDependencies & { root: string; messages: Messages; errors: Record<string, string> };
@@ -204,6 +230,17 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   if (out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
   const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
   if (await lstat(output).catch(() => undefined)) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
+  let backend: BackendArchive | undefined;
+  if (archive) backend = { name: path.basename(archive), bytes: await readFile(path.resolve(root, archive)) };
+  if (project) {
+    const directory = await projectDirectory(root, project);
+    const prior = definition?.backend && "project" in definition.backend ? definition.backend : {
+      project, source: options["backend-source"], name: options["backend-name"],
+      version: options["backend-version"], dependencies: options["backend-dependency"],
+    };
+    const selected = await resolveBackendSource(directory, prior);
+    backend = await exportBackendPlugin(directory, selected, signal, ctx);
+  }
   let save = false;
   if (selection) {
     process.stdout.write([id, plugin.name, plugin.version, ids.join(","), archive ?? project, output].filter(Boolean).join("    ") + "\n");
@@ -213,9 +250,6 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
     }
     save = /^y(es)?$/iu.test(await ask(messages.pluginSave));
   }
-  let backend: BackendArchive | undefined;
-  if (archive) backend = { name: path.basename(archive), bytes: await readFile(path.resolve(root, archive)) };
-  if (project) backend = await exportBackendPlugin(await projectDirectory(root, project), signal, ctx);
   signal.throwIfAborted();
   await writeFile(output, packBusinessPlugin(id, plugin, backend, definition?.publisher.name), { flag: "wx" });
   process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
@@ -226,7 +260,9 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   const { root, messages } = ctx;
   if (options.id || options.out || options.name || options.release || options["backend-archive"]
     || (options.scope && !["frontend", "backend", "both"].includes(options.scope))) throw new Error(messages.pluginHelp);
-  const archive = readBusinessPluginArchive(await readFile(path.resolve(root, input)));
+  const inputFile = path.resolve(root, input);
+  const original = await readFile(inputFile);
+  const archive = readBusinessPluginArchive(original);
   const { metadata, source, backend } = archive;
   const withFrontend = !!source && options.scope !== "backend";
   const withBackend = !!backend && options.scope !== "frontend";
@@ -236,7 +272,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     throw new Error(messages.pluginHelp);
   }
   const layout = await readWorkspace(root);
-  const store = await installationRecords(root, metadata.id, withFrontend);
+  const store = await installationRecords(root, metadata.id, true);
   const { current, peers } = store;
   const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
   const receipt = { status: "installed" as const, version: metadata.version };
@@ -245,12 +281,13 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       throw new Error("BUSINESS_PLUGIN_VERSION_CONFLICT", { cause: previous.version + " → " + metadata.version });
     }
   }
+  const backendDirectory = options["backend-project"] ?? layout?.backend?.directory ?? (!layout && !source ? "." : undefined);
+  const frontendDirectory = options["frontend-project"] ?? (layout ? layout.frontend?.directory : ".");
   let backendTarget: { key: string; project: string } | undefined;
   let backendKey: string | undefined;
-  let priorBackend: typeof receipt | undefined;
+  let priorBackend: InstallationRecord["backend"][string] | undefined;
   if (backend && withBackend) {
-    const standalone = !layout && !source ? "." : undefined;
-    backendTarget = await installationTarget(root, options["backend-project"] ?? layout?.backend?.directory ?? standalone);
+    backendTarget = await installationTarget(root, backendDirectory);
     backendKey = backendTarget.key;
     priorBackend = current.backend[backendTarget.key];
     checkVersion(priorBackend);
@@ -258,19 +295,20 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   let frontendTarget: { key: string; project: string } | undefined;
   let frontendKey: string | undefined;
   if (withFrontend) {
-    frontendTarget = await installationTarget(root, options["frontend-project"] ?? (layout ? layout.frontend?.directory : "."));
+    frontendTarget = await installationTarget(root, frontendDirectory);
     frontendKey = frontendTarget.key;
     checkVersion(current.frontend[frontendTarget.key]);
   }
-  let installBackend: (() => Promise<void>) | undefined;
+  let installBackend: Awaited<ReturnType<typeof planBackendPluginInstall>> | undefined;
   if (backend && withBackend && backendTarget) {
     preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
-    if (priorBackend) preview.push(messages.pluginBackendSkipped);
-    else {
-      const load = await planBackendPluginInstall(backend, ctx);
-      preview.push(messages.pluginBackendEffects);
-      const project = backendTarget.project;
-      installBackend = () => load(project, signal);
+    if (priorBackend?.plugin) {
+      const previous = await backendOperation(backendTarget.project, priorBackend.plugin.name);
+      await previous.preview();
+      preview.push(messages.pluginBackendSkipped);
+    } else {
+      installBackend = await planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal);
+      preview.push(...installBackend.preview);
     }
   }
   let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
@@ -291,14 +329,21 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     return;
   }
   signal.throwIfAborted();
-  await store.unchanged();
-  let next = current;
+  const revalidate = async () => {
+    await store.unchanged();
+    if (!withBackend) return;
+    if (!original.equals(await readFile(inputFile)) || !isDeepStrictEqual(layout, await readWorkspace(root))
+      || (await installationTarget(root, backendDirectory)).key !== backendKey
+      || (withFrontend && (await installationTarget(root, frontendDirectory)).key !== frontendKey)) {
+      throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+    }
+  };
   if (installBackend && backendKey) {
-    await installBackend();
-    next = { ...next, backend: { ...next.backend, [backendKey]: receipt } };
-    await store.save(next);
-    process.stdout.write(messages.pluginBackendLoaded + "\n");
-  }
+    const next = { ...current, backend: { ...current.backend, [backendKey]: { ...receipt, plugin: installBackend.plugin } } };
+    await installBackend.apply(revalidate, () => store.save(next));
+    if (frontend?.changes) await revalidate();
+  } else await revalidate();
+  const next = store.current;
   if (frontend?.changes && frontendKey) {
     signal.throwIfAborted();
     const resolved = await frontend.plan.apply();

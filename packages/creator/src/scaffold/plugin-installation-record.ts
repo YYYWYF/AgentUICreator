@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { backendName } from "./backend-plugin-process.js";
 import { validateBusinessId } from "./plugin-archive.js";
 
 const businessId = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
@@ -18,9 +19,13 @@ const plugin = z.strictObject({
   sharedFrom: z.string().regex(businessId).optional(),
 });
 const receipt = z.strictObject({ version: z.string().min(1), status: z.literal("installed") });
+// Older P5 receipts remain readable but cannot establish a plugin identity or scope.
+const backend = receipt.extend({
+  plugin: z.strictObject({ scope: z.literal("project"), name: backendName, version: z.string().min(1) }).optional(),
+});
 const frontend = receipt.extend({ layout: relative, backendTarget: relative.optional(), plugins: z.array(plugin) });
 const schema = z.strictObject({
-  id: z.string().regex(businessId), frontend: z.record(relative, frontend), backend: z.record(relative, receipt),
+  id: z.string().regex(businessId), frontend: z.record(relative, frontend), backend: z.record(relative, backend),
 });
 export type InstallationRecord = z.infer<typeof schema>;
 export type InstalledFrontend = z.infer<typeof frontend>;
@@ -53,9 +58,9 @@ async function optionalStat(file: string) {
   });
 }
 
-async function recordDirectory(root: string, create = false) {
+async function recordDirectory(root: string, create = false, segments = [".za38", "plugins"]) {
   let folder = root;
-  for (const name of [".za38", "plugins"]) {
+  for (const name of segments) {
     folder = path.join(folder, name);
     if (create) await mkdir(folder, { recursive: true });
     const stat = await optionalStat(folder);
@@ -116,6 +121,57 @@ export async function installationRecords(root: string, id: string, includePeers
         await unchanged();
       } finally {
         await rm(temp, { force: true });
+      }
+    },
+  };
+}
+
+/** The lock and uncertain-write marker belong to the physical project, even across workspaces. */
+export async function backendOperation(project: string, name: string) {
+  const root = await realpath(project);
+  const before = await lstat(root, { bigint: true });
+  const lock = path.join(root, ".za38-plugin.lock");
+  const progress = [".za38", "local", "installations"];
+  const pending = path.join(await recordDirectory(root, false, progress), "project-" + backendName.parse(name).toLowerCase() + ".pending.json");
+  async function checkTarget() {
+    const actual = await realpath(project).catch(() => undefined);
+    const now = actual && await lstat(actual, { bigint: true });
+    if (actual !== root || !now || before.dev !== now.dev || before.ino !== now.ino || before.birthtimeNs !== now.birthtimeNs) {
+      throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
+    }
+    await recordDirectory(root, false, progress);
+  }
+  async function checkPending() {
+    if (await optionalStat(pending)) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW", { cause: pending });
+  }
+  return {
+    checkTarget,
+    async preview() {
+      await checkTarget();
+      if (await optionalStat(lock)) throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
+      await checkPending();
+    },
+    async locked(run: (mark: () => Promise<void>, clear: () => Promise<void>) => Promise<void>) {
+      await checkTarget();
+      const token = String(process.pid) + " " + randomUUID();
+      try { await writeFile(lock, token, { flag: "wx" }); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
+        throw error;
+      }
+      try {
+        await checkTarget();
+        await checkPending();
+        await run(async () => {
+          await checkTarget();
+          await recordDirectory(root, true, progress);
+          await writeFile(pending, JSON.stringify({ scope: "project", name, pid: process.pid }) + "\n", { flag: "wx" });
+        }, async () => {
+          await checkTarget();
+          await rm(pending);
+        });
+      } finally {
+        if (await readFile(lock, "utf8") === token) await rm(lock);
       }
     },
   };

@@ -146,4 +146,29 @@ za38 backend upgrade --python "C:\Python312\python.exe"   # 指定要升级的�
 
 ## 与业务插件命令的关系
 
-`za38 plugin create`、`pack`、`install` 使用已有工程。单端和双端目标沿用 `.agent-ui/workspace.json`。纯前端操作和封装已有的 `--backend-archive` 均不探测 Python。内网脚手架的 `init` 和 `generate` 只负责新建工程。业务插件的整工程导出和 ZIP 加载各有独立命令，当前尚未配置，相关操作会明确停止。使用 `za38 plugin --help` 查看插件命令。
+`za38 plugin create`、`pack`、`install` 使用已有工程。单端和双端目标沿用 `.agent-ui/workspace.json`。纯前端操作和封装已有的 `--backend-archive` 均不探测 Python。内网脚手架的 `init` 和 `generate` 只负责新建工程。导出与安装使用所选 Python 3.11+ 中的 `za38-02-agent-core-cli` 0.1.15 或以上，工程创建的最低版本仍为 0.1.8。可用 `--python <路径>` 覆盖 `ZA38_PYTHON`。缺包或版本过旧时只提示安装或升级命令。
+
+### 打包一个后端插件
+
+```sh
+za38 plugin pack --id demo.crm --name 客户查询 --release 1.0.0 --backend-project ./backend --backend-source personal_agent --backend-name crm --backend-version 0.1.0 --backend-dependency "requests>=2.28"
+za38 plugin pack --id demo.crm --name 客户查询 --release 1.0.0 --backend-archive ./crm.zip --out ./offline.zip
+```
+
+第一条从工程内选择一个 Agent 或已有插件目录。路径本身就是源时，可直接将其传给 `--backend-project`。自动发现多个候选时，用 `--backend-source` 指定工程内的相对路径。运行 `za38 plugin pack` 可在向导里选择并保存打包定义。旧定义会重新扫描候选目录。创建工程时的 `--backend-agent` 只选择连接路由。
+
+业务名和发布版本由外层 ZIP 保存。Agent 源默认以目录名和 `0.1.0` 打包，已有插件目录沿用 `plugin.yaml`。中文 Agent 目录请显式传 `--backend-name`，使用字母或数字开头的 1–64 位 ASCII 名称，可含点、下划线和连字符。显式版本用 `X.Y.Z`。每个 Python 依赖重复传一次 `--backend-dependency`，内容按 PEP 508 填写。交付前核对输出的资产、文件与跳过项，同一个 Agent 内可能还有其他业务文件。
+
+第二条逐字节封装已有 ZIP，不能混用源码选项。要联合交付，可在 `pack` 后指定前端插件 ID 并使用同样的后端选项。单个前端插件沿用前端清单的名称和版本。接入方安装外层业务 ZIP。
+
+### 安装到已有后端工程
+
+```sh
+za38 plugin install ./demo.crm-1.0.0.zip --backend-project ./backend
+```
+
+1. 确认前，脚手架通过 `inspect` 和 `list` 展示内层身份、摘要、依赖、SDK、已装插件、损坏清单和私有遮蔽。联合包一次确认两端变更。`--scope frontend` 只处理前端，`--scope backend` 只处理后端。
+2. 确认后，在真实工程目录取得互斥锁，复核输入、目标、列表和记录。后端按预览摘要安装到 `plugin/<后端名>/`。已有同名目录会阻止写入。暂不开放私有、批量、强制覆盖或升级。
+3. 后端明确成功后，先保存工作区 `.za38/plugins/<业务 ID>.json`，再安装前端。复用同一目标的同版成功记录时跳过 Python 调用。请在服务实际使用的环境中补齐依赖和环境变量，重启服务后验证业务。脚手架不执行 pip 或写环境文件。
+
+同一工程上有其他写入时，本次操作停止。异常退出后请先检查后端根目录 `.za38-plugin.lock` 中的进程、`.za38/local/installations/project-<小写后端名>.pending.json`、实际安装目录、备份和正式记录。旧记录缺少内层身份、后端结果未知或记录保存失败时，暂停并人工核对。不要直接清除锁或标记来强制重装。后端已有可信成功记录而前端失败时，重新执行原命令可继续前端步骤。

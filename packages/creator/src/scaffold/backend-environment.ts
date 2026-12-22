@@ -2,12 +2,6 @@ import { execFile } from "node:child_process";
 import { gte, valid } from "semver";
 import { inspectPythonEnvironment, pythonProbeEnv, type PythonEnvironment, type PythonInstallation } from "./python-environment.js";
 
-/** Tool-owned Python arguments and receipt interpretation. Never supplied by a plugin. */
-export interface BackendPluginCommand {
-  args(projectRoot: string, outputDirectoryOrArchive: string): string[];
-  result(stdout: string): "success" | "failed" | "unknown";
-}
-
 export interface BackendToolConfiguration {
   packageName: string | null;
   /** Official pip install command for display only. Never executed by environment checks. */
@@ -16,8 +10,6 @@ export interface BackendToolConfiguration {
   upgradeCommand: string | null;
   /** Used by the backend creator after the environment check passes. */
   createCommand: string | null;
-  pluginPackCommand?: BackendPluginCommand | null;
-  pluginInstallCommand?: BackendPluginCommand | null;
 }
 
 export const backendScaffoldTool: Readonly<BackendToolConfiguration> = {
@@ -25,13 +17,13 @@ export const backendScaffoldTool: Readonly<BackendToolConfiguration> = {
   installCommand: "python -m pip install za38-02-agent-core-cli",
   upgradeCommand: "python -m pip install --upgrade za38-02-agent-core-cli",
   createCommand: "python -m za38_02_agent_core_cli init",
-  pluginPackCommand: null,
-  pluginInstallCommand: null,
 };
 
 /** First release with the current init/generate/highcode contract and the
  * `/chat-agui` route. Older installs only print upgrade commands. */
 export const MIN_BACKEND_CLI_VERSION = "0.1.8";
+
+export const MIN_BACKEND_PLUGIN_VERSION = "0.1.15";
 
 export type BackendPackageInfo =
   | { status: "ready"; version: string }
@@ -153,7 +145,9 @@ export interface BackendEnvironmentDependencies {
 export async function inspectBackendEnvironment(
   tool: Readonly<BackendToolConfiguration> = backendScaffoldTool,
   dependencies: BackendEnvironmentDependencies = {},
+  operation: "create" | "plugin" = "create",
 ): Promise<BackendEnvironment> {
+  const minimum = operation === "plugin" ? MIN_BACKEND_PLUGIN_VERSION : MIN_BACKEND_CLI_VERSION;
   const packageName = tool.packageName?.trim() || undefined;
   const python = await (dependencies.inspectPython
     ? dependencies.inspectPython()
@@ -170,12 +164,12 @@ export async function inspectBackendEnvironment(
       packageStatus = info.status;
       if (info.status === "ready") {
         packageVersion = info.version;
-        if (!valid(info.version) || !gte(info.version, MIN_BACKEND_CLI_VERSION)) packageStatus = "outdated";
+        if (!valid(info.version) || !gte(info.version, minimum)) packageStatus = "outdated";
       }
     } catch { packageStatus = "unavailable"; }
   }
   return {
     python, packageStatus, ...(packageVersion ? { packageVersion } : {}), tool,
-    ready: python.status === "ready" && packageStatus === "ready" && Boolean(tool.createCommand?.trim()),
+    ready: python.status === "ready" && packageStatus === "ready" && (operation === "plugin" || Boolean(tool.createCommand?.trim())),
   };
 }
