@@ -55,7 +55,7 @@ async function prepare(dependencies: Context, signal: AbortSignal) {
   const execute = dependencies.execute ?? executePython;
   async function run<K extends PluginCommand>(root: string, command: K, args: string[]) {
     signal.throwIfAborted();
-    const argv = ["-m", "za38_02_agent_core_cli", "plugin", command, ...args, "--json"];
+    const argv = ["-m", "za38_02_agent_core_cli", "plugin", command.startsWith("install") ? "install" : command, ...args, "--json"];
     const result = await execute(executable, argv, root, signal);
     return parsePluginResponse(command, result);
   }
@@ -66,7 +66,7 @@ export function digest(bytes: Uint8Array) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function details(messages: Messages, result: PluginResponse<"inspect" | "install">) {
+function details(messages: Messages, result: PluginResponse<"inspect" | "installAgent">) {
   const lines = result.warnings.map(message => messages.pluginBackendWarnings + " " + diagnostic(message));
   const append = (label: string, values?: string[]) => {
     if (values?.length) lines.push(label + "    " + values.join(", "));
@@ -150,11 +150,8 @@ async function ensureAbsent(root: string, name: string, list: PluginResponse<"li
   return target;
 }
 
-/** Preview outside the project. Re-stage from the original bytes only after confirmation. */
-export async function planBackendPluginInstall(
-  archive: BackendArchive, project: string, legacy: boolean, dependencies: Context & { root: string }, signal: AbortSignal,
-  business: { id: string; version: string; key: string },
-) {
+/** Inspect staged bytes and list the physical target before choosing a write scope. */
+export async function inspectBackendInstall(archive: BackendArchive, project: string, dependencies: Context, signal: AbortSignal) {
   const { run, executable } = await prepare(dependencies, signal);
   const { messages } = dependencies;
   const root = await realpath(project);
@@ -172,15 +169,28 @@ export async function planBackendPluginInstall(
   });
   const { name, version } = inspect.manifest;
   const plugin = { name, version, scope: "project" as const };
-  const operation = await backendOperation(project, dependencies.root, business, plugin, inspect.archive_sha256);
   const list = () => run(root, "list", ["--project", root]);
   const installed = await list();
   const preview = [
     ...describeManifest(messages, inspect.manifest), "SHA-256 " + inspect.archive_sha256,
     messages.pluginBackendFiles + " " + inspect.file_count + "    " + messages.pluginBackendSize + " " + inspect.uncompressed_size,
     ...details(messages, inspect), ...describeList(messages, installed, name), executable, messages.pluginBackendPython,
-    messages.pluginBackendEffects, path.join(root, "plugin", name),
   ];
+  const report = (result: PluginResponse<"installAgent">) => process.stdout.write([...details(messages, result), messages.pluginBackendLoaded].join("\n") + "\n");
+  const showList = (current: PluginResponse<"list">) => process.stdout.write(describeList(messages, current, name).join("\n") + "\n");
+  return { root, run, inspect, plugin, stage, list, installed, preview, report, showList };
+}
+
+/** Preview outside the project. Re-stage from the original bytes only after confirmation. */
+export async function planBackendPluginInstall(
+  archive: BackendArchive, project: string, legacy: boolean, dependencies: Context & { root: string }, signal: AbortSignal,
+  business: { id: string; version: string; key: string },
+) {
+  const { messages } = dependencies;
+  const { root, run, inspect, plugin, stage, list, installed, preview, report } = await inspectBackendInstall(archive, project, dependencies, signal);
+  const { name, version } = plugin;
+  const operation = await backendOperation(project, dependencies.root, business, plugin, inspect.archive_sha256);
+  preview.push(messages.pluginBackendEffects, path.join(root, "plugin", name));
   const target = path.join(root, "plugin", name);
   let resume: boolean;
   try {
@@ -245,7 +255,7 @@ export async function planBackendPluginInstall(
             if (error instanceof PluginProcessError) throw error;
             throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN", { cause: error });
           }
-          process.stdout.write([...details(messages, result), messages.pluginBackendLoaded].join("\n") + "\n");
+          report(result);
           await finish();
         });
       });

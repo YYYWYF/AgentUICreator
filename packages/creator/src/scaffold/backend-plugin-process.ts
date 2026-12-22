@@ -18,6 +18,14 @@ const checks = z.object({
   undeclared_modules: strings, core: z.object({ ok: z.boolean().nullable(), message: z.string() }),
 });
 const archive = z.object({ ok: z.literal(true), source: text, archive_sha256: digest, warnings: strings });
+// An inner batch result has the same proof of installation as a single Agent receipt.
+const installed = archive.extend({
+  ...checks.partial().shape, name: backendName, version: text, target: text, backup: text.nullish(),
+  env: z.object({ missing: envKeys, empty: envKeys, written: strings }).optional(),
+  results: z.never().optional(), failures: z.never().optional(),
+  scope: text.optional(), status: z.literal("installed").optional(),
+});
+const failure = z.object({ scope: text, code: text, message: z.string(), exit_code: z.number().int() });
 const schemas = {
   pack: z.object({ ok: z.literal(true), archive: text, sha256: digest, manifest, files: strings.min(1), warnings: strings }),
   inspect: archive.extend({
@@ -27,11 +35,11 @@ const schemas = {
     name: text, dir_name: text, version: z.string().nullable(), title: z.string().nullable(),
     scope: text, path: text, valid: z.boolean(), error: z.string().nullable(), assets: strings, shadowed_by: strings,
   })) }),
-  install: archive.extend({
-    ...checks.partial().shape, name: backendName, version: text, target: text, backup: text.nullish(),
-    env: z.object({ missing: envKeys, empty: envKeys, written: strings }).optional(),
-    results: z.never().optional(), failures: z.never().optional(),
-    scope: z.literal("project").optional(), status: z.literal("installed").optional(),
+  install: installed.extend({ scope: z.literal("project").optional() }),
+  installAgent: installed,
+  installAll: z.object({
+    ok: z.boolean(), source: text, name: backendName, version: text, archive_sha256: digest.optional(),
+    results: z.array(installed), failures: z.array(failure),
   }),
 };
 export type PluginCommand = keyof typeof schemas;
@@ -88,7 +96,7 @@ export function diagnostic(value: string) {
 const partial = z.object({
   ok: z.literal(false),
   results: z.array(z.object({ target: text, name: text, version: text })),
-  failures: z.array(z.object({ scope: text, code: text, message: z.string(), exit_code: z.number() })),
+  failures: z.array(failure),
 });
 
 export class PluginProcessError extends Error {
@@ -101,14 +109,19 @@ export class PluginProcessError extends Error {
 export function parsePluginResponse<K extends PluginCommand>(command: K, result: ProcessResult): PluginResponse<K> {
   const { code, stdout, stderr, startError } = result;
   const interrupted = result.timedOut ? "timeout" : result.cancelled ? "cancelled" : result.signal ?? result.failure;
-  const context = [command, "exit=" + String(code), startError, interrupted].filter(Boolean).join(" ");
-  const uncertain = command === "install" && !startError;
+  const context = [command.startsWith("install") ? "install" : command, "exit=" + String(code), startError, interrupted].filter(Boolean).join(" ");
+  const uncertain = command.startsWith("install") && !startError;
   if (stdout.trim()) {
     let value: unknown;
     try { value = JSON.parse(stdout); }
     catch { throw new PluginProcessError(uncertain, "bad_json", context); }
     const parsed = schemas[command].safeParse(value);
-    if (code === 0 && !interrupted && !startError && parsed.success) return parsed.data as PluginResponse<K>;
+    if (!interrupted && !startError && parsed.success) {
+      if (command === "installAll" && "failures" in parsed.data && parsed.data.failures) {
+        const complete = parsed.data.failures.length === 0;
+        if (parsed.data.ok === complete && code === (complete ? 0 : 1)) return parsed.data as PluginResponse<K>;
+      } else if (code === 0) return parsed.data as PluginResponse<K>;
+    }
     const batch = partial.safeParse(value);
     throw new PluginProcessError(uncertain, code === 0 && !parsed.success ? "bad_json" : "cli_failed", context, batch.data);
   }
@@ -119,7 +132,7 @@ export function parsePluginResponse<K extends PluginCommand>(command: K, result:
     [context, diagnostic(match?.[2] ?? stderr)].filter(Boolean).join(" "));
 }
 
-/** For a future private-scope retry, require the original scope, an explicit failure and independent proof of absence. */
+/** For a private-scope retry, require the original scope, an explicit failure and independent proof of absence. */
 export function verifiedRetryScopes(
   requested: readonly { scope: string; target: string }[], batch: NonNullable<PluginProcessError["batch"]>,
   verifiedAbsent: ReadonlySet<string>,

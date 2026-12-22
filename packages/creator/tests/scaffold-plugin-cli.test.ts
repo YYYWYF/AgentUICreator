@@ -806,3 +806,49 @@ it("checks real dependency state after an interrupted manager without replaying 
     expect(runPackages).toHaveBeenCalledOnce();
     expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(true);
   }), 90000);
+
+it("holds back a combined frontend until every selected private Agent has a verified receipt", () =>
+  withHost(async (root, directory) => {
+    await recoveryArchive(root, directory);
+    const archive = unzipSync(await readFile(path.join(root, "resume.zip")));
+    const metadata = JSON.parse(strFromU8(archive["plugin.json"]!)) as Record<string, unknown>;
+    archive["plugin.json"] = strToU8(JSON.stringify({ ...metadata, backend: { archive: "backend/agent.zip" } }));
+    archive["backend/agent.zip"] = zipSync({ "agent.txt": strToU8("private") });
+    await writeFile(path.join(root, "combined.zip"), zipSync(archive));
+    for (const agent of ["one", "two"]) await mkdir(path.join(root, "backend", agent, "tool"), { recursive: true });
+    const args = ["install", "combined.zip", "--backend-project", "backend", "--backend-all-agents"];
+    const saved: string[] = [];
+    const ctx = {
+      root, confirm: async () => true,
+      inspectPython: async (): Promise<PythonEnvironment> => ({
+        status: "ready", installation: { command: "python", executable: "python", args: [], version: [3, 12, 4] },
+      }),
+      probePackage: async () => ({ status: "ready" as const, version: "0.1.15" }),
+      execute: async (_: string, argv: string[], cwd: string) => {
+        const target = (scope: string) => path.join(cwd, scope, "plugin", "crm");
+        const common = { name: "crm", version: "0.1.0" };
+        if (argv[3] === "list") return { code: 0, stderr: "", stdout: JSON.stringify({ ok: true, plugins: saved.map(scope => ({
+          ...common, scope, path: target(scope), dir_name: "crm", valid: true, title: null, error: null, assets: [], shadowed_by: [],
+        })) }) };
+        const reply = await backendReply(argv, cwd);
+        if (argv[3] !== "install") return reply;
+        const batch = argv.includes("--all-agents");
+        const scope = batch ? "one" : argv[argv.indexOf("--agent") + 1]!;
+        expect(existsSync(directory)).toBe(false);
+        await mkdir(target(scope), { recursive: true });
+        saved.push(scope);
+        const single = { ...JSON.parse(reply.stdout) as Record<string, unknown>, target: target(scope) };
+        return { code: batch ? 1 : 0, stderr: "", stdout: JSON.stringify(batch ? {
+          ...common, source: argv[4], ok: false, results: [single],
+          failures: [{ scope: "two", code: "backup_failed", exit_code: 1, message: "busy" }],
+        } : single) };
+      },
+    };
+    await expect(runPluginCLI(args, ctx)).rejects.toThrow("PARTIAL");
+    expect(existsSync(directory)).toBe(false);
+    await runPluginCLI(args, ctx);
+    expect(saved).toEqual(["one", "two"]);
+    expect(existsSync(path.join(directory, "definition.ts"))).toBe(true);
+    const record = JSON.parse(await readFile(path.join(root, ".za38/plugins/team.resume.json"), "utf8")) as { frontend: Record<string, unknown> };
+    expect(record.frontend["."]).toMatchObject({ backendTarget: "backend", backendAgents: ["one", "two"] });
+  }), 90000);

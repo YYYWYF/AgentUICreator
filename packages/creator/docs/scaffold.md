@@ -168,8 +168,22 @@ za38 plugin install ./demo.crm-1.0.0.zip --backend-project ./backend
 ```
 
 1. 确认前，脚手架通过 `inspect` 和 `list` 展示内层身份、摘要、依赖、SDK、已装插件、损坏清单和私有遮蔽。联合包一次确认两端变更。`--scope frontend` 只处理前端，`--scope backend` 只处理后端。
-2. 确认后，在真实工程目录取得互斥锁，复核输入、目标、列表和记录。后端按预览摘要安装到 `plugin/<后端名>/`。已有同名目录会阻止写入。暂不开放私有、批量、强制覆盖或升级。
-3. 后端明确成功后，先保存工作区 `.za38/plugins/<业务 ID>.json`，再安装前端。复用同一目标的同版成功记录时跳过 Python 调用。请在服务实际使用的环境中补齐依赖和环境变量，重启服务后验证业务。脚手架不执行 pip 或写环境文件。
+2. 确认后，在真实工程目录取得互斥锁，复核输入、目标、列表和记录。后端按预览摘要安装到 `plugin/<后端名>/`。已有同名目录会阻止写入。默认安装到工程级。不会强制覆盖或升级。
+3. 后端明确成功后，先保存工作区 `.za38/plugins/<业务 ID>.json`，再安装前端。复用同一工程级目标的同版成功记录时跳过 Python 调用。请在服务实际使用的环境中补齐依赖和环境变量，重启服务后验证业务。脚手架不执行 pip 或写环境文件。
+
+### 安装到私有 Agent
+
+```sh
+za38 plugin install ./demo.crm-1.0.0.zip --backend-project ./backend --backend-agent personal_agent
+za38 plugin install ./demo.crm-1.0.0.zip --backend-project ./backend --backend-all-agents
+```
+
+两条命令是不同范围的示例。两个参数互斥，只用于含后端的安装。`--scope` 仍选择交付端。`create --backend-agent` 仍用于选择前端连接，不会影响安装目标。
+
+- 指定一个已有的 Agent 目录名，安装到 `<工程>/<Agent>/plugin/<插件名>/`。同名私有插件会遮蔽工程级插件。不会写入其他 Agent 的目录。
+- 首次选择全部时，确认后由后端 `--all-agents` 执行。`list` 仅报告已装插件，预览会结合工程直属目录中的 `config.yaml`、已知资产目录（如 `tool/`、`prompt/`）、安装记录和已装列表核对范围。特殊工程未识别到新 Agent 时，请按目录名显式指定。候选目录更换或回执范围不明时暂停核对。
+- `.za38/plugins/<业务 ID>.json` 的 `privateBackend[工程相对路径][Agent 目录名]` 分别记录业务版本和内层插件身份。再次安装私有范围会通过 `inspect`、`list` 和实际目录复核。已有成功记录时按 Agent 补装，不重复向所有 Agent 下发。
+- 批量预检整体拒绝时没有成功项。部分成功时，保留已核实的成功项并暂停联合前端。再次运行原命令，确认后仅对已核实缺失的失败项和新发现的目标逐个调用 `--agent`。后端工程的 `.za38/local/installations/private-<小写插件名>.pending.json` 保留未完成进度。回执丢失、目标或备份状态异常时请先人工核实，不要强制覆盖。
 
 ### 安装中断后继续
 

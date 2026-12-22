@@ -19,13 +19,24 @@ const plugin = z.strictObject({
   dependencies: z.array(z.strictObject({ name: z.string(), range: z.string() })),
   sharedFrom: z.string().regex(businessId).optional(),
 });
+export const agentScope = z.string().min(1).refine(value => value === value.trim()
+  && !/^[.-]|[. ]$|[<>:"/\\|?*\u0000-\u001f\u007f-\u009f]/u.test(value)
+  && !/^(?:project|plugin|node_modules|__pycache__|venv|dist|con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/iu.test(value)
+  && !Object.hasOwn(Object.prototype, value));
 const receipt = z.strictObject({ version: z.string().min(1), status: z.literal("installed") });
 // Older P5 receipts remain readable but cannot establish a plugin identity or scope.
 const backend = receipt.extend({
   plugin: z.strictObject({ scope: z.literal("project"), name: backendName, version: z.string().min(1) }).optional(),
 });
-export const frontend = receipt.extend({ layout: relative, backendTarget: relative.optional(), plugins: z.array(plugin) });
+const privateReceipt = receipt.extend({
+  plugin: z.strictObject({ scope: z.literal("agent"), name: backendName, version: z.string().min(1) }),
+});
+export type PrivateReceipts = Record<string, z.infer<typeof privateReceipt>>;
+export const frontend = receipt.extend({
+  layout: relative, backendTarget: relative.optional(), backendAgents: z.array(agentScope).min(1).optional(), plugins: z.array(plugin),
+});
 const schema = z.strictObject({
+  privateBackend: z.record(relative, z.record(agentScope, privateReceipt)).optional(),
   id: z.string().regex(businessId), frontend: z.record(relative, frontend), backend: z.record(relative, backend),
 });
 export type InstallationRecord = z.infer<typeof schema>;
@@ -171,15 +182,12 @@ export async function pathIdentity(file: string) {
 }
 
 /** Serialize by physical backend even when callers have different workspace roots. */
-export async function backendOperation(
-  project: string, workspace: string, business: { id: string; version: string; key: string },
-  plugin: NonNullable<InstallationRecord["backend"][string]["plugin"]>, digest: string,
-) {
+export async function backendGuard(project: string, workspace: string, name: string, scope: "project" | "private") {
   const root = await realpath(project);
   const identity = {
-    ...business, plugin, digest, project: await pathIdentity(root), workspace: await pathIdentity(await realpath(workspace)),
+    project: await pathIdentity(root), workspace: await pathIdentity(await realpath(workspace)),
   };
-  const task = await progressFile(root, "project-" + backendName.parse(plugin.name).toLowerCase());
+  const task = await progressFile(root, scope + "-" + backendName.parse(name).toLowerCase());
   const lock = path.join(root, ".za38-plugin.lock");
   async function checkTarget() {
     if (await realpath(project).catch(() => undefined) !== root || await pathIdentity(root) !== identity.project
@@ -187,6 +195,21 @@ export async function backendOperation(
     if (await optionalStat(lock)) throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: lock });
     await task.unchanged();
   }
+  async function locked<T>(run: () => Promise<T>) {
+    const release = await acquireInstallationLock(root, "backend");
+    try { await checkTarget(); return await run(); }
+    finally { await release(); }
+  }
+  return { identity, task, checkTarget, locked, root };
+}
+
+export async function backendOperation(
+  project: string, workspace: string, business: { id: string; version: string; key: string },
+  plugin: NonNullable<InstallationRecord["backend"][string]["plugin"]>, digest: string,
+) {
+  const guard = await backendGuard(project, workspace, plugin.name, "project");
+  const { root, task, checkTarget } = guard;
+  const identity = { ...business, plugin, digest, ...guard.identity };
   const confirmed = { identity, phase: "confirmed" };
   return {
     checkTarget,
@@ -213,16 +236,12 @@ export async function backendOperation(
       start(): Promise<void>; confirm(): Promise<void>; clear(): Promise<void>;
       partial(results: string[], failures: string[]): Promise<void>;
     }) => Promise<void>) {
-      const release = await acquireInstallationLock(root, "backend");
-      try {
-        await checkTarget();
-        await run({
-          start: () => task.write({ identity, phase: "running", pid: process.pid }),
-          confirm: () => task.write(confirmed),
-          partial: (results, failures) => task.write({ identity, phase: "partial", results, failures }),
-          clear: async () => { await checkTarget(); await task.clear(); },
-        });
-      } finally { await release(); }
+      return guard.locked(() => run({
+        start: () => task.write({ identity, phase: "running", pid: process.pid }),
+        confirm: () => task.write(confirmed),
+        partial: (results, failures) => task.write({ identity, phase: "partial", results, failures }),
+        clear: async () => { await checkTarget(); await task.clear(); },
+      }));
     },
   };
 }

@@ -11,7 +11,8 @@ import { releasePreview, releaseSnapshot } from "./plugin-release.js";
 import { resolveBackendSource } from "./backend-plugin-source.js";
 import { authoringPrompt, choosePlacement, createPlugin, describePlacement, resourceSummary } from "./plugin-authoring.js";
 import { choosePackage, type Ask } from "./plugin-definition.js";
-import { backendOperation, installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
+import { planPrivateInstall } from "./backend-plugin-private.js";
+import { agentScope, backendOperation, installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { assembleFrontend, packBusinessPlugin, readBusinessPluginArchive, validateBusinessId, type BackendArchive } from "./plugin-archive.js";
@@ -48,6 +49,7 @@ function parsePluginArgs(args: string[]) {
     id: { type: "string" }, out: { type: "string" }, locale: { type: "string" },
     name: { type: "string" }, release: { type: "string" }, python: { type: "string" },
     "backend-archive": { type: "string" }, "backend-project": { type: "string" },
+    "backend-agent": { type: "string" }, "backend-all-agents": { type: "boolean" },
     "backend-source": { type: "string" }, "backend-name": { type: "string" }, "backend-version": { type: "string" },
     "backend-dependency": { type: "string", multiple: true },
     template: { type: "string" }, npm: { type: "string" }, export: { type: "string" }, placement: { type: "string" },
@@ -85,6 +87,11 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   process.once("SIGINT", stop);
   const prompt = authoringPrompt(abort.signal, messages);
   try {
+    const privateAgent = values["backend-agent"];
+    if ((privateAgent || values["backend-all-agents"]) && (action !== "install" || values.scope === "frontend"
+      || (privateAgent && (values["backend-all-agents"] || !agentScope.safeParse(privateAgent).success)))) {
+      throw new Error(messages.pluginHelp);
+    }
     const sourceOptions = values["backend-source"] || values["backend-name"] || values["backend-version"] || values["backend-dependency"];
     if (sourceOptions && (action !== "pack" || !values["backend-project"] || values["backend-archive"])) throw new Error(messages.pluginHelp);
     if (action !== "create" && (values.template || values.npm || values.export)) throw new Error(messages.pluginHelp);
@@ -106,6 +113,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     const detail = error instanceof PluginProcessError ? backendDiagnostic(error, messages)
       : error.cause instanceof AggregateError ? error.cause.message
       : [
+        "BUSINESS_PLUGIN_BACKEND_PARTIAL", "BUSINESS_PLUGIN_AGENT_REQUIRED", "BUSINESS_PLUGIN_BACKEND_CONFLICT",
         "BUSINESS_PLUGIN_RECOVERY_REQUIRED", "BUSINESS_PLUGIN_CLEANUP_PENDING", "BUSINESS_PLUGIN_DEFINITION_NOT_SAVED", "BUSINESS_PLUGIN_RELEASE_CHANGED", "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
         "BUSINESS_PLUGIN_BACKEND_BUSY", "BUSINESS_PLUGIN_BACKEND_REVIEW", "BUSINESS_PLUGIN_BACKEND_SOURCE", "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
         "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",
@@ -283,8 +291,10 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   const { metadata, source, backend } = archive;
   const withFrontend = !!source && options.scope !== "backend";
   const withBackend = !!backend && options.scope !== "frontend";
+  const privateRequest = options["backend-agent"] ? { agent: options["backend-agent"] }
+    : options["backend-all-agents"] ? { all: true as const } : undefined;
   if ((!withBackend && !withFrontend) || (options.scope === "both" && !(source && backend))
-    || (!withBackend && (options.python || options["backend-project"]))
+    || (!withBackend && (privateRequest || options.python || options["backend-project"]))
     || (!withFrontend && (options.select || options["install-only"] || options.placement || options.restore || options["frontend-project"]))) {
     throw new Error(messages.pluginHelp);
   }
@@ -309,7 +319,13 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     backendKey = backendTarget.key;
     priorBackend = current.backend[backendTarget.key];
     const installed = priorBackend?.plugin;
-    checkVersion(messages.pluginBackendTarget, backendTarget.project, priorBackend,
+    if (privateRequest) {
+      for (const [scope, previous] of Object.entries(current.privateBackend?.[backendKey] ?? {})) {
+        if ("agent" in privateRequest && privateRequest.agent !== scope) continue;
+        checkVersion(messages.pluginBackendTarget, path.join(backendTarget.project, scope), previous,
+          [messages.pluginReleaseBackend, previous.plugin.name, previous.plugin.version].join(" "));
+      }
+    } else checkVersion(messages.pluginBackendTarget, backendTarget.project, priorBackend,
       installed && [messages.pluginReleaseBackend, installed.name, installed.version].join(" "));
   }
   let frontendTarget: { key: string; project: string } | undefined;
@@ -350,13 +366,19 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       throw new Error(withBackend ? "BUSINESS_PLUGIN_BACKEND_CHANGED" : "BUSINESS_PLUGIN_LAYOUT_CHANGED");
     }
   };
+  let privateInstall: Awaited<ReturnType<typeof planPrivateInstall>> | undefined;
   let installBackend: Awaited<ReturnType<typeof planBackendPluginInstall>> | undefined;
   let skipBackend: Awaited<ReturnType<typeof backendOperation>> | undefined;
   let cleanBackend = false;
   if (backend && withBackend && backendTarget) {
     const business = { id: metadata.id, version: metadata.version, key: backendTarget.key };
     preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
-    if (priorBackend?.plugin) {
+    if (privateRequest) {
+      if (priorBackend && !priorBackend.plugin) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
+      privateInstall = await planPrivateInstall(backend, backendTarget.project, privateRequest, business,
+        current.privateBackend?.[backendTarget.key] ?? {}, ctx, signal);
+      preview.push(...privateInstall.preview);
+    } else if (priorBackend?.plugin) {
       skipBackend = await backendOperation(backendTarget.project, root, business, priorBackend.plugin, digest(backend.bytes));
       cleanBackend = await skipBackend.preview();
       if (cleanBackend) preview.push(messages.pluginResume);
@@ -371,7 +393,8 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     const target = frontendTarget;
     const pending = task.pending;
     const choices = pending.selection;
-    if (installBackend || (backendKey && pending.record.backendTarget !== backendKey)
+    if (installBackend || privateInstall?.changes || (backendKey && (pending.record.backendTarget !== backendKey
+      || !isDeepStrictEqual(pending.record.backendAgents, privateInstall?.agents)))
       || (options.select && options.select !== choices.select) || (options.placement && options.placement !== choices.placement)
       || (options.restore && options.restore !== choices.restore) || (options["install-only"] && !choices["install-only"])) {
       throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED");
@@ -388,6 +411,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     if (!await confirm()) return;
     const result = await withInstallationLock(root, "workspace", signal, async () => {
       await revalidate();
+      await privateInstall?.checkPreview();
       if (cleanBackend) await skipBackend?.locked(async ({ clear }) => clear());
       return withInstallationLock(target.project, "frontend", signal, async () => {
         await revalidate();
@@ -396,7 +420,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
         const next = { ...current, frontend: { ...current.frontend, [target.key]: pending.record } };
         // Re-evaluate all actual files, npm versions, ownership and instances. Never call apply for a committed layout.
         const verified = await planFrontend(target, archive, { select: choices.select, "install-only": true },
-          messages, ctx.errors, ask, false, [next, ...peers], backendKey);
+          messages, ctx.errors, ask, false, [next, ...peers], backendKey, privateInstall?.agents);
         if (verified.changes || !isDeepStrictEqual(verified.plan.initial, pending.after)) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED");
         await verified.plan.checkPreview();
         await task.verify();
@@ -413,12 +437,12 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
   if (withFrontend && frontendTarget) {
     const interactive = Boolean(process.stdin.isTTY && !ctx.confirm && options["install-only"] !== false);
-    frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey);
+    frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey, privateInstall?.agents);
     preview.push(...frontend.preview);
   }
   process.stdout.write(preview.join("\n") + "\n");
   signal.throwIfAborted();
-  if (!installBackend && !frontend?.changes && !cleanBackend) {
+  if (!installBackend && !privateInstall?.changes && !frontend?.changes && !cleanBackend) {
     process.stdout.write(messages.pluginNoChanges + "\n");
     return;
   }
@@ -431,6 +455,14 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     };
     await checkInputs();
     if (skipBackend) await skipBackend.locked(async ({ clear }) => { if (cleanBackend) await clear(); });
+    if (privateInstall && backendKey) {
+      const key = backendKey;
+      await privateInstall.apply(checkInputs, async additions => {
+        const { current } = store;
+        const privateBackend = { ...current.privateBackend, [key]: { ...current.privateBackend?.[key], ...additions } };
+        await store.save({ ...current, privateBackend });
+      });
+    }
     if (installBackend && backendKey) {
       const next = { ...current, backend: { ...current.backend, [backendKey]: { ...receipt, plugin: installBackend.plugin } } };
       await installBackend.apply(checkInputs, () => store.save(next));
@@ -461,7 +493,7 @@ function formatManualReason(reason: string, messages: Messages, errors: Record<s
 
 async function planFrontend(
   target: { key: string; project: string }, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages,
-  errors: Record<string, string>, ask: Ask, interactive: boolean, records: InstallationRecord[], backendKey: string | undefined,
+  errors: Record<string, string>, ask: Ask, interactive: boolean, records: InstallationRecord[], backendKey: string | undefined, agents?: string[],
 ) {
   const { metadata, plugins, resources, dependencies } = archive;
   const previous = records[0]!.frontend[target.key];
@@ -548,9 +580,10 @@ async function planFrontend(
     });
   }
   const backendTarget = backendKey ?? previous?.backendTarget;
+  const backendAgents = backendKey ? agents : previous?.backendAgents;
   const record: InstalledFrontend = {
     version: metadata.version, status: "installed", layout, plugins: [...installedPlugins.values()],
-    ...(backendTarget && { backendTarget }),
+    ...(backendTarget && { backendTarget }), ...(backendAgents && { backendAgents }),
   };
   const choicesForRetry = { select: choice, "install-only": Boolean(manual), ...(placement && { placement }), ...(options.restore && { restore: options.restore }) };
   return { preview, plan, record, choices: choicesForRetry, changes: plan.changes || !isDeepStrictEqual(previous, record) };

@@ -16,13 +16,13 @@ type Wizard = { ask: Ask; messages: typeof zhCN.scaffold };
 const invalid = "BUSINESS_PLUGIN_BACKEND_SOURCE";
 
 // Discovery hints only. The backend owns asset selection and validates explicit sources.
-const hints = new Set(["prompt", "tool", "mcp", "skill", "subagent", "middleware", "interrupt", "agent_params", "retriever", "long_term_memory"]);
+export const backendAssetDirectories = new Set(["prompt", "tool", "mcp", "skill", "subagent", "middleware", "interrupt", "agent_params", "retriever", "long_term_memory"]);
 async function candidates(project: string) {
   const choices: string[] = [];
   async function scan(folder: string, depth: number) {
     const files = await readdir(folder, { withFileTypes: true });
     const marker = (name: string) => files.some(item => item.name === name && item.isFile());
-    if (marker("plugin.yaml") || files.some(item => item.isDirectory() && hints.has(item.name))) {
+    if (marker("plugin.yaml") || files.some(item => item.isDirectory() && backendAssetDirectories.has(item.name))) {
       choices.push(path.relative(project, folder).split(path.sep).join("/") || ".");
       return;
     }
