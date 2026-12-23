@@ -43,3 +43,18 @@ it("compares actual files and extends only owned resource directories", async ()
       .rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+it("creates the staging control directory before publishing files with progress tracking", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "za38 stage "));
+  try {
+    const dir = path.join(root, "plugins/sample");
+    const group = planBusinessDirectory(root, dir, new Map([["index.ts", Buffer.from("export const ok = true;\n")]]));
+    const events: string[] = [];
+    await writeBusinessDirectories(root, ["sample"], [group], async () => {}, {
+      async created(relative, staged) { events.push(staged ? `staged:${relative}` : `dir:${relative}`); },
+      async published() { events.push("published"); },
+    });
+    expect(await readFile(path.join(dir, "index.ts"), "utf8")).toBe("export const ok = true;\n");
+    expect(events).toContain("staged:plugins/sample/index.ts");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

@@ -244,7 +244,12 @@ export async function backendOperation(
     const review = () => new Error("BUSINESS_PLUGIN_BACKEND_REVIEW", { cause: file });
     if (!(await optionalStat(parent))?.isDirectory() || !(await optionalStat(folder))?.isDirectory()
       || !(await optionalStat(file))?.isFile()) throw review();
-    const document = parseDocument(await readFile(file, "utf8"), { uniqueKeys: true });
+    const text = await readFile(file, "utf8").catch((error: unknown) => {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") throw review();
+      throw error;
+    });
+    const document = parseDocument(text, { uniqueKeys: true });
     if (document.errors.length || !isMap(document.contents) || document.get("schema_version") !== 1
       || document.get("name") !== plugin.name || document.get("version") !== plugin.version) throw review();
   }

@@ -207,6 +207,8 @@ async function publishBusinessFile(
   const staging = businessStagingPath(token);
   await assertNoSymbolicLinkTraversal(root, staging);
   const temporary = resolveProjectPath(root, staging, "Business staging file");
+  await mkdir(path.dirname(temporary), { recursive: true });
+  await assertNoSymbolicLinkTraversal(root, staging);
   const handle = await open(temporary, "wx");
   try {
     try { await handle.writeFile(bytes); }
