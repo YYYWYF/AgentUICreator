@@ -40,7 +40,7 @@ it.each(AGENT_UI_MODES)("copies a complete Host and initializes only the %s shel
   expect(mount).toContain('locale="en-US"');
   expect(mount).toContain('attachments={{ accept: "*", maxSizeBytes: Number.MAX_SAFE_INTEGER }}');
   expect(mount).not.toContain("attachmentAdapter=");
-  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/chat" });
+  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/chat-agui" });
 });
 
 it("replaces only the chat endpoint, preserving history requests and exact proxy paths", async () => {

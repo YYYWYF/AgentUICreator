@@ -117,9 +117,11 @@ async function capabilityCatalogSource(
     provides: string[];
     inject: string[];
   }>,
+  legacyOptionalInject?: ReadonlyMap<string, readonly string[]>,
 ): Promise<string> {
   const entries = assets.flatMap((asset) => {
     const declaration = declarationsByPluginId.get(asset.pluginId);
+    const optional = legacyOptionalInject?.get(asset.pluginId);
     return [
     "  {",
     // Let the formatter wrap the data by width. Pre-indenting JSON forces even
@@ -127,6 +129,7 @@ async function capabilityCatalogSource(
     `    manifest: ${JSON.stringify(asset.manifest)},`,
     `    provides: ${JSON.stringify(declaration?.provides ?? [])},`,
     `    inject: ${JSON.stringify(declaration?.inject ?? [])},`,
+    ...(optional?.length ? [`    optionalInject: ${JSON.stringify(optional)},`] : []),
     ...(enabledPluginIds.has(asset.pluginId) ? [
       "    loadDefinition: () =>",
       `      import("${asset.runtimeImport ?? `./${asset.directory}/definition`}").then(`,
@@ -443,6 +446,7 @@ export async function generatePluginRegistryFromFacts(
         capabilityCatalogRevision,
         new Set(collectAppUIPluginLocations(model).filter(({ plugin }) => plugin.enabled).map(({ plugin }) => plugin.pluginId)),
         declarationsByPluginId,
+        facts.declarations.legacyOptionalInject,
       ),
       revision: capabilityCatalogRevision,
       pluginIds: resolvedAssets.map((asset) => asset.pluginId),

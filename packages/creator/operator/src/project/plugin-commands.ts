@@ -4,13 +4,14 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resourcePaths } from "./optional-resource-paths";
 import { projectRelativePath } from "./agent-ui-project-paths";
-import { collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
+import { buildLayoutRefIndex, collectAppUIPluginLocations, parseAppUIModelJson } from "../framework/contracts/app-ui-model";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 import { acquireOperatorLock } from "./operator-lock";
 import type { ThemeChange, ThemeTransactionResult } from "./agent-ui-theme";
 import { generatePluginRegistry } from "./registry-generator";
 import { collectPluginAssets } from "./plugin-assets";
 import { isVisualAsset } from "./creator-action-planners";
+import type { AppUIOperation } from "./app-ui-operations";
 import { mutateAppUIModel } from "./app-ui-transaction";
 
 /** Read-only derivation for the Host's shared AppUIModel/registry transaction. */
@@ -105,6 +106,7 @@ export async function placeProjectPlugin(
   root: string,
   pluginId: string,
   preview?: Awaited<ReturnType<typeof inspectPluginComposition>>,
+  destination?: { slot?: { type: "plugin_slot"; parentInstanceId: string; slot: string }; sibling?: { path: string; index: number } } | undefined,
 ) {
   // The transaction must compare against the layout the user actually confirmed.
   const state = preview ?? await inspectPluginComposition(root);
@@ -113,13 +115,25 @@ export async function placeProjectPlugin(
   const inventory = await collectPluginAssets(root, paths, config);
   const matches = inventory.assets.filter(asset => asset.pluginId === pluginId);
   if (matches.length !== 1) throw new Error("PLUGIN_UNAVAILABLE");
-  if (preview && !isVisualAsset(matches[0])) throw new Error("BUSINESS_PLUGIN_SLOT_SOURCE_REQUIRED");
+
   const id = nextPluginInstanceId(pluginId, state.locations);
   const plugin = { id, pluginId, enabled: true };
-  return mutateAppUIModel(root, {
-    appUIModelHash: createHash("sha256").update(state.source).digest("hex"),
-    operations: [isVisualAsset(matches[0])
+  const slotRef = destination?.sibling && buildLayoutRefIndex(state.model.root).byPath.get(destination.sibling.path);
+  if (destination?.sibling && !slotRef) throw new Error("PLUGIN_COMMAND_STALE");
+  return commitPluginOperations(root, state.source, [destination?.slot ? { type: "insert_plugin", target: destination.slot, plugin }
+      : destination?.sibling && slotRef ? {
+        type: "insert_plugin", plugin, index: destination.sibling.index,
+        target: { type: "layout_slot", slotRef },
+      }
+      : isVisualAsset(matches[0])
       ? { type: "insert_plugin_default", plugin }
-      : { type: "insert_plugin", target: { type: "application" }, plugin }],
-  });
+      : { type: "insert_plugin", target: { type: "application" }, plugin }]);
+}
+
+/** Bind the whole operation list to the exact model shown in the preview. */
+export function commitPluginOperations(root: string, source: string, operations: AppUIOperation[], options?: Parameters<typeof mutateAppUIModel>[2]) {
+  return mutateAppUIModel(root, {
+    appUIModelHash: createHash("sha256").update(source).digest("hex"),
+    operations,
+  }, options);
 }

@@ -17,12 +17,14 @@ export default defineConfig(async ({ command }) => {
     }
   }
   const backend: { endpoint: string; origin?: string } = connection;
+  // Cover both /chat-agui and the conversation routes beside it (/chat).
+  const proxyPath = backend.endpoint.replace(/\/chat-agui$/, "/chat");
   return {
     plugins,
     build: { target: "chrome94", cssTarget: "chrome94" },
     server: {
       host: "127.0.0.1",
-      ...(backend.origin ? { proxy: { [backend.endpoint]: { target: backend.origin, changeOrigin: true } } } : {}),
+      ...(backend.origin ? { proxy: { [proxyPath]: { target: backend.origin, changeOrigin: true } } } : {}),
     },
   };
 });

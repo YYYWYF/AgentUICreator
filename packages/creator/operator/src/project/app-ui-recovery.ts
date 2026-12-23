@@ -10,7 +10,7 @@ import { collectPluginProjectFacts } from "./registry-generator";
 import { admitAppUIModelCandidate, validateAppUIModelCandidateStructure } from "./app-ui-admission";
 import { collectPluginAssets } from "./plugin-assets";
 import { readAgentUIProjectConfig } from "./project-mode";
-import { resolveAgentUIProjectPaths, operatorConfigForPaths } from "./agent-ui-project-paths";
+import { projectRelativePath, resolveAgentUIProjectPaths, operatorConfigForPaths } from "./agent-ui-project-paths";
 import { AppUITransactionError, commitFiles, recoverPendingAppUITransaction, withProjectLock, type AppUITransactionTestOptions } from "./app-ui-transaction";
 import { creatorCancelMarkerSchemaPattern } from "./creator-cancel-marker";
 
@@ -86,9 +86,9 @@ export async function repairAppUIModel(projectRoot: string, rawInput: unknown, o
       catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
     };
     const changes = [
-      { relativePath: path.relative(projectRoot, paths.appUIModelPath), before: current.source, after: afterSource },
-      { relativePath: path.relative(projectRoot, paths.generatedPluginRegistryPath), before: await optionalRead(paths.generatedPluginRegistryPath), after: admitted.generation.capabilityCatalog.source },
-      { relativePath: path.relative(projectRoot, revisionPath), before: await optionalRead(revisionPath), after: `${JSON.stringify({ transactionId, appUIModelHash: afterHash, appUIModelJsonHash: appUIModelJsonHash(afterSource), capabilityCatalogRevision: admitted.generation.capabilityCatalog.revision }, null, 2)}\n` },
+      { relativePath: projectRelativePath(projectRoot, paths.appUIModelPath), before: current.source, after: afterSource },
+      { relativePath: projectRelativePath(projectRoot, paths.generatedPluginRegistryPath), before: await optionalRead(paths.generatedPluginRegistryPath), after: admitted.generation.capabilityCatalog.source },
+      { relativePath: projectRelativePath(projectRoot, revisionPath), before: await optionalRead(revisionPath), after: `${JSON.stringify({ transactionId, appUIModelHash: afterHash, appUIModelJsonHash: appUIModelJsonHash(afterSource), capabilityCatalogRevision: admitted.generation.capabilityCatalog.revision }, null, 2)}\n` },
     ].filter(change => change.before !== change.after);
     try { await commitFiles(projectRoot, transactionId, changes, {
       ...options,
