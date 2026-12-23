@@ -9,6 +9,7 @@ import { resolveAgentUISourceItems } from "./source-registry/installer";
 import { createAgentUIInitializationHost } from "./bootstrap-host";
 import { detectResourcePackageManager, type ResourcePackageManager } from "./ensure-resource-packages";
 import { ownPackageIdentity, readPackageIdentity } from "../updates/package-identity";
+import { resolveHostReactPackage } from "./host-react";
 import { acquireOperatorLock } from "./operator-lock";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 
@@ -41,8 +42,13 @@ export interface ReactInitializationDependencyPlan {
   readonly recommendations?: { name: string; required: readonly string[]; installed?: string }[];
 }
 
+type ReactSetupInput = InitializeAgentUIProjectInput & {
+  integration?: "react" | "bridge";
+  runtimeReactVersion?: string;
+};
+
 /** Planning is read-only. Template/catalog requirements, not model guesses, select packages. */
-export async function planReactAgentUIProject(input: InitializeAgentUIProjectInput) {
+export async function planReactAgentUIProject(input: ReactSetupInput) {
   const projectRoot = await realpath(input.projectRoot);
   const validation = await validateAgentUIProjectSetup({ ...input, projectRoot });
   if (!validation.valid) return { ...validation, dependencyPlan: undefined };
@@ -59,8 +65,13 @@ export async function planReactAgentUIProject(input: InitializeAgentUIProjectInp
   for (const item of items) for (const [name, range] of Object.entries(item.packages ?? {})) {
     required.set(name, new Set([...(required.get(name) ?? []), range]));
   }
-  // A React host keeps its own renderer version. React DOM follows React when absent.
-  required.set("react-dom", new Set(required.get("react") ?? [">=18 <20"]));
+  if (input.integration === "react") {
+    // An explicit direct integration leaves both packages entirely to the host.
+    required.delete("react");
+    required.delete("react-dom");
+  } else {
+    required.set("react-dom", new Set(required.get("react") ?? [">=18 <20"]));
+  }
   const creator = await ownPackageIdentity("@za38.03/agent-ui-creator");
   const dependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {};
@@ -69,12 +80,13 @@ export async function planReactAgentUIProject(input: InitializeAgentUIProjectInp
   const recommendations: { name: string; required: readonly string[]; installed?: string }[] = [];
   let installRequired = false;
   let reactVersion: string | undefined;
+  const runtimeReact = valid(input.runtimeReactVersion);
   for (const [name, ranges] of required) {
-    const installed = await readPackageIdentity(projectRoot, name);
-    const current = installed;
+    const isReact = name === "react" || name === "react-dom";
+    const current = isReact ? await resolveHostReactPackage(projectRoot, name) : await readPackageIdentity(projectRoot, name);
     const declarations = FIELDS.flatMap(field => manifest[field]?.[name] === undefined ? [] : [manifest[field][name] as string]);
     const fits = (version: string) => [...ranges].every(range => satisfies(version, range));
-    let version = current?.version;
+    let version = isReact && runtimeReact ? runtimeReact : current?.version;
     if (!version) {
       const exact = declarations.find(value => valid(value)) ?? [...ranges].find(range => valid(range));
       const baseline = await readPackageIdentity(creator.root, name);
@@ -91,7 +103,7 @@ export async function planReactAgentUIProject(input: InitializeAgentUIProjectInp
   }
   const plan = { projectRoot, packageJsonPath: path.join(projectRoot, "package.json"), manager, dependencies, devDependencies, installCommand: `${manager} install`, packages, installRequired, recommendations };
   // Bind consent to the exact project, lockfiles, registry config, source templates and resolved identities.
-  const context = { original, locks, npmrc: await optional(path.join(projectRoot, ".npmrc")), pending,
+  const context = { runtimeReact, original, locks, npmrc: await optional(path.join(projectRoot, ".npmrc")), pending,
     sourceRoot: validation.sourceRoot, mode: input.mode, creator,
     templates: items.map(item => [item.id, item.packages, item.loadedFiles]), identities };
   const id = hash(JSON.stringify({ plan, context }));
@@ -102,7 +114,7 @@ export async function planReactAgentUIProject(input: InitializeAgentUIProjectInp
 }
 
 /** Confirmation prepares declarations only. The user installs dependencies with their own package manager. */
-export async function initializeReactAgentUIProject(input: InitializeAgentUIProjectInput & { planId?: string }) {
+export async function initializeReactAgentUIProject(input: ReactSetupInput & { planId?: string }) {
   if (!input.planId || (issuedPlans.get(input.planId) ?? 0) < Date.now()) fail("AGENT_UI_SETUP_PLAN_STALE");
   let validation = await planReactAgentUIProject(input);
   const plan = validation.dependencyPlan;

@@ -1,5 +1,6 @@
 import ts from "typescript-ui-audit";
-import { minVersion } from "semver";
+import { intersects, minVersion, validRange } from "semver";
+import { resolveHostReactPackage } from "./host-react";
 import { resolveCompatibilityConsumer, readCompatibilityBinding } from "./compatibility-binding";
 import { compatibilityArtifactReady } from "./compatibility-project";
 import { assertCreatorCommitAllowed } from "./creator-cancel-marker";
@@ -55,7 +56,15 @@ export async function inspectIntegrationHost(projectRoot: string) {
   const source = await read(root, "package.json");
   const manifest = source === null ? {} : JSON.parse(source);
   const deps = { ...manifest.dependencies, ...manifest.devDependencies } as Record<string, string>;
-  const framework = deps.nuxt || deps["nuxt-edge"] ? "nuxt" : deps.vue ? "vue" : deps.react ? "react" : source === null ? "html" : "legacy";
+  const otherFramework = deps.nuxt || deps["nuxt-edge"] ? "nuxt" : deps.vue ? "vue" : source === null ? "html" : undefined;
+  const reactVersion = otherFramework ? undefined
+    : (await resolveHostReactPackage(root, "react"))?.version ?? deps.react;
+  const range = reactVersion && validRange(reactVersion);
+  const nativeReact = Boolean(range && (minVersion(range)?.major ?? 0) >= 18);
+  // A declaration spanning both integration paths cannot decide setup.
+  const knownReact = nativeReact || (range && !intersects(range, ">=18"));
+  const framework = otherFramework ?? (knownReact ? "react" : "legacy");
+  const frameworkVersion = deps.vue ?? (knownReact ? reactVersion : undefined);
   const configFiles = await readdir(root);
   const toolchain = deps.vite || deps["@vitejs/plugin-vue"] || configFiles.some(file => /^vite.config\.[cm]?[jt]s$/u.test(file)) ? "vite" : deps["@vue/cli-service"] || configFiles.some(file => /^vue.config\.[cm]?[jt]s$/u.test(file)) ? "vue-cli" : "other";
   const entries = [];
@@ -71,9 +80,10 @@ export async function inspectIntegrationHost(projectRoot: string) {
   } else if (framework === "react") {
     for (const file of ["src/App.tsx", "src/App.jsx", "src/App.js"]) if (await read(root, file) !== null) candidates.push(file);
   } else if (await read(root, "index.html") !== null) candidates.push("index.html");
-  const nativeReact = framework === "react" && (minVersion(deps.react ?? "")?.major ?? 0) >= 18;
-  return { framework, ...(deps.vue || deps.react ? { frameworkVersion: deps.vue ?? deps.react } : {}), toolchain, ...(source !== null ? { packageJson: "package.json" } : {}), ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true,
-    recommendedResource: nativeReact ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
+  // Detecting React must not detach a previously initialized bridge project.
+  const useNative = nativeReact && !(await readCompatibilityBinding(root));
+  return { framework, ...(frameworkVersion ? { frameworkVersion } : {}), toolchain, ...(source !== null ? { packageJson: "package.json" } : {}), ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true,
+    recommendedResource: useNative ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
 }
 
 /** Browser-owned module loading: public URLs never enter the Host bundler module graph. */

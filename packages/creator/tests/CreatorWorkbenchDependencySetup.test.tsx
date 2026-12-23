@@ -60,3 +60,46 @@ it("allows initialization after dependency declarations without waiting for inst
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
   expect(initializeWorkspaceProjectRequest).toHaveBeenCalledTimes(2);
 });
+
+it("waits for a choice and discards the previous directory and plan when switching integration", async () => {
+  vi.clearAllMocks();
+  HTMLElement.prototype.scrollTo = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ commands: [] })));
+  const state = { status: "uninitialized" as const, workspace: { id: "unknown", name: "Project", displayPath: "/work/unknown" } };
+  vi.mocked(getWorkspaceState).mockResolvedValue(state);
+  vi.mocked(getWorkspaceSetup).mockResolvedValue({
+    requiresIntegrationChoice: true, suggestedSourceRoot: "src/agent-ui", modes: [{ id: "platform", title: "Platform", description: "" }],
+  });
+  vi.mocked(validateWorkspaceSetup).mockImplementation(async ({ sourceRoot, integration }) => ({
+    valid: true, issues: [], sourceRoot: { normalized: sourceRoot, parentExists: true, targetState: "empty" },
+    ...(integration === "bridge" ? { compatibilityPlan: {
+      id: "bridge-plan", manager: "npm" as const, producerRoot: sourceRoot, dependencies: {}, devDependencies: {},
+    } } : {}),
+  }));
+  vi.mocked(initializeWorkspaceProjectRequest).mockResolvedValue(state);
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => { root!.render(<CreatorWorkbench>Preview</CreatorWorkbench>); });
+  const field = () => container.querySelector<HTMLInputElement>("#creator-setup-source-root");
+  const choose = async (value: string) => act(async () => container.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click());
+  const waitValidation = async () => act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+  expect(container.textContent).toContain("选择接入方式");
+  expect(container.querySelector("input:checked")).toBeNull();
+  expect(field()).toBeNull();
+  expect(validateWorkspaceSetup).not.toHaveBeenCalled();
+  await choose("react");
+  expect(field()?.value).toBe("src/agent-ui");
+  await act(async () => button(container, "工作台").click());
+  await waitValidation();
+  expect(vi.mocked(validateWorkspaceSetup).mock.lastCall?.[0].integration).toBe("react");
+  await choose("bridge");
+  expect(field()?.value).toBe("agent-ui");
+  expect(button(container, "创建工程并安装依赖").disabled).toBe(true);
+  await waitValidation();
+  expect(vi.mocked(validateWorkspaceSetup).mock.lastCall?.[0].integration).toBe("bridge");
+  await act(async () => button(container, "创建工程并安装依赖").click());
+  expect(vi.mocked(initializeWorkspaceProjectRequest).mock.lastCall?.[0]).toMatchObject({
+    integration: "bridge", sourceRoot: "agent-ui", planId: "bridge-plan", workspaceId: "unknown",
+  });
+});

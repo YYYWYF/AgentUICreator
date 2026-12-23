@@ -22,7 +22,15 @@ export interface CreatorProjectIssue {
 export const CREATOR_PROJECT_MODES = ["assistant", "embedded", "platform"] as const;
 export type CreatorProjectMode = (typeof CREATOR_PROJECT_MODES)[number];
 
-export interface CreatorWorkspaceInitializeInput {
+export type CreatorSetupIntegration = "react" | "bridge";
+
+export interface CreatorSetupContext {
+  readonly workspaceId?: string;
+  readonly runtimeReactVersion?: string;
+}
+
+export interface CreatorWorkspaceInitializeInput extends CreatorSetupContext {
+  readonly integration?: CreatorSetupIntegration;
   readonly mode: CreatorProjectMode;
   readonly sourceRoot: string;
   readonly planId?: string;
@@ -60,6 +68,7 @@ export interface CreatorProjectSetupValidation {
 }
 
 export interface CreatorWorkspaceSetupInfo {
+  readonly requiresIntegrationChoice?: boolean;
   readonly hostFramework?: "vue" | "react" | "html" | "legacy";
   readonly suggestedSourceRoot: string;
   readonly modes: readonly { readonly id: CreatorProjectMode; readonly title: string; readonly description: string }[];

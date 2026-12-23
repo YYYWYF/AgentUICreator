@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, readdir, realpath, rename, sym
 import path from "node:path";
 import os from "node:os";
 import { planReactAgentUIProject, initializeReactAgentUIProject } from "../src/project/react-project-initialization";
+import { inspectIntegrationHost } from "../src/project/integration-recipe";
 import { createDefaultAgentUIPresetRegistry, agentUIModeRegistry } from "../src/bootstrap/index";
 import { loadAgentUISourceRegistry } from "../src/source-catalog/index";
 import { resolveAgentUISourceItems } from "../src/project/source-registry/installer";
@@ -115,6 +116,46 @@ test("does not silently substitute Creator resources for an installed Plugins pa
   await expect(planReactAgentUIProject(input)).rejects.toMatchObject({ code: "MODULE_NOT_FOUND" });
   await expect(readFile(path.join(input.projectRoot, ".agent-ui/project.json"))).rejects.toMatchObject({ code: "ENOENT" });
 });
+test("ignores private framework dependencies and uses the runtime version for missing React declarations", async () => {
+  const input = await host({ dependencies: { umi: "4.4.6" }, devDependencies: { "@types/react": "^18.0.0" } });
+  await mkdir(path.join(input.projectRoot, input.sourceRoot));
+  await installed(input.projectRoot, "umi", "4.4.6");
+  const umi = path.join(input.projectRoot, "node_modules", "umi");
+  await installed(umi, "@umijs/preset-umi", "4.4.6");
+  const preset = path.join(umi, "node_modules", "@umijs", "preset-umi");
+  await installed(preset, "react", "18.3.1");
+  await installed(preset, "react-dom", "18.3.1");
+  await expect(inspectIntegrationHost(input.projectRoot)).resolves.toMatchObject({ framework: "legacy" });
+  await expect(planReactAgentUIProject({ ...input, runtimeReactVersion: "18.2.0" })).resolves.toMatchObject({
+    valid: true, sourceRoot: { normalized: "src/agent-ui", targetState: "empty" },
+    dependencyPlan: { dependencies: { react: "18.2.0", "react-dom": "18.2.0" } },
+  });
+});
+
+test.each([false, true])("explicit direct integration leaves React to the host (declared: %s)", async declared => {
+  const dependencies = declared ? { react: "^18.2.0", "react-dom": "18.2.0" } : {};
+  const input = { ...await host({ dependencies, devDependencies: { "@types/react": "^18.0.0" } }), integration: "react" as const };
+  const manifest = path.join(input.projectRoot, "package.json");
+  const plan = (await planReactAgentUIProject(input)).dependencyPlan!;
+  for (const name of ["react", "react-dom"]) {
+    expect(plan.dependencies).not.toHaveProperty(name);
+    expect(plan.devDependencies).not.toHaveProperty(name);
+    expect(plan.packages.some(pkg => pkg.name === name)).toBe(false);
+    expect(plan.recommendations?.some(pkg => pkg.name === name)).toBe(false);
+  }
+  expect(plan.dependencies).toHaveProperty("@za38.03/agent-ui-core");
+  await expect(initializeReactAgentUIProject({ ...input, planId: plan.id })).resolves.toMatchObject({ status: "dependencies-prepared" });
+  const prepared: unknown = JSON.parse(await readFile(manifest, "utf8"));
+  expect(prepared).toMatchObject({ devDependencies: { "@types/react": "^18.0.0" } });
+  expect(prepared).toHaveProperty("dependencies", { ...dependencies, ...plan.dependencies });
+  const next = (await planReactAgentUIProject(input)).dependencyPlan!;
+  expect(next.dependencies).toEqual({});
+  await initializeReactAgentUIProject({ ...input, planId: next.id });
+  expect(await readFile(path.join(input.projectRoot, ".agent-ui", "project.json"), "utf8")).toContain(input.sourceRoot);
+  const initialized: unknown = JSON.parse(await readFile(manifest, "utf8"));
+  expect(initialized).toEqual(prepared);
+});
+
 test("reuses the host React major and preserves incompatible declarations for review", async () => {
   const input = await host({ dependencies: { react: "^18.3.1", "react-dom": "18.3.1" } });
   await installed(input.projectRoot, "react", "18.3.1"); await installed(input.projectRoot, "react-dom", "18.3.1");

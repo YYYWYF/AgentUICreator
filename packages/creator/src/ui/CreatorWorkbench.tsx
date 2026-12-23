@@ -47,7 +47,7 @@ import type {
 import { CreatorAgentClient } from "../agent/CreatorAgentClient.js";
 import { parseCreatorQuestion, type CreatorQuestionActivity } from "../agent/creatorInterruptTypes.js";
 import { CreatorQuestionCard } from "./CreatorQuestionCard.js";
-import { type CreatorProjectMode, type CreatorWorkspacePublicState } from "../workspace/types.js";
+import { type CreatorProjectMode, type CreatorSetupIntegration, type CreatorWorkspacePublicState } from "../workspace/types.js";
 import { resolveCreatorDebugMode } from "./creatorDebug.js";
 import { CreatorProjectSetup, type CreatorSetupDraft, type CreatorSetupError, type CreatorSetupInfoState, setupIssueMessage } from "./setup/CreatorProjectSetup.js";
 import { CreatorProjectIntegrationGuide } from "./setup/CreatorProjectIntegrationGuide.js";
@@ -1310,6 +1310,11 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
   }, [showWorkspaceSelector, workspaceState?.status]);
 
   const setupWorkspaceId = workspaceState?.status === "uninitialized" ? workspaceState.workspace.id : undefined;
+  const runtimeReactVersion = layout === "dock" && previewWorkspaceId && previewWorkspaceId === setupWorkspaceId
+    ? new URLSearchParams(window.location.search).get("reactVersion") : null;
+  const setupContext = (workspaceId: string) => ({
+    workspaceId, ...(runtimeReactVersion ? { runtimeReactVersion } : {}),
+  });
 
   const loadSetupInfo = (workspaceId: string) => {
     invalidateSetupInfo();
@@ -1317,11 +1322,11 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     const controller = new AbortController();
     setupInfoRef.current.controller = controller;
     setSetupInfo({ status: "loading" });
-    void getWorkspaceSetup(controller.signal, localeMessages).then((info) => {
+    void getWorkspaceSetup(controller.signal, localeMessages, setupContext(workspaceId)).then((info) => {
       if (!isSetupRequestCurrent({ requestGeneration: generation, currentGeneration: setupInfoRef.current.generation,
         requestWorkspaceId: workspaceId, currentWorkspaceId: workspaceIdRef.current, aborted: controller.signal.aborted })) return;
       setSetupInfo({ status: "ready", info });
-      setSetupDraft({ ...createEmptyCreatorSetupDraft(), sourceRoot: info.suggestedSourceRoot });
+      setSetupDraft({ ...createEmptyCreatorSetupDraft(), sourceRoot: info.requiresIntegrationChoice ? "" : info.suggestedSourceRoot });
     }).catch((error: unknown) => {
       if (!isSetupRequestCurrent({ requestGeneration: generation, currentGeneration: setupInfoRef.current.generation,
         requestWorkspaceId: workspaceId, currentWorkspaceId: workspaceIdRef.current, aborted: controller.signal.aborted })) return;
@@ -1336,7 +1341,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       invalidateSetupInfo();
       invalidateSetupValidation();
     };
-  }, [setupWorkspaceId]);
+  }, [setupWorkspaceId, runtimeReactVersion]);
 
   useEffect(() => {
     if (setupWorkspaceId === undefined || workspaceBusy || setupInfo.status !== "ready" ||
@@ -1350,7 +1355,8 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       const controller = new AbortController();
       setupValidationRef.current.controller = controller;
       setSetupDraft((current) => ({ ...current, validation: { status: "validating" } }));
-      void validateWorkspaceSetup({ mode, sourceRoot }, controller.signal, localeMessagesRef.current).then((result) => {
+      void validateWorkspaceSetup({ mode, sourceRoot, ...setupContext(workspaceId),
+        ...(setupDraft.integration ? { integration: setupDraft.integration } : {}) }, controller.signal, localeMessagesRef.current).then((result) => {
         if (!isSetupRequestCurrent({ requestGeneration: generation, currentGeneration: setupValidationRef.current.generation,
           requestWorkspaceId: workspaceId, currentWorkspaceId: workspaceIdRef.current, aborted: controller.signal.aborted })) return;
         setSetupDraft((current) => ({ ...current, validation: {
@@ -1364,7 +1370,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       });
     }, 275);
     return () => window.clearTimeout(timer);
-  }, [setupWorkspaceId, workspaceBusy, setupInfo.status, setupDraft.mode, setupDraft.sourceRoot, setupValidationEpoch]);
+  }, [setupWorkspaceId, workspaceBusy, setupInfo.status, setupDraft.mode, setupDraft.sourceRoot, setupDraft.integration, runtimeReactVersion, setupValidationEpoch]);
 
   useEffect(() => {
     const agent = agentRef.current;
@@ -2048,6 +2054,13 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     }
   };
 
+  const changeSetupIntegration = (integration: CreatorSetupIntegration) => {
+    if (initializingRef.current || !setupInfo.info?.requiresIntegrationChoice || setupDraft.integration === integration) return;
+    invalidateSetupValidation();
+    const sourceRoot = integration === "bridge" ? "agent-ui" : setupInfo.info.suggestedSourceRoot;
+    setSetupDraft(current => ({ ...current, integration, sourceRoot, validation: { status: "idle" }, error: null }));
+  };
+
   const changeSetupMode = (mode: CreatorProjectMode) => {
     if (initializingRef.current || workspaceState?.status !== "uninitialized") return;
     invalidateSetupValidation();
@@ -2079,6 +2092,8 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       ? setupDraft.validation.result.compatibilityPlan?.id ?? setupDraft.validation.result.dependencyPlan?.id : undefined;
     try {
       const result = await initializeWorkspaceProjectRequest({
+        ...setupContext(workspaceId),
+        ...(setupDraft.integration ? { integration: setupDraft.integration } : {}),
         mode: setupDraft.mode,
         sourceRoot: setupDraft.sourceRoot,
         ...(planId ? { planId } : {}),
@@ -2356,7 +2371,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
 
             {workspaceState?.status === "uninitialized" ? (
               <CreatorProjectSetup infoState={setupInfo} draft={setupDraft} canInitialize={canInitialize}
-                debug={creatorDebug} onModeChange={changeSetupMode} onSourceRootChange={changeSetupSourceRoot}
+                debug={creatorDebug} onIntegrationChange={changeSetupIntegration} onModeChange={changeSetupMode} onSourceRootChange={changeSetupSourceRoot}
                 onInitialize={() => void initializeWorkspaceProject()}
                 onRetryInfo={() => { if (setupWorkspaceId !== undefined) loadSetupInfo(setupWorkspaceId); }} />
             ) : <div className="creator-panel-messages" ref={messageList} style={updatePageOpen ? { display: "none" } : undefined}>

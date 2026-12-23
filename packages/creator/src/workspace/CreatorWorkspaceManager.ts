@@ -3,14 +3,18 @@ import { ensureManagedOperator } from "@za38.03/agent-ui-creator/project";
 import { createHash } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { major, valid } from "semver";
 
 import type { CreatorProcessManager } from "../CreatorProcessManager.js";
 import type {
   CreatorProjectInspection,
   CreatorProjectSetupValidation,
   CreatorRuntimeManagerFactory,
+  CreatorSetupContext,
+  CreatorSetupIntegration,
   CreatorWorkspaceDescriptor,
   CreatorWorkspaceInitializeInput,
+  CreatorWorkspaceSetupInfo,
   CreatorWorkspaceState,
 } from "./types.js";
 
@@ -19,6 +23,11 @@ export class CreatorWorkspaceError extends Error {
     super(message);
     this.name = "CreatorWorkspaceError";
   }
+}
+
+function nativeWorkspace(workspace: CreatorWorkspaceDescriptor): CreatorWorkspaceDescriptor {
+  const { hostFramework, hostProjectRoot, ...native } = workspace;
+  return native;
 }
 
 export class CreatorWorkspaceManager {
@@ -142,6 +151,9 @@ export class CreatorWorkspaceManager {
       inspection = { status: "ready", ...inspection.repairContext, warnings: inspection.issues };
     }
     if (inspection.status === "ready") {
+      // A completed in-place setup still belongs to the Host after a restart,
+      // even when the Dock's runtime version is no longer available.
+      if (workspace.hostFramework && !workspace.producerRoot) workspace = nativeWorkspace(workspace);
       const projectState = { status: inspection.status, workspace, project: inspection.projectConfig,
         ...(inspection.warnings === undefined ? {} : { warnings: inspection.warnings }) } as const;
       this.#state = { ...projectState, runtime: { status: "starting" } };
@@ -176,14 +188,51 @@ export class CreatorWorkspaceManager {
     throw new CreatorWorkspaceError(code, `Agent UI setup is unavailable while workspace status is ${state.status}.`);
   }
 
-  suggestSourceRoot(): Promise<string> {
-    return this.#exclusive(() => { const workspace = this.#requireUninitialized(); return Boolean(workspace.hostFramework) ? Promise.resolve("agent-ui") : this.#suggestSourceRoot(workspace.projectRoot); });
+  #setupRoute(workspace: CreatorWorkspaceDescriptor, context: CreatorSetupContext): CreatorSetupIntegration | "choose" {
+    if (context.workspaceId !== undefined && context.workspaceId !== workspace.id) {
+      throw new CreatorWorkspaceError("CREATOR_WORKSPACE_CHANGED", "The selected project has changed.");
+    }
+    if (context.runtimeReactVersion !== undefined && (!context.workspaceId || !valid(context.runtimeReactVersion))) {
+      throw new CreatorWorkspaceError("CREATOR_WORKSPACE_INPUT_INVALID", "Invalid Host React version.");
+    }
+    if (!this.#compatibility) return "react";
+    if (workspace.producerRoot || workspace.hostFramework === "vue" || workspace.hostFramework === "html") return "bridge";
+    if (context.runtimeReactVersion) return major(context.runtimeReactVersion) >= 18 ? "react" : "bridge";
+    if (workspace.hostFramework === "legacy") return "choose";
+    return workspace.hostFramework ? "bridge" : "react";
+  }
+
+  setupOptions(context: CreatorSetupContext = {}): Promise<Omit<CreatorWorkspaceSetupInfo, "modes">> {
+    return this.#exclusive(async () => {
+      const workspace = this.#requireUninitialized();
+      const route = this.#setupRoute(workspace, context);
+      if (route === "bridge") return { hostFramework: workspace.hostFramework ?? "react", suggestedSourceRoot: "agent-ui" };
+      return { suggestedSourceRoot: await this.#suggestSourceRoot(workspace.projectRoot),
+        ...(route === "choose" ? { requiresIntegrationChoice: true } : {}) };
+    });
+  }
+
+  async suggestSourceRoot(): Promise<string> {
+    return (await this.setupOptions()).suggestedSourceRoot;
+  }
+
+  #setupTarget(input: CreatorWorkspaceInitializeInput): CreatorWorkspaceDescriptor {
+    const workspace = this.#requireUninitialized();
+    const route = this.#setupRoute(workspace, input);
+    if ((route === "choose" && !input.integration) ||
+        (route !== "choose" && input.integration && input.integration !== route)) {
+      throw new CreatorWorkspaceError("AGENT_UI_SETUP_INTEGRATION_REQUIRED", "Choose the integration for this project.");
+    }
+    if ((input.integration ?? route) === "bridge") {
+      return { ...workspace, hostFramework: workspace.hostFramework ?? "react", hostProjectRoot: workspace.hostProjectRoot ?? workspace.projectRoot };
+    }
+    return nativeWorkspace(workspace);
   }
 
   validateSetup(input: CreatorWorkspaceInitializeInput): Promise<CreatorProjectSetupValidation> {
     return this.#exclusive(async () => {
-      const projectRoot = this.#requireUninitialized().projectRoot;
-      const result = this.#state.status !== "none" && Boolean(this.#state.workspace.hostFramework)
+      const { projectRoot, hostFramework } = this.#setupTarget(input);
+      const result = hostFramework
         ? await planCompatibilityProject({ ...input, projectRoot }) : await this.#validateSetup({ ...input, projectRoot });
       return result.valid ? {
         ...result,
@@ -194,7 +243,7 @@ export class CreatorWorkspaceManager {
 
   initializeProject(input: CreatorWorkspaceInitializeInput): Promise<CreatorWorkspaceState> {
     return this.#exclusive(async () => {
-      let workspace = this.#requireUninitialized();
+      let workspace = this.#setupTarget(input);
       try {
         if (Boolean(workspace.hostFramework)) {
           const result = await initializeCompatibilityProject({ ...input, projectRoot: workspace.hostProjectRoot ?? workspace.projectRoot });
@@ -205,7 +254,6 @@ export class CreatorWorkspaceManager {
           if (typeof result === "object" && result !== null && "status" in result && result.status === "dependencies-prepared") {
             // Preparing package.json does not initialize project sources or start
             // the Operator. Keep the known setup state so the user can install.
-            this.#state = { status: "uninitialized", workspace };
             return this.#state;
           }
         }

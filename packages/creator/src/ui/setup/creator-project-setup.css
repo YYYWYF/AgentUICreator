@@ -25,6 +25,10 @@
 .creator-project-setup-modes { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
 .creator-project-setup-modes legend { margin-bottom: 12px; color: #334155; font-size: 12px; font-weight: 500; }
 .creator-project-setup-mode-grid { display: grid; gap: 8px; }
+.creator-integration-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; cursor: pointer; color: #64748b; font-size: 12px; }
+.creator-integration-choice strong { display: block; color: #1e293b; font-size: 13px; }
+.creator-integration-choice input { margin-top: 4px; accent-color: #2563eb; }
+.creator-integration-choice:has(input:checked) { background: #f8fbff; border-color: #93b4f8; }
 .creator-project-mode-card {
   position: relative;
   display: grid;

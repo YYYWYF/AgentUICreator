@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import { afterEach, expect, test, vi } from "vitest";
-import { planIntegrationRecipe, applyIntegrationRecipe, verifyIntegrationRecipe } from "../src/project/integration-recipe";
+import { inspectIntegrationHost, planIntegrationRecipe, applyIntegrationRecipe, verifyIntegrationRecipe } from "../src/project/integration-recipe";
 import { handleUIOperatorRequest } from "../src/handler";
 const roots: string[] = [];
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllGlobals(); await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -104,6 +104,56 @@ test("stale targets, tampered edits and unresolved modules cannot cause partial 
   if (missing.status !== "planned") throw new Error(missing.status);
   await expect(applyIntegrationRecipe(fresh, missing.integrationRecipe)).rejects.toMatchObject({ code: "INTEGRATION_COMPILED_MODULE_REQUIRED" });
 });
+async function installReact(root: string, version: string) {
+  const directory = path.join(root, "node_modules", "react");
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "react", version }));
+}
+
+test("uses installed React before the declared range in either direction", async () => {
+  const root = await fixture({ react: "^17.0.0" });
+  await installReact(root, "18.3.1");
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({
+    framework: "react", frameworkVersion: "18.3.1", recommendedResource: "canonical-react",
+  });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ dependencies: { react: "^19.0.0" } }));
+  await installReact(root, "17.0.2");
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({
+    framework: "react", frameworkVersion: "17.0.2", recommendedResource: "web-component-bridge",
+  });
+});
+
+test("only uses declarations that distinguish direct and bridge integration", async () => {
+  for (const react of ["*", ">=16", "workspace:*", "latest"]) {
+    await expect(inspectIntegrationHost(await fixture({ react }))).resolves.toMatchObject({ framework: "legacy" });
+  }
+  await expect(inspectIntegrationHost(await fixture({ react: "^18.2.0" }))).resolves.toMatchObject({
+    framework: "react", frameworkVersion: "^18.2.0", recommendedResource: "canonical-react",
+  });
+});
+
+test("detects hoisted React for Umi without inferring a runtime from type declarations", async () => {
+  const root = await fixture({ umi: "4.4.6", "@types/react": "^18.0.0" });
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({ framework: "legacy" });
+  await installReact(root, "18.3.1");
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({
+    framework: "react", frameworkVersion: "18.3.1", recommendedResource: "canonical-react",
+  });
+  await mkdir(path.join(root, ".agent-ui"));
+  await writeFile(path.join(root, ".agent-ui", "producer.json"), JSON.stringify({ schemaVersion: 1, producerRoot: "agent-ui" }));
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({ recommendedResource: "web-component-bridge" });
+});
+
+test("installed React does not supersede Vue, Nuxt or plain HTML", async () => {
+  const root = await fixture();
+  await installReact(root, "19.1.1");
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({ framework: "vue", frameworkVersion: "^3.5.0" });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ dependencies: { nuxt: "4" } }));
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({ framework: "nuxt", recommendedResource: "unsupported" });
+  await rm(path.join(root, "package.json"));
+  await expect(inspectIntegrationHost(root)).resolves.toMatchObject({ framework: "html", recommendedResource: "web-component-bridge" });
+});
+
 test("React stays canonical, Nuxt unsupported, symlink and unknown target rejected", async () => {
   expect((await planIntegrationRecipe(await fixture({ react: "19" }))).status).toBe("canonical-react");
   expect((await planIntegrationRecipe(await fixture({ vue: "3", nuxt: "4" }))).status).toBe("unsupported");

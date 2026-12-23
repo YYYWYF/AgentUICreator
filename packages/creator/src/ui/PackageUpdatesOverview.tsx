@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { PackageUpdateOverview, PackageUpgradePlan, PackageUpgradeStage, UpdateInspection } from "@za38.03/agent-ui-creator/project/updates";
 import { ArrowRight, CircleCheck, Package, RefreshCw, ShieldCheck } from "lucide-react";
 import { useCreatorLocale, formatLocaleMessage } from "./i18n/locale.js";
 import { creatorDisplayText } from "./product-presentation.js";
 import { Button } from "./components/button.js";
-import { UpdateReleaseNotes } from "./UpdateReleaseNotes.js";
+import { BreakingChanges, UpdateReleaseNotes } from "./UpdateReleaseNotes.js";
 
 const shortName = (name: string) => name.replace(/^@za38\.03\/agent-ui-/, "");
 export const updateAdvisories = (overview: PackageUpdateOverview) => overview.advisories;
@@ -35,9 +35,10 @@ export function PackageUpdatesOverview({ overview, sourcePlugins = [], pluginNam
   const status = overview.status === "online" && overview.issue ? messages.partialDiscovery : { online: messages.online, cached: messages.cached, unavailable: messages.onlineUnavailable, unconfigured: messages.onlineUnconfigured }[overview.status];
   const history = (pkg: PackageUpdateOverview["packages"][number]) => pkg.versionHistory ?? pkg.history;
   const otherPackages = packages.filter(pkg => pkg === main ? history(pkg).some(change => !change.pluginId) : pkg.updateAvailable || history(pkg).length > 0);
-  const notes = (pkg: PackageUpdateOverview["packages"][number], historyOnly = false, pluginsOnly = false) => <UpdateReleaseNotes
+  const notes = (pkg: PackageUpdateOverview["packages"][number], pluginsOnly = false) => <UpdateReleaseNotes
+    currentVersion={pkg.currentVersion}
     targetVersion={pkg.targetVersion ?? pkg.currentVersion ?? messages.versionUntracked}
-    versions={pkg.versions ?? []} historyOnly={historyOnly}
+    versions={pkg.versions ?? []} historyOnly={!pkg.updateAvailable}
     emptyMessage={pluginsOnly ? messages.noPluginVersionNotes : undefined}
     entries={history(pkg).filter(change => pluginsOnly ? !!change.pluginId && !ownedIds.has(change.pluginId) : pkg === main ? !change.pluginId : !change.pluginId || !ownedIds.has(change.pluginId)).map(change => ({
       version: change.version,
@@ -45,22 +46,27 @@ export function PackageUpdatesOverview({ overview, sourcePlugins = [], pluginNam
       content: <>{change.kind === "breaking" ? <strong className="creator-update-warning-text">{messages.breakingChange} · </strong> : null}{creatorDisplayText(change.summary)}</>,
     }))} />;
   const version = (pkg: PackageUpdateOverview["packages"][number]) => <p className="creator-package-version">{formatLocaleMessage(messages.currentVersion, pkg.currentVersion ?? messages.notInstalled)}</p>;
-  if (toolsOnly) return <div className="creator-tools-packages">{overview.packages.filter(pkg => pkg.scope === "tools").map(pkg => <details key={pkg.name} className="creator-update-details creator-tool-record">
-    <summary><span>Creator · {pkg.currentVersion ?? messages.notInstalled}</span><span className="creator-update-muted">{pkg.updateAvailable ? formatLocaleMessage(messages.newVersion, pkg.targetVersion) : overview.status === "online" && pkg.targetVersion ? messages.upToDate : messages.updateStatusUnavailable}</span></summary>
-    {pkg.updateAvailable ? <><p className="creator-update-muted">{messages.toolUpdateInstructions}</p>{notes(pkg)}</> : notes(pkg, true)}
-  </details>)}</div>;
+  if (toolsOnly) return <div className="creator-tools-packages">{overview.packages.filter(pkg => pkg.scope === "tools").map(pkg => <Fragment key={pkg.name}>
+    <details className="creator-update-details creator-tool-record">
+      <summary><span>Creator · {pkg.currentVersion ?? messages.notInstalled}</span><span className="creator-update-muted">{pkg.updateAvailable ? formatLocaleMessage(messages.newVersion, pkg.targetVersion) : overview.status === "online" && pkg.targetVersion ? messages.upToDate : messages.updateStatusUnavailable}</span></summary>
+      {pkg.updateAvailable ? <p className="creator-update-muted">{messages.toolUpdateInstructions}</p> : null}
+      {notes(pkg)}
+    </details>
+    {pkg.updateAvailable ? <BreakingChanges changes={pkg.summary}/> : null}
+  </Fragment>)}</div>;
   return <section className="creator-package-overview" aria-label={messages.packageUpdates}>
     <div className="creator-update-connection"><p className="creator-update-muted" role="status">{status}</p><Button size="sm" variant="outline" disabled={working} onClick={refresh}><RefreshCw className={working && !stage ? "cui:animate-spin" : ""} aria-hidden="true"/>{messages.checkForUpdates}</Button></div>
     {overview.recovery ? <div className="creator-update-callout" data-tone="warning" role="alert"><p>{overview.recovery.state === "recovery-required" ? messages.packagesRecoveryRequired : messages.packageInterrupted}</p>{overview.recovery.state === "recovery-required" ? <Button size="sm" variant="outline" disabled={working} onClick={onRecover}>{messages.retryPackageRecovery}</Button> : null}</div> : null}
     {main ? <article className="creator-official-plugins">
       <div className="creator-release-card-heading"><span className="creator-update-plan-icon"><Package aria-hidden="true"/></span><div><h3>{messages.componentsLabel}</h3>{completed.some(pkg => pkg.name === main.name && pkg.current !== pkg.target) ? null : version(main)}</div><span className="creator-update-plugin-status" data-current={overview.status === "online" && !!main.targetVersion && !updates.length}>{updates.length ? messages.updateAvailable : overview.status === "online" && main.targetVersion ? messages.upToDate : messages.updateStatusUnavailable}</span></div>
       {completed.some(pkg => pkg.current !== pkg.target) ? <div className="creator-update-success" role="status"><CircleCheck aria-hidden="true"/><div>{completed.filter(pkg => pkg.current !== pkg.target && pkg.name === main.name).map(pkg => <p key={pkg.name}>{formatLocaleMessage(messages.updatedTo, messages.componentsLabel, pkg.target)}</p>)}{completed.some(pkg => pkg.current !== pkg.target && pkg.name !== main.name) ? <p>{messages.dependenciesUpdated}</p> : null}<p className="creator-update-muted">{messages.packageUpdateComplete}</p></div></div> : null}
-      {notes(main, !main.updateAvailable, true)}
+      {notes(main, true)}
       {updates.length && !main.updateAvailable ? <p>{messages.dependenciesOnly}</p> : null}
-      {updates.some(pkg => pkg.summary.some(change => change.kind === "breaking" && (!change.pluginId || !ownedIds.has(change.pluginId)) && (!change.pluginId || pkg !== main || !change.versions.includes(pkg.targetVersion ?? "")))) ? <div className="creator-update-warning-text" role="note"><p>{messages.earlierBreakingChanges}</p><ul className="creator-release-notes">{updates.flatMap(pkg => pkg.summary.filter(change => change.kind === "breaking" && (!change.pluginId || !ownedIds.has(change.pluginId)) && (!change.pluginId || pkg !== main || !change.versions.includes(pkg.targetVersion ?? ""))).map(change => <li key={`${pkg.name}:${change.id}`}>{creatorDisplayText(change.summary)}</li>))}</ul></div> : null}
+      <BreakingChanges changes={updates.flatMap(pkg => pkg.summary.filter(change =>
+        !change.pluginId || (!ownedIds.has(change.pluginId) && (pkg !== main || !change.versions.includes(pkg.targetVersion ?? "")))
+      ))}/>
       {main.historyIncomplete ? <p className="creator-update-muted">{messages.historyIncomplete}</p> : null}
       {overview.installationSupported && updates.length > 0 && !plan ? <Button className="creator-prepare-upgrade" disabled={working} onClick={onPlan}>{stage === "planning" ? <><RefreshCw aria-hidden="true" className="cui:animate-spin"/>{messages.preparingUpdate}</> : main.updateAvailable ? messages.updateOfficialPlugins : messages.updateDependencies}</Button> : null}
-      {main.updateAvailable ? <p className="creator-update-muted creator-update-includes">{messages.includesEarlierUpdates}</p> : null}
       {!overview.installationSupported && updates.length ? <p className="creator-update-muted">{messages.installationPending}</p> : null}
     </article> : null}
     {otherPackages.length ? <details className="creator-update-details creator-other-update-notes"><summary>{messages.otherPackageUpdates}</summary>{otherPackages.map(pkg => <section className="creator-other-package" key={pkg.name}><h4><code>{pkg.name}</code></h4>{version(pkg)}{notes(pkg)}</section>)}</details> : null}

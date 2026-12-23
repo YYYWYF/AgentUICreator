@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -21,7 +21,7 @@ async function projectRoot(): Promise<string> {
   return realpath(root);
 }
 
-function fixture() {
+function fixture(compatibility = false) {
   let initialized = false;
   const initializeProject = vi.fn(async () => { initialized = true; });
   const validateProjectSetup = vi.fn(async ({ sourceRoot }: { sourceRoot: string }) => ({
@@ -30,6 +30,7 @@ function fixture() {
     issues: [],
   }));
   const manager = new CreatorWorkspaceManager({
+    compatibility,
     initializeProject,
     validateProjectSetup,
     suggestSourceRoot: async () => "src/agent-ui",
@@ -177,4 +178,59 @@ describe("Creator Workspace setup API", () => {
     expect(result.body).toMatchObject({ code: "AGENT_UI_PACKAGE_REQUIREMENTS_UNMET", details: [{ code: "PACKAGE_MISSING" }] });
     expect(JSON.stringify(result.body.details)).not.toContain(root);
   });
+});
+
+it("requires an explicit integration for an unknown Host and uses it for validation and initialization", async () => {
+  const root = await projectRoot();
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ dependencies: { umi: "4.4.6" } }));
+  await mkdir(path.join(root, "src"));
+  const { manager, initializeProject, validateProjectSetup } = fixture(true);
+  await manager.selectProject(root);
+  expect((await request(manager, "GET", "/setup")).body).toMatchObject({
+    requiresIntegrationChoice: true, suggestedSourceRoot: "src/agent-ui",
+  });
+  const input = { mode: "assistant", sourceRoot: "src/agent-ui" };
+  for (const route of ["/setup/validate", "/initialize"]) {
+    expect((await request(manager, "POST", route, input)).body.code).toBe("AGENT_UI_SETUP_INTEGRATION_REQUIRED");
+    expect((await request(manager, "POST", route, { ...input, integration: "invalid" })).status).toBe(400);
+  }
+  expect(initializeProject).not.toHaveBeenCalled();
+  const bridge = { ...input, integration: "bridge" };
+  expect((await request(manager, "POST", "/setup/validate", bridge)).body).toMatchObject({
+    valid: false, issues: [{ code: "AGENT_UI_COMPATIBILITY_DIRECTORY_INVALID" }],
+  });
+  expect((await request(manager, "POST", "/setup/validate", { ...bridge, sourceRoot: "agent-ui" })).body)
+    .toMatchObject({ valid: true, compatibilityPlan: { producerRoot: "agent-ui" } });
+  expect(validateProjectSetup).not.toHaveBeenCalled();
+  const direct = { ...input, integration: "react" };
+  expect((await request(manager, "POST", "/setup/validate", direct)).body.valid).toBe(true);
+  const result = await request(manager, "POST", "/initialize", direct);
+  expect(result.body.status).toBe("ready");
+  expect(result.body.workspace).not.toHaveProperty("hostFramework");
+  expect(initializeProject).toHaveBeenCalledWith({ ...direct, projectRoot: root });
+  await manager.clear();
+  const reopened = await manager.selectProject(root);
+  expect(reopened).toMatchObject({ status: "ready", workspace: { projectRoot: root } });
+  if (reopened.status === "ready") expect(reopened.workspace.hostFramework).toBeUndefined();
+});
+
+it("scopes runtime React to the selected workspace and gives it priority over disk", async () => {
+  const root = await projectRoot();
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ dependencies: { react: "^17" } }));
+  const { manager, validateProjectSetup } = fixture(true);
+  const state = await manager.selectProject(root);
+  if (state.status !== "uninitialized") throw new Error("Expected setup");
+  const workspaceId = state.workspace.id;
+  const context = { workspaceId, runtimeReactVersion: "18.3.1" };
+  expect((await request(manager, "GET", "/setup")).body.hostFramework).toBe("react");
+  const setup = await request(manager, "GET", "/setup?" + new URLSearchParams(context));
+  expect(setup.body.suggestedSourceRoot).toBe("src/agent-ui");
+  expect(setup.body).not.toHaveProperty("hostFramework");
+  const input = { ...context, mode: "assistant", sourceRoot: "src/agent-ui" };
+  expect((await request(manager, "POST", "/setup/validate", input)).body.valid).toBe(true);
+  expect(validateProjectSetup).toHaveBeenCalledWith({ ...input, projectRoot: root });
+  expect((await request(manager, "POST", "/setup/validate", { ...input, workspaceId: "other" })).body.code)
+    .toBe("CREATOR_WORKSPACE_CHANGED");
+  expect((await request(manager, "POST", "/initialize", { ...input, runtimeReactVersion: "latest" })).status).toBe(400);
+  expect((await request(manager, "GET", "/setup")).body.hostFramework).toBe("react");
 });

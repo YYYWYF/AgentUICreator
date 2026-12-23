@@ -3,6 +3,31 @@ export { creatorDockMessages } from "./messages.js";
 
 export const CREATOR_DOCK_ID = "agent-ui-creator-dock";
 
+/** Read the parent page before loading the Dock's own React renderer. */
+function hostReactVersion(): string | undefined {
+  const host = window as Window & {
+    React?: { version?: unknown };
+    ReactDOM?: { version?: unknown };
+    __REACT_DEVTOOLS_GLOBAL_HOOK__?: {
+      renderers?: ReadonlyMap<number, { rendererPackageName?: unknown; version?: unknown }>;
+      getFiberRoots?: (id: number) => ReadonlySet<unknown>;
+    };
+  };
+  try {
+    const versions = new Set<string>();
+    const add = (value: unknown) => {
+      if (typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value)) versions.add(value);
+    };
+    add(host.React?.version);
+    add(host.ReactDOM?.version);
+    const hook = host.__REACT_DEVTOOLS_GLOBAL_HOOK__;
+    hook?.renderers?.forEach((renderer, id) => {
+      if (renderer.rendererPackageName === "react-dom" && hook.getFiberRoots?.(id).size !== 0) add(renderer.version);
+    });
+    return versions.size === 1 ? [...versions][0] : undefined;
+  } catch { return undefined; }
+}
+
 /** Development-only entry. The iframe owns the UI; Shadow DOM isolates the tab. */
 export function installCreatorDock({ creatorUrl, workspaceId, messages, initiallyOpen = false }: {
   creatorUrl: string; workspaceId?: string | undefined; messages: CreatorDockMessages; initiallyOpen?: boolean;
@@ -101,6 +126,8 @@ export function installCreatorDock({ creatorUrl, workspaceId, messages, initiall
     }
     const opening = frame.hidden;
     if (opening && frame.getAttribute("src") === null) {
+      const version = workspaceId && hostReactVersion();
+      if (version) frameUrl.searchParams.set("reactVersion", version);
       frame.src = frameUrl.href;
     }
     frame.hidden = !opening;

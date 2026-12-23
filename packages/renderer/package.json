@@ -63,100 +63,15 @@
       "schemaVersion": 1,
       "releases": [
         {
-          "id": "agent-ui-2026-11-13-0.0.9",
-          "publishedAt": "2026-11-13T10:48:48.588Z",
+          "id": "agent-ui-2026-11-30-highlights-0.0.9-to-0.0.14",
+          "publishedAt": "2026-11-30T02:33:53.424Z",
           "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
           "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
           "packages": [
             {
               "name": "@za38.03/agent-ui-core",
-              "version": "0.0.9",
-              "requires": {},
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.9",
-              "requires": {},
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.9",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.9",
-                "@za38.03/agent-ui-renderer": "0.0.9"
-              },
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.9",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.9",
-                "@za38.03/agent-ui-renderer": "0.0.9",
-                "@za38.03/agent-ui-runtime": "0.0.9"
-              },
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.9",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.9",
-                "@za38.03/agent-ui-plugins": "0.0.9",
-                "@za38.03/agent-ui-runtime": "0.0.9"
-              },
-              "changes": [
-                {
-                  "id": "release-compatibility-metadata",
-                  "version": "0.0.9",
-                  "summary": "补齐 0.0.9 的包版本与依赖兼容记录，修复发布前兼容元数据检查失败。",
-                  "kind": "fix"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-16-0.0.10",
-          "publishedAt": "2026-11-16T12:36:08.935Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.10",
+              "version": "0.0.14",
               "requires": {},
               "historyFrom": "0.0.9",
               "changes": [
@@ -170,290 +85,9 @@
             },
             {
               "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.10",
+              "version": "0.0.14",
               "requires": {},
               "historyFrom": "0.0.9",
-              "changes": [
-                {
-                  "id": "owned-drawer-controls",
-                  "version": "0.0.10",
-                  "summary": "为响应式布局抽屉按钮标记产品样式归属，修正控件样式隔离。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.10",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.10",
-                "@za38.03/agent-ui-renderer": "0.0.10"
-              },
-              "historyFrom": "0.0.9",
-              "changes": [
-                {
-                  "id": "request-context-and-routing",
-                  "version": "0.0.10",
-                  "summary": "支持默认及单次发送 ctx，保留重试与续跑上下文；自定义 fetch 可独立决定请求目标。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "frontend-toolkit-presentation",
-                  "version": "0.0.10",
-                  "summary": "移除 frontendToolUIs / generatedFrontendToolUIs 与 ConversationFrontendToolUIRegistry；工具展示迁移至 toolkit 的 render，Host 操作继续通过 frontendTools 提供。",
-                  "kind": "breaking"
-                },
-                {
-                  "id": "explicit-agent-endpoint",
-                  "version": "0.0.10",
-                  "summary": "不再默认请求 /agent；使用浏览器 fetch 的应用须显式配置 endpoint，自定义 fetch 可自行提供目标地址。",
-                  "kind": "breaking"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.10",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.10",
-                "@za38.03/agent-ui-renderer": "0.0.10",
-                "@za38.03/agent-ui-runtime": "0.0.10"
-              },
-              "historyFrom": "0.0.9",
-              "changes": [
-                {
-                  "id": "workbench-panel",
-                  "version": "0.0.10",
-                  "summary": "新增工作台侧栏容器与服务，支持受控开关、标签切换和状态保留；模板不内置内容、标签或示例入口，由项目配置。",
-                  "kind": "feature",
-                  "pluginId": "workbench-panel"
-                },
-                {
-                  "id": "workbench-panel-actions",
-                  "version": "0.0.10",
-                  "summary": "提供项目可配置的侧栏入口，使用同一工作台面板服务控制打开操作。",
-                  "kind": "feature",
-                  "pluginId": "workbench-panel-actions"
-                },
-                {
-                  "id": "application-owned-conversation-history",
-                  "version": "0.0.10",
-                  "summary": "历史请求由项目 services/conversations/data-source.ts 直接实现，移除包内 HTTP 历史工厂与配置层；旧应用如需采用新接线，须单独迁移并保留业务认证和响应映射。",
-                  "kind": "breaking",
-                  "pluginId": "conversation-data-source"
-                },
-                {
-                  "id": "conversation-date-groups",
-                  "version": "0.0.10",
-                  "summary": "完善历史会话日期分组及项目自有数据源接入。",
-                  "kind": "fix",
-                  "pluginId": "conversation-thread-list"
-                },
-                {
-                  "id": "project-composer-triggers",
-                  "version": "0.0.10",
-                  "summary": "完善项目命令源、输入触发器注册和展示契约。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.10",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.10",
-                "@za38.03/agent-ui-plugins": "0.0.10",
-                "@za38.03/agent-ui-runtime": "0.0.10"
-              },
-              "historyFrom": "0.0.9",
-              "changes": [
-                {
-                  "id": "direct-official-plugin-enable",
-                  "version": "0.0.10",
-                  "summary": "通过确定性工具流程启用官方插件，不依赖模型调用。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "workspace-refresh-recovery",
-                  "version": "0.0.10",
-                  "summary": "恢复工作区刷新后的项目绑定与交互状态，完善等待用户响应时的操作处理。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "advisory-update-installation",
-                  "version": "0.0.10",
-                  "summary": "更新中心按现有包管理器流程安装所选版本；兼容建议保持非阻断，保留应用层、Shell 和已接管源码。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "project-services-and-panel-guidance",
-                  "version": "0.0.10",
-                  "summary": "同步项目自有历史服务、前端工具与工作台模板；补充保留完整对话子树的侧栏移除说明和相关开发文档。",
-                  "kind": "feature"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-16-0.0.11",
-          "publishedAt": "2026-11-16T14:12:52.908Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.11",
-              "requires": {},
-              "historyFrom": "0.0.10",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.11",
-              "requires": {},
-              "historyFrom": "0.0.10",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11"
-              },
-              "historyFrom": "0.0.10",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11"
-              },
-              "historyFrom": "0.0.10",
-              "changes": [
-                {
-                  "id": "conversation-scrollbar-on-overflow",
-                  "version": "0.0.11",
-                  "summary": "会话区域仅在内容溢出时显示纵向滚动条，修复 Windows 空会话仍显示滚动条的问题，保留长对话滚动。",
-                  "kind": "fix",
-                  "pluginId": "conversation-surface"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-plugins": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11"
-              },
-              "historyFrom": "0.0.10",
-              "changes": [
-                {
-                  "id": "workbench-panel-offline-documentation",
-                  "version": "0.0.11",
-                  "summary": "同步工作台侧栏报告交互示例与 Creator 随包离线文档。",
-                  "kind": "fix"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-20-node20",
-          "publishedAt": "2026-11-20T07:28:34.033Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.11",
-              "requires": {},
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.11",
-              "requires": {},
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11"
-              },
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-renderer": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11"
-              },
-              "changes": [
-                {
-                  "id": "node20-compatibility",
-                  "version": "0.0.11",
-                  "summary": "发布目录元数据时内联规范 JSON，兼容 Node.js 20.0.0 的 ESM 加载。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.11",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.11",
-                "@za38.03/agent-ui-plugins": "0.0.11",
-                "@za38.03/agent-ui-runtime": "0.0.11"
-              },
-              "changes": [
-                {
-                  "id": "node20-compatibility",
-                  "version": "0.0.11",
-                  "summary": "兼容 Node.js 20.0.0：采用兼容的配置和模块解析、取消信号与流超时处理、源码加载及 TypeScript CLI 入口，固定支持 Node 20 的 OpenAI 适配版本。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "node20-macos-watch",
-                  "version": "0.0.11",
-                  "summary": "早期 Node 20 的 macOS 开发服务默认使用轮询监听，保持界面热更新，并保留 Host 显式指定的监听选项。独立前端默认配置不依赖 Creator。",
-                  "kind": "fix"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-22-0.0.12",
-          "publishedAt": "2026-11-22T11:36:11.564Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.12",
-              "requires": {},
-              "historyFrom": "0.0.11",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.12",
-              "requires": {},
-              "historyFrom": "0.0.11",
               "changes": [
                 {
                   "id": "stack-view-state",
@@ -465,49 +99,57 @@
             },
             {
               "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.12",
+              "version": "0.0.14",
               "requires": {
-                "@za38.03/agent-ui-core": "0.0.12",
-                "@za38.03/agent-ui-renderer": "0.0.12"
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-renderer": "0.0.14"
               },
-              "historyFrom": "0.0.11",
+              "historyFrom": "0.0.9",
               "changes": [
+                {
+                  "id": "frontend-toolkit-presentation",
+                  "version": "0.0.10",
+                  "summary": "移除 frontendToolUIs / generatedFrontendToolUIs 与 ConversationFrontendToolUIRegistry；工具展示迁移至 toolkit 的 render，Host 操作继续通过 frontendTools 提供。",
+                  "kind": "breaking"
+                },
+                {
+                  "id": "explicit-agent-endpoint",
+                  "version": "0.0.10",
+                  "summary": "不再默认请求 /agent；使用浏览器 fetch 的应用须显式配置 endpoint，自定义 fetch 可自行提供目标地址。",
+                  "kind": "breaking"
+                },
                 {
                   "id": "async-before-request",
                   "version": "0.0.12",
                   "summary": "新增可取消的异步 beforeRequest，在发送前准备业务参数并绑定业务 threadId / runId。",
                   "kind": "feature"
-                },
-                {
-                  "id": "stack-navigation-service",
-                  "version": "0.0.12",
-                  "summary": "提供 Stack 导航服务和视图状态，按 Stack id 与 viewIds 定位切换目标。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "conversation-message-metadata",
-                  "version": "0.0.12",
-                  "summary": "保留实时消息元数据，支持逐条助手消息的身份展示。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "conversation-pagination",
-                  "version": "0.0.12",
-                  "summary": "修正历史会话分页过程中的列表重载，保留加载游标。",
-                  "kind": "fix"
                 }
               ]
             },
             {
               "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.12",
+              "version": "0.0.14",
               "requires": {
-                "@za38.03/agent-ui-core": "0.0.12",
-                "@za38.03/agent-ui-renderer": "0.0.12",
-                "@za38.03/agent-ui-runtime": "0.0.12"
+                "@za38.03/agent-ui-core": "0.0.14",
+                "@za38.03/agent-ui-renderer": "0.0.14",
+                "@za38.03/agent-ui-runtime": "0.0.14"
               },
-              "historyFrom": "0.0.11",
+              "historyFrom": "0.0.9",
               "changes": [
+                {
+                  "id": "workbench-panel",
+                  "version": "0.0.10",
+                  "summary": "新增工作台侧栏容器与服务，支持受控开关、标签切换和状态保留；模板不内置内容、标签或示例入口，由项目配置。",
+                  "kind": "feature",
+                  "pluginId": "workbench-panel"
+                },
+                {
+                  "id": "application-owned-conversation-history",
+                  "version": "0.0.10",
+                  "summary": "历史请求由项目 services/conversations/data-source.ts 直接实现，移除包内 HTTP 历史工厂与配置层；旧应用如需采用新接线，须单独迁移并保留业务认证和响应映射。",
+                  "kind": "breaking",
+                  "pluginId": "conversation-data-source"
+                },
                 {
                   "id": "composer-plugin-data",
                   "version": "0.0.12",
@@ -523,151 +165,10 @@
                   "pluginId": "composer"
                 },
                 {
-                  "id": "navigation-menu",
-                  "version": "0.0.12",
-                  "summary": "新增导航菜单，支持会话入口、自定义菜单项和 Stack 视图切换。",
-                  "kind": "feature",
-                  "pluginId": "navigation-menu"
-                },
-                {
                   "id": "conversation-new-removal",
                   "version": "0.0.12",
                   "summary": "移除 conversation-new 插件及 CanonicalConversationNew 导出；已有应用需单独迁移至导航菜单或项目自有的新建会话入口。",
                   "kind": "breaking"
-                },
-                {
-                  "id": "conversation-message-speaker",
-                  "version": "0.0.12",
-                  "summary": "支持从消息元数据解析并展示每条助手消息的名称和头像。",
-                  "kind": "feature",
-                  "pluginId": "conversation-surface"
-                },
-                {
-                  "id": "conversation-list-pagination",
-                  "version": "0.0.12",
-                  "summary": "会话列表支持分页加载；项目自有数据源保留认证、请求和业务响应映射。",
-                  "kind": "feature",
-                  "pluginId": "conversation-thread-list"
-                },
-                {
-                  "id": "skills-composer-service",
-                  "version": "0.0.12",
-                  "summary": "通过共享服务连接技能选择与输入区，统一收集技能相关 Composer 数据。",
-                  "kind": "feature",
-                  "pluginId": "skills-selection"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.12",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.12",
-                "@za38.03/agent-ui-plugins": "0.0.12",
-                "@za38.03/agent-ui-runtime": "0.0.12"
-              },
-              "historyFrom": "0.0.11",
-              "changes": [
-                {
-                  "id": "current-source-authority",
-                  "version": "0.0.12",
-                  "summary": "源码接管与同步以当前磁盘实现和实际安装快照为准，保留版本来源信息，不再依赖历史 BASE 内容或锁定哈希。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "app-ui-generated-id-persistence",
-                  "version": "0.0.12",
-                  "summary": "保存 AppUIModel 时移除复制的自动生成插件实例 ID，同时保留显式设置的 ID。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "navigation-and-plugin-guidance",
-                  "version": "0.0.12",
-                  "summary": "同步导航菜单、Stack 布局、插件注册、消息身份与输入数据接入说明，并更新随包离线文档。",
-                  "kind": "feature"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-26-0.0.13",
-          "publishedAt": "2026-11-26T01:29:06.728Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.13",
-              "requires": {},
-              "historyFrom": "0.0.12",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.13",
-              "requires": {},
-              "historyFrom": "0.0.12",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.13",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.13",
-                "@za38.03/agent-ui-renderer": "0.0.13"
-              },
-              "historyFrom": "0.0.12",
-              "changes": [
-                {
-                  "id": "backend-tool-default-renderer",
-                  "version": "0.0.13",
-                  "summary": "后端工具可省略 render，使用应用选择的默认工具卡片，支持 inline 和 standalone 展示。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "streamed-tool-results",
-                  "version": "0.0.13",
-                  "summary": "支持通过 CUSTOM / TOOL_CALL_STREAM_RESULT 展示工具执行中的部分结果，最终结果以 TOOL_CALL_RESULT 为准，并隔离不同会话、运行和工具调用。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "speaker-metadata-lifecycle",
-                  "version": "0.0.13",
-                  "summary": "修正消息身份在文本开始前到达、消息更新与历史加载时的保留和重置。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "history-load-failure-recovery",
-                  "version": "0.0.13",
-                  "summary": "历史加载失败后不再永久禁用输入，保留会话后续操作能力。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "approval-decision-scope",
-                  "version": "0.0.13",
-                  "summary": "审批提交校验当前请求与会话作用域，避免过期动作误提交到新的确认请求。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.13",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.13",
-                "@za38.03/agent-ui-renderer": "0.0.13",
-                "@za38.03/agent-ui-runtime": "0.0.13"
-              },
-              "historyFrom": "0.0.12",
-              "changes": [
-                {
-                  "id": "tool-card-component-customization",
-                  "version": "0.0.13",
-                  "summary": "工具卡片提供标题、入参、审批、结果、错误及各类媒体的独立组件替换和默认视图组合，保留框架交互与焦点处理。",
-                  "kind": "feature",
-                  "pluginId": "tool-result"
                 },
                 {
                   "id": "tool-stream-presentation",
@@ -675,133 +176,6 @@
                   "summary": "工具卡片展示流式部分结果，最终完成后收起详情，并保留受控展开状态与历史卡片的默认展开配置。",
                   "kind": "feature",
                   "pluginId": "tool-result"
-                },
-                {
-                  "id": "tool-approval-interaction",
-                  "version": "0.0.13",
-                  "summary": "完善审批备注、确认、重试、回执和只读状态下的交互保护。",
-                  "kind": "fix",
-                  "pluginId": "tool-result"
-                },
-                {
-                  "id": "manual-conversation-pagination",
-                  "version": "0.0.13",
-                  "summary": "会话列表改为手动加载更多，按接口分页顺序展示，并支持加载失败后重试。",
-                  "kind": "fix",
-                  "pluginId": "conversation-thread-list"
-                },
-                {
-                  "id": "message-identity-fallback",
-                  "version": "0.0.13",
-                  "summary": "修正助手身份回退与相邻消息去重，支持显式重置后使用默认身份。",
-                  "kind": "fix",
-                  "pluginId": "conversation-surface"
-                },
-                {
-                  "id": "assistant-shell-interaction",
-                  "version": "0.0.13",
-                  "summary": "更新助手浮窗模板的机器人与面板交互；已有项目自有 Shell 保持不变。",
-                  "kind": "fix"
-                }
-              ]
-            },
-            {
-              "name": "@za38.03/agent-ui-creator",
-              "version": "0.0.13",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.13",
-                "@za38.03/agent-ui-plugins": "0.0.13",
-                "@za38.03/agent-ui-runtime": "0.0.13"
-              },
-              "historyFrom": "0.0.12",
-              "changes": [
-                {
-                  "id": "creator-conversation-completion",
-                  "version": "0.0.13",
-                  "summary": "Creator 可直接完成说明与交流，只有实际修改尝试或显式目标验证才要求变更结果证据，移除额外的请求分类模型调用。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "preview-agent-opt-in",
-                  "version": "0.0.13",
-                  "summary": "预览 Agent 连接需要明确启用，未启用时不转发真实或 Mock 请求。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "mock-stream-speaker-pagination",
-                  "version": "0.0.13",
-                  "summary": "Mock Agent 新增工具流式结果与消息身份演示，并提供会话分页样例。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "plugin-takeover-confirmation",
-                  "version": "0.0.13",
-                  "summary": "完善插件源码接管确认后的应用层导入切换与校验。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "platform-workspace-placeholder",
-                  "version": "0.0.13",
-                  "summary": "平台初始化预设加入项目工作区占位，便于继续定制业务区域。",
-                  "kind": "feature"
-                },
-                {
-                  "id": "updated-plugin-documentation",
-                  "version": "0.0.13",
-                  "summary": "更新插件配置、工具卡片定制、消息身份、会话分页及接入说明，并同步随包离线文档。",
-                  "kind": "feature"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agent-ui-2026-11-30-0.0.14",
-          "publishedAt": "2026-11-30T02:33:53.424Z",
-          "channel": "stable",
-          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
-          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
-          "packages": [
-            {
-              "name": "@za38.03/agent-ui-core",
-              "version": "0.0.14",
-              "requires": {},
-              "historyFrom": "0.0.13",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-renderer",
-              "version": "0.0.14",
-              "requires": {},
-              "historyFrom": "0.0.13",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-runtime",
-              "version": "0.0.14",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.14",
-                "@za38.03/agent-ui-renderer": "0.0.14"
-              },
-              "historyFrom": "0.0.13",
-              "changes": []
-            },
-            {
-              "name": "@za38.03/agent-ui-plugins",
-              "version": "0.0.14",
-              "requires": {
-                "@za38.03/agent-ui-core": "0.0.14",
-                "@za38.03/agent-ui-renderer": "0.0.14",
-                "@za38.03/agent-ui-runtime": "0.0.14"
-              },
-              "historyFrom": "0.0.13",
-              "changes": [
-                {
-                  "id": "composer-container-resize",
-                  "version": "0.0.14",
-                  "summary": "输入框在容器宽度变化、面板收起再展开及快速重新打开后重新测量高度，保留草稿、焦点、选区和公开 ref。",
-                  "kind": "fix",
-                  "pluginId": "composer"
                 },
                 {
                   "id": "conversation-date-group-order",
@@ -820,24 +194,12 @@
                 "@za38.03/agent-ui-plugins": "0.0.14",
                 "@za38.03/agent-ui-runtime": "0.0.14"
               },
-              "historyFrom": "0.0.13",
+              "historyFrom": "0.0.9",
               "changes": [
                 {
-                  "id": "rsbuild-dock-same-origin",
-                  "version": "0.0.14",
-                  "summary": "Rsbuild Dock 脚本通过业务工程开发服务器同源转发，兼容已有 html.crossorigin 配置。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "creator-http-uuid-compatibility",
-                  "version": "0.0.14",
-                  "summary": "Creator 会话、消息、运行及业务页面 URL 请求使用兼容的 UUID 生成方法，避免局域网 HTTP 环境缺少 crypto.randomUUID 时出错。",
-                  "kind": "fix"
-                },
-                {
-                  "id": "creator-documentation-consistency",
-                  "version": "0.0.14",
-                  "summary": "补齐随包文案参考中的会话列表“加载更多”字段，并同步文档示例与打包验证。",
+                  "id": "advisory-update-installation",
+                  "version": "0.0.10",
+                  "summary": "更新中心按现有包管理器流程安装所选版本；兼容建议保持非阻断，保留应用层、Shell 和已接管源码。",
                   "kind": "fix"
                 }
               ]

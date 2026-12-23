@@ -36,13 +36,20 @@ async function readSetupInput(request: IncomingMessage): Promise<CreatorWorkspac
     throw new CreatorWorkspaceError("CREATOR_WORKSPACE_INPUT_INVALID", "Setup requires mode and sourceRoot.");
   }
   const fields = body as Record<string, unknown>;
-  if (Object.keys(fields).some(key => !["mode", "sourceRoot", "planId"].includes(key)) || (fields.planId !== undefined && typeof fields.planId !== "string") ||
+  if (Object.keys(fields).some(key => !["mode", "sourceRoot", "planId", "workspaceId", "runtimeReactVersion", "integration"].includes(key)) || (fields.planId !== undefined && typeof fields.planId !== "string") ||
+      (fields.workspaceId !== undefined && typeof fields.workspaceId !== "string") ||
+      (fields.runtimeReactVersion !== undefined && typeof fields.runtimeReactVersion !== "string") ||
+      (fields.integration !== undefined && fields.integration !== "react" && fields.integration !== "bridge") ||
       typeof fields.mode !== "string" ||
       !(CREATOR_PROJECT_MODES as readonly string[]).includes(fields.mode) ||
       typeof fields.sourceRoot !== "string" || fields.sourceRoot.trim() === "") {
     throw new CreatorWorkspaceError("CREATOR_WORKSPACE_INPUT_INVALID", "Setup requires a supported mode and nonempty sourceRoot.");
   }
-  return { mode: fields.mode as CreatorWorkspaceInitializeInput["mode"], sourceRoot: fields.sourceRoot, ...(typeof fields.planId === "string" ? { planId: fields.planId } : {}) };
+  return { mode: fields.mode as CreatorWorkspaceInitializeInput["mode"], sourceRoot: fields.sourceRoot,
+    ...(fields.workspaceId !== undefined ? { workspaceId: fields.workspaceId } : {}),
+    ...(fields.runtimeReactVersion !== undefined ? { runtimeReactVersion: fields.runtimeReactVersion } : {}),
+    ...(fields.integration !== undefined ? { integration: fields.integration } : {}),
+    ...(typeof fields.planId === "string" ? { planId: fields.planId } : {}) };
 }
 
 function publicDetails(details: unknown, projectRoot: string | undefined): readonly { code: string; message: string }[] | undefined {
@@ -69,11 +76,15 @@ export async function handleCreatorWorkspaceRequest(
       return;
     }
     if (request.method === "GET" && route === "/setup") {
-      const state = manager.getState();
+      const params = new URLSearchParams(request.url?.split("?")[1]);
+      const workspaceId = params.get("workspaceId");
+      const runtimeReactVersion = params.get("runtimeReactVersion");
       sendJson(response, 200, {
-        suggestedSourceRoot: await manager.suggestSourceRoot(),
+        ...await manager.setupOptions({
+          ...(workspaceId !== null ? { workspaceId } : {}),
+          ...(runtimeReactVersion !== null ? { runtimeReactVersion } : {}),
+        }),
         modes: SETUP_MODES,
-        ...(state.status !== "none" && state.workspace.hostFramework ? { hostFramework: state.workspace.hostFramework } : {}),
       } satisfies CreatorWorkspaceSetupInfo);
       return;
     }

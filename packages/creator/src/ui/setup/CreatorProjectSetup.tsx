@@ -3,6 +3,7 @@ import type {
   CreatorProjectIssue,
   CreatorProjectMode,
   CreatorProjectSetupValidation,
+  CreatorSetupIntegration,
   CreatorWorkspaceSetupInfo,
 } from "../../workspace/types.js";
 import { CreatorModeCard } from "./CreatorModeCard.js";
@@ -18,6 +19,7 @@ export interface CreatorSetupError {
 }
 
 export interface CreatorSetupDraft {
+  integration?: CreatorSetupIntegration;
   mode: CreatorProjectMode | null;
   sourceRoot: string;
   validation:
@@ -36,6 +38,7 @@ export interface CreatorSetupInfoState {
 }
 
 function getIssueMessages(localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES): Record<string, string> { return {
+  AGENT_UI_SETUP_INTEGRATION_REQUIRED: localeMessages.setup.chooseIntegration,
   AGENT_UI_SETUP_PLAN_STALE: localeMessages.setup.dependencyPlanStale,
   AGENT_UI_SETUP_DEPENDENCY_PREPARATION_FAILED: localeMessages.setup.dependencyPreparationFailed,
   AGENT_UI_SETUP_INSTALL_REQUIRED: localeMessages.setup.manualInstallInstructions,
@@ -64,6 +67,7 @@ interface CreatorProjectSetupProps {
   draft: CreatorSetupDraft;
   canInitialize: boolean;
   debug: boolean;
+  onIntegrationChange(integration: CreatorSetupIntegration): void;
   onModeChange(mode: CreatorProjectMode): void;
   onSourceRootChange(value: string): void;
   onInitialize(): void;
@@ -72,7 +76,7 @@ interface CreatorProjectSetupProps {
 
 export function CreatorProjectSetup({
   infoState, draft, canInitialize, debug, onModeChange, onSourceRootChange,
-  onInitialize, onRetryInfo,
+  onInitialize, onRetryInfo, onIntegrationChange,
 }: CreatorProjectSetupProps) {
   const localeMessages = useCreatorLocale();
   const validation = draft.validation;
@@ -87,7 +91,8 @@ export function CreatorProjectSetup({
     .filter(group => group.entries.length > 0) : [];
   const packageCount = packageGroups.reduce((count, group) => count + group.entries.length, 0);
   const fileNameOffset = dependencyPlan ? Math.max(dependencyPlan.packageJsonPath.lastIndexOf("/"), dependencyPlan.packageJsonPath.lastIndexOf("\\")) + 1 : 0;
-  const compatibility = Boolean(infoState.info?.hostFramework);
+  const compatibility = draft.integration === "bridge" || Boolean(infoState.info?.hostFramework);
+  const needsChoice = infoState.info?.requiresIntegrationChoice && !draft.integration;
   const validTarget = validation.status === "valid" ? validation.result.sourceRoot.targetState : null;
   const targetPath = validation.status === "valid"
     ? validation.result.sourceRoot.absolutePath ?? validation.result.sourceRoot.normalized
@@ -96,7 +101,8 @@ export function CreatorProjectSetup({
     <section className="creator-project-setup creator-ui-scope" aria-label={localeMessages.setup.createAgentUI}>
       <div className="creator-project-setup-content">
         <div className="creator-setup-heading"><Layers aria-hidden="true" /><h2>{localeMessages.setup.createAgentUI}</h2></div>
-        <p className="creator-setup-description">{compatibility ? localeMessages.setup.vueProducerDescription : localeMessages.setup.chooseAProductModeToIntegrateAgentUI}</p>
+        <p className="creator-setup-description">{infoState.info?.requiresIntegrationChoice ? localeMessages.setup.integrationUnknown :
+          compatibility ? localeMessages.setup.vueProducerDescription : localeMessages.setup.chooseAProductModeToIntegrateAgentUI}</p>
         {infoState.status === "loading" || infoState.status === "idle" ? (
           <p role="status">{localeMessages.setup.loadingInitializationOptions}</p>
         ) : infoState.status === "failed" || infoState.info === undefined ? (
@@ -107,6 +113,22 @@ export function CreatorProjectSetup({
         ) : (
           <>
             <div className="creator-project-setup-fields">
+            {infoState.info.requiresIntegrationChoice && (
+              <fieldset className="creator-project-setup-modes" disabled={draft.initializing}>
+                <legend>{localeMessages.setup.chooseIntegration}</legend>
+                <div className="creator-project-setup-mode-grid">
+                  {(["react", "bridge"] as const).map(integration => (
+                    <label key={integration} className="creator-integration-choice">
+                      <input type="radio" name="creator-integration" value={integration}
+                        checked={draft.integration === integration} onChange={() => onIntegrationChange(integration)} />
+                      <span><strong>{integration === "react" ? localeMessages.setup.nativeIntegration : localeMessages.setup.bridgeIntegration}</strong>
+                        {integration === "react" ? localeMessages.setup.nativeIntegrationHint : localeMessages.setup.bridgeIntegrationHint}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {!needsChoice && <>
             <fieldset className="creator-project-setup-modes" disabled={draft.initializing}>
               <legend>{localeMessages.setup.chooseProductMode}</legend>
               <div className="creator-project-setup-mode-grid">
@@ -175,6 +197,7 @@ export function CreatorProjectSetup({
                 <p>{localeMessages.setup.installFromManifestDirectory}</p>
               </footer> : null}
             </section> : null}
+            </>}
             </div>
             {draft.error === null ? null : (
               <div className="creator-project-setup-error" role="alert">
@@ -192,7 +215,7 @@ export function CreatorProjectSetup({
           </>
         )}
       </div>
-      {infoState.status === "ready" && infoState.info !== undefined ? (
+      {infoState.status === "ready" && infoState.info !== undefined && !needsChoice ? (
         <div className="creator-project-setup-actions">
           <Button size="sm" type="button" disabled={!canInitialize} onClick={onInitialize}>
             {draft.initializing ? localeMessages.setup.initializing : compatibility ? localeMessages.setup.vueInitialize : preparingDependencies ? localeMessages.setup.confirmDependencyDeclarations : localeMessages.setup.initializeAgentUI}

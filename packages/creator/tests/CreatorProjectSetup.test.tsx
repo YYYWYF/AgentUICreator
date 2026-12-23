@@ -37,7 +37,7 @@ async function renderSetup(input: { draft?: CreatorSetupDraft; canInitialize?: b
   const onModeChange = vi.fn();
   const props = { infoState: input.infoState ?? infoState, draft: input.draft ?? createEmptyCreatorSetupDraft(),
     canInitialize: input.canInitialize ?? false, debug: input.debug ?? false,
-    onModeChange, onSourceRootChange: vi.fn(), onInitialize: vi.fn(), onRetryInfo: vi.fn() };
+    onModeChange, onIntegrationChange: vi.fn(), onSourceRootChange: vi.fn(), onInitialize: vi.fn(), onRetryInfo: vi.fn() };
   await act(async () => root.render(<CreatorProjectSetup {...props} />));
   return { container, root, props, onModeChange };
 }

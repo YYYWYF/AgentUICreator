@@ -3153,7 +3153,7 @@
 .creator-update-page .creator-release-history > .creator-release { margin: 8px 10px 0; padding: 12px; background: var(--creator-background); border: 1px solid var(--update-border); border-radius: 7px; }
 .creator-update-page .creator-release-history > .creator-release:first-of-type { margin-top: 0; }
 .creator-update-page .creator-official-plugins .creator-prepare-upgrade { margin-top: 4px; }
-.creator-update-includes { text-align: center; }
+.creator-release-history + .creator-release-history { margin-top: 6px; }
 .creator-update-success { display: flex; align-items: flex-start; gap: 8px; color: #15803d; padding: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
 .creator-update-success > svg { margin-top: 3px; }
 .creator-update-success p + p { margin-top: 4px; }

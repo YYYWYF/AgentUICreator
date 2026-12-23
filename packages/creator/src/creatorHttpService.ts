@@ -84,6 +84,7 @@ export function createCreatorHttpService({
   const initialProjectRoot = workspaceManager === undefined ? projectRoot : undefined;
   if (workspaceManager === undefined) {
     workspaceManager = new CreatorWorkspaceManager({
+      compatibility: true,
       inspectProject: inspectCreatorProject,
       initializeProject: initializeReactAgentUIProject,
       validateProjectSetup: planReactAgentUIProject,

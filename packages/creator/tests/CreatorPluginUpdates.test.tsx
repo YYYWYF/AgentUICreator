@@ -147,7 +147,7 @@ it("shows cumulative npm changes alongside source sync without offering npm exec
   const routes:string[]=[];
   vi.stubGlobal("fetch",vi.fn(async(url:string)=>{routes.push(url);return new Response(JSON.stringify({...inspection,packageUpdates}));}));
   const {container}=await mount();await click(container,"查看更新");
-  expect(container.textContent).toContain("更新中心");expect(container.textContent).toContain("官方插件");expect(container.textContent).toContain("有 2 项更新");expect(container.textContent).toContain("当前 1.0.0");expect(container.querySelector('.creator-official-plugins .creator-release-heading')?.textContent).toContain("1.0.8");expect(container.textContent).toContain("查看之前 1 个版本的更新");expect(container.textContent).toContain("1.0.2");expect(container.textContent).toContain("部分版本没有提供更新说明");expect(container.textContent).toContain("当前安装方式暂不支持一键升级");expect(container.textContent).toContain("更新此插件");expect(routes.some(route=>route.endsWith("/execute"))).toBe(false);
+  expect(container.textContent).toContain("更新中心");expect(container.textContent).toContain("官方插件");expect(container.textContent).toContain("有 2 项更新");expect(container.textContent).toContain("当前 1.0.0");expect(container.querySelector('.creator-official-plugins .creator-release-heading')?.textContent).toContain("1.0.8");expect(container.textContent).toContain("本次升级还包含 1 个中间版本");expect(container.textContent).toContain("1.0.2");expect(container.textContent).toContain("部分版本没有提供更新说明");expect(container.textContent).toContain("当前安装方式暂不支持一键升级");expect(container.textContent).toContain("更新此插件");expect(routes.some(route=>route.endsWith("/execute"))).toBe(false);
 });
 
 it("separates owned-plugin changes from package notes and keeps unchanged owned source visible", async () => {
@@ -279,6 +279,87 @@ it("opens only the latest release and groups previous changes by version without
  await act(async()=>history.querySelector('summary')!.click());expect(history.open).toBe(true);
 });
 
+it("separates intermediate releases from installed history and keeps migration warnings visible", async () => {
+  const packageUpdates = packageOverview();
+  const pkg = packageUpdates.packages[0]!;
+  pkg.currentVersion = "0.0.9";
+  pkg.targetVersion = "0.0.11";
+  pkg.versions = ["0.0.11", "0.0.10", "0.0.9", "0.0.8"];
+  const migration = { id: "migration", kind: "breaking" as const, pluginId: "composer", summary: "请迁移输入接口" };
+  pkg.summary = [{ ...migration, versions: ["0.0.10"] }];
+  pkg.history = [{ ...pkg.history[0]!, version: "0.0.11" }, { ...migration, version: "0.0.10" }];
+  pkg.versionHistory = [...pkg.history, { ...migration, version: "0.0.9", summary: "已完成的迁移" }];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...inspection, plugins: [], packageUpdates })));
+  const { container } = await mount();
+  await click(container, "查看更新");
+  const card = container.querySelector(".creator-official-plugins")!;
+  const groups = card.querySelectorAll<HTMLDetailsElement>(".creator-release-history");
+  expect(groups).toHaveLength(2);
+  const intermediate = groups[0]!, archive = groups[1]!;
+  expect(intermediate.open).toBe(false);
+  expect(archive.open).toBe(false);
+  expect(intermediate.querySelector("summary")?.textContent).toBe("本次升级还包含 1 个中间版本");
+  expect(archive.querySelector("summary")?.textContent).toBe("全部更新历史（截至 0.0.9）");
+  const warning = card.querySelector('[role="note"]')!;
+  expect(warning.closest("details")).toBeNull();
+  expect(warning.textContent).toContain("请迁移输入接口");
+  expect(warning.textContent).not.toContain("已完成的迁移");
+  await act(async () => intermediate.querySelector("summary")!.click());
+  expect(intermediate.textContent).toContain("0.0.10");
+  expect(intermediate.textContent).not.toContain("已完成的迁移");
+  expect(archive.open).toBe(false);
+  await act(async () => archive.querySelector("summary")!.click());
+  expect(archive.textContent).toContain("已完成的迁移");
+  expect(archive.textContent).toContain("0.0.8");
+  expect(archive.textContent).not.toContain("请迁移输入接口");
+});
+
+it("omits intermediate releases for a direct upgrade and uses the owned Plugin's own version", async () => {
+  const packageUpdates = packageOverview();
+  const pkg = packageUpdates.packages[0]!;
+  pkg.currentVersion = "0.0.2";
+  pkg.versionHistory = pkg.history;
+  pkg.history = pkg.history.slice(0, 1);
+  const source = {
+    ...inspection.plugins[0], delivery: "source-owned", currentVersion: "0.0.1", targetVersion: "0.0.3",
+    changelog: ["0.0.1", "0.0.2", "0.0.3"].map(version => ({ version, entry: { summary: version, changes: [version] } })),
+  };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...inspection, plugins: [source], packageUpdates })));
+  const { container } = await mount();
+  await click(container, "查看更新");
+  const official = container.querySelector(".creator-official-plugins")!;
+  expect(official.textContent).not.toContain("中间版本");
+  expect(official.querySelector(".creator-release-history")?.textContent).toContain("全部更新历史（截至 0.0.2）");
+  const owned = container.querySelectorAll(".creator-update-plugin-card .creator-release-history");
+  expect(owned).toHaveLength(2);
+  expect(owned[0]?.textContent).toContain("0.0.2");
+  expect(owned[1]?.textContent).toContain("全部更新历史（截至 0.0.1）");
+});
+
+it("keeps Creator and owned Plugin migrations visible outside their collapsed details", async () => {
+  const packageUpdates = packageOverview();
+  const pkg = packageUpdates.packages[0]!;
+  const owned = { id: "input", kind: "breaking" as const, pluginId: "composer", summary: "迁移编辑器" };
+  const tool = { id: "cli", kind: "breaking" as const, summary: "迁移启动参数" };
+  pkg.history = [{ ...owned, version: "0.0.2" }];
+  pkg.summary = [{ ...owned, versions: ["0.0.2"] }];
+  packageUpdates.packages.push({
+    ...pkg, scope: "tools", name: "@za38.03/agent-ui-creator",
+    history: [{ ...tool, version: "0.0.2" }], summary: [{ ...tool, versions: ["0.0.2"] }],
+  });
+  const plugins = [{ ...inspection.plugins[0], pluginId: "composer", delivery: "source-owned" }];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...inspection, plugins, packageUpdates })));
+  const { container } = await mount();
+  await click(container, "查看更新");
+  expect(container.querySelector(".creator-official-plugins")?.textContent).not.toContain(owned.summary);
+  const sourceWarning = container.querySelector('.creator-update-plugin-card [role="note"]')!;
+  expect(sourceWarning.textContent).toContain(owned.summary);
+  expect(sourceWarning.closest("details")).toBeNull();
+  const toolWarning = container.querySelector('.creator-tools-packages [role="note"]')!;
+  expect(toolWarning.textContent).toContain(tool.summary);
+  expect(toolWarning.closest("details")).toBeNull();
+});
+
 it("shows real streamed installation stages, prevents repeat confirmation, and reports the completed version", async () => {
  let controller:ReadableStreamDefaultController<Uint8Array>;
  let installed=false;let executions=0;
@@ -298,7 +379,7 @@ it("shows real streamed installation stages, prevents repeat confirmation, and r
  await act(async()=>controller.enqueue(encoder.encode('ing"}\n')));expect(container.textContent).toContain("正在检查工程…");
  installed=true;await act(async()=>{controller.enqueue(encoder.encode('{"result":{"status":"installed","checks":["typecheck","build"]}}\n'));controller.close();});
  expect(container.textContent).toContain("官方插件已更新至 0.0.3");expect(container.textContent).not.toContain("更新中…");
- expect(container.textContent).not.toContain("已采用源码");expect(container.querySelector('.creator-release-history')?.textContent).toContain("查看版本记录");
+ expect(container.textContent).not.toContain("已采用源码");expect(container.querySelector('.creator-release-history')?.textContent).toContain("全部更新历史");
 });
 
 it("does not report success when the installation stream ends without a result", async()=>{

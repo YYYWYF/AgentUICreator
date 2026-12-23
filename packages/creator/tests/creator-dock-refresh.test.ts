@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { installCreatorDock } from "../src/dock/creatorDock.js";
 import { creatorDockMessages } from "../src/dock/messages.js";
 
@@ -24,4 +24,25 @@ it("restores an expanded panel after Host replacement and preserves an explicit 
   expect(controls().frame.hidden).toBe(true);
   expect(controls().frame.hasAttribute("src")).toBe(false);
   dispose();
+});
+
+it("reads the page renderer on opening, ignoring conflicting versions and unbound pages", () => {
+  const renderers = new Map([[1, { rendererPackageName: "react-dom", version: "18.3.1" }]]);
+  vi.stubGlobal("__REACT_DEVTOOLS_GLOBAL_HOOK__", { renderers });
+  const open = (workspaceId?: string) => {
+    const dispose = installCreatorDock({ creatorUrl: "http://127.0.0.1:47832", workspaceId, messages: creatorDockMessages("zh-CN"), initiallyOpen: true });
+    const frame = document.getElementById("agent-ui-creator-dock")!.shadowRoot!.querySelector("iframe")!;
+    const params = new URL(frame.src).searchParams;
+    dispose();
+    return params.get("reactVersion");
+  };
+  try {
+    expect(open()).toBeNull();
+    expect(open("project")).toBe("18.3.1");
+    renderers.set(2, { rendererPackageName: "react-dom", version: "19.1.1" });
+    expect(open("project")).toBeNull();
+    renderers.clear();
+    vi.stubGlobal("React", { version: "17.0.2" });
+    expect(open("project")).toBe("17.0.2");
+  } finally { vi.unstubAllGlobals(); }
 });

@@ -3,6 +3,7 @@ import {
   CREATOR_WORKSPACE_API_PATH,
   type CreatorProjectIssue,
   type CreatorProjectSetupValidation,
+  type CreatorSetupContext,
   type CreatorWorkspaceInitializeInput,
   type CreatorWorkspacePublicState,
   type CreatorWorkspaceSetupInfo,
@@ -69,8 +70,8 @@ export const clearWorkspaceProject = (localeMessages: CreatorLocaleMessages = DE
   workspaceFetch<CreatorWorkspacePublicState>("/clear", {}, undefined, localeMessages);
 export const refreshWorkspaceProject = (localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES) =>
   workspaceFetch<CreatorWorkspacePublicState>("/refresh", {}, undefined, localeMessages);
-export const getWorkspaceSetup = (signal?: AbortSignal, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES) =>
-  workspaceFetch<CreatorWorkspaceSetupInfo>("/setup", undefined, signal, localeMessages);
+export const getWorkspaceSetup = (signal?: AbortSignal, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES, context?: CreatorSetupContext) =>
+  workspaceFetch<CreatorWorkspaceSetupInfo>(context ? `/setup?${new URLSearchParams({ ...context })}` : "/setup", undefined, signal, localeMessages);
 export const validateWorkspaceSetup = (input: CreatorWorkspaceInitializeInput, signal?: AbortSignal, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES) =>
   workspaceFetch<CreatorProjectSetupValidation>("/setup/validate", input, signal, localeMessages);
 export const initializeWorkspaceProjectRequest = (input: CreatorWorkspaceInitializeInput, localeMessages: CreatorLocaleMessages = DEFAULT_CREATOR_MESSAGES) =>

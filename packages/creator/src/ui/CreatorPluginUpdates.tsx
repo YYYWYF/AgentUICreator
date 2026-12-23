@@ -1,6 +1,6 @@
 import { PackageUpdatesOverview, packageUpdateCount } from "./PackageUpdatesOverview.js";
 import { CreatorUpdateNotice } from "./CreatorUpdateNotice.js";
-import { UpdateReleaseNotes } from "./UpdateReleaseNotes.js";
+import { BreakingChanges, UpdateReleaseNotes } from "./UpdateReleaseNotes.js";
 import { creatorDisplayText } from "./product-presentation.js";
 import { localizeCreatorPresentation, useCreatorLocale, DEFAULT_CREATOR_MESSAGES, type CreatorLocaleMessages, formatLocaleMessage } from "./i18n/locale.js";
 import { useEffect, useRef, useState } from "react";
@@ -226,7 +226,10 @@ export function CreatorPluginUpdates({ workspaceId, busy, modelReady, checkReque
       {planTarget === "all" ? <>{planFeedback}{planContent}</> : null}
       {visibleSourcePlugins.length ? <div className="creator-update-source-heading"><div><h3><GitMerge aria-hidden="true"/>{localeMessages.pluginUpdates.sourceSection}</h3><p>{localeMessages.pluginUpdates.sourceSectionDescription}</p></div>{updates.length > 1 && !updates.some(plugin=>plugin.delivery === "source-owned") ? <Button size="sm" variant="outline" disabled={working || busy || !!plan} onClick={() => void createPlan(updates.map(plugin => plugin.pluginId), "all")}>{localeMessages.pluginUpdates.updateAll}</Button> : null}</div> : null}
       {visibleSourcePlugins.map(plugin => {
-        const waitingForPackage = !plugin.updateAvailable && inspection?.packageUpdates?.packages.some(pkg => pkg.name === "@za38.03/agent-ui-plugins" && pkg.history.some(change => change.pluginId === plugin.pluginId));
+        const packageChanges = inspection?.packageUpdates?.packages.find(pkg => pkg.name === "@za38.03/agent-ui-plugins")
+          ?.history.filter(change => change.pluginId === plugin.pluginId) ?? [];
+        const waitingForPackage = !plugin.updateAvailable && packageChanges.length > 0;
+        const regularChanges = packageChanges.filter(change => change.kind !== "breaking");
         return <Card key={plugin.pluginId} id={sourceCardId(plugin.pluginId)} tabIndex={-1} className="creator-update-plugin-card cui:gap-3 cui:py-4">
         <CardHeader className="creator-update-plugin-heading cui:gap-1 cui:px-4">
           <CardTitle className="cui:text-sm">{pluginName(plugin.pluginId, plugin.name)}</CardTitle>
@@ -235,8 +238,15 @@ export function CreatorPluginUpdates({ workspaceId, busy, modelReady, checkReque
         </CardHeader>
         <CardContent className="cui:flex cui:flex-col cui:gap-3 cui:px-4 cui:text-xs">
           {completedPlugins[plugin.pluginId] ? <p className="creator-update-success" role="status"><CircleCheck aria-hidden="true"/>{formatLocaleMessage(localeMessages.pluginUpdates.sourceUpdateComplete, pluginName(plugin.pluginId, plugin.name), completedPlugins[plugin.pluginId])}</p> : null}
-          <UpdateReleaseNotes targetVersion={plugin.targetVersion} historyOnly={!plugin.updateAvailable} entries={plugin.changelog.flatMap(({version,entry}) => (entry.changes.length ? entry.changes : [entry.summary]).map(change => ({version,content:creatorDisplayText(change)})))}/>
-          {plugin.delivery === "source-owned" ? inspection?.packageUpdates?.packages.filter(pkg => pkg.name === "@za38.03/agent-ui-plugins" && pkg.history.some(change => change.pluginId === plugin.pluginId)).map(pkg => <div key={pkg.name} className="creator-source-package-changes"><p>{localeMessages.pluginUpdates.sourceFutureChanges}</p><details className="creator-update-details"><summary>{localeMessages.pluginUpdates.viewUpdateContents}</summary><ul>{pkg.history.filter(change => change.pluginId === plugin.pluginId).map((change,index) => <li key={index}>{change.kind === "breaking" ? `${localeMessages.pluginUpdates.breakingChange} · ` : ""}{creatorDisplayText(change.summary)}</li>)}</ul></details></div>) : null}
+          <UpdateReleaseNotes currentVersion={plugin.currentVersion} targetVersion={plugin.targetVersion} historyOnly={!plugin.updateAvailable} entries={plugin.changelog.flatMap(({version,entry}) => (entry.changes.length ? entry.changes : [entry.summary]).map(change => ({version,content:creatorDisplayText(change)})))}/>
+          {plugin.delivery === "source-owned" && packageChanges.length ? <div className="creator-source-package-changes">
+            <p>{localeMessages.pluginUpdates.sourceFutureChanges}</p>
+            <BreakingChanges changes={packageChanges}/>
+            {regularChanges.length ? <details className="creator-update-details">
+              <summary>{localeMessages.pluginUpdates.viewUpdateContents}</summary>
+              <ul>{regularChanges.map((change, index) => <li key={index}>{creatorDisplayText(change.summary)}</li>)}</ul>
+            </details> : null}
+          </div> : null}
           {plugin.status === "customized" && planTarget !== plugin.pluginId ? <p className="creator-update-local-notice">{localeMessages.pluginUpdates.localSourceChangesDetectedTheyCannotBeSafely}</p> : null}
           {plugin.updateAvailable ? <Button hidden={planTarget === plugin.pluginId} size="sm" variant="outline" className="creator-update-plan-entry" disabled={working || busy || !!plan} onClick={() => void createPlan([plugin.pluginId], plugin.pluginId)}>{localeMessages.pluginUpdates.updatePlugin}</Button> : null}
           {plugin.delivery === "source-owned" && plugin.updateAvailable ? <p className="creator-update-muted">{localeMessages.pluginUpdates.ownedPluginPreservation}</p> : null}
