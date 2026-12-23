@@ -49,6 +49,7 @@ async function execute(_: string, args: string[], cwd: string) {
     if (fail.includes(scope)) continue;
     expect(saved.has(scope)).toBe(false);
     await mkdir(target(scope), { recursive: true });
+    if (scope === "project") await writeFile(path.join(target(scope), "plugin.yaml"), JSON.stringify(manifest));
     saved.add(scope);
     results.push({ ...base, scope, ok: true, target: target(scope), archive_sha256: sha(bytes) });
   }

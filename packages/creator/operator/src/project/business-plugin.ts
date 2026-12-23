@@ -1,4 +1,5 @@
-import { mkdir, open, readFile, rmdir, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, mkdir, open, readFile, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { parseUIPluginManifest } from "../framework/contracts/ui-plugin";
 import { officialPackagePlugin } from "../source-catalog/index.js";
@@ -189,16 +190,47 @@ export function planBusinessDirectory(root: string, directory: string, files: Ma
   return { target, directory, entries };
 }
 
+export interface BusinessWriteProgress {
+  created(relative: string, staged?: { file: string; token: string }): Promise<void>;
+  published?(): Promise<void>;
+}
+
+export function businessStagingPath(token: string) {
+  return `.agent-ui/creator/control/business-${token}.tmp`;
+}
+
+/** Record the file identity before linking it into the project. A link never replaces a competing file. */
+async function publishBusinessFile(
+  root: string, file: string, bytes: Uint8Array, written: Map<string, Uint8Array>, progress: BusinessWriteProgress,
+) {
+  const token = randomUUID();
+  const staging = businessStagingPath(token);
+  await assertNoSymbolicLinkTraversal(root, staging);
+  const temporary = resolveProjectPath(root, staging, "Business staging file");
+  const handle = await open(temporary, "wx");
+  try {
+    try { await handle.writeFile(bytes); }
+    finally { await handle.close(); }
+    const relative = projectRelativePath(root, file);
+    await progress.created(relative, { file: temporary, token });
+    await assertNoSymbolicLinkTraversal(root, relative);
+    await link(temporary, file);
+    written.set(file, bytes);
+  } finally { await unlink(temporary); }
+  await progress.published?.();
+}
+
 /** Existing business resource folders can receive new files. Only clean up paths we created. */
 export async function writeBusinessDirectories(
   root: string, ids: string[], groups: (ReturnType<typeof planBusinessDirectory> & { extend?: boolean })[], commit: () => Promise<void>,
-  createdPath?: (relative: string) => Promise<void>,
+  progress?: BusinessWriteProgress,
 ) {
   const directories = new Set<string>();
   const written = new Map<string, Uint8Array>();
   const track = async (directory: string) => {
     directories.add(directory);
-    await createdPath?.(projectRelativePath(root, directory));
+    await progress?.created(projectRelativePath(root, directory));
+    await progress?.published?.();
   };
   try {
     for (const { target, directory, entries, extend } of groups) {
@@ -227,8 +259,8 @@ export async function writeBusinessDirectories(
           await track(folder);
         }
         await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, file));
-        await writePluginFile(file, bytes, written);
-        await createdPath?.(projectRelativePath(root, file));
+        if (progress) await publishBusinessFile(root, file, bytes, written, progress);
+        else await writePluginFile(file, bytes, written);
       }
     }
     await commit();

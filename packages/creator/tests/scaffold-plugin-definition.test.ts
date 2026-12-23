@@ -1,12 +1,14 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listBusinessPlugins } from "@za38.03/agent-ui-creator/project/dev";
+import { acquireInstallationLock, listBusinessPlugins } from "@za38.03/agent-ui-creator/project/dev";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { choosePackage } from "../src/scaffold/plugin-definition.js";
 import { enUS } from "../src/ui/i18n/en-US.js";
 
-vi.mock("@za38.03/agent-ui-creator/project/dev", () => ({ listBusinessPlugins: vi.fn() }));
+vi.mock("@za38.03/agent-ui-creator/project/dev", async importOriginal => ({
+  ...await importOriginal<typeof import("@za38.03/agent-ui-creator/project/dev")>(), listBusinessPlugins: vi.fn(),
+}));
 const messages = enUS.scaffold;
 const plugin = (pluginId: string, name = pluginId, status = "enabled") => ({ pluginId, name, status, version: "1.0.0" });
 const trigger = plugin("expert-trigger", "Trigger");
@@ -42,6 +44,24 @@ async function firstRelease() {
   await selected.save(new Map());
   log = "";
 }
+
+it("rechecks the original definition after a competing workspace writer finishes", async () => {
+  await firstRelease();
+  const next = await choose(["1"]);
+  next.value.version = "1.0.1";
+  const release = await acquireInstallationLock(root, "workspace");
+  const result = Promise.allSettled([next.save(new Map())]);
+  const competing = JSON.stringify({ ...next.value, version: "1.0.2" });
+  try {
+    await vi.waitFor(async () => {
+      const tickets = await readdir(path.join(root, ".za38/local/locks"));
+      expect(tickets.filter(name => name.endsWith(".json"))).toHaveLength(2);
+    });
+    await writeFile(file, competing);
+  } finally { await release(); }
+  expect(await result).toMatchObject([{ status: "rejected", reason: { message: "BUSINESS_PLUGIN_DEFINITION_INVALID" } }]);
+  expect(await readFile(file, "utf8")).toBe(competing);
+});
 
 it("matches saved choices by ID after sorting and leaves new candidates unselected", async () => {
   await firstRelease();

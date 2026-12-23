@@ -1,8 +1,9 @@
 import { acquireInstallationLock } from "@za38.03/agent-ui-creator/project/dev";
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isMap, parseDocument } from "yaml";
 import { z } from "zod";
 import { backendName } from "./backend-plugin-process.js";
 import { validateBusinessId } from "./plugin-archive.js";
@@ -143,25 +144,38 @@ const progress = [".za38", "local", "installations"];
 /** Compare again inside the owning lock before changing a pending task. */
 export async function progressFile(root: string, name: string) {
   const file = path.join(await recordDirectory(root, false, progress), name + ".pending.json");
-  async function read() {
+  async function read(target = file) {
     await recordDirectory(root, false, progress);
-    const stat = await optionalStat(file);
+    const stat = await optionalStat(target);
     if (!stat) return;
-    if (!stat.isFile()) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED", { cause: file });
-    return readFile(file, "utf8");
+    if (!stat.isFile()) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED", { cause: target });
+    return readFile(target, "utf8");
   }
+  const temporary = (token: string) => file + "." + z.string().uuid().parse(token) + ".tmp";
   let source = await read();
   async function unchanged() {
     if (await read() !== source) throw new Error("BUSINESS_PLUGIN_RECORD_CHANGED");
   }
   return {
     file, source, unchanged,
-    async write(data: unknown) {
+    async draft(token: string) {
+      const temp = temporary(token);
+      const text = await read(temp);
+      if (text === undefined) return;
+      return { text, async clear() {
+        await unchanged();
+        if (await read(temp) !== text) throw new Error("BUSINESS_PLUGIN_RECORD_CHANGED");
+        await rm(temp);
+      } };
+    },
+    async write(data: unknown, token?: string) {
       await recordDirectory(root, true, progress);
-      const temp = file + "." + randomUUID() + ".tmp";
+      const temp = temporary(token ?? randomUUID());
       const next = JSON.stringify(data) + "\n";
+      const handle = await open(temp, "wx", 0o600);
       try {
-        await writeFile(temp, next, { flag: "wx", mode: 0o600 });
+        try { await handle.writeFile(next); }
+        finally { await handle.close(); }
         await unchanged();
         await rename(temp, file);
         source = next;
@@ -222,8 +236,20 @@ export async function backendOperation(
   const { root, task, checkTarget } = guard;
   const identity = { ...business, plugin, digest, ...guard.identity };
   const confirmed = { identity, phase: "confirmed" };
+  // A portable receipt can outlive the plugin directory. Verify its local identity without Python.
+  async function checkInstalled() {
+    const parent = path.join(root, "plugin");
+    const folder = path.join(parent, plugin.name);
+    const file = path.join(folder, "plugin.yaml");
+    const review = () => new Error("BUSINESS_PLUGIN_BACKEND_REVIEW", { cause: file });
+    if (!(await optionalStat(parent))?.isDirectory() || !(await optionalStat(folder))?.isDirectory()
+      || !(await optionalStat(file))?.isFile()) throw review();
+    const document = parseDocument(await readFile(file, "utf8"), { uniqueKeys: true });
+    if (document.errors.length || !isMap(document.contents) || document.get("schema_version") !== 1
+      || document.get("name") !== plugin.name || document.get("version") !== plugin.version) throw review();
+  }
   return {
-    checkTarget,
+    checkTarget, checkInstalled,
     async preview() {
       await checkTarget();
       if (task.source === undefined) return false;

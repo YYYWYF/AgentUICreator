@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -20,8 +20,11 @@ const taskSchema = z.strictObject({
   id: z.string(), key: z.string(), project: z.string(), selection,
   previous: frontend.nullable(), record: frontend,
   phase: z.enum(["dependencies", "sources", "prepared", "committed"]),
+  sourceDraft: z.string().uuid().optional(),
   before: outputs, after: outputs.optional(), transactionId: z.string().uuid().nullable().optional(),
-  backup: outputs.optional(), created: z.array(z.strictObject({ relative: z.string(), identity: z.string() })),
+  backup: outputs.optional(), created: z.array(z.strictObject({
+    relative: z.string(), identity: z.string(), stagingToken: z.string().uuid().optional(),
+  })),
 });
 type Task = z.infer<typeof taskSchema>;
 export type InstallationCheckpoint = (phase: "dependencies" | "sources" | "prepared" | "committed" | "cleanup") => Promise<void>;
@@ -30,10 +33,26 @@ function requireReview(file: string): never {
   throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED", { cause: file });
 }
 
+/** A draft proves only the staging name. The final name was not published before the journal rename. */
+async function interruptedPublication(file: Awaited<ReturnType<typeof progressFile>>, pending: Task) {
+  if (pending.phase !== "sources" || !pending.sourceDraft) return;
+  const draft = await file.draft(pending.sourceDraft);
+  if (!draft) return;
+  let next: Task;
+  try { next = taskSchema.parse(JSON.parse(draft.text)); }
+  catch { requireReview(file.file); }
+  const item = next.created.pop();
+  const prior = structuredClone(pending);
+  const last = prior.created.at(-1);
+  if (last) delete last.stagingToken;
+  if (!item?.stagingToken || !isDeepStrictEqual(next, prior)) requireReview(file.file);
+  return { item: { ...item, stagingOnly: true }, clear: draft.clear };
+}
+
 /** No lock spans an interactive prompt. Use the physical project after taking the workspace ticket. */
-export async function withInstallationLock<T>(root: string, scope: "workspace" | "frontend", signal: AbortSignal, run: () => Promise<T>) {
+export async function withInstallationLock<T>(root: string, scope: "workspace" | "frontend", signal: AbortSignal | undefined, run: () => Promise<T>) {
   const release = await acquireInstallationLock(await realpath(root), scope, signal);
-  try { signal.throwIfAborted(); return await run(); }
+  try { signal?.throwIfAborted(); return await run(); }
   finally { await release(); }
 }
 
@@ -92,8 +111,10 @@ export async function frontendTask(root: string, target: { key: string; project:
       const selected = archive.plugins.filter(item => pending.record.plugins.some(plugin => plugin.pluginId === item.id));
       const resources = new Map(selected.flatMap(item => (item.resources ?? []).map(key => [key, archive.resources.get(key)!] as const)));
       const owned = records.flatMap(record => record.frontend[key]?.plugins.flatMap(item => [...item.files, ...item.resources]) ?? []);
+      const draft = await interruptedPublication(file, pending);
+      const created = draft ? [...pending.created, draft.item] : pending.created;
       const reconcile = (action: "verify" | "undo") =>
-        reconcileBusinessWrites(project, id, selected.map(item => item.source), resources, pending.created, owned, action);
+        reconcileBusinessWrites(project, id, selected.map(item => item.source), resources, created, owned, action);
       if (selected.length !== pending.record.plugins.length || archive.plugins.some(item =>
         (item.required || selected.includes(item)) && !pending.record.plugins.some(plugin =>
           plugin.pluginId === item.id && item.required === plugin.required))) requireReview(file.file);
@@ -109,7 +130,8 @@ export async function frontendTask(root: string, target: { key: string; project:
         return "committed";
       }
       if (pending.phase === "committed" || (pending.created.length && !isDeepStrictEqual(actual.outputs, pending.before))) requireReview(file.file);
-      if (pending.created.length) await reconcile("undo");
+      if (created.length) await reconcile("undo");
+      await draft?.clear();
       // A fresh preview inspects real installed versions and lockfiles. Never restore node_modules or replay scripts here.
       await file.clear();
       return "preview";
@@ -132,12 +154,18 @@ export async function frontendTask(root: string, target: { key: string; project:
           if (plan.npm.changes) packages = await packageState(root, project);
           await check();
           state.phase = "sources";
+          state.sourceDraft = randomUUID();
           await file.write(state);
           await checkpoint?.("dependencies");
         },
-        async created(relative) {
-          state.created.push({ relative, identity: await pathIdentity(path.join(project, relative)) });
-          await file.write(state);
+        async created(relative, staged) {
+          const identity = await pathIdentity(staged?.file ?? path.join(project, relative));
+          state.created.push({ relative, identity, ...(staged && { stagingToken: staged.token }) });
+          await file.write(state, staged && state.sourceDraft);
+        },
+        async published() {
+          // Only the current file can still have a staging name after an interruption.
+          delete state.created.at(-1)!.stagingToken;
           await checkpoint?.("sources");
         },
         verify: check,

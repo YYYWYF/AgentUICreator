@@ -337,6 +337,15 @@ it("plans both sides, confirms once and applies the frontend only after a positi
     await writeFile(layout, before);
     confirm.mockClear();
     inspectPython.mockClear();
+    const backendFile = path.join(backend, "plugin/crm/plugin.yaml");
+    const originalManifest = await readFile(backendFile);
+    await expect(runPluginCLI(install, { ...ctx, confirm: async () => {
+      await rm(backendFile);
+      return true;
+    } })).rejects.toThrow("BACKEND_REVIEW");
+    expect(existsSync(path.join(target, plugin))).toBe(false);
+    expect(await readFile(layout, "utf8")).toBe(before);
+    await writeFile(backendFile, originalManifest);
     await runPluginCLI(install, ctx);
     expect(inspectPython).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenCalledOnce();
@@ -760,6 +769,55 @@ it("preserves edits made during confirmation and refuses unrelated recovery", ()
   expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(false);
 }), 90000);
 
+it.each(["journal", "before", "after"])("resumes a source publication interrupted at %s", phase => withHost(async (root, directory) => {
+  const args = await recoveryArchive(root, directory);
+  const entry = new URL("../dist/scaffold/plugin-cli.js", import.meta.url).href;
+  // Exit at the filesystem boundary, before control returns to the installer's progress callback.
+  const child = `
+    import fs from "node:fs/promises";
+    import path from "node:path";
+    import { syncBuiltinESMExports } from "node:module";
+    const target = path.resolve(process.argv[2]);
+    const { link, rename } = fs;
+    fs.rename = async (from, to) => {
+      if (process.argv[3] === "journal" && to.endsWith(".pending.json")) {
+        const task = JSON.parse(await fs.readFile(from, "utf8"));
+        if (task.created.some(item => item.relative.endsWith("/definition.ts"))) process.exit(42);
+      }
+      await rename(from, to);
+    };
+    fs.link = async (from, to) => {
+      if (to === target && process.argv[3] === "before") process.exit(42);
+      await link(from, to);
+      if (to === target) process.exit(42);
+    };
+    syncBuiltinESMExports();
+    const { runPluginCLI } = await import(process.argv[1]);
+    await runPluginCLI(process.argv.slice(4), { confirm: async () => true });
+  `;
+  const command = ["--input-type=module", "-e", child, entry, plugin + "/definition.ts", phase, ...args];
+  await expect(execute(process.execPath, command, { cwd: root })).rejects.toMatchObject({ code: 42 });
+  const file = path.join(directory, "definition.ts");
+  expect(existsSync(file)).toBe(phase === "after");
+  const ctx = { root, confirm: async () => true };
+  if (phase === "before") {
+    // A competing creation with the same bytes still has a different identity.
+    await writeFile(file, sourceFiles["definition.ts"]);
+    await expect(runPluginCLI(args, ctx)).rejects.toThrow("RECOVERY_REQUIRED");
+    expect(await readFile(file, "utf8")).toBe(sourceFiles["definition.ts"]);
+    await rm(file);
+  }
+  const record = path.join(root, ".za38/plugins/team.resume.json");
+  expect(existsSync(record)).toBe(false);
+  await runPluginCLI(args, ctx);
+  expect(await readFile(file, "utf8")).toBe(sourceFiles["definition.ts"]);
+  expect(existsSync(record)).toBe(true);
+  const layout = await readFile(path.join(root, "src/agent-ui/app-ui.json"), "utf8");
+  expect(layout.match(/"pluginId": "test-action"/gu)).toHaveLength(1);
+  expect(await readdir(path.join(root, ".za38/local/installations"))).toEqual([]);
+  expect((await readdir(path.join(root, ".agent-ui/creator/control"))).filter(name => name.startsWith("business-"))).toEqual([]);
+}), 90000);
+
 it("recovers a child process exit between source files and protects an intervening edit", () => withHost(async (root, directory) => {
   const args = await recoveryArchive(root, directory);
   const entry = new URL("../dist/scaffold/plugin-cli.js", import.meta.url).href;
@@ -777,6 +835,12 @@ it("recovers a child process exit between source files and protects an interveni
   await expect(runPluginCLI(args, ctx)).rejects.toThrow("RECOVERY_REQUIRED");
   expect(await readFile(file, "utf8")).toBe("edited");
   await writeFile(file, bytes);
+  const untracked = path.join(directory, "untracked.ts");
+  await writeFile(untracked, "keep");
+  await expect(runPluginCLI(args, ctx)).rejects.toThrow("RECOVERY_REQUIRED");
+  expect(await readFile(untracked, "utf8")).toBe("keep");
+  expect(await readFile(file)).toEqual(bytes);
+  await rm(untracked);
   await runPluginCLI(args, ctx);
   expect(existsSync(path.join(root, ".za38/plugins/team.resume.json"))).toBe(true);
 }), 90000);

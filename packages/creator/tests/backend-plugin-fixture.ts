@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export function reply(value: unknown, code = 0) {
@@ -19,6 +19,11 @@ export async function backendReply(args: string[], root: string) {
   };
   if (args[3] === "inspect") return reply({ ...common, manifest, file_count: 2, uncompressed_size: 230 });
   if (args[3] !== "install") throw new Error("Unexpected invocation");
+  if (!args.includes("--agent") && !args.includes("--all-agents")) {
+    const folder = path.join(root, "plugin", manifest.name);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, "plugin.yaml"), JSON.stringify(manifest));
+  }
   return reply({ ...common, name: manifest.name, version: manifest.version, target: path.join(root, "plugin", "crm"),
     env: { missing: [{ name: "CRM_KEY", required: true }], empty: [], written: [] } });
 }

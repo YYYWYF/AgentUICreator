@@ -296,6 +296,38 @@ it("preserves drive colons, hides credentials, and does not launch plugin operat
     await expect(runPluginCLI(install, { ...ctx, execute })).rejects.toThrow(/^(?!.*sensitive-value).*broken.*exit=1/u);
   }));
 
+it("checks project files before reusing a receipt without Python or replaying the install", () =>
+  temporaryProject(async root => {
+    const { rename, symlink } = await import("node:fs/promises");
+    const ctx = await offline(root);
+    const execute = vi.fn((_: string, args: string[], cwd: string) => backendReply(args, cwd));
+    await runPluginCLI(install, { ...ctx, execute });
+    const inspectPython = vi.fn(ctx.inspectPython);
+    const confirm = vi.fn(ctx.confirm);
+    const reuse = () => runPluginCLI(install, { ...ctx, execute, inspectPython, confirm });
+    const dir = path.join(root, "plugin/crm");
+    const file = path.join(dir, "plugin.yaml");
+    const record = path.join(root, ".za38/plugins/team.agent.json");
+    const before = await readFile(record);
+    await writeFile(file, "schema_version: 1\nname: crm\nversion: 0.1.0\n");
+    await reuse();
+    for (const text of ["name: [", "schema_version: 1\nname: other\nversion: 0.1.0", JSON.stringify({ ...manifest, version: "2.0.0" })]) {
+      await writeFile(file, text);
+      await expect(reuse()).rejects.toThrow("BACKEND_REVIEW");
+    }
+    await rm(file);
+    await expect(reuse()).rejects.toThrow("BACKEND_REVIEW");
+    await writeFile(file, JSON.stringify(manifest));
+    await rename(dir, dir + "-old");
+    await expect(reuse()).rejects.toThrow("BACKEND_REVIEW");
+    await symlink(dir + "-old", dir, process.platform === "win32" ? "junction" : "dir");
+    await expect(reuse()).rejects.toThrow("BACKEND_REVIEW");
+    expect(inspectPython).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(execute.mock.calls.filter(call => call[1][3] === "install")).toHaveLength(1);
+    expect(await readFile(record)).toEqual(before);
+  }));
+
 it("stops even on a saved receipt if a local operation still needs reconciliation", () =>
   temporaryProject(async root => {
     const ctx = await offline(root);

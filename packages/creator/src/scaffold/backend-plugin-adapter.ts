@@ -197,6 +197,7 @@ export async function planBackendPluginInstall(
     resume = await operation.preview();
     if (legacy) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
     if (resume) {
+      await operation.checkInstalled();
       const matches = installed.plugins.filter(entry => entry.scope === "project"
         && (entry.name === name || entry.dir_name === name || sameAbsolutePath(entry.path, target)));
       const [entry] = matches;
@@ -217,6 +218,7 @@ export async function planBackendPluginInstall(
           try {
             await operation.checkTarget();
             if (!resume) await confirm();
+            await operation.checkInstalled();
             await save();
           } catch (cause) { throw new Error("BUSINESS_PLUGIN_BACKEND_RECORD", { cause }); }
           try { await clear(); }

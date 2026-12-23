@@ -8,7 +8,7 @@ import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { projectRelativePath, resolveAgentUIProjectPaths, operatorConfigForPaths } from "./agent-ui-project-paths";
 import { applyAppUIOperations, type AppUIOperation } from "./app-ui-operations";
 import { businessRowSpace, checkBusinessPlacement } from "./business-plugin-placement";
-import { planBusinessDirectory, validateBusinessSource, writeBusinessDirectories, type BusinessPluginSource } from "./business-plugin.js";
+import { planBusinessDirectory, validateBusinessSource, writeBusinessDirectories, type BusinessPluginSource, type BusinessWriteProgress } from "./business-plugin.js";
 import { planBusinessDependencies, resourceDestination, type BusinessDependency } from "./business-plugin-resources.js";
 import { planDefaultPluginInsertion, pluginMoveContractsForGeneration } from "./creator-action-planners";
 import { resourcePaths } from "./optional-resource-paths";
@@ -356,9 +356,8 @@ export async function planBusinessBundleInstall(
       };
     }),
     mappings, npm,
-    async apply(run?: Parameters<typeof npm.apply>[0], progress?: {
+    async apply(run?: Parameters<typeof npm.apply>[0], progress?: BusinessWriteProgress & {
       dependencies(): Promise<void>;
-      created(relative: string): Promise<void>;
       verify(): Promise<void>;
       prepared(transactionId: string | null, changes: readonly { relativePath: string; after: string }[]): Promise<void>;
     }) {
@@ -394,7 +393,7 @@ export async function planBusinessBundleInstall(
             },
           });
         }
-      }, progress?.created);
+      }, progress);
       return resolved;
     },
   };

@@ -196,7 +196,7 @@ export async function choosePackage(
       const update = previous && previous.value.id === id ? previous : undefined;
       const file = update?.file ?? path.join(dir, id + ".json");
       const cleanup = await publishFile(file, Buffer.from(JSON.stringify(value, null, 2) + "\n"),
-        bytes => definition.parse(JSON.parse(bytes.toString())), signal, update?.original);
+        bytes => definition.parse(JSON.parse(bytes.toString())), signal, update && { root, source: update.original });
       if (cleanup) process.stderr.write(messages.pluginTempCleanup + " " + cleanup + "\n");
       process.stdout.write(messages.pluginSaved + " " + file + "\n");
     },

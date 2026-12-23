@@ -15,9 +15,9 @@ it("keeps the prior definition when a Windows sharing violation blocks replaceme
   try {
     await writeFile(file, "previous");
     vi.mocked(rename).mockRejectedValueOnce(Object.assign(new Error("busy"), { code: "EBUSY" }));
-    await expect(publishFile(file, Buffer.from("new"), () => {}, undefined, "previous")).rejects.toMatchObject({ code: "EBUSY" });
+    await expect(publishFile(file, Buffer.from("new"), () => {}, undefined, { root, source: "previous" })).rejects.toMatchObject({ code: "EBUSY" });
     expect(await readFile(file, "utf8")).toBe("previous");
-    expect(await readdir(root)).toEqual(["definition.json"]);
+    expect((await readdir(root)).sort()).toEqual([".za38", "definition.json"]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -34,10 +34,10 @@ it("publishes only verified bytes, keeps competing output and preserves edited d
     const results = await Promise.allSettled([bytes, Buffer.from("other")].map(data => publishFile(file, data, () => {})));
     expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
     await writeFile(file, "edited");
-    await expect(publishFile(file, bytes, () => {}, undefined, "old")).rejects.toThrow("DEFINITION_INVALID");
+    await expect(publishFile(file, bytes, () => {}, undefined, { root, source: "old" })).rejects.toThrow("DEFINITION_INVALID");
     expect(await readFile(file, "utf8")).toBe("edited");
     await rm(file);
-    await expect(publishFile(file, bytes, () => {}, undefined, "edited")).rejects.toThrow("DEFINITION_INVALID");
-    expect(await readdir(root)).toEqual([]);
+    await expect(publishFile(file, bytes, () => {}, undefined, { root, source: "edited" })).rejects.toThrow("DEFINITION_INVALID");
+    expect(await readdir(root)).toEqual([".za38"]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

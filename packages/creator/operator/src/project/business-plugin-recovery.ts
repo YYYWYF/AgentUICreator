@@ -1,9 +1,9 @@
-import { lstat, readFile, rmdir, unlink } from "node:fs/promises";
+import { lstat, readFile, readdir, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { projectRelativePath } from "./agent-ui-project-paths";
 import { COMPOSITION_REVISION_PATH, recoverPendingAppUITransaction, TRANSACTION_JOURNAL_PATH } from "./app-ui-transaction";
 import { resourceDestination } from "./business-plugin-resources";
-import { planBusinessDirectory, validateBusinessSource, type BusinessPluginSource } from "./business-plugin";
+import { businessStagingPath, planBusinessDirectory, validateBusinessSource, type BusinessPluginSource } from "./business-plugin";
 import { resourcePaths } from "./optional-resource-paths";
 import { readOptionalBuffer } from "./source-registry/lock";
 import { assertNoSymbolicLinkTraversal, resolveProjectPath } from "./source-registry/path-policy";
@@ -37,7 +37,8 @@ export async function recoverBusinessTransaction(root: string, transactionId: st
 /** Only undo tracked, still-identical creations. Derive the allowlist again from the validated archive. */
 export async function reconcileBusinessWrites(
   root: string, id: string, sources: BusinessPluginSource[], resources: Map<string, Uint8Array>,
-  created: { relative: string; identity: string }[], protectedPaths: string[], action: "undo" | "verify",
+  created: { relative: string; identity: string; stagingToken?: string | undefined; stagingOnly?: boolean }[],
+  protectedPaths: string[], action: "undo" | "verify",
 ) {
   const { paths } = await resourcePaths(root);
   const files = new Map<string, Uint8Array>();
@@ -74,13 +75,28 @@ export async function reconcileBusinessWrites(
     }
     return;
   }
-  for (const item of created) await check(item);
-  for (const item of [...created].reverse()) {
+  // A crash on either side of link() can leave one or both names for the same file.
+  const tracked = created.filter(item => !item.stagingOnly);
+  for (const { relative, identity, stagingToken } of created) {
+    if (!stagingToken) continue;
+    const bytes = files.get(relative);
+    if (!bytes || !/^[a-f0-9-]{36}$/u.test(stagingToken)) uncertain();
+    const staging = businessStagingPath(stagingToken);
+    files.set(staging, bytes);
+    tracked.push({ relative: staging, identity });
+  }
+  const names = new Set(tracked.map(item => item.relative));
+  for (const item of tracked) {
+    const entry = await check(item);
+    if (entry?.folder && (await readdir(entry.file)).some(name => !names.has(path.posix.join(item.relative, name)))) uncertain();
+  }
+  for (const item of tracked.reverse()) {
     const entry = await check(item);
     if (!entry) continue;
     if (!entry.folder) await unlink(entry.file);
     else await rmdir(entry.file).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOTEMPTY" && error.code !== "EEXIST") throw error;
+      if (error.code === "ENOTEMPTY" || error.code === "EEXIST") uncertain();
+      throw error;
     });
   }
 }

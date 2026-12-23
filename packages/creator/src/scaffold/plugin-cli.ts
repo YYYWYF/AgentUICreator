@@ -386,12 +386,20 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     } else if (priorBackend?.plugin) {
       skipBackend = await backendOperation(backendTarget.project, root, business, priorBackend.plugin, digest(backend.bytes));
       cleanBackend = await skipBackend.preview();
+      await skipBackend.checkInstalled();
       if (cleanBackend) preview.push(messages.pluginResume);
       preview.push([messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
     } else {
       installBackend = await planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal, business);
       preview.push(...installBackend.preview);
     }
+  }
+  async function reuseBackend() {
+    const operation = skipBackend;
+    if (operation) await operation.locked(async ({ clear }) => {
+      await operation.checkInstalled();
+      if (cleanBackend) await clear();
+    });
   }
   const task = frontendTarget && await frontendTask(root, frontendTarget, archive, [current, ...peers]);
   if (task?.pending && frontendTarget) {
@@ -418,7 +426,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     const result = await withInstallationLock(root, "workspace", signal, async () => {
       await revalidate();
       await privateInstall?.checkPreview();
-      if (cleanBackend) await skipBackend?.locked(async ({ clear }) => clear());
+      await reuseBackend();
       return withInstallationLock(target.project, "frontend", signal, async () => {
         await revalidate();
         const state = await task.recover();
@@ -460,7 +468,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       await frontend?.plan.checkPreview();
     };
     await checkInputs();
-    if (skipBackend) await skipBackend.locked(async ({ clear }) => { if (cleanBackend) await clear(); });
+    await reuseBackend();
     if (privateInstall && backendKey) {
       const key = backendKey;
       await privateInstall.apply(checkInputs, async additions => {
