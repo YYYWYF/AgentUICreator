@@ -19,7 +19,11 @@ export async function publishFile(
     if (!actual.equals(bytes)) throw new Error("BUSINESS_PLUGIN_WRITE_FAILED");
     verify(actual);
     if (previous !== undefined) {
-      if (!(await lstat(file)).isFile() || await readFile(file, "utf8") !== previous) {
+      const info = await lstat(file).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+        throw error;
+      });
+      if (!info?.isFile() || await readFile(file, "utf8") !== previous) {
         throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
       }
       signal?.throwIfAborted();

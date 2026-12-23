@@ -217,3 +217,39 @@ it("maps exact Windows and UNC receipt targets to the selected private Agent", a
     expect(() => privateReceiptScope(base, [scope], "crm", { target: target + "-extra" }, path.win32)).toThrow("UNKNOWN");
   }
 });
+
+it("ignores unrelated ignored/file symlinks during --backend-all-agents, reports BUSY for active private pid, and validates pack --out parent", async () => {
+  await writeFile(path.join(root, "target.txt"), "doc");
+  await mkdir(path.join(root, ".shared-venv"), { recursive: true });
+  await symlink(path.join(root, "target.txt"), path.join(root, "README.md"));
+  await symlink(path.join(root, ".shared-venv"), path.join(root, "venv"), process.platform === "win32" ? "junction" : "dir");
+  await runPluginCLI(all, context());
+  expect(calls).toEqual(["*"]);
+
+  // Directory symlink outside ignored names still triggers review.
+  await symlink(path.join(root, "one"), path.join(root, "alias"), process.platform === "win32" ? "junction" : "dir");
+  await expect(runPluginCLI(all, context())).rejects.toThrow("BACKEND_REVIEW");
+  await rm(path.join(root, "alias"));
+
+  // Active backend lock ticket matching pending private pid reports BUSY instead of REVIEW.
+  const lockDir = path.join(root, ".za38/local/locks/backend");
+  await mkdir(lockDir, { recursive: true });
+  await writeFile(path.join(lockDir, `${process.pid}.00000000-0000-4000-8000-000000000001.json`), JSON.stringify({
+    pid: process.pid, token: "00000000-0000-4000-8000-000000000001", number: 1,
+  }));
+  await mkdir(path.dirname(pending()), { recursive: true });
+  await writeFile(pending(), JSON.stringify({
+    identity: {}, request: { all: true }, targets: {}, successes: [], running: ["one"], backups: [], pid: process.pid, failures: [],
+  }));
+  await expect(runPluginCLI(all, context())).rejects.toThrow("BACKEND_BUSY");
+  await rm(lockDir, { recursive: true, force: true });
+  await rm(pending(), { force: true });
+
+  // Missing --out parent fails early with BUSINESS_PLUGIN_WRITE_FAILED before probing Python.
+  const inspectPython = vi.fn(context().inspectPython);
+  await expect(runPluginCLI(
+    ["pack", "--id", "demo.out", "--name", "Out", "--release", "1.0.0", "--backend-archive", "agent.zip", "--out", "missing-dir/demo.zip"],
+    { root, inspectPython },
+  )).rejects.toThrow("BUSINESS_PLUGIN_WRITE_FAILED");
+  expect(inspectPython).not.toHaveBeenCalled();
+});

@@ -36,6 +36,8 @@ it("publishes only verified bytes, keeps competing output and preserves edited d
     await writeFile(file, "edited");
     await expect(publishFile(file, bytes, () => {}, undefined, "old")).rejects.toThrow("DEFINITION_INVALID");
     expect(await readFile(file, "utf8")).toBe("edited");
-    expect(await readdir(root)).toEqual(["v1.zip"]);
+    await rm(file);
+    await expect(publishFile(file, bytes, () => {}, undefined, "edited")).rejects.toThrow("DEFINITION_INVALID");
+    expect(await readdir(root)).toEqual([]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

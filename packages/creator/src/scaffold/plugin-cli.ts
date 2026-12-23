@@ -1,4 +1,4 @@
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { exportBusinessPlugins, planBusinessBundleInstall, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
@@ -114,6 +114,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       : error.cause instanceof AggregateError ? error.cause.message
       : [
         "BUSINESS_PLUGIN_BACKEND_PARTIAL", "BUSINESS_PLUGIN_AGENT_REQUIRED", "BUSINESS_PLUGIN_BACKEND_CONFLICT",
+        "BUSINESS_PLUGIN_WRITE_FAILED",
         "BUSINESS_PLUGIN_RECOVERY_REQUIRED", "BUSINESS_PLUGIN_CLEANUP_PENDING", "BUSINESS_PLUGIN_DEFINITION_NOT_SAVED", "BUSINESS_PLUGIN_RELEASE_CHANGED", "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
         "BUSINESS_PLUGIN_BACKEND_BUSY", "BUSINESS_PLUGIN_BACKEND_REVIEW", "BUSINESS_PLUGIN_BACKEND_SOURCE", "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
         "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",
@@ -242,6 +243,10 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   }
   if (out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
   const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
+  const outputParent = path.dirname(output);
+  if (!(await stat(outputParent).catch(() => undefined))?.isDirectory()) {
+    throw new Error("BUSINESS_PLUGIN_WRITE_FAILED", { cause: outputParent });
+  }
   if (await lstat(output).catch(() => undefined)) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
   let backend: BackendArchive | undefined;
   let backendManifest: Awaited<ReturnType<typeof exportBackendPlugin>>["manifest"] | undefined;
@@ -393,8 +398,9 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     const target = frontendTarget;
     const pending = task.pending;
     const choices = pending.selection;
+    const expectedAgents = mergeBackendAgents(pending.previous ?? undefined, backendKey, privateInstall?.agents);
     if (installBackend || privateInstall?.changes || (backendKey && (pending.record.backendTarget !== backendKey
-      || !isDeepStrictEqual(pending.record.backendAgents, privateInstall?.agents)))
+      || !isDeepStrictEqual(pending.record.backendAgents, expectedAgents)))
       || (options.select && options.select !== choices.select) || (options.placement && options.placement !== choices.placement)
       || (options.restore && options.restore !== choices.restore) || (options["install-only"] && !choices["install-only"])) {
       throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED");
@@ -580,11 +586,22 @@ async function planFrontend(
     });
   }
   const backendTarget = backendKey ?? previous?.backendTarget;
-  const backendAgents = backendKey ? agents : previous?.backendAgents;
+  const backendAgents = mergeBackendAgents(previous, backendKey, agents);
   const record: InstalledFrontend = {
     version: metadata.version, status: "installed", layout, plugins: [...installedPlugins.values()],
     ...(backendTarget && { backendTarget }), ...(backendAgents && { backendAgents }),
   };
   const choicesForRetry = { select: choice, "install-only": Boolean(manual), ...(placement && { placement }), ...(options.restore && { restore: options.restore }) };
   return { preview, plan, record, choices: choicesForRetry, changes: plan.changes || !isDeepStrictEqual(previous, record) };
+}
+
+function mergeBackendAgents(
+  previous: InstalledFrontend | undefined,
+  backendKey: string | undefined,
+  agents: readonly string[] | undefined,
+) {
+  if (!backendKey) return previous?.backendAgents;
+  const existing = previous?.backendTarget === backendKey ? previous.backendAgents ?? [] : [];
+  const merged = agents ? [...new Set([...existing, ...agents])].sort() : existing;
+  return merged.length ? merged : undefined;
 }

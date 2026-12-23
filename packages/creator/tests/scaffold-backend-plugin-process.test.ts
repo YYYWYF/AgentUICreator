@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, it } from "vitest";
-import { executePython, parsePluginResponse, sameAbsolutePath } from "../src/scaffold/backend-plugin-process.js";
+import { diagnostic, executePython, parsePluginResponse, sameAbsolutePath } from "../src/scaffold/backend-plugin-process.js";
 import { reply } from "./backend-plugin-fixture.js";
 
 it("preserves Windows and UNC arguments, UTF-8 and nonzero exits without a shell", async () => {
@@ -35,4 +35,10 @@ it("rejects invalid, partial and interrupted JSON receipts and sanitizes stderr"
   expect(() => parsePluginResponse("list", reply({ ok: true }))).toThrow(/FAILED/u);
   expect(() => parsePluginResponse("list", { ...reply({ ok: true, plugins: [] }), timedOut: true })).toThrow(/FAILED/u);
   expect(() => parsePluginResponse("install", reply({ ok: true, name: "test" }))).toThrow(/UNKNOWN/u);
+  expect(diagnostic("requires za38-02-agent-core>=0.1.15, !=0.1.16, <=1.0, ~=0.2, pkg==1.2.3")).toBe(
+    "requires za38-02-agent-core>=0.1.15, !=0.1.16, <=1.0, ~=0.2, pkg==1.2.3",
+  );
+  for (const sensitive of ["token=secret", "FOO=bar", "=value", "https://user:pass@host/pkg", "Bearer abc"]) {
+    expect(diagnostic(sensitive)).toBe("[…]");
+  }
 });

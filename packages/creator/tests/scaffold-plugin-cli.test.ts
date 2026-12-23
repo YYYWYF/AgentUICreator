@@ -852,3 +852,50 @@ it("holds back a combined frontend until every selected private Agent has a veri
     const record = JSON.parse(await readFile(path.join(root, ".za38/plugins/team.resume.json"), "utf8")) as { frontend: Record<string, unknown> };
     expect(record.frontend["."]).toMatchObject({ backendTarget: "backend", backendAgents: ["one", "two"] });
   }), 90000);
+
+it("merges and preserves frontend backendAgents across sequential private and project installs and resumes committed updates", () =>
+  withHost(async (root, directory) => {
+    await recoveryArchive(root, directory);
+    const archive = unzipSync(await readFile(path.join(root, "resume.zip")));
+    const metadata = JSON.parse(strFromU8(archive["plugin.json"]!)) as Record<string, unknown>;
+    archive["plugin.json"] = strToU8(JSON.stringify({ ...metadata, backend: { archive: "backend/agent.zip" } }));
+    archive["backend/agent.zip"] = zipSync({ "agent.txt": strToU8("private") });
+    await writeFile(path.join(root, "combined.zip"), zipSync(archive));
+    for (const agent of ["one", "two"]) await mkdir(path.join(root, "backend", agent, "tool"), { recursive: true });
+    const saved = new Set<string>();
+    const ctx = {
+      root, confirm: async () => true,
+      inspectPython: async (): Promise<PythonEnvironment> => ({
+        status: "ready", installation: { command: "python", executable: "python", args: [], version: [3, 12, 4] },
+      }),
+      probePackage: async () => ({ status: "ready" as const, version: "0.1.15" }),
+      execute: async (_: string, argv: string[], cwd: string) => {
+        const target = (scope: string) => path.join(cwd, scope === "project" ? "." : scope, "plugin", "crm");
+        const common = { name: "crm", version: "0.1.0" };
+        if (argv[3] === "list") return { code: 0, stderr: "", stdout: JSON.stringify({ ok: true, plugins: [...saved].map(scope => ({
+          ...common, scope, path: target(scope), dir_name: "crm", valid: true, title: null, error: null, assets: [], shadowed_by: [],
+        })) }) };
+        const reply = await backendReply(argv, cwd);
+        if (argv[3] !== "install") return reply;
+        const scope = argv.includes("--agent") ? argv[argv.indexOf("--agent") + 1]! : "project";
+        await mkdir(target(scope), { recursive: true });
+        saved.add(scope);
+        const body = { ...JSON.parse(reply.stdout) as Record<string, unknown>, target: target(scope), ...(scope !== "project" ? { scope } : {}) };
+        return { code: 0, stderr: "", stdout: JSON.stringify(body) };
+      },
+    };
+    await runPluginCLI(["install", "combined.zip", "--backend-project", "backend", "--backend-agent", "one"], ctx);
+    await expect(runPluginCLI(["install", "combined.zip", "--backend-project", "backend", "--backend-agent", "two"], {
+      ...ctx, checkpoint: async phase => { if (phase === "committed") throw new Error("interrupted"); },
+    })).rejects.toThrow("interrupted");
+    await runPluginCLI(["install", "combined.zip", "--backend-project", "backend", "--backend-agent", "two"], ctx);
+    await runPluginCLI(["install", "combined.zip", "--backend-project", "backend"], ctx);
+    const record = JSON.parse(await readFile(path.join(root, ".za38/plugins/team.resume.json"), "utf8")) as {
+      frontend: Record<string, unknown>;
+      backend: Record<string, unknown>;
+      privateBackend: Record<string, Record<string, unknown>>;
+    };
+    expect(record.frontend["."]).toMatchObject({ backendTarget: "backend", backendAgents: ["one", "two"] });
+    expect(record.backend.backend).toBeDefined();
+    expect(Object.keys(record.privateBackend.backend!).sort()).toEqual(["one", "two"]);
+  }), 90000);

@@ -14,8 +14,10 @@ const PID_LOCK_PATHS = [
 interface Ticket { pid: number; token: string; number: number | null }
 function alive(pid: number): boolean {
   try { process.kill(pid, 0); return true; }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
+  catch (error: unknown) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
     throw error;
   }
 }

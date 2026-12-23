@@ -61,8 +61,8 @@ async function definitionFolder(root: string, create = false) {
   for (const name of [".za38", "packaging"]) {
     dir = path.join(dir, name);
     if (create) await mkdir(dir, { recursive: true });
-    const stat = await lstat(dir).catch(error => {
-      if (error.code !== "ENOENT") throw error;
+    const stat = await lstat(dir).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       return undefined;
     });
     if (stat && !stat.isDirectory()) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
@@ -72,8 +72,8 @@ async function definitionFolder(root: string, create = false) {
 
 async function chooseDefinition(root: string, ask: Ask, messages: Messages) {
   const dir = await definitionFolder(root);
-  const entries = await readdir(dir, { withFileTypes: true }).catch(error => {
-    if (error.code !== "ENOENT") throw error;
+  const entries = await readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return [];
   });
   const names = entries.filter(item => item.isFile() && item.name.endsWith(".json")).map(item => item.name).sort();

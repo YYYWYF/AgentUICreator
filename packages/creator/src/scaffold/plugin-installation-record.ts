@@ -203,6 +203,17 @@ export async function backendGuard(project: string, workspace: string, name: str
   return { identity, task, checkTarget, locked, root };
 }
 
+export async function assertNotActiveBackendPid(root: string, pid: unknown) {
+  if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0) return;
+  const folder = await recordDirectory(root, false, [".za38", "local", "locks", "backend"]);
+  if (await optionalStat(folder) && (await readdir(folder)).some(name => name.startsWith(pid + "."))) {
+    let running = false;
+    try { process.kill(pid, 0); running = true; }
+    catch (error: unknown) { running = (error as NodeJS.ErrnoException).code === "EPERM"; }
+    if (running) throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: folder });
+  }
+}
+
 export async function backendOperation(
   project: string, workspace: string, business: { id: string; version: string; key: string },
   plugin: NonNullable<InstallationRecord["backend"][string]["plugin"]>, digest: string,
@@ -219,13 +230,8 @@ export async function backendOperation(
       try {
         const value: unknown = JSON.parse(task.source);
         if (isDeepStrictEqual(value, confirmed)) return true;
-        if (value && typeof value === "object" && "pid" in value && typeof value.pid === "number") {
-          const folder = await recordDirectory(root, false, [".za38", "local", "locks", "backend"]);
-          if (await optionalStat(folder) && (await readdir(folder)).some(name => name.startsWith(value.pid + "."))) {
-            try { process.kill(value.pid, 0); }
-            catch { throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW"); }
-            throw new Error("BUSINESS_PLUGIN_BACKEND_BUSY", { cause: folder });
-          }
+        if (value && typeof value === "object" && "pid" in value) {
+          await assertNotActiveBackendPid(root, value.pid);
         }
       } catch (error) {
         if (error instanceof Error && error.message === "BUSINESS_PLUGIN_BACKEND_BUSY") throw error;

@@ -90,7 +90,7 @@ export function sameAbsolutePath(actual: string, expected: string, paths = path)
 /** Keep diagnostic lines printable. Do not forward tracebacks, credentials or full response bodies. */
 export function diagnostic(value: string) {
   const line = value.split(/\r?\n/u, 1)[0]!.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ");
-  return /authorization|bearer|password|secret|token|api[_-]?key|:\/\/|=/iu.test(line) ? "[…]" : line.slice(0, 500);
+  return /authorization|bearer|password|secret|token|api[_-]?key|:\/\/|(?:^|[^<>!~=])=(?!=)/iu.test(line) ? "[…]" : line.slice(0, 500);
 }
 
 const partial = z.object({

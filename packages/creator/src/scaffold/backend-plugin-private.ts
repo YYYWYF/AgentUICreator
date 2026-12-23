@@ -1,20 +1,22 @@
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, readdir, stat as followStat } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { inspectBackendInstall } from "./backend-plugin-adapter.js";
 import { diagnostic, PluginProcessError, sameAbsolutePath, verifiedRetryScopes, type PluginResponse } from "./backend-plugin-process.js";
 import { backendAssetDirectories } from "./backend-plugin-source.js";
-import { agentScope, backendGuard, pathIdentity, type PrivateReceipts } from "./plugin-installation-record.js";
+import { agentScope, assertNotActiveBackendPid, backendGuard, pathIdentity, type PrivateReceipts } from "./plugin-installation-record.js";
 import type { BackendArchive } from "./plugin-archive.js";
 
 type Request = { agent: string } | { all: true };
 type Business = { id: string; version: string; key: string };
 type Context = Parameters<typeof inspectBackendInstall>[2] & { root: string };
+const ignoredRootDirectories = new Set(["plugin", "node_modules", "venv", "__pycache__", "dist"]);
 const progress = z.strictObject({
   identity: z.unknown(), request: z.union([z.strictObject({ agent: agentScope }), z.strictObject({ all: z.literal(true) })]),
   targets: z.record(agentScope, z.string()),
   successes: z.array(agentScope), running: z.array(agentScope), backups: z.array(z.string()),
+  pid: z.number().int().positive().optional(),
   failures: z.array(z.strictObject({ scope: agentScope, code: z.string(), message: z.string(), exit_code: z.number().int() })),
 });
 type Progress = z.infer<typeof progress>;
@@ -36,8 +38,15 @@ async function inventory(root: string, request: Request, known: Set<string>) {
     const scope = entry.name;
     if ("agent" in request && request.agent !== scope) continue;
     if (scope.startsWith(".")) continue;
-    if (entry.isSymbolicLink()) review(scope);
-    if (!entry.isDirectory() || ["plugin", "node_modules", "venv", "__pycache__", "dist"].includes(scope)) continue;
+    const ignored = ignoredRootDirectories.has(scope);
+    if (entry.isSymbolicLink()) {
+      if ("agent" in request || known.has(scope)) review(scope);
+      if (ignored) continue;
+      const resolved = await followStat(path.join(root, scope)).catch(() => undefined);
+      if (!resolved || resolved.isDirectory()) review(scope);
+      continue;
+    }
+    if (!entry.isDirectory() || ignored) continue;
     const folder = path.join(root, scope);
     if ("all" in request && !known.has(scope)) {
       const children = await readdir(folder, { withFileTypes: true });
@@ -102,6 +111,7 @@ function reconcileReceipts(
     ...item, code: diagnostic(item.code), message: diagnostic(item.message),
   }))];
   state.running = scopes.filter(scope => !seen.has(scope));
+  if (!state.running.length) delete state.pid;
   return results;
 }
 
@@ -124,6 +134,7 @@ export async function planPrivateInstall(
     try { state = progress.parse(JSON.parse(task.source)); }
     catch { review(task.file); }
     if (state.running.length) {
+      await assertNotActiveBackendPid(root, state.pid);
       showList(installed);
       review(task.file + "    " + state.running.join(", "));
     }
@@ -207,8 +218,17 @@ export async function planPrivateInstall(
           }
           signal.throwIfAborted();
           const previous = structuredClone(state);
+          const revertPending = async () => {
+            if (previous.successes.length || previous.failures.length) await task.write(previous);
+            else await task.clear();
+          };
           state.running = scopes;
+          state.pid = process.pid;
           await task.write(state);
+          if (signal.aborted) {
+            await revertPending();
+            signal.throwIfAborted();
+          }
           const args = [file, "--project", root, "--sha256", inspect.archive_sha256];
           try {
             const response = batch ? await run(root, "installAll", [...args, "--all-agents"])
@@ -223,8 +243,7 @@ export async function planPrivateInstall(
             if (state.running.length) throw new PluginProcessError(true, "receipt_mismatch", state.running.join(", "));
           } catch (error) {
             if (error instanceof PluginProcessError && !error.unknownOutcome) {
-              if (previous.successes.length || previous.failures.length) await task.write(previous);
-              else await task.clear();
+              await revertPending();
             } else if (!signal.aborted) {
               try { showList(await list()); } catch { process.stderr.write(messages.pluginBackendReceiptHint + "\n"); }
             }

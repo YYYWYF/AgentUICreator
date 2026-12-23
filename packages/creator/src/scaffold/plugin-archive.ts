@@ -225,19 +225,25 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
   let entries: ReturnType<typeof unzipSync>;
   try {
     const seen = new Set<string>();
+    const maxBytes = 256 * 1024 * 1024;
     let total = 0;
-    if (bytes.length > 256 * 1024 * 1024) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
+    if (bytes.length > maxBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
     entries = unzipSync(bytes, { filter({ name, originalSize, size, compression }) {
       const key = name.normalize("NFC").toLowerCase().replace(/\/$/u, "");
       total += originalSize;
-      if ((compression === 0 && size !== originalSize) || seen.size >= 10000 || total > 256 * 1024 * 1024 || seen.has(key)
-        || key.split("/").some(part => !part || /[<>:"\\|?*\u0000-\u001f]|[. ]$/u.test(part)
+      if ((compression === 0 && size !== originalSize) || seen.size >= 10000 || total > maxBytes || seen.has(key)
+        || key.split("/").some(part => !part || /[<>:"\\|?*\u0000-\u001f\u007f-\u009f]|[. ]$/u.test(part)
           || /^(?:con|prn|aux|nul|com\d|lpt\d|\.env)(?:\.|$)|^(?:\.git|\.npmrc|\.pypirc|__proto__|constructor|prototype|id_rsa|id_ed25519)$|\.(?:pem|key|p12|pfx)$/u.test(part))) {
         throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
       }
       seen.add(key);
       return true;
     } });
+    let actual = 0;
+    for (const content of Object.values(entries)) {
+      actual += content.byteLength;
+      if (actual > maxBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
+    }
   }
   catch (cause) { throw new Error("BUSINESS_PLUGIN_INVALID_ZIP", { cause }); }
   function readJson(file: string): unknown {
