@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
   "packageName": "@za38.03/agent-ui-creator",
-  "packageVersion": "0.0.21",
+  "packageVersion": "0.0.23",
   "versions": {
-    "@za38.03/agent-ui-core": "0.0.21",
-    "@za38.03/agent-ui-renderer": "0.0.21",
-    "@za38.03/agent-ui-runtime": "0.0.21",
-    "@za38.03/agent-ui-plugins": "0.0.21",
-    "@za38.03/agent-ui-creator": "0.0.21"
+    "@za38.03/agent-ui-core": "0.0.23",
+    "@za38.03/agent-ui-renderer": "0.0.23",
+    "@za38.03/agent-ui-runtime": "0.0.23",
+    "@za38.03/agent-ui-plugins": "0.0.23",
+    "@za38.03/agent-ui-creator": "0.0.23"
   },
-  "sourceDigest": "9afe979742499cd64e1b2412eef299c8183e3708495dac41f45d9086315e005f",
+  "sourceDigest": "e88dcf924934ca48b89eb6453367b0c8e210975b2040cdaf14d95692a53b61ab",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 313106,
-      "sha256": "909fba67666fe5316b47cf1166ea4f95c5cd77efd19c35940e7960dd0f9f8091"
+      "bytes": 314367,
+      "sha256": "0d7656b4c23055a79a9c926b06de3c5e09f82c8c35730d4261f8fe74825c378d"
     },
     {
       "path": "creator-index.md",
@@ -143,8 +143,8 @@
     },
     {
       "path": "development/react.md",
-      "bytes": 7921,
-      "sha256": "51038086a1ecad7d366aafa7c1488c823e202d8de9ff42309130b1613ce172d7"
+      "bytes": 8781,
+      "sha256": "f81b3545720fbe9a3b9bef47ab6db0aa735983c06cab075de8c7c2155abe95f7"
     },
     {
       "path": "development/service-integration.md",
@@ -233,13 +233,18 @@
     },
     {
       "path": "guide/configuration.md",
-      "bytes": 7424,
-      "sha256": "e7c0cf983916f9adc44660d73259092faec971d5a072fffaa96c3a28f97e3078"
+      "bytes": 7470,
+      "sha256": "d6e05d247fc0fc5fd85a487aa7992bc2e2a6297f98c68fb296971acb2b6527d5"
     },
     {
       "path": "guide/creator-dock-rsbuild-webpack.md",
       "bytes": 6242,
       "sha256": "2fbc8a5929e70cc9a8447d55fcf8a63c5033427068bc4d86e952a255143ddbe2"
+    },
+    {
+      "path": "guide/creator-dock-umi.md",
+      "bytes": 3260,
+      "sha256": "33e7e15a396abc76be1e35ef53e550a9aad3f7d426fd4b66e4f4e0cecd451b98"
     },
     {
       "path": "guide/creator-dock-vite.md",
@@ -268,8 +273,8 @@
     },
     {
       "path": "guide/index.md",
-      "bytes": 4978,
-      "sha256": "86919bf38542d2315fee2dcbf28ca8a8a706167a427b2f19b6e35092dff91d2a"
+      "bytes": 5240,
+      "sha256": "2b8c82646d9c61a4ee4fd93e2c9563c03e8459309220e18425b6a02f086cf978"
     },
     {
       "path": "index.md",
@@ -278,13 +283,13 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1086982,
-      "sha256": "820db3145683bdf2ab4ad4eb416e56f6cc0010e641e2c050ed630dc3e9f186df"
+      "bytes": 1091538,
+      "sha256": "caf203b5d118d119d2482fc76428878bce7dac3217a1cd6dc115a504c3c00bf2"
     },
     {
       "path": "llms.txt",
-      "bytes": 21963,
-      "sha256": "58926ca3a488262ef316c4a4ffe039e484c59f4e1c52364ad060df824f0a2200"
+      "bytes": 22152,
+      "sha256": "33a80fa60991523aa12a3829d5df93b2f33e07c5e427a649a1cc2a62727367e8"
     },
     {
       "path": "mock/builtin-scenarios.md",
@@ -863,8 +868,8 @@
     },
     {
       "path": "start/index.md",
-      "bytes": 18564,
-      "sha256": "1c2e5a4e860cd5bfe5e8a678a9a5465c1ed3baa87c762d4d9a2a9f125d66ef2b"
+      "bytes": 18648,
+      "sha256": "a2f3a3f3c836f646a36492ad915e99e87a89766dc931a5a7db2042eb3a0deb70"
     },
     {
       "path": "updates/creator-maintenance.md",

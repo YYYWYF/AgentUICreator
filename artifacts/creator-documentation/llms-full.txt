@@ -73,7 +73,7 @@ export default defineConfig(async ({ command }) => {
 ```
 
 :::tip 使用其他构建工具？
-Rsbuild、Webpack 5 或 CRACO / CRA 工程按[Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack.md)配置，Vite 更多参数见[Vite 开发面板接入](/guide/creator-dock-vite.md#配置开发面板)。
+Umi 4 工程按 [Umi 4 开发面板接入](/guide/creator-dock-umi.md#配置开发面板)配置。其他工程见 [Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack.md)，Vite 更多参数见 [Vite 开发面板接入](/guide/creator-dock-vite.md#配置开发面板)。
 :::
 
 ### 启动 Creator 和工程开发服务
@@ -249,8 +249,8 @@ import tailwindcss from '@tailwindcss/vite';
 const plugins: PluginOption[] = [react(), tailwindcss()];
 ```
 
-:::tip 使用 Rsbuild / Webpack 5 / CRACO？
-查看对应标签页的样式配置：[React 工程样式配置](/development/react.md#按构建工具配置样式)（含 [Rsbuild](/development/react.md#rsbuild-样式配置)、[Webpack 5](/development/react.md#webpack-5-样式配置)、[CRACO](/development/react.md#craco--cra-样式配置)）。
+:::tip 使用其他构建工具？
+查看 [React 工程样式配置](/development/react.md#按构建工具配置样式) 中的 [Umi 4](/development/react.md#umi-4-样式配置)、[Rsbuild](/development/react.md#rsbuild-样式配置)、[Webpack 5](/development/react.md#webpack-5-样式配置) 或 [CRACO](/development/react.md#craco--cra-样式配置) 标签页。
 :::
 
 完成后重启工程开发服务，继续挂载助理。样式配置用于助理界面的开发和生产构建，需要保留在工程中。
@@ -697,6 +697,26 @@ import tailwindcss from '@tailwindcss/vite';
 const plugins: PluginOption[] = [react(), tailwindcss()];
 ```
 保留工程原有插件、代理和其他选项，完成后直接跳到[第 4 步检查样式与构建](#验证)。
+
+
+**Umi 4**
+
+### Umi 4 样式配置 \{#umi-4-样式配置}
+1. 安装样式构建依赖：
+```sh
+pnpm add -D tailwindcss@4.3.3 @tailwindcss/postcss@4.3.3 postcss@8.5.28
+```
+2. 在已有的 `.umirc.ts` 或 `config/config.ts` 中导入插件，并将 `tailwindcss()` 加入 [extraPostCSSPlugins](https://umijs.org/docs/api/config/#extrapostcssplugins)：
+```ts
+import tailwindcss from '@tailwindcss/postcss';
+import { defineConfig } from 'umi';
+
+export default defineConfig({
+  // 保留其余 Umi 配置
+  extraPostCSSPlugins: [tailwindcss()],
+});
+```
+保留已有插件，避免重复注册 Tailwind。使用 Umi Max 时沿用工程原有的 `defineConfig` 导入。样式插件在开发和生产构建中都要启用，放在 [Creator 开发面板](/guide/creator-dock-umi.md)的开发条件之外。完成后跳到[第 4 步检查样式与构建](#验证)。
 
 
 **Rsbuild**
@@ -16652,12 +16672,12 @@ Creator 会检查当前工程，再修改对应代码。需要补充服务信息
 
 ## 配置要求与功能
 
-| 配置项                 | 功能                                | 配置说明                                                                                             |
-| ------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 开发页面入口              | 在自己的页面中展开 Creator，边看效果边修改         | 首次按[开始使用](/start/index.md)安装；其他构建工具见 [Rsbuild / Webpack](/guide/creator-dock-rsbuild-webpack.md) |
-| 模型地址、密钥和模型名         | 让 Creator 理解需求、分析工程和编写代码          | [模型与工具配置](/guide/configuration.md)                                                               |
-| 业务 Agent 的 AG-UI 地址 | 让生成的助理处理真实业务对话                    | [连接 Agent](/development/connect-agent.md)                                                        |
-| Mock 场景（可选）         | 后端未就绪时，测试流式回复、工具调用、审批和异常状态，无需模型密钥 | [Mock 服务](/mock/index.md)                                                                        |
+| 配置项                 | 功能                                | 配置说明                                                                                                                                         |
+| ------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 开发页面入口              | 在自己的页面中展开 Creator，边看效果边修改         | 首次按[开始使用](/start/index.md)安装，其他工程见 [Umi 4](/guide/creator-dock-umi.md) 或 [Rsbuild / Webpack / CRACO](/guide/creator-dock-rsbuild-webpack.md) |
+| 模型地址、密钥和模型名         | 让 Creator 理解需求、分析工程和编写代码          | [模型与工具配置](/guide/configuration.md)                                                                                                           |
+| 业务 Agent 的 AG-UI 地址 | 让生成的助理处理真实业务对话                    | [连接 Agent](/development/connect-agent.md)                                                                                                    |
+| Mock 场景（可选）         | 后端未就绪时，测试流式回复、工具调用、审批和异常状态，无需模型密钥 | [Mock 服务](/mock/index.md)                                                                                                                    |
 
 ## Creator 功能概览
 
@@ -17426,7 +17446,7 @@ CREATOR_CONTEXT_SUMMARY_MAX_TOKENS=8192
 | CLI `--port` / 进程变量 `CREATOR_PORT`            | 指定 Creator 服务端口，CLI 参数优先。                     |
 | Dock 的 `creatorUrl` / 进程变量 `CREATOR_DOCK_URL` | 让开发页面连接 Creator，显式 `creatorUrl` 优先，与服务端口保持一致。 |
 
-启动示例和参数见 [CLI](/guide/cli.md)，页面入口按 [Vite](/guide/creator-dock-vite.md) 或 [Rsbuild / Webpack](/guide/creator-dock-rsbuild-webpack.md) 配置。
+启动示例和参数见 [CLI](/guide/cli.md)，页面入口按 [Vite](/guide/creator-dock-vite.md)、[Umi 4](/guide/creator-dock-umi.md) 或 [Rsbuild / Webpack / CRACO](/guide/creator-dock-rsbuild-webpack.md) 配置。
 
 
 
@@ -17689,6 +17709,90 @@ CRACO / CRA 会单独创建开发服务器配置，因此需要同时接入 `web
 ### 兼容性说明
 
 支持 Rsbuild 2、Webpack 5 与 CRACO 7 / CRA 5 的开发接入与生产构建（同时需满足各自构建工具对 Node.js 版本的要求）。配置完成后，建议分别验证开发面板连接以及生产构建产物中不含 Creator 入口。
+
+
+
+---
+url: /guide/creator-dock-umi.md
+---
+
+# Umi 4 开发面板接入
+
+在 Umi 4（Webpack 5）工程中，按以下步骤接入 **Creator 开发面板**、预览代理和助理的 Tailwind CSS 4 样式。
+
+## 安装并配置启动脚本
+
+在 Umi 应用目录（含 `package.json` 的目录）运行：
+
+```sh
+pnpm add -D @za38.03/agent-ui-creator
+```
+
+在 `package.json` 的 `scripts` 中增加 `dev:creator`，保留原有启动和构建命令：
+
+```json
+{ "scripts": { "dev:creator": "agent-ui-creator --port 47833" } }
+```
+
+## 配置开发面板
+
+安装助理的样式构建依赖。
+
+```sh
+pnpm add -D tailwindcss@4.3.3 @tailwindcss/postcss@4.3.3 postcss@8.5.28
+```
+
+将下面的配置合并到工程正在使用的 `.umirc.ts` 或 `config/config.ts`。保留 `extraPostCSSPlugins` 中已有的插件，`tailwindcss()` 只注册一次。Umi Max 工程沿用 `@umijs/max` 的 `defineConfig` 导入。
+
+```ts
+import tailwindcss from '@tailwindcss/postcss';
+import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import { defineConfig } from 'umi';
+
+const development = process.env.NODE_ENV === 'development';
+const creatorUrl = 'http://127.0.0.1:47833';
+const workspaceId = createHash('sha256').update(realpathSync(process.cwd())).digest('hex');
+const creatorProxy = {
+  target: creatorUrl,
+  changeOrigin: true,
+  headers: { origin: creatorUrl, 'x-agent-ui-workspace-id': workspaceId },
+};
+
+export default defineConfig({
+  esbuildMinifyIIFE: true,
+  mfsu: false,
+  extraPostCSSPlugins: [tailwindcss()],
+  scripts: [
+    // 保留已有脚本
+    ...(development ? [{
+      src: `${creatorUrl}/dock-client.js`,
+      defer: true,
+      'data-creator-workspace': workspaceId,
+    }] : []),
+  ],
+  proxy: {
+    ...(development ? {
+      '/__agent-ui/agent-proxy': creatorProxy,
+      '/__agent-ui/backend': creatorProxy,
+      '/__agent-ui/mock-data': creatorProxy,
+      '/__agent-ui/mock': creatorProxy,
+    } : {}),
+    // 保留已有业务代理，例如 ...proxy[REACT_APP_ENV || 'dev'],
+  },
+});
+```
+
+- 若已有按环境选择的业务代理，将原来的值用展开语法合并到同一个 `proxy` 对象中。让 Creator 规则排在 `/` 等宽泛规则之前，保留四条请求的原始路径。
+- 从 Umi 应用目录启动开发服务，并在 Creator 中选择同一目录。若从 monorepo 根目录启动，请将 `process.cwd()` 换成应用目录的绝对路径。
+- 如果修改端口，同步修改 `dev:creator` 和 `creatorUrl`。Umi 配置项可查阅官方的 [scripts](https://umijs.org/docs/api/config/#scripts) 和 [proxy](https://umijs.org/docs/api/config/#proxy)。
+
+## 启动并挂载助理
+
+1. 运行 `pnpm dev:creator`，保持终端运行。另开终端运行 Umi 工程原有的开发命令，例如 `pnpm dev`。
+2. 打开 **Umi 开发地址**，点击右上角的 **Creator Agent**，[选择工程和模板](/start/index.md#选择工程)，按面板提示安装工程依赖并完成初始化。
+3. 在已有页面或布局中[挂载助理组件](/development/react.md#挂载到业务页面)。上面的配置已包含 [Umi 4 样式配置](/development/react.md#umi-4-样式配置)，无需重复添加。
+4. [连接 AG-UI 服务](/development/connect-agent.md)，或在开发面板中[使用示例 Agent](/mock/getting-started.md)。
 
 
 

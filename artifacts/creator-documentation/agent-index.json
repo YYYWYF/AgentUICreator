@@ -8,7 +8,7 @@
       "path": "start/index.md",
       "title": "开始使用",
       "summary": "为你的产品加入 AI 助理，用自然语言调整界面。从现有 React 工程出发，完成接入、首次对话和第一次定制。",
-      "sha256": "1c2e5a4e860cd5bfe5e8a678a9a5465c1ed3baa87c762d4d9a2a9f125d66ef2b",
+      "sha256": "a2f3a3f3c836f646a36492ad915e99e87a89766dc931a5a7db2042eb3a0deb70",
       "sections": [
         {
           "id": "intro",
@@ -22,7 +22,7 @@
           "title": "1. 安装并启动 Creator",
           "level": 2,
           "start": 803,
-          "end": 2513
+          "end": 2545
         },
         {
           "id": "s28",
@@ -43,147 +43,147 @@
           "title": "在开发页面中接入 Creator",
           "level": 3,
           "start": 1353,
-          "end": 2136
+          "end": 2168
         },
         {
           "id": "s75",
           "title": "启动 Creator 和工程开发服务",
           "level": 3,
-          "start": 2136,
-          "end": 2371
+          "start": 2168,
+          "end": 2403
         },
         {
           "id": "s87",
           "title": "打开 Creator 面板",
           "level": 3,
-          "start": 2371,
-          "end": 2513
+          "start": 2403,
+          "end": 2545
         },
         {
           "id": "s93",
           "title": "2. 创建 Agent UI",
           "level": 2,
-          "start": 2513,
-          "end": 7042
+          "start": 2545,
+          "end": 7074
         },
         {
           "id": "s97",
           "title": "选择工程",
           "level": 3,
-          "start": 2568,
-          "end": 2764
+          "start": 2600,
+          "end": 2796
         },
         {
           "id": "s103",
           "title": "选择模板和源码位置",
           "level": 3,
-          "start": 2764,
-          "end": 4052
+          "start": 2796,
+          "end": 4084
         },
         {
           "id": "s138",
           "title": "确认要添加的依赖",
           "level": 3,
-          "start": 4052,
-          "end": 4381
+          "start": 4084,
+          "end": 4413
         },
         {
           "id": "s151",
           "title": "手动安装并重新检查",
           "level": 3,
-          "start": 4381,
-          "end": 4863
+          "start": 4413,
+          "end": 4895
         },
         {
           "id": "s169",
           "title": "初始化",
           "level": 3,
-          "start": 4863,
-          "end": 5027
+          "start": 4895,
+          "end": 5059
         },
         {
           "id": "s177",
           "title": "生成了哪些文件",
           "level": 3,
-          "start": 5027,
-          "end": 7042
+          "start": 5059,
+          "end": 7074
         },
         {
           "id": "s181",
           "title": "完整生成目录结构",
           "level": 4,
-          "start": 5170,
-          "end": 7042
+          "start": 5202,
+          "end": 7074
         },
         {
           "id": "s227",
           "title": "3. 挂载助理组件",
           "level": 2,
-          "start": 7042,
-          "end": 8662
+          "start": 7074,
+          "end": 8710
         },
         {
           "id": "s229",
           "title": "配置模板的 Tailwind CSS 样式",
           "level": 3,
-          "start": 7056,
-          "end": 7733
+          "start": 7088,
+          "end": 7781
         },
         {
           "id": "s254",
           "title": "挂载助理组件",
           "level": 3,
-          "start": 7733,
-          "end": 8662
+          "start": 7781,
+          "end": 8710
         },
         {
           "id": "s294",
           "title": "4. 完成首次对话",
           "level": 2,
-          "start": 8662,
-          "end": 9606
+          "start": 8710,
+          "end": 9654
         },
         {
           "id": "s296",
           "title": "接入业务 Agent",
           "level": 3,
-          "start": 8676,
-          "end": 9152
+          "start": 8724,
+          "end": 9200
         },
         {
           "id": "s312",
           "title": "启动并使用 Mock 服务",
           "level": 3,
-          "start": 9152,
-          "end": 9606
+          "start": 9200,
+          "end": 9654
         },
         {
           "id": "s330",
           "title": "5. 定制 Agent 界面",
           "level": 2,
-          "start": 9606,
-          "end": 10570
+          "start": 9654,
+          "end": 10618
         },
         {
           "id": "s332",
           "title": "配置模型",
           "level": 3,
-          "start": 9625,
-          "end": 10173
+          "start": 9673,
+          "end": 10221
         },
         {
           "id": "s359",
           "title": "提交修改需求",
           "level": 3,
-          "start": 10173,
-          "end": 10384
+          "start": 10221,
+          "end": 10432
         },
         {
           "id": "s369",
           "title": "检查修改结果",
           "level": 3,
-          "start": 10384,
-          "end": 10570
+          "start": 10432,
+          "end": 10618
         }
       ]
     },
@@ -360,14 +360,14 @@
       "path": "development/react.md",
       "title": "React 工程接入",
       "summary": "先在现有 React 工程中完成初始化。以下假设源码位置为 src/agent-ui，实际导入路径以 Creator 面板中的「查看接入方法」为准。 按下面 4 步完成接入；第 3 步只需切换到你工程对应的构建工具标签页。 React 16/17 或需要保留 Node 16 的宿主，请使用独立源码子工程接入。",
-      "sha256": "51038086a1ecad7d366aafa7c1488c823e202d8de9ff42309130b1613ce172d7",
+      "sha256": "f81b3545720fbe9a3b9bef47ab6db0aa735983c06cab075de8c7c2155abe95f7",
       "sections": [
         {
           "id": "s1",
           "title": "React 工程接入",
           "level": 1,
           "start": 0,
-          "end": 5279
+          "end": 5909
         },
         {
           "id": "s9",
@@ -388,56 +388,63 @@
           "title": "第 3 步：按构建工具配置样式 \\{#按构建工具配置样式}",
           "level": 2,
           "start": 1200,
-          "end": 4251
+          "end": 4881
         },
         {
           "id": "s44",
           "title": "Vite 样式配置 \\{#vite-样式配置}",
           "level": 3,
           "start": 1305,
-          "end": 1686
+          "end": 1684
         },
         {
           "id": "s61",
+          "title": "Umi 4 样式配置 \\{#umi-4-样式配置}",
+          "level": 3,
+          "start": 1684,
+          "end": 2316
+        },
+        {
+          "id": "s81",
           "title": "Rsbuild 样式配置 \\{#rsbuild-样式配置}",
           "level": 3,
-          "start": 1686,
-          "end": 2058
+          "start": 2316,
+          "end": 2688
         },
         {
-          "id": "s79",
+          "id": "s99",
           "title": "Webpack 5 样式配置 \\{#webpack-5-样式配置}",
           "level": 3,
-          "start": 2058,
-          "end": 3039
+          "start": 2688,
+          "end": 3669
         },
         {
-          "id": "s121",
+          "id": "s141",
           "title": "CRACO / CRA 样式配置 \\{#craco--cra-样式配置}",
           "level": 3,
-          "start": 3039,
-          "end": 4251
-        },
-        {
-          "id": "s157",
-          "title": "第 4 步：检查页面与生产构建 \\{#验证}",
-          "level": 2,
-          "start": 4251,
-          "end": 5279
-        },
-        {
-          "id": "s168",
-          "title": "构建工具官方文档参考",
-          "level": 3,
-          "start": 4605,
-          "end": 4944
+          "start": 3669,
+          "end": 4881
         },
         {
           "id": "s177",
+          "title": "第 4 步：检查页面与生产构建 \\{#验证}",
+          "level": 2,
+          "start": 4881,
+          "end": 5909
+        },
+        {
+          "id": "s188",
+          "title": "构建工具官方文档参考",
+          "level": 3,
+          "start": 5235,
+          "end": 5574
+        },
+        {
+          "id": "s197",
           "title": "下一步",
           "level": 3,
-          "start": 4944,
-          "end": 5279
+          "start": 5574,
+          "end": 5909
         }
       ]
     },
@@ -9099,14 +9106,14 @@
       "path": "guide/index.md",
       "title": "使用 Creator",
       "summary": "配好开发入口和模型服务，通过对话调整 Agent 前端，并用模拟场景检查效果。",
-      "sha256": "86919bf38542d2315fee2dcbf28ca8a8a706167a427b2f19b6e35092dff91d2a",
+      "sha256": "2b8c82646d9c61a4ee4fd93e2c9563c03e8459309220e18425b6a02f086cf978",
       "sections": [
         {
           "id": "s1",
           "title": "使用 Creator",
           "level": 1,
           "start": 0,
-          "end": 3024
+          "end": 3288
         },
         {
           "id": "s5",
@@ -9127,14 +9134,14 @@
           "title": "配置要求与功能",
           "level": 2,
           "start": 1539,
-          "end": 2506
+          "end": 2770
         },
         {
           "id": "s46",
           "title": "Creator 功能概览",
           "level": 2,
-          "start": 2506,
-          "end": 3024
+          "start": 2770,
+          "end": 3288
         }
       ]
     },
@@ -9732,14 +9739,14 @@
       "path": "guide/configuration.md",
       "title": "模型与工具配置",
       "summary": "配置 Creator 模型服务、长任务上下文预算和服务端口。",
-      "sha256": "e7c0cf983916f9adc44660d73259092faec971d5a072fffaa96c3a28f97e3078",
+      "sha256": "d6e05d247fc0fc5fd85a487aa7992bc2e2a6297f98c68fb296971acb2b6527d5",
       "sections": [
         {
           "id": "s1",
           "title": "模型与工具配置",
           "level": 1,
           "start": 0,
-          "end": 4596
+          "end": 4640
         },
         {
           "id": "s3",
@@ -9795,7 +9802,7 @@
           "title": "服务端口",
           "level": 2,
           "start": 4056,
-          "end": 4596
+          "end": 4640
         }
       ]
     },
@@ -9948,6 +9955,45 @@
           "level": 3,
           "start": 4109,
           "end": 4242
+        }
+      ]
+    },
+    {
+      "id": "public:guide/creator-dock-umi",
+      "source": "public",
+      "topic": "Creator",
+      "path": "guide/creator-dock-umi.md",
+      "title": "Umi 4 开发面板接入",
+      "summary": "在 Umi 4（Webpack 5）工程中，按以下步骤接入 Creator 开发面板、预览代理和助理的 Tailwind CSS 4 样式。",
+      "sha256": "33e7e15a396abc76be1e35ef53e550a9aad3f7d426fd4b66e4f4e0cecd451b98",
+      "sections": [
+        {
+          "id": "s1",
+          "title": "Umi 4 开发面板接入",
+          "level": 1,
+          "start": 0,
+          "end": 2412
+        },
+        {
+          "id": "s5",
+          "title": "安装并配置启动脚本",
+          "level": 2,
+          "start": 92,
+          "end": 332
+        },
+        {
+          "id": "s19",
+          "title": "配置开发面板",
+          "level": 2,
+          "start": 332,
+          "end": 2026
+        },
+        {
+          "id": "s72",
+          "title": "启动并挂载助理",
+          "level": 2,
+          "start": 2026,
+          "end": 2412
         }
       ]
     },

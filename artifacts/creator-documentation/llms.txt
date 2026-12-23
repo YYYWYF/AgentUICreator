@@ -144,6 +144,7 @@
 - [Creator 快捷命令](/guide/commands.md): 在 Creator 输入框中输入 /，选择命令与选项。点击菜单中的具体选项即执行；手动输入完整命令时，点击「发送」。 运行中、等待回答或工程尚不可用时，先处理当前任务，再使用命令。 主题由业务页面通过 Agent 的 theme 属性传入，不使用 /theme 写入项目配置。接入方式见主题切换。
 - [Vite 开发面板接入](/guide/creator-dock-vite.md): Vite Dock 在开发页面中添加 Creator Agent 按钮，展开后即可对话修改工程。
 - [Rsbuild / Webpack / CRACO 开发面板接入](/guide/creator-dock-rsbuild-webpack.md): 在对应构建工具的开发配置中接入 Creator 面板，保留已有插件、代理和其他选项。Creator 面板自带样式。
+- [Umi 4 开发面板接入](/guide/creator-dock-umi.md): 在 Umi 4（Webpack 5）工程中，按以下步骤接入 Creator 开发面板、预览代理和助理的 Tailwind CSS 4 样式。
 - [Creator CLI 参数](/guide/cli.md): 安装的命令为 agent-ui-creator。它属于开发工具，默认只启动本地 Creator 服务。图形界面必须通过已接入 Dock 的宿主工程页面使用，宿主开发服务器需另外启动。
 - [内置演示场景](/mock/builtin-scenarios.md): 设置面板列出官方内置演示场景，覆盖 AG-UI 事件与前端展示。仅用于仓库内部测试的场景不对外提供。
 - [启动与连接](/mock/getting-started.md): 在 Creator 中选择内置场景或本地回放，并连接页面助理检查交互。

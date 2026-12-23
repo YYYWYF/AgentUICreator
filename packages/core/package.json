@@ -1,6 +1,6 @@
 {
   "name": "@za38.03/agent-ui-core",
-  "version": "0.0.21",
+  "version": "0.0.23",
   "description": "Framework- and protocol-independent runtime contracts for Agent UI frontends",
   "type": "module",
   "engines": {
@@ -956,6 +956,98 @@
                   "id": "za38-environment-detection",
                   "version": "0.0.21",
                   "summary": "改进 za38 对 Python 和后端依赖环境的检测。",
+                  "kind": "fix"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-ui-2026-12-23-0.0.23",
+          "publishedAt": "2026-12-23T04:29:56.900Z",
+          "channel": "stable",
+          "node": ">=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 <21.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=22.0.0 <23.0.0-0 || >=20.0.0 >=20.0.0 >=20.0.0 >=20.0.0 >=24.22.1 <25.0.0-0",
+          "react": ">=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0 >=18.0.0 <20.0.0-0",
+          "packages": [
+            {
+              "name": "@za38.03/agent-ui-core",
+              "version": "0.0.23",
+              "requires": {},
+              "historyFrom": "0.0.21",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-renderer",
+              "version": "0.0.23",
+              "requires": {},
+              "historyFrom": "0.0.21",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-runtime",
+              "version": "0.0.23",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.23",
+                "@za38.03/agent-ui-renderer": "0.0.23"
+              },
+              "historyFrom": "0.0.21",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-plugins",
+              "version": "0.0.23",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.23",
+                "@za38.03/agent-ui-renderer": "0.0.23",
+                "@za38.03/agent-ui-runtime": "0.0.23"
+              },
+              "historyFrom": "0.0.21",
+              "changes": []
+            },
+            {
+              "name": "@za38.03/agent-ui-creator",
+              "version": "0.0.23",
+              "requires": {
+                "@za38.03/agent-ui-core": "0.0.23",
+                "@za38.03/agent-ui-plugins": "0.0.23",
+                "@za38.03/agent-ui-runtime": "0.0.23"
+              },
+              "historyFrom": "0.0.21",
+              "changes": [
+                {
+                  "id": "host-react-setup",
+                  "version": "0.0.23",
+                  "summary": "开发面板根据宿主实际运行的 React 版本选择接入方式。无法确定时，可选择直接接入或创建独立的 Web Component 工程。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "workbench-version-groups",
+                  "version": "0.0.23",
+                  "summary": "更新中心分组展示目标版本、跨过的中间版本和已安装版本的历史记录，并在折叠详情时保留重要的兼容性提醒。",
+                  "kind": "fix"
+                },
+                {
+                  "id": "umi-dock-integration",
+                  "version": "0.0.23",
+                  "summary": "补充 Umi 4 工程的开发面板、预览代理和 Tailwind CSS 4 样式接入指南。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "za38-plugin-templates",
+                  "version": "0.0.23",
+                  "summary": "可通过 za38 plugin create frontend 创建前端插件模板，需要多语言词典时加上 --with-locales。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "za38-plugin-bundles",
+                  "version": "0.0.23",
+                  "summary": "za38 支持将多个业务插件和共享资源一起打包，预览安装内容、复用已有插件并继续中断的安装。",
+                  "kind": "feature"
+                },
+                {
+                  "id": "za38-pnpm-windows",
+                  "version": "0.0.23",
+                  "summary": "Windows 下创建工程时会检测 pnpm 是否可用，并在提示中给出安装路径。",
                   "kind": "fix"
                 }
               ]

@@ -56,6 +56,26 @@ const plugins: PluginOption[] = [react(), tailwindcss()];
 保留工程原有插件、代理和其他选项，完成后直接跳到[第 4 步检查样式与构建](#验证)。
 
 
+**Umi 4**
+
+### Umi 4 样式配置 \{#umi-4-样式配置}
+1. 安装样式构建依赖：
+```sh
+pnpm add -D tailwindcss@4.3.3 @tailwindcss/postcss@4.3.3 postcss@8.5.28
+```
+2. 在已有的 `.umirc.ts` 或 `config/config.ts` 中导入插件，并将 `tailwindcss()` 加入 [extraPostCSSPlugins](https://umijs.org/docs/api/config/#extrapostcssplugins)：
+```ts
+import tailwindcss from '@tailwindcss/postcss';
+import { defineConfig } from 'umi';
+
+export default defineConfig({
+  // 保留其余 Umi 配置
+  extraPostCSSPlugins: [tailwindcss()],
+});
+```
+保留已有插件，避免重复注册 Tailwind。使用 Umi Max 时沿用工程原有的 `defineConfig` 导入。样式插件在开发和生产构建中都要启用，放在 [Creator 开发面板](/guide/creator-dock-umi.md)的开发条件之外。完成后跳到[第 4 步检查样式与构建](#验证)。
+
+
 **Rsbuild**
 
 ### Rsbuild 样式配置 \{#rsbuild-样式配置}
