@@ -51,9 +51,43 @@ it("registers all five templates without build scripts, layout edits or automati
   } finally { await rm(root, { recursive: true, force: true }); }
 }, 120_000);
 
+it.each(businessTemplates)("omits locales by default for %s and generates them only with withLocales", template => {
+  const plain = businessPluginFiles({ pluginId: "my-plugin", template });
+  const entry = template === "service" ? "index.ts" : "index.tsx";
+  const plainText = Buffer.from(plain.get(entry)!).toString();
+  expect(plain.has("locales/messages.ts")).toBe(false);
+  expect(plain.has("locales/zh-CN.json")).toBe(false);
+  expect(plain.has("locales/en-US.json")).toBe(false);
+  expect(plainText).not.toContain("useLocaleCode");
+
+  if (template === "service") {
+    expect(() => businessPluginFiles({ pluginId: "my-plugin", template, withLocales: true }))
+      .toThrow("BUSINESS_PLUGIN_TEMPLATE_INVALID");
+    return;
+  }
+  const localized = businessPluginFiles({ pluginId: "my-plugin", template, withLocales: true });
+  const localizedText = Buffer.from(localized.get("index.tsx")!).toString();
+  expect(localized.has("locales/messages.ts")).toBe(true);
+  expect(localized.has("locales/zh-CN.json")).toBe(true);
+  expect(localized.has("locales/en-US.json")).toBe(true);
+  expect(localizedText).toContain("useLocaleCode");
+  expect(localizedText).toContain("./locales/messages");
+});
+
 it.each(businessTemplates)("generates an npm adapter for %s with a public named import", template => {
   const files = businessPluginFiles({ pluginId: "my-plugin", template, npm: "@team/components", member: "PublicAPI" });
   const text = Buffer.from(files.get(template === "service" ? "index.ts" : "index.tsx")!).toString();
   expect(text).toContain('import { PublicAPI as Implementation } from "@team/components"');
   expect(files.has("locales/messages.ts")).toBe(false);
+  expect(text).not.toContain("useLocaleCode");
+  if (template !== "service") {
+    expect(text).toContain("<Implementation />");
+    const localized = businessPluginFiles({
+      pluginId: "my-plugin", template, npm: "@team/components", member: "PublicAPI", withLocales: true,
+    });
+    const localizedText = Buffer.from(localized.get("index.tsx")!).toString();
+    expect(localized.has("locales/messages.ts")).toBe(false);
+    expect(localizedText).toContain("useLocaleCode");
+    expect(localizedText).toContain("<Implementation locale={locale} />");
+  }
 });

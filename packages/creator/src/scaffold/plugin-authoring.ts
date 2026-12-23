@@ -26,7 +26,7 @@ export function authoringPrompt(signal: AbortSignal, messages: Messages) {
 }
 
 export async function createPlugin(
-  root: string, input: string | undefined, options: { template?: string; npm?: string; export?: string },
+  root: string, input: string | undefined, options: { template?: string; npm?: string; export?: string; "with-locales"?: boolean },
   ask: Ask, messages: Messages, signal: AbortSignal,
 ) {
   const wizard = !input || !options.template;
@@ -36,7 +36,9 @@ export async function createPlugin(
   if (!template) throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
   const npm = options.npm ?? (wizard ? await ask(messages.pluginNpm) : "");
   const member = options.export ?? (npm && wizard ? await ask(messages.pluginMember) : "");
-  const plan = await planBusinessPluginCreation(root, { pluginId, template, ...(npm && { npm }), ...(member && { member }) });
+  const plan = await planBusinessPluginCreation(root, {
+    pluginId, template, ...(npm && { npm }), ...(member && { member }), ...(options["with-locales"] && { withLocales: true }),
+  });
   process.stdout.write(`${plan.target}/    ${template}    ${npm || messages.pluginLocal}\n`);
   if (wizard && !/^y(es)?$/iu.test(await ask(messages.pluginCreateConfirm))) {
     process.stdout.write(messages.pluginOperationCancelled + "\n");

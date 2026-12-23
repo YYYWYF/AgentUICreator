@@ -53,6 +53,7 @@ function parsePluginArgs(args: string[]) {
     "backend-source": { type: "string" }, "backend-name": { type: "string" }, "backend-version": { type: "string" },
     "backend-dependency": { type: "string", multiple: true },
     template: { type: "string" }, npm: { type: "string" }, export: { type: "string" }, placement: { type: "string" },
+    "with-locales": { type: "boolean" },
     "frontend-project": { type: "string" }, scope: { type: "string" }, restore: { type: "string" },
     optional: { type: "string" }, select: { type: "string" }, "install-only": { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -74,8 +75,10 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     process.stdout.write(messages.pluginHelp + "\n");
     return;
   }
-  const [action, input] = positionals;
-  if (positionals.length > 2 || input === "" || Object.values(values).some(v => typeof v === "string" && !v.trim())) {
+  const [action, second, third] = positionals;
+  const maxPositionals = action === "create" ? 3 : 2;
+  if (positionals.length > maxPositionals || positionals.some(arg => arg === "")
+    || Object.values(values).some(v => typeof v === "string" && !v.trim())) {
     throw new Error(messages.pluginHelp);
   }
   const context = {
@@ -94,16 +97,16 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     }
     const sourceOptions = values["backend-source"] || values["backend-name"] || values["backend-version"] || values["backend-dependency"];
     if (sourceOptions && (action !== "pack" || !values["backend-project"] || values["backend-archive"])) throw new Error(messages.pluginHelp);
-    if (action !== "create" && (values.template || values.npm || values.export)) throw new Error(messages.pluginHelp);
+    if (action !== "create" && (values.template || values.npm || values.export || values["with-locales"])) throw new Error(messages.pluginHelp);
     if ((action !== "pack" && values.optional) || (action !== "install" && (values.select || values["install-only"] || values.scope || values["frontend-project"] || values.restore))
       || (action === "create" && values.placement) || ((values.placement || values.restore) && values["install-only"])) throw new Error(messages.pluginHelp);
     if (action === "create") {
-      if (values.id || values.name || values.release || values.out || values.python || values["backend-archive"] || values["backend-project"]) {
+      if (second !== "frontend" || values.id || values.name || values.release || values.out || values.python || values["backend-archive"] || values["backend-project"]) {
         throw new Error(messages.pluginHelp);
       }
-      await createPlugin(await frontendRoot(context.root), input, values, prompt.ask, messages, abort.signal);
-    } else if (action === "pack") await pack(input, values, context, abort.signal, prompt.ask);
-    else if (action === "install" && input) await install(input, values, context, abort.signal, prompt.ask);
+      await createPlugin(await frontendRoot(context.root), third, values, prompt.ask, messages, abort.signal);
+    } else if (action === "pack") await pack(second, values, context, abort.signal, prompt.ask);
+    else if (action === "install" && second) await install(second, values, context, abort.signal, prompt.ask);
     else throw new Error(messages.pluginHelp);
   } catch (error) {
     if (!(error instanceof Error)) throw error;

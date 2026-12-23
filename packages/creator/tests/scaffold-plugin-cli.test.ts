@@ -421,11 +421,23 @@ it("creates, saves two definitions, revises the selection and installs from the 
     }
     const layout = "src/agent-ui/app-ui.json";
     const before = await readFile(path.join(author, layout), "utf8");
-    const cancelCreate = await cli(author, ["create"], ["cancelled-view", "1", "", "n"]);
+    await expect(cli(author, ["create"])).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("za38 plugin create frontend") });
+    await expect(cli(author, ["create", "my-view", "--template", "view"])).rejects.toMatchObject({
+      code: 1, stderr: expect.stringContaining("za38 plugin create frontend"),
+    });
+    await expect(cli(author, ["create", "frontend", "my-service", "--template", "service", "--with-locales"])).rejects.toMatchObject({
+      code: 1, stderr: expect.stringContaining("BUSINESS_PLUGIN_TEMPLATE_INVALID"),
+    });
+    await expect(cli(author, ["pack", "--with-locales"])).rejects.toMatchObject({
+      code: 1, stderr: expect.stringContaining("za38 plugin create frontend"),
+    });
+    const cancelCreate = await cli(author, ["create", "frontend"], ["cancelled-view", "1", "", "n"]);
     expect(cancelCreate.stdout).toContain("已取消操作");
     expect(cancelCreate.stdout).not.toContain("已取消安装");
-    await cli(author, ["create"], ["my-action", "2", "", "y"]);
-    await cli(author, ["create", "my-view", "--template", "view"]);
+    await cli(author, ["create", "frontend", "--with-locales"], ["my-action", "2", "", "y"]);
+    await cli(author, ["create", "frontend", "my-view", "--template", "view"]);
+    expect(existsSync(path.join(author, "src/agent-ui/plugins/my-action/locales/zh-CN.json"))).toBe(true);
+    expect(existsSync(path.join(author, "src/agent-ui/plugins/my-view/locales"))).toBe(false);
     expect(await readFile(path.join(author, layout), "utf8")).toBe(before);
     await cli(author, ["pack", "my-view", "--id", "demo.non-interactive", "--out", "non-interactive.zip"]);
     expect(readBusinessPluginArchive(await readFile(path.join(author, "non-interactive.zip"))).source?.placement).toEqual({ type: "none" });
@@ -442,7 +454,9 @@ it("creates, saves two definitions, revises the selection and installs from the 
     expect(JSON.parse(await definition("demo.action")).frontend.plugins[0].id).toBe("my-view");
     expect(await definition("demo.view")).toBe(saved);
     const install = (name: string) => cli(target, ["install", path.join(author, name)], ["y"]);
-    expect((await install("demo.view-1.0.0.zip")).stdout).toContain("仅安装源码");
+    const viewInstall = await install("demo.view-1.0.0.zip");
+    expect(viewInstall.stdout).toContain("仅安装源码");
+    expect(viewInstall.stdout).not.toContain("zh-CN");
     expect(await readFile(path.join(target, layout), "utf8")).toBe(before);
     expect((await install("demo.action-1.0.0.zip")).stdout).toContain("zh-CN");
     expect(await readFile(path.join(target, layout), "utf8")).toContain('"pluginId": "my-action"');
@@ -488,7 +502,7 @@ it("restores a saved sibling placement on reuse and localizes sibling labels", (
       run.child.stdin?.end(answers.join("\n") + "\n");
       return run;
     };
-    await cli(["create", "my-card", "--template", "view"], []);
+    await cli(["create", "frontend", "my-card", "--template", "view"], []);
     const layoutPath = path.join(author, "src/agent-ui/app-ui.json");
     const model = JSON.parse(await readFile(layoutPath, "utf8")) as {
       root: {
@@ -624,7 +638,7 @@ it("releases 1.0.1 without replacing 1.0.0 or saving unconfirmed defaults, then 
     const first = path.join(author, "demo.expert-1.0.0.zip");
     const second = path.join(author, "demo.expert-1.0.1.zip");
     const file = path.join(author, ".za38/packaging/demo.expert.json");
-    const create = (id: string) => cli(["create", id, "--template", "action"]);
+    const create = (id: string) => cli(["create", "frontend", id, "--template", "action"]);
     await create("expert-trigger");
     await cli(["pack"], ["1", "1", "demo.expert", "Experts", "1.0.0", "Team", "", "y", "y"]);
     const original = await readFile(first);

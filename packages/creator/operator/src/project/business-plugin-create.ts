@@ -9,6 +9,7 @@ const inputSchema = z.strictObject({
   template: z.enum(businessTemplates),
   npm: z.string().regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-zA-Z0-9_-]+)*$/u).optional(),
   member: z.string().regex(/^[A-Za-z_$][\w$]*$/u).optional(),
+  withLocales: z.boolean().optional(),
 });
 export type BusinessPluginInput = z.infer<typeof inputSchema>;
 
@@ -25,8 +26,10 @@ export function messages(locale: string) {
 /** Generate project-owned source only. Service factories and components are public named exports. */
 export function businessPluginFiles(raw: BusinessPluginInput) {
   const parsed = inputSchema.safeParse(raw);
-  if (!parsed.success || Boolean(raw.npm) !== Boolean(raw.member)) throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
-  const { pluginId, template, npm, member } = parsed.data;
+  if (!parsed.success || Boolean(raw.npm) !== Boolean(raw.member) || (parsed.data.template === "service" && parsed.data.withLocales)) {
+    throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
+  }
+  const { pluginId, template, npm, member, withLocales = false } = parsed.data;
   const action = template === "action";
   const container = template === "container";
   const message = template === "message";
@@ -67,18 +70,27 @@ export default definition;
       : "export function createService() {\n  return { value: null as string | null };\n}\n");
     return files;
   }
-  if (!npm) {
-    json("locales/zh-CN.json", { label: action ? "操作" : message ? "消息" : "内容" });
+  const defaultLabel = action ? "操作" : message ? "消息" : "内容";
+  if (withLocales && !npm) {
+    json("locales/zh-CN.json", { label: defaultLabel });
     json("locales/en-US.json", { label: action ? "Action" : message ? "Message" : "Content" });
     add("locales/messages.ts", localeReader);
   }
-  const body = npm ? "<Implementation locale={locale} />"
-    : action ? '<button type="button">{messages(locale).label}</button>' : "<span>{messages(locale).label}</span>";
-  add("index.tsx", `import { useLocaleCode${container ? ", type UIPluginComponentProps" : ""} } from "@za38.03/agent-ui-plugins";
-${external || 'import { messages } from "./locales/messages";\n'}
-export function PluginView(${container ? "{ renderSlot }: UIPluginComponentProps" : ""}) {
-  const locale = useLocaleCode();
-  return ${container ? `<section>${body}{renderSlot("content")}</section>` : body};
+  const imports: string[] = [];
+  if (withLocales) {
+    imports.push(`import { useLocaleCode${container ? ", type UIPluginComponentProps" : ""} } from "@za38.03/agent-ui-plugins";`);
+  } else if (container) {
+    imports.push('import type { UIPluginComponentProps } from "@za38.03/agent-ui-plugins";');
+  }
+  if (npm) imports.push(external.trimEnd());
+  else if (withLocales) imports.push('import { messages } from "./locales/messages";');
+  const label = withLocales ? "{messages(locale).label}" : defaultLabel;
+  const body = npm ? (withLocales ? "<Implementation locale={locale} />" : "<Implementation />")
+    : action ? `<button type="button">${label}</button>` : `<span>${label}</span>`;
+  const header = imports.length ? imports.join("\n") + "\n\n" : "";
+  const localeLine = withLocales ? "  const locale = useLocaleCode();\n" : "";
+  add("index.tsx", `${header}export function PluginView(${container ? "{ renderSlot }: UIPluginComponentProps" : ""}) {
+${localeLine}  return ${container ? `<section>${body}{renderSlot("content")}</section>` : body};
 }
 `);
   return files;

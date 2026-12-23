@@ -6,7 +6,9 @@ import { sourcePlacements } from "../src/project/business-plugin-placement";
 import { collectAppUIPluginLocations, parseAppUIModel } from "../src/framework/contracts/app-ui-model";
 
 it("reports language coverage, fallback keys, broken references and mismatched placeholders", () => {
-  const files = businessPluginFiles({ pluginId: "card", template: "view" });
+  const plain = businessPluginFiles({ pluginId: "card", template: "view" });
+  expect(inspectBusinessResources("card", plain).localization).toBeUndefined();
+  const files = businessPluginFiles({ pluginId: "card", template: "view", withLocales: true });
   const inspect = () => inspectBusinessResources("card", files);
   expect(inspect().localization).toEqual({ defaultLocale: "zh-CN", supportedLocales: ["zh-CN", "en-US"] });
   files.set("locales/zh-CN.json", Buffer.from('{"label":"姓名 {name}", "title":"页面"}'));
@@ -73,7 +75,7 @@ it("reports only common languages across shared folders and local dictionaries",
   ]);
   const english = { defaultLocale: "en-US", supportedLocales: ["en-US"] };
   expect(inspectSharedLocales("card", shared).localization).toEqual(english);
-  const local = businessPluginFiles({ pluginId: "card", template: "view" });
+  const local = businessPluginFiles({ pluginId: "card", template: "view", withLocales: true });
   const inspect = () => inspectSharedLocales("card", shared, inspectBusinessResources("card", local));
   expect(inspect().localization).toEqual(english);
   shared.delete("locales/a/en-US.json");
