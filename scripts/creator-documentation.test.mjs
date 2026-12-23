@@ -114,6 +114,42 @@ function zipEntries(zip) {
   return entries;
 }
 
+test('repository ZIP keeps only portable metadata from the three example Hosts', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'Host 项目 '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const output = path.join(root, 'transfer.zip');
+  const hosts = ['creator-host-sandbox', 'creator-assistant-host', 'creator-embedded-host'];
+  const portable = hosts.flatMap(host => [
+    `examples/${host}/.agent-ui/project.json`,
+    `examples/${host}/.agent-ui/source-lock.json`,
+  ]);
+  portable.push('examples/creator-host-sandbox/.agent-ui/.gitignore', 'examples/creator-assistant-host/.agent-ui/plugin-ownership.json');
+  const local = [
+    '.agent-ui/project.json',
+    'website/.agent-ui/project.json',
+    'examples/other/.agent-ui/project.json',
+    'examples/creator-host-sandbox/src/.agent-ui/project.json',
+    'examples/creator-host-sandbox/.agent-ui/connection.local.json',
+    'examples/creator-host-sandbox/.agent-ui/creator/.env.local',
+    'examples/creator-assistant-host/.agent-ui/operator/project.json',
+    'examples/creator-embedded-host/.agent-ui/unknown.json',
+    'examples/creator-embedded-host/.agent-ui/plugin-ownership.json/nested.json',
+  ];
+  for (const name of [...portable, ...local]) {
+    const file = artifactPath(root, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, name);
+  }
+  await packageRepository(root, output);
+  const entries = zipEntries(await readFile(output));
+  assert.equal(entries.size, portable.length);
+  for (const name of portable) {
+    assert.equal(entries.get(`${path.basename(root)}/${name}`)?.toString(), name);
+  }
+  await packageRepository(root, output, { withoutWebsite: true, exclude: ['.agent-ui'] });
+  assert.equal(zipEntries(await readFile(output)).size, 0);
+});
+
 async function copyIntranetAssets(root) {
   const creator = path.join(root, 'packages/creator');
   for (const name of ['src/ui/creator-workbench.css', 'src/ui/components/creator-ui.css', 'src/ui/components/LICENSE.md', 'src/ui/setup/creator-project-setup.css', 'src/agent/prompts.json', 'src/mock-agent/builtins/context-retrieval-sample.json', 'dist/cli.js']) {

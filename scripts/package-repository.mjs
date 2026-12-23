@@ -5,6 +5,14 @@ import { deflateRawSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// ZIP paths use forward slashes on every platform. Only these Hosts ship project metadata.
+const hostMetadataDirectories = new Set([
+  "examples/creator-host-sandbox/.agent-ui",
+  "examples/creator-assistant-host/.agent-ui",
+  "examples/creator-embedded-host/.agent-ui",
+]);
+const portableMetadata = new Set(["project.json", "source-lock.json", "plugin-ownership.json", ".gitignore"]);
+
 export async function packageRepository(root, output, { websiteOnly = false, withoutWebsite = false, exclude = [] } = {}) {
   root = path.resolve(root);
   output = path.resolve(output);
@@ -19,13 +27,15 @@ export async function packageRepository(root, output, { websiteOnly = false, wit
     }
   }
   const website = path.join(root, sourceWebsite ? "website/doc_build" : "website");
-  const excluded = new Set([".git", ".github", ".agent-ui", ".superpowers", ".venv", ".vscode", ".idea", ".pnpm-store", ".pytest_cache", "__pycache__", ".typecheck", "node_modules", "tests", "dist", "coverage", "test-results", "playwright-report", "doc_build", ".rspress", ".vite", ...exclude]);
+  const excluded = new Set([".git", ".github", ".superpowers", ".venv", ".vscode", ".idea", ".pnpm-store", ".pytest_cache", "__pycache__", ".typecheck", "node_modules", "tests", "dist", "coverage", "test-results", "playwright-report", "doc_build", ".rspress", ".vite", ...exclude]);
   const isIgnoredFile = name => name === "pnpm-lock.yaml" || name === ".DS_Store" || name.startsWith("._") || name.endsWith(".pyc") || name.endsWith(".tsbuildinfo") || (name.startsWith(".env") && name.endsWith(".local"));
   const files = [];
   async function visit(relative = "") {
     for (const entry of (await readdir(path.join(root, relative), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const logical = path.posix.join(relative, entry.name);
       if (entry.isSymbolicLink() || logical === "website" || excluded.has(logical)) continue;
+      if (entry.name === ".agent-ui" && (!entry.isDirectory() || !hostMetadataDirectories.has(logical))) continue;
+      if (hostMetadataDirectories.has(relative) && (!entry.isFile() || !portableMetadata.has(entry.name))) continue;
       // Only the current offline documentation belongs in the source handoff.
       // Historical archives, extracted packages and acceptance output stay local.
       if (relative === "artifacts" && entry.name !== "creator-documentation") continue;
@@ -36,6 +46,7 @@ export async function packageRepository(root, output, { websiteOnly = false, wit
   if (!websiteOnly) await visit();
   async function visitWebsite(relative = "") {
     for (const entry of await readdir(path.join(website, relative), { withFileTypes: true })) {
+      if (entry.name === ".agent-ui") continue;
       const logical = path.posix.join(relative, entry.name);
       if (entry.isDirectory()) await visitWebsite(logical);
       else if (entry.isFile() && !isIgnoredFile(entry.name) && path.resolve(website, logical) !== output) files.push({ logical: path.posix.join("website", logical), absolute: path.join(website, logical) });
