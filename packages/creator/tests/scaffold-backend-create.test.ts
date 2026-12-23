@@ -74,10 +74,54 @@ it("keeps the workspace and stops on cancellation before the frontend install", 
   await expect(readFile(path.join(root, ".agent-ui/workspace.json"), "utf8")).resolves.toContain("backend");
 });
 
-it("handles Windows pnpm entries with spaces and falls back to the cmd shim", () => {
+it("handles Windows pnpm entries with spaces, resolves PATH shims and reports missing pnpm", () => {
   const entry = "D:\\开发 工具\\pnpm.cjs";
   expect(installer.frontendInstallInvocation("win32", { npm_execpath: entry })).toEqual({ command: process.execPath, args: [entry, "install"] });
   const exe = "D:\\开发 工具\\pnpm.exe";
   expect(installer.frontendInstallInvocation("win32", { npm_execpath: exe })).toEqual({ command: exe, args: ["install"] });
-  expect(installer.frontendInstallInvocation("win32", {})).toEqual({ command: "cmd.exe", args: ["/d", "/c", "pnpm", "install"] });
+  expect(installer.frontendInstallInvocation("win32", {}, () => false)).toBeUndefined();
+  expect(installer.frontendInstallInvocation("win32", { Path: "C:\\bin" }, () => false)).toBeUndefined();
+  expect(installer.frontendInstallInvocation(
+    "win32",
+    { Path: "C:\\Tools\\pnpm", PATHEXT: ".EXE;.CMD" },
+    file => file === "C:\\Tools\\pnpm\\pnpm.exe",
+  )).toEqual({ command: "C:\\Tools\\pnpm\\pnpm.exe", args: ["install"] });
+  expect(installer.frontendInstallInvocation(
+    "win32",
+    { Path: "C:\\Users\\demo\\AppData\\Roaming\\npm", comspec: "C:\\Windows\\System32\\cmd.exe" },
+    file => file === "C:\\Users\\demo\\AppData\\Roaming\\npm\\pnpm.cmd",
+  )).toEqual({ command: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/c", "pnpm", "install"] });
+});
+
+it("prints exact project paths and installation hints when uv or pnpm is missing", async () => {
+  const chunks: string[] = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+    chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return true;
+  });
+  vi.mocked(installer.installBackendDependencies).mockResolvedValue("missing");
+  vi.mocked(installer.installFrontendDependencies).mockResolvedValue("missing");
+  await expect(runCreateCLI([root, "--backend", "-y"], { probeLatest: async () => undefined })).rejects.toThrow("依赖安装未全部完成");
+  const output = chunks.join("");
+  expect(output).toContain(path.join(root, "backend"));
+  expect(output).toContain("https://docs.astral.sh/uv/getting-started/installation/");
+  expect(output).toContain(path.join(root, "frontend"));
+  expect(output).toContain("npm install -g pnpm");
+  expect(output).toContain("corepack enable");
+  expect(output).not.toContain("yarn");
+});
+
+it("prints exact project paths when dependency installation fails", async () => {
+  const chunks: string[] = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+    chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return true;
+  });
+  vi.mocked(installer.installBackendDependencies).mockResolvedValue("failed");
+  vi.mocked(installer.installFrontendDependencies).mockResolvedValue("failed");
+  await expect(runCreateCLI([root, "--backend", "-y", "--locale", "en-US"], { probeLatest: async () => undefined }))
+    .rejects.toThrow("dependency installation did not finish");
+  const output = chunks.join("");
+  expect(output).toContain(`Run uv sync in ${path.join(root, "backend")} to retry.`);
+  expect(output).toContain(`Run pnpm install in ${path.join(root, "frontend")} to retry.`);
 });

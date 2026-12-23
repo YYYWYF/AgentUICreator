@@ -250,11 +250,19 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     if (result.backend && backendPython) {
       output(messages.installBackend);
       const [major, minor] = backendPython.version;
-      incomplete = report(await installBackendDependencies(result.backend.projectRoot, `${major}.${minor}`), messages.installBackendMissing, messages.installBackendFailed) || incomplete;
+      incomplete = report(
+        await installBackendDependencies(result.backend.projectRoot, `${major}.${minor}`),
+        format(messages.installBackendMissing, result.backend.projectRoot),
+        format(messages.installBackendFailed, result.backend.projectRoot),
+      ) || incomplete;
     }
     if (result.frontend) {
       output(messages.installFrontend);
-      incomplete = report(await installFrontendDependencies(result.frontend.projectRoot), messages.installFrontendMissing, messages.installFrontendFailed) || incomplete;
+      incomplete = report(
+        await installFrontendDependencies(result.frontend.projectRoot),
+        format(messages.installFrontendMissing, result.frontend.projectRoot),
+        format(messages.installFrontendFailed, result.frontend.projectRoot),
+      ) || incomplete;
     }
     if (incomplete) throw new Error(messages.installIncomplete);
   } else output(messages.installSkipped);

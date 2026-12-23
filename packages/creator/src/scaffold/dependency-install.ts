@@ -1,10 +1,16 @@
 import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
 import path from "node:path";
 import { signalProcessTree } from "../processTree.js";
 
 export type DependencyInstallStatus = "installed" | "missing" | "failed" | "cancelled";
+export interface InstallInvocation {
+  command: string;
+  args: string[];
+}
 
 const INSTALL_TIMEOUT_MS = 15 * 60_000;
+const WINDOWS_EXECUTABLE_EXTENSIONS = new Set([".com", ".exe", ".cmd", ".bat"]);
 
 /** Stream output so long installs stay visible; the caller reports the result. */
 function run(command: string, args: string[], cwd: string): Promise<DependencyInstallStatus> {
@@ -48,8 +54,49 @@ export async function installBackendDependencies(projectRoot: string, pythonVers
   return run("uv", ["sync", "--python", pythonVersion, "--no-python-downloads"], projectRoot);
 }
 
+function readWindowsEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  const direct = env[name];
+  if (direct !== undefined) return direct;
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === target) return value;
+  }
+  return undefined;
+}
+
+function isFile(filePath: string): boolean {
+  try { return statSync(filePath).isFile(); }
+  catch { return false; }
+}
+
+/** Resolve pnpm on Windows PATH so a missing binary reports "missing" instead of failing inside cmd.exe. */
+function resolveWindowsPnpm(env: NodeJS.ProcessEnv, fileExists: (filePath: string) => boolean): string | undefined {
+  const rawPath = readWindowsEnv(env, "PATH");
+  if (!rawPath) return undefined;
+  const entries = rawPath.split(";").map(entry => entry.trim().replace(/^"(.*)"$/u, "$1")).filter(Boolean);
+  const rawExt = readWindowsEnv(env, "PATHEXT");
+  const parsed = (rawExt ? rawExt.split(";") : [".COM", ".EXE", ".BAT", ".CMD"])
+    .map(ext => ext.trim().toLowerCase())
+    .filter(ext => WINDOWS_EXECUTABLE_EXTENSIONS.has(ext));
+  const ordered: string[] = [];
+  for (const ext of [...parsed, ".exe", ".cmd", ".bat"]) {
+    if (!ordered.includes(ext)) ordered.push(ext);
+  }
+  for (const dir of entries) {
+    for (const ext of ordered) {
+      const candidate = path.win32.join(dir, `pnpm${ext}`);
+      if (fileExists(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
 /** Prefer pnpm's inherited entry. Only fixed tokens go through cmd for Windows shims. */
-export function frontendInstallInvocation(platform = process.platform, env = process.env) {
+export function frontendInstallInvocation(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  fileExists: (filePath: string) => boolean = isFile,
+): InstallInvocation | undefined {
   const entry = env.npm_execpath;
   const name = entry && (platform === "win32" ? path.win32 : path.posix).basename(entry);
   if (entry && name && /^pnpm(?:[.-].*)?\.(?:c?js|mjs)$/iu.test(name)) {
@@ -57,12 +104,16 @@ export function frontendInstallInvocation(platform = process.platform, env = pro
   }
   if (platform === "win32") {
     if (entry && name?.toLowerCase() === "pnpm.exe") return { command: entry, args: ["install"] };
-    return { command: env.ComSpec || "cmd.exe", args: ["/d", "/c", "pnpm", "install"] };
+    const resolved = resolveWindowsPnpm(env, fileExists);
+    if (!resolved) return undefined;
+    if (!/\.(?:bat|cmd)$/iu.test(resolved)) return { command: resolved, args: ["install"] };
+    return { command: readWindowsEnv(env, "ComSpec") || "cmd.exe", args: ["/d", "/c", "pnpm", "install"] };
   }
   return { command: "pnpm", args: ["install"] };
 }
 
 export async function installFrontendDependencies(projectRoot: string): Promise<DependencyInstallStatus> {
-  const { command, args } = frontendInstallInvocation();
-  return run(command, args, projectRoot);
+  const invocation = frontendInstallInvocation();
+  if (!invocation) return "missing";
+  return run(invocation.command, invocation.args, projectRoot);
 }
