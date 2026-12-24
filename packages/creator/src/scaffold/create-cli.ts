@@ -1,4 +1,3 @@
-import { createInterface } from "node:readline/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gt, valid } from "semver";
@@ -6,6 +5,7 @@ import { AGENT_UI_MODES, type AgentUIMode } from "@za38.03/agent-ui-creator/boot
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { createWorkspace } from "./create-workspace.js";
+import { createScaffoldPrompter, type ScaffoldPrompter } from "./prompts.js";
 import { pythonInstallCommands, type PythonInstallation } from "./python-environment.js";
 import { BackendConfigError, readBackendAgentNames, selectBackendAgent } from "./backend-config.js";
 import { formatBackendCreateCommand, formatBackendInstallCommand, formatPipUpgradeCommand, inspectBackendEnvironment, MIN_BACKEND_CLI_VERSION, type ShellCommandVariants } from "./backend-environment.js";
@@ -35,6 +35,7 @@ const templateChoices: Readonly<Record<string, AgentUIMode>> = { "1": "assistant
 
 export interface CreateCLIDependencies {
   probeLatest?: BackendLatestProbe;
+  prompter?: ScaffoldPrompter;
 }
 
 export async function runCreateCLI(args: string[], dependencies: CreateCLIDependencies = {}) {
@@ -75,25 +76,57 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
   let selected = values.template;
   const connectExistingBackend = values["backend-config"] !== undefined;
   const chooseContent = !connectExistingBackend && values.frontend === undefined && values.backend === undefined && values["backend-spec"] === undefined;
-  if (process.stdin.isTTY && !values.yes && (!directory || chooseContent || (frontend !== "none" && !selected))) {
-    const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  if ((dependencies.prompter || process.stdin.isTTY) && !values.yes && (!directory || chooseContent || (frontend !== "none" && !selected))) {
     const abort = new AbortController();
     const stop = () => abort.abort();
     process.once("SIGINT", stop);
+    const ownPrompter = dependencies.prompter
+      ? undefined
+      : createScaffoldPrompter({ signal: abort.signal, messages });
+    const prompter = dependencies.prompter ?? ownPrompter!;
     try {
-      directory ??= (await prompt.question(messages.directoryPrompt, { signal: abort.signal })).trim();
+      directory ??= await prompter.text({
+        message: messages.directoryPrompt.replace(/[：:]\s*$/u, ""),
+        fallbackPrompt: messages.directoryPrompt,
+      });
       if (chooseContent) {
-        const content = (await prompt.question(messages.contentPrompt, { signal: abort.signal })).trim() || "1";
-        if (!["1", "2", "3"].includes(content)) throw new Error(messages.invalidContent);
+        const content = await prompter.select<"1" | "2" | "3">({
+          message: messages.contentPromptSelect,
+          options: [
+            { value: "1", label: messages.contentFrontendOnly },
+            { value: "2", label: messages.contentBackendOnly },
+            { value: "3", label: messages.contentBoth },
+          ],
+          initialValue: "1",
+          fallbackPrompt: messages.contentPrompt,
+          fallbackDefault: "1",
+          parseFallback(answer) {
+            if (answer === "1" || answer === "2" || answer === "3") return answer;
+            throw new Error(messages.invalidContent);
+          },
+        });
         frontend = content === "2" ? "none" : "agent-ui";
         backend = content !== "1";
       }
       if (frontend !== "none" && !selected) {
-        const choice = (await prompt.question(messages.templatePrompt, { signal: abort.signal })).trim() || "3";
-        selected = templateChoices[choice] ?? choice;
-        if (!AGENT_UI_MODES.some(mode => mode === selected)) throw new Error(messages.invalidTemplateChoice);
+        selected = await prompter.select<AgentUIMode>({
+          message: messages.templatePromptSelect,
+          options: [
+            { value: "assistant", label: messages.templateAssistant, hint: "assistant" },
+            { value: "embedded", label: messages.templateEmbedded, hint: "embedded" },
+            { value: "platform", label: messages.templatePlatform, hint: "platform" },
+          ],
+          initialValue: "platform",
+          fallbackPrompt: messages.templatePrompt,
+          fallbackDefault: "3",
+          parseFallback(answer) {
+            const mapped = templateChoices[answer] ?? answer;
+            if (AGENT_UI_MODES.some(mode => mode === mapped)) return mapped as AgentUIMode;
+            throw new Error(messages.invalidTemplateChoice);
+          },
+        });
       }
-    } finally { process.off("SIGINT", stop); prompt.close(); }
+    } finally { process.off("SIGINT", stop); ownPrompter?.close(); }
   }
   if (connectExistingBackend && backend) throw new Error(messages.backendConfigConflict);
   if (!directory?.trim()) throw new Error(messages.invalidDirectory);

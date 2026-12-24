@@ -10,7 +10,8 @@ import { publishFile } from "./plugin-publication.js";
 import { releasePreview, releaseSnapshot } from "./plugin-release.js";
 import { resolveBackendSource } from "./backend-plugin-source.js";
 import { authoringPrompt, choosePlacement, createPlugin, describePlacement, resourceSummary } from "./plugin-authoring.js";
-import { choosePackage, type Ask } from "./plugin-definition.js";
+import { choosePackage } from "./plugin-definition.js";
+import type { ScaffoldPrompter } from "./prompts.js";
 import { planPrivateInstall } from "./backend-plugin-private.js";
 import { agentScope, backendOperation, installationRecords, installationTarget, type InstallationRecord, type InstalledFrontend } from "./plugin-installation-record.js";
 import { enUS } from "../ui/i18n/en-US.js";
@@ -42,6 +43,7 @@ interface PluginDependencies extends BackendPluginDependencies {
   checkpoint?: InstallationCheckpoint;
   runPackages?: Parameters<Awaited<ReturnType<typeof planBusinessBundleInstall>>["apply"]>[0];
   confirm?: (question: string, signal: AbortSignal) => Promise<boolean>;
+  prompter?: ScaffoldPrompter;
 }
 
 function parsePluginArgs(args: string[]) {
@@ -88,7 +90,8 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   const abort = new AbortController();
   const stop = () => abort.abort();
   process.once("SIGINT", stop);
-  const prompt = authoringPrompt(abort.signal, messages);
+  const ownPrompt = dependencies.prompter ? undefined : authoringPrompt(abort.signal, messages);
+  const prompt = dependencies.prompter ?? ownPrompt!;
   try {
     const privateAgent = values["backend-agent"];
     if ((privateAgent || values["backend-all-agents"]) && (action !== "install" || values.scope === "frontend"
@@ -104,9 +107,9 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       if (second !== "frontend" || values.id || values.name || values.release || values.out || values.python || values["backend-archive"] || values["backend-project"]) {
         throw new Error(messages.pluginHelp);
       }
-      await createPlugin(await frontendRoot(context.root), third, values, prompt.ask, messages, abort.signal);
-    } else if (action === "pack") await pack(second, values, context, abort.signal, prompt.ask);
-    else if (action === "install" && second) await install(second, values, context, abort.signal, prompt.ask);
+      await createPlugin(await frontendRoot(context.root), third, values, prompt, messages, abort.signal);
+    } else if (action === "pack") await pack(second, values, context, abort.signal, prompt);
+    else if (action === "install" && second) await install(second, values, context, abort.signal, prompt);
     else throw new Error(messages.pluginHelp);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
@@ -124,7 +127,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       ].includes(code) ? error.cause : undefined;
     throw new Error(`${errors[code]}${detail ? ` (${detail})` : ""} [${code}]`, { cause: error });
   } finally {
-    prompt.close();
+    ownPrompt?.close();
     process.off("SIGINT", stop);
   }
 }
@@ -197,11 +200,40 @@ function placementOptions(input: string | undefined, ids: string[]) {
   return choices;
 }
 
-async function pack(input: string | undefined, options: Options, ctx: Context, signal: AbortSignal, ask: Ask) {
+const invalidFilenameChars = /[<>:"/\\|?*]/u;
+const slotOverridePattern = /^([a-z0-9-]+)\.([\w-]+)$/u;
+
+function format(template: string, ...values: string[]) {
+  return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
+
+function bumpPatchVersion(version: string): string {
+  const match = /^(\d+\.\d+\.)(\d+)$/u.exec(version);
+  return match ? `${match[1]}${Number(match[2]) + 1}` : `${version}-1`;
+}
+
+function suggestAlternativeOutput(root: string, output: string): string {
+  const rel = path.relative(root, output) || path.basename(output);
+  return /\.zip$/iu.test(rel) ? rel.replace(/\.zip$/iu, "-1.zip") : `${rel}-1.zip`;
+}
+
+async function withSpinner<T>(prompter: ScaffoldPrompter, start: string, done: string, task: () => Promise<T>): Promise<T> {
+  const spin = prompter.spinner(start);
+  try {
+    const result = await task();
+    spin.stop(done);
+    return result;
+  } catch (error) {
+    spin.error();
+    throw error;
+  }
+}
+
+async function pack(input: string | undefined, options: Options, ctx: Context, signal: AbortSignal, prompter: ScaffoldPrompter) {
   const { root, messages } = ctx;
   const interactive = !input && !options.id && !options.name && !options.release && !options["backend-archive"] && !options["backend-project"];
   const layout = interactive ? await readWorkspace(root) : undefined;
-  const selection = interactive ? await choosePackage(root, () => frontendRoot(root), ask, messages, layout?.backend?.directory) : undefined;
+  const selection = interactive ? await choosePackage(root, () => frontendRoot(root), prompter, messages, layout?.backend?.directory) : undefined;
   const definition = selection?.value;
   const ids = definition?.frontend?.plugins.map(item => item.id) ?? splitList(input) ?? [];
   const optional = new Set(definition?.frontend?.plugins.filter(item => !item.required).map(item => item.id) ?? splitList(options.optional) ?? []);
@@ -220,22 +252,44 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   const overrides = new Map<string, BusinessPlacement>();
   if (ids.length) {
     const choices = placementOptions(options.placement, ids);
-    const exported = await exportBusinessPlugins(await frontendRoot(root), ids, id);
-    for (const item of exported) {
+    const targetFrontend = await frontendRoot(root);
+    const exported = await withSpinner(
+      prompter,
+      messages.pluginSpinExportFrontend,
+      messages.pluginSpinExportFrontendDone,
+      () => exportBusinessPlugins(targetFrontend, ids, id),
+    );
+    for (const [index, item] of exported.entries()) {
       const instance = item.composition.instances[0]!;
       const key = instance.pluginId;
-      process.stdout.write(key + "    " + (optional.has(key) ? messages.pluginOptionalItem : messages.pluginRequiredItem) + "\n");
-      const override = await choosePlacement(item, messages, ask, choices.get(key), interactive, selection?.priorPlacement(key));
+      const role = optional.has(key) ? messages.pluginOptionalItem : messages.pluginRequiredItem;
+      if (!prompter.isInteractive) {
+        process.stdout.write(key + "    " + role + "\n");
+      }
+      const override = await choosePlacement(item, messages, prompter, choices.get(key), interactive, selection?.priorPlacement(key));
       if (override) {
         overrides.set(key, override);
         instance.placement = override;
-        process.stdout.write(describePlacement(override, messages) + "\n");
+        if (!prompter.isInteractive) process.stdout.write(describePlacement(override, messages) + "\n");
       }
       const lines = resourceSummary(messages, item.manifest.plugins[0].localization, item.dependencies.dependencies, item.missing);
       if (item.noCommonLocale) lines.push(messages.pluginNoCommonLocale);
-      for (const line of lines) process.stdout.write(line + "\n");
-      if (item.resources.size) {
-        process.stdout.write(`${messages.pluginSharedResources}    ${[...item.resources.keys()].join(", ")}\n${messages.pluginCrossBundleLimit}\n`);
+      if (prompter.isInteractive) {
+        const details: string[] = [
+          `${messages.pluginPlacementLabel}：${describePlacement(instance.placement, messages)}`,
+          ...lines,
+        ];
+        if (item.resources.size) {
+          details.push(`${messages.pluginSharedResources}：${[...item.resources.keys()].join(", ")}`);
+          details.push(messages.pluginCrossBundleLimit);
+        }
+        const heading = exported.length > 1 ? `[${index + 1}/${exported.length}] ${key}（${role}）` : `${key}（${role}）`;
+        prompter.info([heading, ...details.map(line => `  ${line}`)].join("\n"));
+      } else {
+        for (const line of lines) process.stdout.write(line + "\n");
+        if (item.resources.size) {
+          process.stdout.write(`${messages.pluginSharedResources}    ${[...item.resources.keys()].join(", ")}\n${messages.pluginCrossBundleLimit}\n`);
+        }
       }
     }
     const bundle = assembleFrontend(exported, optional);
@@ -244,13 +298,53 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
     if (!name || !release || !(archive || project) || options.placement) throw new Error(messages.pluginHelp);
     plugin = { name, version: release };
   }
-  if (out === undefined && /[<>:"/\\|?*]/u.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
-  const output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
-  const outputParent = path.dirname(output);
+  if (out === undefined && invalidFilenameChars.test(plugin.version)) throw new Error(messages.pluginInvalidFilenameVersion);
+  let output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
+  let outputParent = path.dirname(output);
   if (!(await stat(outputParent).catch(() => undefined))?.isDirectory()) {
     throw new Error("BUSINESS_PLUGIN_WRITE_FAILED", { cause: outputParent });
   }
-  if (await lstat(output).catch(() => undefined)) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
+  while (await lstat(output).catch(() => undefined)) {
+    if (!selection || !prompter.isInteractive) throw new Error("BUSINESS_PLUGIN_OUTPUT_EXISTS");
+    prompter.warn(format(messages.pluginOutputExistsWarn, path.relative(root, output) || output));
+    const resolution = await prompter.select<"version" | "out" | "cancel">({
+      message: messages.pluginOutputExistsSelect,
+      options: [
+        { value: "version", label: messages.pluginOutputExistsBumpVersion, hint: messages.pluginOutputExistsBumpHint },
+        { value: "out", label: messages.pluginOutputExistsRename, hint: messages.pluginOutputExistsRenameHint },
+        { value: "cancel", label: messages.pluginOutputExistsCancel },
+      ],
+      initialValue: "version",
+      fallbackPrompt: messages.pluginOutputExistsSelect,
+      fallbackDefault: "cancel",
+      parseFallback: answer => (answer === "version" || answer === "out" ? answer : "cancel"),
+    });
+    if (resolution === "cancel") {
+      prompter.info(messages.pluginOperationCancelled);
+      return;
+    }
+    if (resolution === "version") {
+      const nextVersion = await prompter.text({
+        message: messages.pluginVersion,
+        defaultValue: bumpPatchVersion(plugin.version),
+        validate: value => (value.trim() && !invalidFilenameChars.test(value.trim()) ? undefined : messages.pluginOutputVersionInvalid),
+      });
+      plugin = { ...plugin, version: nextVersion };
+      selection.value.version = nextVersion;
+      output = path.resolve(root, `${id}-${plugin.version}.zip`);
+    } else {
+      const nextOut = await prompter.text({
+        message: messages.pluginOutputPathPrompt,
+        defaultValue: suggestAlternativeOutput(root, output),
+        validate: value => (value.trim() ? undefined : messages.pluginOutputPathInvalid),
+      });
+      output = path.resolve(root, nextOut);
+    }
+    outputParent = path.dirname(output);
+    if (!(await stat(outputParent).catch(() => undefined))?.isDirectory()) {
+      throw new Error("BUSINESS_PLUGIN_WRITE_FAILED", { cause: outputParent });
+    }
+  }
   let backend: BackendArchive | undefined;
   let backendManifest: Awaited<ReturnType<typeof exportBackendPlugin>>["manifest"] | undefined;
   if (archive) backend = { name: path.basename(archive), bytes: await readFile(path.resolve(root, archive)) };
@@ -261,6 +355,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
       version: options["backend-version"], dependencies: options["backend-dependency"],
     };
     const selected = await resolveBackendSource(directory, prior);
+    if (prompter.isInteractive) prompter.info(messages.pluginSpinExportBackend);
     const exported = await exportBackendPlugin(directory, selected, signal, ctx);
     backend = exported;
     backendManifest = exported.manifest;
@@ -269,18 +364,40 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   if (selection) {
     selection.value.lastExport = releaseSnapshot("dependencies" in plugin ? plugin.dependencies.dependencies : [], backendManifest);
     const preview = releasePreview(selection.previous, selection.value, messages);
-    process.stdout.write(preview.join("\n") + "\n");
-    process.stdout.write([id, plugin.name, plugin.version, ids.join(","), archive ?? project, output].filter(Boolean).join("    ") + "\n");
-    if (!/^y(es)?$/iu.test(await ask(messages.pluginPackConfirm))) {
-      process.stdout.write(messages.pluginOperationCancelled + "\n");
+    if (prompter.isInteractive) {
+      const summaryLines = [
+        `${messages.pluginBusinessIdLabel}：${id}`,
+        `${plugin.name} v${plugin.version}（${selection.value.publisher.name}）`,
+        "",
+        ...(ids.length
+          ? [`${messages.pluginPackFrontendLabel}：${ids.map(itemId => `${itemId}（${optional.has(itemId) ? messages.pluginOptionalItem : messages.pluginRequiredItem}）`).join("、")}`]
+          : []),
+        ...((archive ?? project) ? [`${messages.pluginPackBackendLabel}：${archive ?? project}`] : []),
+        `${messages.pluginPackOutputLabel}：${output}`,
+        ...(preview.length ? ["", ...preview.map(line => line.replace(/ {4}/gu, " · "))] : []),
+      ];
+      prompter.note(summaryLines.join("\n"), messages.pluginPackPreviewTitle);
+    } else {
+      process.stdout.write(preview.join("\n") + "\n");
+      process.stdout.write([id, plugin.name, plugin.version, ids.join(","), archive ?? project, output].filter(Boolean).join("    ") + "\n");
+    }
+    if (!await prompter.confirm({ message: messages.pluginPackConfirm, initialValue: true })) {
+      if (prompter.isInteractive) prompter.info(messages.pluginOperationCancelled);
+      else process.stdout.write(messages.pluginOperationCancelled + "\n");
       return;
     }
-    save = /^y(es)?$/iu.test(await ask(messages.pluginSave));
+    save = await prompter.confirm({ message: messages.pluginSave, initialValue: true });
   }
   signal.throwIfAborted();
-  const cleanup = await publishFile(output, packBusinessPlugin(id, plugin, backend, definition?.publisher.name), readBusinessPluginArchive, signal);
+  const cleanup = await withSpinner(
+    prompter,
+    messages.pluginSpinPacking,
+    messages.pluginSpinPackingDone,
+    () => publishFile(output, packBusinessPlugin(id, plugin, backend, definition?.publisher.name), readBusinessPluginArchive, signal),
+  );
   if (cleanup) process.stderr.write(messages.pluginTempCleanup + " " + cleanup + "\n");
-  process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
+  if (prompter.isInteractive) prompter.info(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}`);
+  else process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
   if (save && selection) {
     try { await selection.save(overrides, signal); }
     catch (cause) {
@@ -289,7 +406,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   }
 }
 
-async function install(input: string, options: Options, ctx: Context, signal: AbortSignal, ask: Ask): Promise<void> {
+async function install(input: string, options: Options, ctx: Context, signal: AbortSignal, prompter: ScaffoldPrompter): Promise<void> {
   const { root, messages } = ctx;
   if (options.id || options.out || options.name || options.release || options["backend-archive"]
     || (options.scope && !["frontend", "backend", "both"].includes(options.scope))) throw new Error(messages.pluginHelp);
@@ -309,7 +426,12 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   const layout = await readWorkspace(root);
   const store = await installationRecords(root, metadata.id, true);
   const { current, peers } = store;
-  const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
+  const preview = prompter.isInteractive
+    ? [
+      `${messages.pluginBusinessIdLabel}：${metadata.id}`,
+      `${metadata.name} v${metadata.version}（${metadata.publisher.name}）`,
+    ]
+    : [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
   const receipt = { status: "installed" as const, version: metadata.version };
   // Resolve all selected targets before probing Python or planning any new writes.
   const conflicts: string[] = [];
@@ -356,13 +478,20 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
           cause: [metadata.id, metadata.version, frontendTarget.project, ...changed.map(item => item.pluginId)].join("    "),
         });
       }
-      preview.push([messages.pluginInstalledScope, ...previous.plugins.map(item => item.pluginId)].join("    "));
+      preview.push(prompter.isInteractive
+        ? `${messages.pluginInstalledScope}：${previous.plugins.map(item => item.pluginId).join("、")}`
+        : [messages.pluginInstalledScope, ...previous.plugins.map(item => item.pluginId)].join("    "));
     }
   }
   const confirm = async () => {
     signal.throwIfAborted();
-    const confirmed = ctx.confirm ? await ctx.confirm(messages.pluginConfirm, signal) : /^y(es)?$/iu.test(await ask(messages.pluginConfirm));
-    if (!confirmed) process.stdout.write(messages.pluginCancelled + "\n");
+    const confirmed = ctx.confirm
+      ? await ctx.confirm(messages.pluginConfirm, signal)
+      : await prompter.confirm({ message: messages.pluginConfirm, initialValue: true });
+    if (!confirmed) {
+      if (prompter.isInteractive) prompter.info(messages.pluginCancelled);
+      else process.stdout.write(messages.pluginCancelled + "\n");
+    }
     return confirmed;
   };
   const revalidate = async () => {
@@ -380,21 +509,37 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   let cleanBackend = false;
   if (backend && withBackend && backendTarget) {
     const business = { id: metadata.id, version: metadata.version, key: backendTarget.key };
-    preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
+    if (prompter.isInteractive) {
+      preview.push("", `${messages.pluginBackendTarget}：${backendTarget.project}（${backend.name}）`);
+    } else {
+      preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
+    }
     if (privateRequest) {
       if (priorBackend && !priorBackend.plugin) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
-      privateInstall = await planPrivateInstall(backend, backendTarget.project, privateRequest, business,
-        current.privateBackend?.[backendTarget.key] ?? {}, ctx, signal);
-      preview.push(...privateInstall.preview);
+      privateInstall = await withSpinner(
+        prompter,
+        messages.pluginSpinPlanInstall,
+        messages.pluginSpinPlanInstallDone,
+        () => planPrivateInstall(backend, backendTarget.project, privateRequest, business,
+          current.privateBackend?.[backendTarget.key] ?? {}, ctx, signal),
+      );
+      preview.push(...(prompter.isInteractive ? privateInstall.preview.map(line => `  ${line.replace(/ {4}/gu, " · ")}`) : privateInstall.preview));
     } else if (priorBackend?.plugin) {
       skipBackend = await backendOperation(backendTarget.project, root, business, priorBackend.plugin, digest(backend.bytes));
       cleanBackend = await skipBackend.preview();
       await skipBackend.checkInstalled();
       if (cleanBackend) preview.push(messages.pluginResume);
-      preview.push([messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
+      preview.push(prompter.isInteractive
+        ? `  ${messages.pluginBackendSkipped}（${priorBackend.plugin.name} ${priorBackend.plugin.version}）`
+        : [messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
     } else {
-      installBackend = await planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal, business);
-      preview.push(...installBackend.preview);
+      installBackend = await withSpinner(
+        prompter,
+        messages.pluginSpinPlanInstall,
+        messages.pluginSpinPlanInstallDone,
+        () => planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal, business),
+      );
+      preview.push(...(prompter.isInteractive ? installBackend.preview.map(line => `  ${line.replace(/ {4}/gu, " · ")}`) : installBackend.preview));
     }
   }
   async function reuseBackend() {
@@ -437,7 +582,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
         const next = { ...current, frontend: { ...current.frontend, [target.key]: pending.record } };
         // Re-evaluate all actual files, npm versions, ownership and instances. Never call apply for a committed layout.
         const verified = await planFrontend(target, archive, { select: choices.select, "install-only": true },
-          messages, ctx.errors, ask, false, [next, ...peers], backendKey, privateInstall?.agents);
+          messages, ctx.errors, prompter, false, [next, ...peers], backendKey, privateInstall?.agents);
         if (verified.changes || !isDeepStrictEqual(verified.plan.initial, pending.after)) throw new Error("BUSINESS_PLUGIN_RECOVERY_REQUIRED");
         await verified.plan.checkPreview();
         await task.verify();
@@ -447,23 +592,26 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
         return state;
       });
     });
-    if (result === "preview") return await install(input, resumed, ctx, signal, ask);
+    if (result === "preview") return await install(input, resumed, ctx, signal, prompter);
     process.stdout.write(messages.pluginInstalled + " " + metadata.id + "\n");
     return;
   }
   let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
   if (withFrontend && frontendTarget) {
-    const interactive = Boolean(process.stdin.isTTY && !ctx.confirm && options["install-only"] !== false);
-    frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, ask, interactive, [current, ...peers], backendKey, privateInstall?.agents);
+    const interactive = Boolean((process.stdin.isTTY || prompter.isInteractive) && !ctx.confirm && options["install-only"] !== false);
+    frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, prompter, interactive, [current, ...peers], backendKey, privateInstall?.agents);
     preview.push(...frontend.preview);
   }
-  process.stdout.write(preview.join("\n") + "\n");
+  if (prompter.isInteractive) prompter.note(preview.join("\n"), messages.pluginInstallPreviewTitle);
+  else process.stdout.write(preview.join("\n") + "\n");
   signal.throwIfAborted();
   if (!installBackend && !privateInstall?.changes && !frontend?.changes && !cleanBackend) {
-    process.stdout.write(messages.pluginNoChanges + "\n");
+    if (prompter.isInteractive) prompter.info(messages.pluginNoChanges);
+    else process.stdout.write(messages.pluginNoChanges + "\n");
     return;
   }
   if (!await confirm()) return;
+  const installedLines: string[] = [];
   await withInstallationLock(root, "workspace", signal, async () => {
     const checkInputs = async () => {
       await revalidate();
@@ -487,16 +635,25 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     if (!frontend?.changes || !frontendTarget || !task) return;
     const target = frontendTarget;
     const next = store.current;
-    const resolved = await withInstallationLock(target.project, "frontend", signal, async () => {
-      await revalidate();
-      return task.apply(frontend.plan, frontend.record, frontend.choices, revalidate,
-        () => store.save({ ...next, frontend: { ...next.frontend, [target.key]: frontend.record } }), ctx.checkpoint, ctx.runPackages);
-    });
-    if (resolved.length) process.stdout.write([...new Set(resolved)].join(", ") + "\n");
+    const resolved = await withSpinner(
+      prompter,
+      messages.pluginSpinApplying,
+      messages.pluginSpinApplyingDone,
+      () => withInstallationLock(target.project, "frontend", signal, async () => {
+        await revalidate();
+        return task.apply(frontend.plan, frontend.record, frontend.choices, revalidate,
+          () => store.save({ ...next, frontend: { ...next.frontend, [target.key]: frontend.record } }), ctx.checkpoint, ctx.runPackages);
+      }),
+    );
+    if (resolved.length) installedLines.push([...new Set(resolved)].join(", "));
     for (const item of frontend.plan.items) {
-      process.stdout.write(messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : "") + "\n");
+      installedLines.push(messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : ""));
     }
   });
+  for (const line of installedLines) {
+    if (prompter.isInteractive) prompter.info(line);
+    else process.stdout.write(line + "\n");
+  }
 }
 
 function formatManualReason(reason: string, messages: Messages, errors: Record<string, string>) {
@@ -510,7 +667,7 @@ function formatManualReason(reason: string, messages: Messages, errors: Record<s
 
 async function planFrontend(
   target: { key: string; project: string }, archive: ReturnType<typeof readBusinessPluginArchive>, options: Options, messages: Messages,
-  errors: Record<string, string>, ask: Ask, interactive: boolean, records: InstallationRecord[], backendKey: string | undefined, agents?: string[],
+  errors: Record<string, string>, prompter: ScaffoldPrompter, interactive: boolean, records: InstallationRecord[], backendKey: string | undefined, agents?: string[],
 ) {
   const { metadata, plugins, resources, dependencies } = archive;
   const previous = records[0]!.frontend[target.key];
@@ -518,20 +675,93 @@ async function planFrontend(
     .map(plugin => ({ ...plugin, businessId: record.id })));
   const installed = new Set(previous?.plugins.map(item => item.pluginId));
   const optional = plugins.filter(plugin => !plugin.required).map(plugin => plugin.id);
-  if (optional.length) process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
-  const initial = previous ? optional.filter(id => installed.has(id)).join(",") || "none" : "all";
-  const choice = (options.select ?? (interactive && optional.length ? await ask(messages.pluginSelect, initial) : initial)).trim();
-  const selected = choice === "all" ? optional : choice === "none" ? [] : choice.split(",").map(id => id.trim());
-  if (selected.some(id => !optional.includes(id))) throw new Error(messages.pluginSelect);
+  if (optional.length && (!interactive || !prompter.isInteractive || options.select !== undefined)) {
+    process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
+  }
+  const initialSelected = previous ? optional.filter(id => installed.has(id)) : [...optional];
+  const initial = previous ? initialSelected.join(",") || "none" : "all";
+  const parseSelectString = (raw: string) => {
+    const value = raw.trim();
+    const list = value === "all" ? optional : value === "none" ? [] : value.split(",").map(id => id.trim());
+    if (list.some(id => !optional.includes(id))) throw new Error(messages.pluginSelect);
+    return list;
+  };
+  let selected: string[];
+  let choice: string;
+  if (options.select !== undefined) {
+    choice = options.select.trim();
+    selected = parseSelectString(choice);
+  } else if (interactive && optional.length) {
+    selected = await prompter.multiselect<string>({
+      message: messages.pluginSelectMulti,
+      options: optional.map(id => ({
+        value: id,
+        label: id,
+        ...(installed.has(id) && { hint: messages.pluginInstalledScope }),
+      })),
+      initialValues: initialSelected,
+      required: !plugins.some(item => item.required || installed.has(item.id)),
+      fallbackPrompt: messages.pluginSelect,
+      fallbackDefault: initial,
+      parseFallback: parseSelectString,
+    });
+    choice = selected.length === optional.length ? "all" : selected.length === 0 ? "none" : selected.join(",");
+  } else {
+    choice = initial;
+    selected = parseSelectString(choice);
+  }
   const items = plugins.filter(item => item.required || installed.has(item.id) || selected.includes(item.id));
   const ids = items.map(item => item.id);
   if (!ids.length) throw new Error(messages.pluginSelect);
   const manual = options["install-only"] || (interactive && !options.restore && !options.placement
-    && /^y(es)?$/iu.test(await ask(messages.pluginOnly, "n")));
+    && !await prompter.confirm({ message: messages.pluginOnly, initialValue: true, fallbackDefault: "y" }));
   let placement = options.placement;
   if (interactive && !manual && !placement && !options.restore && items.some(item => item.source.placement.type !== "application")) {
-    for (const item of items) process.stdout.write(item.id + "    " + describePlacement(item.source.placement, messages) + "\n");
-    placement = await ask(messages.pluginAdjust);
+    if (prompter.isInteractive) {
+      const placeable = items.filter(item => item.source.placement.type !== "application");
+      prompter.info(placeable.map(item => `${item.id}：${describePlacement(item.source.placement, messages)}`).join("\n"));
+      const mode = await prompter.select<"keep" | "adjust">({
+        message: messages.pluginAdjustModeSelect,
+        options: [
+          { value: "keep", label: messages.pluginAdjustKeep },
+          { value: "adjust", label: messages.pluginAdjustCustom },
+        ],
+        initialValue: "keep",
+        fallbackPrompt: messages.pluginAdjust,
+        parseFallback: answer => (answer ? "adjust" : "keep"),
+      });
+      if (mode === "adjust") {
+        const overrides: string[] = [];
+        for (const item of placeable) {
+          const itemChoice = await prompter.select<"keep" | "none" | "slot">({
+            message: format(messages.pluginAdjustItemSelect, item.id),
+            options: [
+              { value: "keep", label: messages.pluginAdjustItemKeep, hint: describePlacement(item.source.placement, messages) },
+              { value: "slot", label: messages.pluginAdjustItemSlot },
+              { value: "none", label: messages.pluginPlacementNoneOption },
+            ],
+            initialValue: "keep",
+            fallbackPrompt: messages.pluginAdjust,
+            parseFallback: () => "keep",
+          });
+          if (itemChoice === "none") overrides.push(`${item.id}=none`);
+          else if (itemChoice === "slot") {
+            const slot = await prompter.text({
+              message: messages.pluginAdjustSlotPrompt,
+              placeholder: "composer.leadingActions",
+              validate: value => (slotOverridePattern.test(value.trim()) ? undefined : messages.pluginAdjustSlotInvalid),
+            });
+            overrides.push(`${item.id}=${slot}`);
+          }
+        }
+        placement = overrides.join(",");
+      } else {
+        placement = "";
+      }
+    } else {
+      for (const item of items) process.stdout.write(item.id + "    " + describePlacement(item.source.placement, messages) + "\n");
+      placement = await prompter.text({ message: messages.pluginAdjust });
+    }
   }
   const choices = placementOptions(placement, ids);
   const restore = splitList(options.restore) ?? [];
@@ -553,41 +783,89 @@ async function planFrontend(
   const packages = dependencies.filter(dep => !dep.plugins || dep.plugins.some(id => ids.includes(id)))
     .map(dep => ({ name: dep.name, range: dep.range ?? "*", ...(dep.plugins && { plugins: dep.plugins }) }));
   const sources = items.map(item => ({ ...item.source, resources: item.resources ?? [] }));
-  const plan = await planBusinessBundleInstall(target.project, metadata.id, sources, files, packages, history, restore);
+  const plan = await withSpinner(
+    prompter,
+    messages.pluginSpinPlanInstall,
+    messages.pluginSpinPlanInstallDone,
+    () => planBusinessBundleInstall(target.project, metadata.id, sources, files, packages, history, restore),
+  );
   const layout = path.posix.join(target.key, plan.layout);
   if (previous && previous.layout !== layout) {
     throw new Error("BUSINESS_PLUGIN_RELEASE_CHANGED", { cause: metadata.id + "    " + previous.layout + " → " + layout });
   }
   const shared = records.flatMap(record => Object.entries(record.frontend)
     .filter(([key, entry]) => entry.layout === layout && (record.id !== metadata.id || key !== target.key)).map(([key]) => record.id + "@" + key));
-  const preview = [
-    messages.pluginProject + "    " + target.project, messages.pluginLayoutScope + "    " + layout, messages.pluginLayoutImpact,
-  ];
-  if (shared.length) preview.push(messages.pluginSharedLayout + "    " + shared.join(", "));
+  const preview = prompter.isInteractive
+    ? [
+      "",
+      `${messages.pluginProject}：${target.project}`,
+      `${messages.pluginLayoutScope}：${layout}`,
+      messages.pluginLayoutImpact,
+    ]
+    : [
+      messages.pluginProject + "    " + target.project, messages.pluginLayoutScope + "    " + layout, messages.pluginLayoutImpact,
+    ];
+  if (shared.length) {
+    preview.push(prompter.isInteractive
+      ? `${messages.pluginSharedLayout}：${shared.join(", ")}`
+      : messages.pluginSharedLayout + "    " + shared.join(", "));
+  }
   for (const [i, item] of items.entries()) {
     const result = plan.items[i]!;
     const after = result.afterPluginId ? " (" + messages.pluginAfter + " " + result.afterPluginId + ")" : "";
     const action = !result.owner ? messages.pluginTarget : result.owner === metadata.id ? messages.pluginKeepSource : messages.pluginReuse;
-    preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
-    if (result.preserve) {
-      preview.push(result.instances
-        ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
-        : canRestore.has(item.id)
-          ? messages.pluginKeepAbsent + "    --restore " + item.id
-          : messages.pluginKeepAbsentManual);
-    } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
-    preview.push(...resourceSummary(messages, item.localization, []));
-    if (result.reason) {
-      preview.push(messages.pluginManual + "    " + formatManualReason(result.reason, messages, errors));
+    if (prompter.isInteractive) {
+      preview.push("");
+      preview.push([action, result.owner, `${result.target}/`].filter(Boolean).join("："));
+      const details: string[] = [];
+      if (result.preserve) {
+        details.push(result.instances
+          ? `${messages.pluginKeepInstances}：${result.instances}（${messages.pluginDisabled} ${result.disabled}）`
+          : canRestore.has(item.id)
+            ? `${messages.pluginKeepAbsent} --restore ${item.id}`
+            : messages.pluginKeepAbsentManual);
+      } else {
+        details.push(`${messages.pluginPlacementLabel}：${describePlacement(item.source.placement, messages)}${after}${result.size ? `（${result.size}）` : ""}`);
+      }
+      details.push(...resourceSummary(messages, item.localization, []));
+      if (result.reason) details.push(`${messages.pluginManual}（${formatManualReason(result.reason, messages, errors)}）`);
+      if (result.provides.length) details.push(`${messages.pluginProvides}：${result.provides.join(", ")}`);
+      if (result.inject.length) details.push(`${messages.pluginInject}：${result.inject.join(", ")}`);
+      if (!manual && result.slots) details.push(`${messages.pluginSlots}：${result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", ")}`);
+      for (const key of item.resources ?? []) details.push(`${key} → ${plan.mappings.get(key)}`);
+      for (const line of details) preview.push(`  ${line}`);
+    } else {
+      preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
+      if (result.preserve) {
+        preview.push(result.instances
+          ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
+          : canRestore.has(item.id)
+            ? messages.pluginKeepAbsent + "    --restore " + item.id
+            : messages.pluginKeepAbsentManual);
+      } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
+      preview.push(...resourceSummary(messages, item.localization, []));
+      if (result.reason) {
+        preview.push(messages.pluginManual + "    " + formatManualReason(result.reason, messages, errors));
+      }
+      if (result.provides.length) preview.push(messages.pluginProvides + "    " + result.provides.join(", "));
+      if (result.inject.length) preview.push(messages.pluginInject + "    " + result.inject.join(", "));
+      if (!manual && result.slots) preview.push(messages.pluginSlots + "    " + result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", "));
+      for (const key of item.resources ?? []) preview.push(key + " → " + plan.mappings.get(key));
     }
-    if (result.provides.length) preview.push(messages.pluginProvides + "    " + result.provides.join(", "));
-    if (result.inject.length) preview.push(messages.pluginInject + "    " + result.inject.join(", "));
-    if (!manual && result.slots) preview.push(messages.pluginSlots + "    " + result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", "));
-    for (const key of item.resources ?? []) preview.push(key + " → " + plan.mappings.get(key));
   }
-  for (const pkg of plan.npm.packages) preview.push([pkg.name + "@" + pkg.required,
-    pkg.declared ?? messages.pluginAdd, pkg.installed ?? messages.pluginMissing].join("    "));
-  if (plan.npm.changes) preview.push(plan.npm.manager + "    " + messages.pluginManagerEffects);
+  if (prompter.isInteractive) {
+    if (plan.npm.packages.length) {
+      preview.push("");
+      for (const pkg of plan.npm.packages) {
+        preview.push(`npm：${pkg.name}@${pkg.required}（${pkg.declared ?? messages.pluginAdd} / ${pkg.installed ?? messages.pluginMissing}）`);
+      }
+    }
+    if (plan.npm.changes) preview.push(`${plan.npm.manager}：${messages.pluginManagerEffects}`);
+  } else {
+    for (const pkg of plan.npm.packages) preview.push([pkg.name + "@" + pkg.required,
+      pkg.declared ?? messages.pluginAdd, pkg.installed ?? messages.pluginMissing].join("    "));
+    if (plan.npm.changes) preview.push(plan.npm.manager + "    " + messages.pluginManagerEffects);
+  }
   const installedPlugins = new Map(previous?.plugins.map(plugin => [plugin.pluginId, plugin]));
   for (const [i, item] of plan.items.entries()) {
     const { pluginId, layoutStatus, files, resources, dependencies, owner } = item;

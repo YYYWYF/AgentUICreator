@@ -61,7 +61,7 @@ export function releasePreview(previous: Definition | undefined, current: Defini
   const role = (required: boolean) => required ? messages.pluginRequiredItem : messages.pluginOptionalItem;
   const prior = new Map(previous?.frontend?.plugins.map(item => [item.id, item.required]));
   if (previous) {
-    field(messages.pluginBusinessId, previous.id, current.id);
+    field(messages.pluginBusinessIdLabel, previous.id, current.id);
     field(messages.pluginVersion, previous.version, current.version);
     field(messages.pluginProject, previous.frontend?.project, current.frontend?.project);
     for (const item of current.frontend?.plugins ?? []) {

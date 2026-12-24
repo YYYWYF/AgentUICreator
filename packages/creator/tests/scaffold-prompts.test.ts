@@ -1,0 +1,426 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { listBusinessPlugins, planBusinessBundleInstall, planBusinessPluginCreation } from "@za38.03/agent-ui-creator/project/dev";
+import { strToU8, zipSync } from "fflate";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { runBackendUpgradeCLI } from "../src/scaffold/backend-upgrade.js";
+import { runCreateCLI } from "../src/scaffold/create-cli.js";
+import { createPlugin } from "../src/scaffold/plugin-authoring.js";
+import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
+import { choosePackage } from "../src/scaffold/plugin-definition.js";
+import { createScaffoldPrompter, type ClackAdapter } from "../src/scaffold/prompts.js";
+import { enUS } from "../src/ui/i18n/en-US.js";
+import { zhCN } from "../src/ui/i18n/zh-CN.js";
+
+vi.mock("@za38.03/agent-ui-creator/project/dev", async importOriginal => ({
+  ...await importOriginal<typeof import("@za38.03/agent-ui-creator/project/dev")>(),
+  listBusinessPlugins: vi.fn(),
+  planBusinessBundleInstall: vi.fn(),
+  planBusinessPluginCreation: vi.fn(),
+}));
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(tempDirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
+});
+
+const cancelSymbol = Symbol("clack:cancel");
+
+function createStubAdapter(responses: {
+  text?: (string | symbol)[];
+  confirm?: (boolean | symbol)[];
+  select?: (string | symbol)[];
+  multiselect?: (string[] | symbol)[];
+}) {
+    const calls = {
+    text: [] as Parameters<ClackAdapter["text"]>[0][],
+    confirm: [] as Parameters<ClackAdapter["confirm"]>[0][],
+    select: [] as Parameters<ClackAdapter["select"]>[0][],
+    multiselect: [] as Parameters<ClackAdapter["multiselect"]>[0][],
+    info: [] as string[],
+    warn: [] as string[],
+    note: [] as { message?: string | undefined; title?: string | undefined }[],
+    spinnerEvents: [] as string[],
+  };
+  const adapter: ClackAdapter = {
+    async text(opts) {
+      calls.text.push(opts);
+      const next = responses.text?.shift();
+      return next ?? opts.defaultValue ?? "";
+    },
+    async confirm(opts) {
+      calls.confirm.push(opts);
+      const next = responses.confirm?.shift();
+      return next ?? opts.initialValue ?? false;
+    },
+    select: (async <Value>(opts: Parameters<ClackAdapter["select"]>[0]) => {
+      calls.select.push(opts);
+      const next = responses.select?.shift();
+      return (next ?? opts.initialValue ?? opts.options[0]?.value) as Value | symbol;
+    }) as ClackAdapter["select"],
+    multiselect: (async <Value>(opts: Parameters<ClackAdapter["multiselect"]>[0]) => {
+      calls.multiselect.push(opts);
+      const next = responses.multiselect?.shift();
+      return (next ?? opts.initialValues ?? []) as Value[] | symbol;
+    }) as ClackAdapter["multiselect"],
+    isCancel(value: unknown): value is symbol {
+      return value === cancelSymbol;
+    },
+    info(message) {
+      calls.info.push(message);
+    },
+    warn(message) {
+      calls.warn.push(message);
+    },
+    note(message, title) {
+      calls.note.push({ message, title });
+    },
+    spinner() {
+      return {
+        start(msg?: string) {
+          calls.spinnerEvents.push(`start:${msg ?? ""}`);
+        },
+        stop(msg?: string) {
+          calls.spinnerEvents.push(`stop:${msg ?? ""}`);
+        },
+        error(msg?: string) {
+          calls.spinnerEvents.push(`error:${msg ?? ""}`);
+        },
+      };
+    },
+  };
+  return { adapter, calls };
+}
+
+describe("scaffold @clack/prompts adapter", () => {
+  it("delegates select, multiselect, confirm and text to clack in interactive mode", async () => {
+    const { adapter, calls } = createStubAdapter({
+      text: ["   "],
+      confirm: [true],
+      select: ["b"],
+      multiselect: [["1", "2"]],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+
+    expect(prompter.isInteractive).toBe(true);
+    await expect(prompter.text({ message: "版本", defaultValue: "1.0.0" })).resolves.toBe("1.0.0");
+    expect(calls.text[0]).toMatchObject({ message: "版本", defaultValue: "1.0.0", placeholder: "1.0.0" });
+
+    await expect(prompter.confirm({ message: "确认安装？[y/N] " })).resolves.toBe(true);
+    expect(calls.confirm[0]).toMatchObject({ message: "确认安装？", active: "是", inactive: "否", initialValue: false });
+
+    await expect(prompter.select({
+      message: "选择模板",
+      options: [
+        { value: "a", label: "A", disabled: true },
+        { value: "b", label: "B", hint: "hint-b" },
+      ],
+      initialValue: "a",
+      fallbackPrompt: "fallback",
+      parseFallback: v => v,
+    })).resolves.toBe("b");
+    expect(calls.select[0]?.initialValue).toBeUndefined();
+
+    await expect(prompter.multiselect({
+      message: "选择插件",
+      options: [
+        { value: "1", label: "one" },
+        { value: "2", label: "two" },
+        { value: "3", label: "three", disabled: true },
+      ],
+      initialValues: ["1", "3"],
+      required: true,
+      fallbackPrompt: "fallback",
+      parseFallback: v => v.split(","),
+    })).resolves.toEqual(["1", "2"]);
+    expect(calls.multiselect[0]).toMatchObject({ initialValues: ["1"], required: true });
+  });
+
+  it("throws the localized cancel message when clack returns a cancel symbol", async () => {
+    const { adapter } = createStubAdapter({ select: [cancelSymbol] });
+    const prompter = createScaffoldPrompter({
+      messages: enUS.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await expect(prompter.select({
+      message: "Pick one",
+      options: [{ value: "x", label: "X" }],
+      fallbackPrompt: "fallback",
+      parseFallback: v => v,
+    })).rejects.toThrow(enUS.scaffold.pluginOperationCancelled);
+  });
+
+  it("uses clack confirm in za38 backend upgrade when interactive", async () => {
+    const output: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+      output.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    });
+    const { adapter, calls } = createStubAdapter({ confirm: [false] });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    const runUpgrade = vi.fn(async () => {});
+    await runBackendUpgradeCLI(["upgrade"], {
+      inspectPython: async () => ({
+        status: "ready",
+        installation: { command: "python3", args: [], version: [3, 12, 0], executable: "/usr/bin/python3" },
+      }),
+      probePackage: async () => ({ status: "ready", version: "0.1.8" }),
+      probeLatest: async () => "0.1.9",
+      runUpgrade,
+      prompter,
+    });
+    expect(calls.confirm).toHaveLength(1);
+    expect(calls.confirm[0]).toMatchObject({ message: "确认升级？", initialValue: true });
+    expect(runUpgrade).not.toHaveBeenCalled();
+    expect(output.join("")).toContain(zhCN.scaffold.backendUpgradeCancelled);
+  });
+
+  it("uses clack select and multiselect in za38 plugin pack and re-prompts when all plugins are marked optional", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-pack-"));
+    tempDirs.push(root);
+    const packagingDir = path.join(root, ".za38", "packaging");
+    await mkdir(packagingDir, { recursive: true });
+    await writeFile(path.join(packagingDir, "acme.demo.json"), JSON.stringify({
+      id: "acme.demo",
+      name: "Demo",
+      version: "1.0.0",
+      publisher: { id: "acme", name: "Acme" },
+      frontend: {
+        project: ".",
+        plugins: [{ id: "alpha", required: true }, { id: "beta", required: false }],
+        observed: { alpha: { name: "Alpha", placed: true }, beta: { name: "Beta", placed: true } },
+      },
+    }));
+    vi.mocked(listBusinessPlugins).mockResolvedValue([
+      { pluginId: "alpha", name: "Alpha", status: "enabled", version: "1.0.0" },
+      { pluginId: "beta", name: "Beta", status: "enabled", version: "1.0.0" },
+    ]);
+
+    const output: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+      output.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    });
+
+    const { adapter, calls } = createStubAdapter({
+      select: ["acme.demo.json", "1", "edit"],
+      multiselect: [
+        ["1", "2"],
+        ["1", "2"], // invalid: all optional -> should warn and re-prompt
+        ["2"],
+      ],
+      text: ["acme.demo", "Demo", "1.0.1", "Acme"],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+
+    const selected = await choosePackage(root, async () => root, prompter, zhCN.scaffold);
+    expect(selected.value.id).toBe("acme.demo");
+    expect(selected.value.version).toBe("1.0.1");
+    expect(selected.value.frontend?.plugins).toEqual([
+      { id: "alpha", required: true },
+      { id: "beta", required: false },
+    ]);
+    expect(calls.select[0]?.message).toBe(zhCN.scaffold.pluginDefinitionSelect);
+    expect(calls.select[0]?.options.map(option => option.label)).toEqual(["acme.demo", zhCN.scaffold.pluginDefinitionNew]);
+    expect(calls.multiselect[0]?.initialValues).toEqual(["1", "2"]);
+    expect(calls.multiselect).toHaveLength(3);
+    expect(calls.warn).toContain(zhCN.scaffold.pluginOptionalAllError);
+    // Validate inline ID check rejects invalid IDs and accepts valid ones
+    const idValidate = calls.text[0]?.validate;
+    expect(typeof idValidate).toBe("function");
+    if (typeof idValidate === "function") {
+      expect(idValidate("bad_id")).toBe(zhCN.scaffold.pluginBusinessIdInvalid);
+      expect(idValidate("za38.demo")).toBeUndefined();
+    }
+  });
+
+  it("allows skipping non-essential package metadata and hints where to edit later", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-skip-"));
+    tempDirs.push(root);
+    vi.mocked(listBusinessPlugins).mockResolvedValue([
+      { pluginId: "alpha", name: "Alpha Panel", status: "enabled", version: "2.1.0" },
+    ]);
+    const { adapter, calls } = createStubAdapter({
+      select: ["1", "skip"],
+      multiselect: [["1"]],
+      text: ["za38.alpha"],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    const selected = await choosePackage(root, async () => root, prompter, zhCN.scaffold);
+    expect(selected.value).toMatchObject({
+      id: "za38.alpha",
+      name: "Alpha Panel",
+      version: "2.1.0",
+      publisher: { id: "za38", name: "za38" },
+    });
+    expect(calls.text).toHaveLength(1);
+    expect(calls.text[0]?.placeholder).toBe("za38.alpha");
+    expect(calls.info.join("\n")).toContain(".za38/packaging/za38.alpha.json");
+    expect(calls.info.join("\n")).toContain("plugin.json");
+  });
+
+  it("uses clack select prompts in za38 create interactive mode", async () => {
+    const { adapter, calls } = createStubAdapter({
+      text: ["my-app"],
+      select: ["1", cancelSymbol],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await expect(runCreateCLI([], { prompter })).rejects.toThrow(zhCN.scaffold.pluginOperationCancelled);
+    expect(calls.text[0]?.message).toBe("新工程目录");
+    expect(calls.select[0]?.message).toBe(zhCN.scaffold.contentPromptSelect);
+    expect(calls.select[1]?.message).toBe(zhCN.scaffold.templatePromptSelect);
+  });
+
+  it("uses local/npm source select in za38 plugin create frontend interactive mode", async () => {
+    const apply = vi.fn(async () => {});
+    vi.mocked(planBusinessPluginCreation).mockResolvedValue({
+      target: "src/agent-ui/plugins/my-card",
+      afterPluginId: undefined,
+      apply,
+    });
+    const { adapter, calls } = createStubAdapter({
+      text: ["my-card"],
+      select: ["view", "local"],
+      confirm: [true],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await createPlugin("/tmp/demo", undefined, {}, prompter, zhCN.scaffold, new AbortController().signal);
+    expect(calls.select.map(call => call.message)).toEqual([
+      zhCN.scaffold.pluginTemplateSelect,
+      zhCN.scaffold.pluginSourceSelect,
+    ]);
+    expect(calls.text).toHaveLength(1);
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles existing output ZIP interactively during za38 plugin pack by bumping version and shows spinner/note", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-conflict-"));
+    tempDirs.push(root);
+    await writeFile(path.join(root, "agent.zip"), Buffer.from("PK\x05\x06" + "\0".repeat(18)));
+    await writeFile(path.join(root, "za38.demo-1.0.0.zip"), Buffer.from("existing"));
+
+    const { adapter, calls } = createStubAdapter({
+      select: ["2", "1", "skip", "version"],
+      text: ["agent.zip", "za38.demo", "1.0.1"],
+      confirm: [true, false],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await runPluginCLI(["pack"], { root, prompter });
+    expect(calls.warn.join("\n")).toContain("za38.demo-1.0.0.zip");
+    expect(calls.select.some(call => call.message === zhCN.scaffold.pluginOutputExistsSelect)).toBe(true);
+    expect(calls.note).toHaveLength(1);
+    expect(calls.note[0]?.title).toBe(zhCN.scaffold.pluginPackPreviewTitle);
+    expect(calls.note[0]?.message).toContain("za38.demo-1.0.1.zip");
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinPacking}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinPackingDone}`);
+  });
+
+  it("asks positively whether to activate plugins during za38 plugin install and renders install preview note", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-install-"));
+    tempDirs.push(root);
+    const zipPath = path.join(root, "za38.demo-1.0.0.zip");
+    await writeFile(zipPath, zipSync({
+      "plugin.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        id: "za38.demo",
+        name: "Demo",
+        version: "1.0.0",
+        publisher: { id: "za38", name: "za38" },
+        frontend: { manifest: "frontend/manifest.json" },
+      })),
+      "frontend/manifest.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        plugins: [{ id: "demo-card", path: "plugins/demo-card", required: true }],
+        composition: "composition.json",
+        dependencies: "dependencies.json",
+      })),
+      "frontend/composition.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        instances: [{ key: "demo-card", pluginId: "demo-card", placement: { type: "plugin_slot", parentPluginId: "composer", slot: "leadingActions" } }],
+      })),
+      "frontend/dependencies.json": strToU8(JSON.stringify({ dependencies: [] })),
+      "frontend/plugins/demo-card/manifest.json": strToU8(JSON.stringify({ id: "demo-card", name: "Demo Card", version: "1.0.0" })),
+    }));
+
+    const plannedSources: unknown[] = [];
+    vi.mocked(planBusinessBundleInstall).mockImplementation(async (_project, _id, sources) => {
+      plannedSources.push(...sources);
+      return {
+        layout: "src/agent-ui/app-ui.json",
+        changes: true,
+        initial: {},
+        items: [{
+          pluginId: "demo-card",
+          target: "src/agent-ui/plugins/demo-card",
+          layoutStatus: "unplaced",
+          files: [],
+          resources: [],
+          dependencies: [],
+          provides: [],
+          inject: [],
+          preserve: false,
+          instances: 0,
+          disabled: 0,
+        }],
+        npm: { manager: "pnpm", packages: [], changes: false },
+        mappings: new Map(),
+        checkPreview: async () => {},
+        apply: async () => [],
+      } as unknown as Awaited<ReturnType<typeof planBusinessBundleInstall>>;
+    });
+
+    const { adapter, calls } = createStubAdapter({
+      // Answer "No" to "安装后是否立即激活插件？" -> sets placement to none and skips placement adjustment; then cancel install confirm
+      confirm: [false, false],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await runPluginCLI(["install", zipPath], { root, prompter });
+    expect(calls.confirm[0]).toMatchObject({
+      message: "安装后是否立即激活插件（自动写入页面布局）？",
+      initialValue: true,
+    });
+    expect(calls.select).toHaveLength(0);
+    expect(plannedSources[0]).toMatchObject({ pluginId: "demo-card", placement: { type: "none" } });
+    expect(calls.note).toHaveLength(1);
+    expect(calls.note[0]?.title).toBe(zhCN.scaffold.pluginInstallPreviewTitle);
+    expect(calls.note[0]?.message).toContain(`${zhCN.scaffold.pluginBusinessIdLabel}：za38.demo`);
+    expect(calls.note[0]?.message).not.toContain("    ");
+    expect(calls.info).toContain(zhCN.scaffold.pluginCancelled);
+  });
+});

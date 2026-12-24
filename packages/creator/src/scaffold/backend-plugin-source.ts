@@ -3,7 +3,11 @@ import path from "node:path";
 import { z } from "zod";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
 import { backendName } from "./backend-plugin-process.js";
-import type { Ask } from "./plugin-definition.js";
+import { resolvePrompter, type Ask, type ScaffoldPrompter } from "./prompts.js";
+
+function format(template: string, ...values: string[]) {
+  return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
 
 const text = z.string().trim().min(1);
 export const backendDefinition = z.strictObject({
@@ -12,7 +16,7 @@ export const backendDefinition = z.strictObject({
   dependencies: z.array(text.refine(value => !/^-/u.test(value) && !/[\r\n\0]/u.test(value))).optional(),
 });
 export type BackendDefinition = z.infer<typeof backendDefinition>;
-type Wizard = { ask: Ask; messages: typeof zhCN.scaffold };
+type Wizard = { ask: Ask | ScaffoldPrompter; messages: typeof zhCN.scaffold };
 const invalid = "BUSINESS_PLUGIN_BACKEND_SOURCE";
 
 // Discovery hints only. The backend owns asset selection and validates explicit sources.
@@ -51,6 +55,7 @@ async function sourceDirectory(project: string, source: string) {
 }
 
 export async function resolveBackendSource(project: string, prior: BackendDefinition, wizard?: Wizard) {
+  const prompter = wizard ? resolvePrompter(wizard.ask) : undefined;
   let source = prior.source;
   if (!source || wizard) {
     const choices = await candidates(project);
@@ -58,11 +63,30 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
       if (wizard) process.stdout.write(wizard.messages.pluginReselect + "    " + source + "\n");
       source = undefined;
     }
-    if (wizard) {
-      choices.forEach((name, i) => process.stdout.write(String(i + 1) + ". " + name + "\n"));
+    if (wizard && prompter) {
       const initial = source ? String(choices.indexOf(source) + 1) : !prior.source && choices.length === 1 ? "1" : undefined;
-      const answer = await wizard.ask(wizard.messages.pluginBackendSource, initial);
-      source = /^\d+$/u.test(answer) ? choices[Number(answer) - 1] : answer;
+      if (prompter.isInteractive && choices.length) {
+        const picked = await prompter.select<string>({
+          message: wizard.messages.pluginBackendSourceSelect,
+          options: [
+            ...choices.map(name => ({ value: name, label: name })),
+            { value: "__custom__", label: wizard.messages.pluginBackendSourceCustom },
+          ],
+          initialValue: source ?? (!prior.source && choices.length === 1 ? choices[0] : undefined),
+          fallbackPrompt: wizard.messages.pluginBackendSource,
+          fallbackDefault: initial,
+          parseFallback: answer => answer,
+        });
+        source = picked === "__custom__"
+          ? await prompter.text({ message: wizard.messages.pluginBackendSourceCustom })
+          : picked;
+      } else if (prompter.isInteractive) {
+        source = await prompter.text({ message: wizard.messages.pluginBackendSourceCustom });
+      } else {
+        choices.forEach((name, i) => process.stdout.write(String(i + 1) + ". " + name + "\n"));
+        const answer = await prompter.ask(wizard.messages.pluginBackendSource, initial);
+        source = /^\d+$/u.test(answer) ? choices[Number(answer) - 1] : answer;
+      }
     } else if (choices.length === 1) source = choices[0];
     if (!source) throw new Error(invalid, { cause: choices.join(", ") });
   }
@@ -70,16 +94,55 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
   const plugin = (await lstat(path.join(folder, "plugin.yaml")).catch(() => undefined))?.isFile();
   const basename = path.basename(folder);
   const selected = { ...prior, source: path.relative(project, folder).split(path.sep).join("/") || "." };
-  if (wizard) {
-    const { ask, messages } = wizard;
+  if (wizard && prompter) {
+    const { messages } = wizard;
     const defaults = !prior.source || prior.source === selected.source ? prior : undefined;
-    selected.name = await ask(messages.pluginBackendName, defaults?.name ?? (!plugin && backendName.safeParse(basename).success ? basename : undefined)) || undefined;
-    selected.version = await ask(messages.pluginBackendVersion, defaults?.version ?? (plugin ? undefined : "0.1.0")) || undefined;
-    selected.dependencies = [];
-    for (;;) {
-      const value = await ask(messages.pluginBackendDependency, defaults?.dependencies?.[selected.dependencies.length]);
-      if (!value || value === "-") break;
-      selected.dependencies.push(value);
+    const defaultName = defaults?.name ?? (!plugin && backendName.safeParse(basename).success ? basename : undefined);
+    const defaultVersion = defaults?.version ?? (plugin ? undefined : "0.1.0");
+    const defaultDeps = defaults?.dependencies ?? [];
+    const canSkip = prompter.isInteractive && (Boolean(plugin) || Boolean(defaultName));
+    let customizeBackend = !canSkip;
+    if (canSkip) {
+      const summary = plugin && !defaultName && !defaultVersion && !defaultDeps.length
+        ? messages.pluginBackendMetaUseManifest
+        : [defaultName, defaultVersion, defaultDeps.length ? defaultDeps.join(", ") : undefined].filter(Boolean).join(" · ");
+      const metaChoice = await prompter.select<"skip" | "edit">({
+        message: messages.pluginBackendMetaSelect,
+        options: [
+          { value: "skip", label: messages.pluginBackendMetaSkip, hint: summary },
+          { value: "edit", label: messages.pluginBackendMetaEdit, hint: messages.pluginBackendMetaEditHint },
+        ],
+        initialValue: "skip",
+        fallbackPrompt: messages.pluginBackendMetaSelect,
+        fallbackDefault: "skip",
+        parseFallback: answer => (answer === "edit" ? "edit" : "skip"),
+      });
+      customizeBackend = metaChoice === "edit";
+      if (!customizeBackend) {
+        selected.name = defaultName;
+        selected.version = defaultVersion;
+        selected.dependencies = [...defaultDeps];
+        prompter.info(format(messages.pluginBackendMetaSkipHint, summary));
+      }
+    }
+    if (customizeBackend) {
+      selected.name = await prompter.text({
+        message: messages.pluginBackendName,
+        defaultValue: defaultName,
+      }) || undefined;
+      selected.version = await prompter.text({
+        message: messages.pluginBackendVersion,
+        defaultValue: defaultVersion,
+      }) || undefined;
+      selected.dependencies = [];
+      for (;;) {
+        const value = await prompter.text({
+          message: messages.pluginBackendDependency,
+          defaultValue: defaultDeps[selected.dependencies.length],
+        });
+        if (!value || value === "-") break;
+        selected.dependencies.push(value);
+      }
     }
   }
   const result = backendDefinition.safeParse(selected);

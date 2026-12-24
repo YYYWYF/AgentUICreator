@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
-import { createInterface } from "node:readline/promises";
 import { parseArgs, promisify } from "node:util";
 import { gt, valid } from "semver";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
+import { createScaffoldPrompter, type ScaffoldPrompter } from "./prompts.js";
 import {
   backendScaffoldTool,
   formatPipUpgradeCommand,
@@ -48,6 +48,7 @@ export interface BackendUpgradeDependencies {
   probePackage?: BackendPackageProbe;
   probeLatest?: BackendLatestProbe;
   runUpgrade?: BackendUpgradeRunner;
+  prompter?: ScaffoldPrompter;
 }
 
 export async function runBackendUpgradeCLI(args: string[], dependencies: BackendUpgradeDependencies = {}) {
@@ -91,12 +92,25 @@ export async function runBackendUpgradeCLI(args: string[], dependencies: Backend
   if (current && valid(current) && !gt(latest, current)) { output(format(messages.backendUpgradeAlreadyLatest, current)); return; }
   if (values["dry-run"]) { output(messages.backendUpgradeDryRun); return; }
   if (!values.yes) {
-    if (!process.stdin.isTTY) throw new Error(messages.backendUpgradeNeedsYes);
-    const prompt = createInterface({ input: process.stdin, output: process.stdout });
-    let answer: string;
-    try { answer = (await prompt.question(messages.backendUpgradeConfirm)).trim(); }
-    finally { prompt.close(); }
-    if (!/^y(es)?$/iu.test(answer)) { output(messages.backendUpgradeCancelled); return; }
+    if (!dependencies.prompter && !process.stdin.isTTY) throw new Error(messages.backendUpgradeNeedsYes);
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    process.once("SIGINT", stop);
+    const ownPrompter = dependencies.prompter
+      ? undefined
+      : createScaffoldPrompter({ signal: abort.signal, messages, cancelMessage: messages.backendUpgradeCancelled });
+    const prompter = dependencies.prompter ?? ownPrompter!;
+    let confirmed: boolean;
+    try {
+      confirmed = await prompter.confirm({
+        message: messages.backendUpgradeConfirm,
+        initialValue: true,
+      });
+    } finally {
+      process.off("SIGINT", stop);
+      ownPrompter?.close();
+    }
+    if (!confirmed) { output(messages.backendUpgradeCancelled); return; }
   }
 
   try {

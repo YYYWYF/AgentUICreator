@@ -1,52 +1,90 @@
-import { createInterface } from "node:readline/promises";
 import {
   businessTemplates, planBusinessPluginCreation, type BusinessPlacement, type exportBusinessPlugin,
 } from "@za38.03/agent-ui-creator/project/dev";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
-import type { Ask } from "./plugin-definition.js";
+import {
+  createScaffoldPrompter, resolvePrompter, type Ask, type PromptOption, type ScaffoldPrompter,
+} from "./prompts.js";
 
 type Messages = typeof zhCN.scaffold;
+type BusinessTemplate = (typeof businessTemplates)[number];
 
-/** Keep a single iterator for terminal input and scripted, piped answers alike. */
-export function authoringPrompt(signal: AbortSignal, messages: Messages) {
-  let reader: ReturnType<typeof createInterface> | undefined;
-  let lines: AsyncIterator<string> | undefined;
-  const ask: Ask = async (question, initial) => {
-    signal.throwIfAborted();
-    if (!reader) {
-      reader = createInterface({ input: process.stdin, output: process.stdout, signal });
-      lines = reader[Symbol.asyncIterator]();
-    }
-    process.stdout.write(question + (initial ? ` [${initial}]` : "") + " ");
-    const answer = await lines!.next();
-    if (answer.done) throw new Error(messages.pluginOperationCancelled);
-    return answer.value.trim() || initial || "";
-  };
-  return { ask, close: () => reader?.close() };
+/** Create an interactive TTY prompter with automatic non-TTY line-input fallback. */
+export function authoringPrompt(signal: AbortSignal, messages: Messages): ScaffoldPrompter {
+  return createScaffoldPrompter({ signal, messages });
 }
 
 export async function createPlugin(
   root: string, input: string | undefined, options: { template?: string; npm?: string; export?: string; "with-locales"?: boolean },
-  ask: Ask, messages: Messages, signal: AbortSignal,
+  askOrPrompter: Ask | ScaffoldPrompter, messages: Messages, signal: AbortSignal,
 ) {
+  const prompter = resolvePrompter(askOrPrompter);
   const wizard = !input || !options.template;
-  const pluginId = input ?? await ask(messages.pluginId);
-  const choice = options.template ?? await ask(messages.pluginTemplate, "1");
-  const template = businessTemplates.find((key, index) => choice === key || choice === String(index + 1));
-  if (!template) throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
-  const npm = options.npm ?? (wizard ? await ask(messages.pluginNpm) : "");
-  const member = options.export ?? (npm && wizard ? await ask(messages.pluginMember) : "");
+  const pluginId = input ?? await prompter.text({ message: messages.pluginId });
+  const templateLabels: Record<BusinessTemplate, string> = {
+    view: messages.pluginTemplateView,
+    action: messages.pluginTemplateAction,
+    message: messages.pluginTemplateMessage,
+    container: messages.pluginTemplateContainer,
+    service: messages.pluginTemplateService,
+  };
+  const parseTemplate = (choice: string): BusinessTemplate => {
+    const found = businessTemplates.find((key, index) => choice === key || choice === String(index + 1));
+    if (!found) throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
+    return found;
+  };
+  const template = options.template !== undefined
+    ? parseTemplate(options.template)
+    : await prompter.select<BusinessTemplate>({
+      message: messages.pluginTemplateSelect,
+      options: businessTemplates.map(key => ({ value: key, label: templateLabels[key], hint: key })),
+      initialValue: "view",
+      fallbackPrompt: messages.pluginTemplate,
+      fallbackDefault: "1",
+      parseFallback: parseTemplate,
+    });
+  let npm: string;
+  if (options.npm !== undefined) {
+    npm = options.npm;
+  } else if (wizard && prompter.isInteractive) {
+    const sourceMode = await prompter.select<"local" | "npm">({
+      message: messages.pluginSourceSelect,
+      options: [
+        { value: "local", label: messages.pluginSourceLocal, hint: messages.pluginSourceLocalHint },
+        { value: "npm", label: messages.pluginSourceNpm, hint: messages.pluginSourceNpmHint },
+      ],
+      initialValue: "local",
+      fallbackPrompt: messages.pluginNpm,
+      parseFallback: answer => (answer ? "npm" : "local"),
+    });
+    npm = sourceMode === "npm"
+      ? await prompter.text({
+        message: messages.pluginNpmPrompt,
+        placeholder: "@acme/my-widget",
+        validate: value => (value.trim() ? undefined : messages.pluginNpmRequired),
+      })
+      : "";
+  } else {
+    npm = wizard ? await prompter.text({ message: messages.pluginNpm }) : "";
+  }
+  const member = options.export ?? (npm && wizard
+    ? await prompter.text({ message: messages.pluginMember, placeholder: "MyWidget" })
+    : "");
   const plan = await planBusinessPluginCreation(root, {
     pluginId, template, ...(npm && { npm }), ...(member && { member }), ...(options["with-locales"] && { withLocales: true }),
   });
-  process.stdout.write(`${plan.target}/    ${template}    ${npm || messages.pluginLocal}\n`);
-  if (wizard && !/^y(es)?$/iu.test(await ask(messages.pluginCreateConfirm))) {
-    process.stdout.write(messages.pluginOperationCancelled + "\n");
+  const createSummary = `${plan.target}/    ${template}    ${npm || messages.pluginLocal}`;
+  if (prompter.isInteractive) prompter.info(createSummary);
+  else process.stdout.write(createSummary + "\n");
+  if (wizard && !await prompter.confirm({ message: messages.pluginCreateConfirm, initialValue: true })) {
+    if (prompter.isInteractive) prompter.info(messages.pluginOperationCancelled);
+    else process.stdout.write(messages.pluginOperationCancelled + "\n");
     return;
   }
   signal.throwIfAborted();
   await plan.apply();
-  process.stdout.write(messages.pluginCreated + " " + pluginId + "\n");
+  if (prompter.isInteractive) prompter.info(messages.pluginCreated + " " + pluginId);
+  else process.stdout.write(messages.pluginCreated + " " + pluginId + "\n");
 }
 
 function samePlacement(a: BusinessPlacement, b: BusinessPlacement): boolean {
@@ -67,33 +105,39 @@ export function describePlacement(placement: BusinessPlacement, messages: Messag
   switch (placement.type) {
     case "application": return messages.pluginApplication;
     case "none": return messages.pluginNoPlacement;
-    case "plugin_slot": return `${messages.pluginPlacement}    ${placement.parentPluginId} → ${placement.slot}`;
-    case "sibling": return `${messages.pluginPlacementSibling}    ${relations[placement.relation]} ${placement.anchorPluginId}`;
-    default: return `${messages.pluginPlacementRelative}    ${relations[placement.relation]} ${placement.anchorPluginId}`;
+    case "plugin_slot": return `${messages.pluginPlacement}：${placement.parentPluginId} → ${placement.slot}`;
+    case "sibling": return `${messages.pluginPlacementSibling}：${relations[placement.relation]} ${placement.anchorPluginId}`;
+    default: return `${messages.pluginPlacementRelative}：${relations[placement.relation]} ${placement.anchorPluginId}`;
   }
 }
 
 export async function choosePlacement(
-  plugin: Awaited<ReturnType<typeof exportBusinessPlugin>>, messages: Messages, ask: Ask,
+  plugin: Awaited<ReturnType<typeof exportBusinessPlugin>>, messages: Messages, askOrPrompter: Ask | ScaffoldPrompter,
   option: string | undefined, wizard: boolean, prior?: BusinessPlacement,
 ) {
+  const prompter = resolvePrompter(askOrPrompter);
   const instance = plugin.composition.instances[0]!;
   const placement = instance.placement;
   const labels: Record<string, string> = {
     declared: messages.pluginDeclared, layout: messages.pluginLayout, none: messages.pluginNotFound, application: messages.pluginApplication,
   };
   const suggested = placement.type === "none" || placement.type === "application" ? "" : "    " + describePlacement(placement, messages);
-  process.stdout.write(labels[plugin.origin]! + suggested + "\n");
+  if (!prompter.isInteractive) {
+    process.stdout.write(labels[plugin.origin]! + suggested + "\n");
+  }
   if (placement.type === "application") {
     if (option) throw new Error(messages.pluginHelp);
     return;
   }
-  if (plugin.candidates.length > 1 || (prior?.type === "sibling" && samePlacement(placement, prior))) {
-    plugin.candidates.forEach((item, i) => process.stdout.write(`${i + 1}. ${describePlacement(item, messages)}\n`));
-  }
-  const shouldPrompt = wizard || (placement.type === "none" && Boolean(process.stdin.isTTY));
-  if (!option && shouldPrompt && plugin.compatibleSlots.length) {
-    process.stdout.write(messages.pluginSlots + " " + plugin.compatibleSlots.join(", ") + "\n");
+  const showCandidates = plugin.candidates.length > 1 || (prior?.type === "sibling" && samePlacement(placement, prior));
+  const shouldPrompt = wizard || (placement.type === "none" && Boolean(process.stdin.isTTY || prompter.isInteractive));
+  if (!prompter.isInteractive) {
+    if (showCandidates) {
+      plugin.candidates.forEach((item, i) => process.stdout.write(`${i + 1}. ${describePlacement(item, messages)}\n`));
+    }
+    if (!option && shouldPrompt && plugin.compatibleSlots.length) {
+      process.stdout.write(messages.pluginSlots + " " + plugin.compatibleSlots.join(", ") + "\n");
+    }
   }
   let saved: string | undefined;
   let stalePrior = false;
@@ -110,9 +154,40 @@ export async function choosePlacement(
       else stalePrior = true;
     }
   }
-  if (stalePrior) process.stdout.write(messages.pluginReselect + "\n");
-  const choice = option ?? (shouldPrompt
-    ? await ask(messages.pluginChoosePlacement, saved ?? (placement.type === "none" ? "none" : "auto")) : "auto");
+  if (stalePrior) prompter.warn(messages.pluginReselect);
+  const defaultChoice = saved ?? (placement.type === "none" ? "none" : "auto");
+  let choice: string;
+  if (option !== undefined) {
+    choice = option;
+  } else if (shouldPrompt) {
+    const selectOptions: PromptOption[] = [];
+    if (placement.type !== "none") {
+      selectOptions.push({
+        value: "auto",
+        label: messages.pluginPlacementAuto,
+        hint: `${labels[plugin.origin]!} · ${describePlacement(placement, messages)}`,
+      });
+    }
+    if (showCandidates) {
+      plugin.candidates.forEach((item, i) => {
+        selectOptions.push({ value: String(i + 1), label: describePlacement(item, messages) });
+      });
+    }
+    for (const slotKey of plugin.compatibleSlots) {
+      selectOptions.push({ value: slotKey, label: slotKey, hint: messages.pluginSlots });
+    }
+    selectOptions.push({ value: "none", label: messages.pluginPlacementNoneOption });
+    choice = await prompter.select({
+      message: messages.pluginPlacementSelect.replace("{0}", instance.pluginId),
+      options: selectOptions,
+      initialValue: defaultChoice,
+      fallbackPrompt: messages.pluginChoosePlacement,
+      fallbackDefault: defaultChoice,
+      parseFallback: answer => answer,
+    });
+  } else {
+    choice = "auto";
+  }
   if (choice === "auto") return;
   if (choice === "none") return { type: "none" } as const;
   const candidate = plugin.candidates[Number(choice) - 1];
@@ -128,10 +203,10 @@ export function resourceSummary(
 ) {
   const lines: string[] = [];
   if (localization) {
-    lines.push(`${messages.pluginLocales} ${localization.supportedLocales.join(", ")}    ${messages.pluginFallback} ${localization.defaultLocale}`);
+    lines.push(`${messages.pluginLocales}${localization.supportedLocales.join(", ")}（${messages.pluginFallback}${localization.defaultLocale}）`);
     if (localization.supportedLocales.length === 1) lines.push(messages.pluginSingleLanguage);
-    if (missing.length) lines.push(messages.pluginMissingTranslations + " " + missing.join(", "));
+    if (missing.length) lines.push(messages.pluginMissingTranslations + missing.join(", "));
   }
-  if (dependencies.length) lines.push(messages.pluginExternal + " " + dependencies.map(item => item.name).join(", "));
+  if (dependencies.length) lines.push(messages.pluginExternal + dependencies.map(item => item.name).join(", "));
   return lines;
 }

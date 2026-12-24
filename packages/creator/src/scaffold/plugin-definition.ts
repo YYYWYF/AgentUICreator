@@ -7,9 +7,16 @@ import { backendDefinition, resolveBackendSource } from "./backend-plugin-source
 import { releaseSnapshotSchema } from "./plugin-release.js";
 import { publishFile } from "./plugin-publication.js";
 import { placementSchema, validateBusinessId } from "./plugin-archive.js";
+import { resolvePrompter, type Ask, type ScaffoldPrompter } from "./prompts.js";
 
-export type Ask = (prompt: string, initial?: string) => Promise<string>;
+export type { Ask };
 type Messages = typeof zhCN.scaffold;
+const businessIdPattern = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
+
+function format(template: string, ...values: string[]) {
+  return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
+
 const text = z.string().trim().min(1);
 const definition = z.strictObject({
   id: text, name: text, version: text, publisher: z.object({ id: text, name: text }),
@@ -26,7 +33,7 @@ export type Definition = z.infer<typeof definition>;
 type Candidate = Awaited<ReturnType<typeof listBusinessPlugins>>[number];
 
 function reviewCandidates(
-  prior: Definition["frontend"], project: string, plugins: Candidate[], messages: Messages,
+  prior: Definition["frontend"], project: string, plugins: Candidate[], messages: Messages, printList: boolean,
 ) {
   const indices = new Set<number>();
   const positions = new Map<string, number>();
@@ -34,10 +41,12 @@ function reviewCandidates(
   const states: Record<string, string> = { enabled: messages.pluginEnabled, disabled: messages.pluginDisabled, unplaced: messages.pluginUnplaced };
   plugins.forEach((item, i) => {
     positions.set(item.pluginId, positions.has(item.pluginId) ? 0 : i + 1);
-    const label = prior && !saved.has(item.pluginId) ? "    " + messages.pluginNotSelected : "";
-    process.stdout.write(String(i + 1) + ". " + [item.pluginId, item.name, states[item.status]].join("    ") + label + "\n");
+    if (printList) {
+      const label = prior && !saved.has(item.pluginId) ? "    " + messages.pluginNotSelected : "";
+      process.stdout.write(String(i + 1) + ". " + [item.pluginId, item.name, states[item.status]].join("    ") + label + "\n");
+    }
   });
-  if (!prior) return { positions };
+  if (!prior) return { positions, saved, states };
   if (prior.project !== project) process.stdout.write(messages.pluginProject + "    " + prior.project + " → " + project + "\n");
   for (const { id } of prior.plugins) {
     const index = positions.get(id);
@@ -53,7 +62,7 @@ function reviewCandidates(
   }
   const valid = prior.project === project && indices.size === prior.plugins.length;
   if (!valid) process.stdout.write(messages.pluginReselect + "\n");
-  return { positions, initial: valid ? [...indices].join(",") : undefined };
+  return { positions, saved, states, initial: valid ? [...indices].join(",") : undefined };
 }
 
 async function definitionFolder(root: string, create = false) {
@@ -70,7 +79,7 @@ async function definitionFolder(root: string, create = false) {
   return dir;
 }
 
-async function chooseDefinition(root: string, ask: Ask, messages: Messages) {
+async function chooseDefinition(root: string, prompter: ScaffoldPrompter, messages: Messages) {
   const dir = await definitionFolder(root);
   const entries = await readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -78,12 +87,29 @@ async function chooseDefinition(root: string, ask: Ask, messages: Messages) {
   });
   const names = entries.filter(item => item.isFile() && item.name.endsWith(".json")).map(item => item.name).sort();
   if (!names.length) return;
-  names.forEach((name, i) => process.stdout.write(`${i + 1}. ${name}\n`));
-  const index = Number(await ask(messages.pluginDefinition, "0"));
-  if (index === 0) return;
-  const name = names[index - 1];
-  if (!name) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-  const file = path.join(dir, name);
+  const selectedName = await prompter.select<string>({
+    message: messages.pluginDefinitionSelect,
+    options: [
+      ...names.map(name => ({ value: name, label: name.replace(/\.json$/u, ""), hint: name })),
+      { value: "__new__", label: messages.pluginDefinitionNew },
+    ],
+    initialValue: names[0],
+    fallbackPrompt: messages.pluginDefinition,
+    fallbackDefault: "0",
+    printFallback() {
+      process.stdout.write(messages.pluginDefinitionHeader + "\n");
+      names.forEach((name, i) => process.stdout.write(`${i + 1}. ${name}\n`));
+    },
+    parseFallback(answer) {
+      const index = Number(answer);
+      if (index === 0) return "__new__";
+      const name = names[index - 1];
+      if (!name) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      return name;
+    },
+  });
+  if (selectedName === "__new__") return;
+  const file = path.join(dir, selectedName);
   const original = await readFile(file, "utf8");
   try {
     return { file, original, value: definition.parse(JSON.parse(original)) };
@@ -92,41 +118,101 @@ async function chooseDefinition(root: string, ask: Ask, messages: Messages) {
 
 /** Re-scan the selected project. A saved definition supplies defaults, never execution authority. */
 export async function choosePackage(
-  root: string, frontend: () => Promise<string>, ask: Ask, messages: Messages, defaultBackendDirectory?: string,
+  root: string, frontend: () => Promise<string>, askOrPrompter: Ask | ScaffoldPrompter, messages: Messages, defaultBackendDirectory?: string,
 ) {
+  const prompter = resolvePrompter(askOrPrompter);
   const resolvedRoot = path.resolve(root);
-  const previous = await chooseDefinition(root, ask, messages);
+  const previous = await chooseDefinition(root, prompter, messages);
   const old = previous?.value;
   if (old) process.stdout.write([messages.pluginPrevious, old.id, old.name, old.version].join("    ") + "\n");
-  const scope = await ask(messages.pluginScope, old?.backend ? old.frontend ? "3" : "2" : "1");
-  if (!["1", "2", "3"].includes(scope)) throw new Error(messages.invalidContent);
+  const defaultScope: "1" | "2" | "3" = old?.backend ? (old.frontend ? "3" : "2") : "1";
+  const scope = await prompter.select<"1" | "2" | "3">({
+    message: messages.pluginScopeSelect,
+    options: [
+      { value: "1", label: messages.contentFrontendOnly },
+      { value: "2", label: messages.contentBackendOnly },
+      { value: "3", label: messages.contentBoth },
+    ],
+    initialValue: defaultScope,
+    fallbackPrompt: messages.pluginScope,
+    fallbackDefault: defaultScope,
+    parseFallback(answer) {
+      if (answer === "1" || answer === "2" || answer === "3") return answer;
+      throw new Error(messages.invalidContent);
+    },
+  });
   let selected: (Candidate & { required: boolean })[] | undefined;
   let project: "." | "./frontend" = ".";
   if (scope !== "2") {
     const target = await frontend();
     project = path.resolve(target) === resolvedRoot ? "." : "./frontend";
     const plugins = await listBusinessPlugins(target);
-    const { initial, positions } = reviewCandidates(old?.frontend, project, plugins, messages);
+    const { initial, positions, saved, states } = reviewCandidates(old?.frontend, project, plugins, messages, !prompter.isInteractive);
     if (!plugins.length) throw new Error("BUSINESS_PLUGIN_NO_CANDIDATES");
     const prior = old?.frontend?.project === project ? old.frontend : undefined;
-    const answer = await ask(messages.pluginChoose, initial);
-    const choices = answer.split(",").map(index => {
+    const chosenIndices = await prompter.multiselect<string>({
+      message: messages.pluginChooseSelect,
+      options: plugins.map((item, i) => ({
+        value: String(i + 1),
+        label: item.name && item.name !== item.pluginId ? `${item.pluginId} (${item.name})` : item.pluginId,
+        hint: [
+          states[item.status],
+          old?.frontend && !saved.has(item.pluginId) ? messages.pluginNotSelected : "",
+          positions.get(item.pluginId) === 0 ? messages.pluginAmbiguousSelection : "",
+        ].filter(Boolean).join(" · "),
+        disabled: positions.get(item.pluginId) === 0,
+      })),
+      initialValues: initial ? initial.split(",") : undefined,
+      required: true,
+      fallbackPrompt: messages.pluginChoose,
+      fallbackDefault: initial,
+      parseFallback(answer) {
+        return answer.split(",").map(token => token.trim());
+      },
+    });
+    const choices = chosenIndices.map(index => {
       const item = plugins[Number(index) - 1];
       if (!item || !positions.get(item.pluginId)) {
         throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
       }
       return item;
     });
-    if (new Set(choices).size !== choices.length) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+    if (!choices.length || new Set(choices).size !== choices.length) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     const previousOptional = choices.flatMap((choice, i) =>
       prior?.plugins.some(item => item.id === choice.pluginId && !item.required) ? [i + 1] : []);
     let optional: number[] = [];
     if (choices.length > 1) {
-      choices.forEach((choice, i) => process.stdout.write(`${i + 1}. ${choice.pluginId}\n`));
-      const input = await ask(messages.pluginOptional, previousOptional.join(",") || "0");
-      optional = input === "0" ? [] : input.split(",").map(token => Number(token.trim()));
-      if (optional.some(index => !choices[index - 1]) || new Set(optional).size === choices.length) {
-        throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      for (;;) {
+        const picked = await prompter.multiselect<string>({
+          message: messages.pluginOptionalSelect,
+          options: choices.map((choice, i) => ({
+            value: String(i + 1),
+            label: choice.pluginId,
+            ...(choice.name && choice.name !== choice.pluginId && { hint: choice.name }),
+          })),
+          initialValues: previousOptional.map(String),
+          required: false,
+          fallbackPrompt: messages.pluginOptional,
+          fallbackDefault: previousOptional.join(",") || "0",
+          printFallback() {
+            choices.forEach((choice, i) => process.stdout.write(`${i + 1}. ${choice.pluginId}\n`));
+          },
+          parseFallback(input) {
+            return input === "0" ? [] : input.split(",").map(token => token.trim());
+          },
+        });
+        optional = picked.map(token => Number(token));
+        if (optional.some(index => !choices[index - 1])) {
+          throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+        }
+        if (new Set(optional).size === choices.length) {
+          if (prompter.isInteractive) {
+            prompter.warn(messages.pluginOptionalAllError);
+            continue;
+          }
+          throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+        }
+        break;
       }
     }
     selected = choices.map((item, i) => ({ ...item, required: !optional.includes(i + 1) }));
@@ -134,8 +220,21 @@ export async function choosePackage(
   let backend: Definition["backend"];
   if (scope !== "1") {
     const prior = old?.backend;
-    const mode = await ask(messages.pluginBackendMode, prior && "project" in prior ? "2" : "1");
-    if (mode !== "1" && mode !== "2") throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+    const defaultMode: "1" | "2" = prior && "project" in prior ? "2" : "1";
+    const mode = await prompter.select<"1" | "2">({
+      message: messages.pluginBackendModeSelect,
+      options: [
+        { value: "1", label: messages.pluginBackendModeArchive },
+        { value: "2", label: messages.pluginBackendModeProject },
+      ],
+      initialValue: defaultMode,
+      fallbackPrompt: messages.pluginBackendMode,
+      fallbackDefault: defaultMode,
+      parseFallback(answer) {
+        if (answer === "1" || answer === "2") return answer;
+        throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      },
+    });
     const last = (prior && (mode === "1" && "archive" in prior ? prior.archive : mode === "2" && "project" in prior ? prior.project : undefined))
       ?? (mode === "2" ? defaultBackendDirectory : undefined);
     let initial = last;
@@ -146,7 +245,7 @@ export async function choosePackage(
         initial = undefined;
       }
     }
-    const input = await ask(messages.pluginBackendPath, initial);
+    const input = await prompter.text({ message: messages.pluginBackendPath, defaultValue: initial });
     if (!input) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, input)).split(path.sep).join("/") || ".";
     if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
@@ -154,16 +253,61 @@ export async function choosePackage(
     else {
       const existing = prior && "project" in prior && path.resolve(root, prior.project) === path.resolve(root, relative)
         ? { ...prior, project: relative } : { project: relative };
-      backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask, messages })).options;
+      backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask: prompter, messages })).options;
     }
   }
-  const id = await ask(messages.pluginBusinessId, old?.id);
+  const idPlaceholder = old?.id ?? `za38.${selected?.[0]?.pluginId ?? "demo"}`;
+  const id = await prompter.text({
+    message: messages.pluginBusinessId,
+    defaultValue: old?.id,
+    placeholder: idPlaceholder,
+    validate: value => (businessIdPattern.test(value) ? undefined : messages.pluginBusinessIdInvalid),
+  });
   validateBusinessId(id);
   const publisher = id.split(".")[0]!;
+  const fallbackDefaultName = old?.name ?? selected?.[0]?.name;
+  const defaultName = fallbackDefaultName ?? id.split(".")[1]!;
+  const defaultVersion = old?.version ?? selected?.[0]?.version ?? "1.0.0";
+  const defaultPublisherName = old?.publisher.name ?? publisher;
+  let name = defaultName;
+  let version = defaultVersion;
+  let publisherName = defaultPublisherName;
+  let customizeMeta = !prompter.isInteractive;
+  if (prompter.isInteractive) {
+    const metaChoice = await prompter.select<"skip" | "edit">({
+      message: messages.pluginMetadataSelect,
+      options: [
+        {
+          value: "skip",
+          label: messages.pluginMetadataSkip,
+          hint: format(messages.pluginMetadataSummary, defaultName, defaultVersion, defaultPublisherName),
+        },
+        {
+          value: "edit",
+          label: messages.pluginMetadataEdit,
+          hint: messages.pluginMetadataEditHint,
+        },
+      ],
+      initialValue: "skip",
+      fallbackPrompt: messages.pluginMetadataSelect,
+      fallbackDefault: "skip",
+      parseFallback: answer => (answer === "edit" ? "edit" : "skip"),
+    });
+    customizeMeta = metaChoice === "edit";
+    if (!customizeMeta) {
+      prompter.info(format(messages.pluginMetadataSkippedHint, defaultName, defaultVersion, defaultPublisherName, id));
+    }
+  }
+  if (customizeMeta) {
+    name = await prompter.text({ message: messages.pluginName, defaultValue: prompter.isInteractive ? defaultName : fallbackDefaultName });
+    version = await prompter.text({ message: messages.pluginVersion, defaultValue: defaultVersion });
+    publisherName = await prompter.text({ message: messages.pluginPublisher, defaultValue: defaultPublisherName });
+  }
   const parsed = definition.safeParse({
-    id, name: await ask(messages.pluginName, old?.name ?? selected?.[0]?.name),
-    version: await ask(messages.pluginVersion, old?.version ?? selected?.[0]?.version ?? "1.0.0"),
-    publisher: { id: publisher, name: await ask(messages.pluginPublisher, old?.publisher.name ?? publisher) },
+    id,
+    name,
+    version,
+    publisher: { id: publisher, name: publisherName },
     ...(selected && { frontend: {
       project, plugins: selected.map(({ pluginId, required }) => ({ id: pluginId, required })),
       observed: Object.fromEntries(selected.map(item => [item.pluginId, { name: item.name, placed: item.status !== "unplaced" }])),
