@@ -241,6 +241,7 @@ describe("scaffold @clack/prompts adapter", () => {
     }));
     vi.mocked(listBusinessPlugins).mockResolvedValue([
       { pluginId: "alpha", name: "Alpha", status: "enabled", version: "1.0.0" },
+      { pluginId: "project-workspace", name: "Project Workspace", status: "enabled", version: "0.0.1" },
       { pluginId: "beta", name: "Beta", status: "enabled", version: "1.0.0" },
     ]);
 
@@ -266,6 +267,7 @@ describe("scaffold @clack/prompts adapter", () => {
     });
 
     const selected = await choosePackage(root, async () => root, prompter, zhCN.scaffold);
+    expect(calls.multiselect[0]?.options.map(option => option.label)).toEqual(["alpha (Alpha)", "beta (Beta)"]);
     expect(selected.value.id).toBe("acme.demo");
     expect(selected.value.version).toBe("1.0.1");
     expect(selected.value.frontend?.plugins).toEqual([
@@ -284,6 +286,19 @@ describe("scaffold @clack/prompts adapter", () => {
       expect(idValidate("bad_id")).toBe(zhCN.scaffold.pluginBusinessIdInvalid);
       expect(idValidate("za38.demo")).toBeUndefined();
     }
+  });
+
+  it("reports no pack candidates when the platform workspace demo is the only plugin", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-demo-"));
+    tempDirs.push(root);
+    vi.mocked(listBusinessPlugins).mockResolvedValue([
+      { pluginId: "project-workspace", name: "Project Workspace", status: "enabled", version: "0.0.1" },
+    ]);
+    const { adapter, calls } = createStubAdapter({ select: ["1"] });
+    const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+    await expect(choosePackage(root, async () => root, prompter, zhCN.scaffold))
+      .rejects.toThrow("BUSINESS_PLUGIN_NO_CANDIDATES");
+    expect(calls.multiselect).toHaveLength(0);
   });
 
   it("allows skipping non-essential package metadata and hints where to edit later", async () => {
@@ -718,5 +733,188 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(calls.note[0]?.message).toContain(`${zhCN.scaffold.pluginBusinessIdLabel}：za38.demo`);
     expect(calls.note[0]?.message).not.toContain("    ");
     expect(calls.info).toContain(zhCN.scaffold.pluginCancelled);
+  });
+
+  it("auto-uses workspace backend directory in interactive pack without asking mode or path", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-backend-auto-"));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "backend/personal_agent/tool"), { recursive: true });
+    vi.mocked(listBusinessPlugins).mockResolvedValue([
+      { pluginId: "alpha", name: "Alpha", status: "enabled", version: "1.0.0" },
+    ]);
+
+    const { adapter, calls } = createStubAdapter({
+      // scope: both ("3"), backend source: "personal_agent", backend meta: "skip", business meta: "skip"
+      select: ["3", "personal_agent", "skip", "skip"],
+      multiselect: [["1"]],
+      text: ["za38.alpha"],
+    });
+    const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+
+    const selected = await choosePackage(root, async () => path.join(root, "frontend"), prompter, zhCN.scaffold, "backend");
+    expect(selected.value.backend).toEqual({
+      project: "backend",
+      source: "personal_agent",
+      name: "personal_agent",
+      version: "0.1.0",
+      dependencies: [],
+    });
+    expect(calls.select.map(item => item.message)).not.toContain(zhCN.scaffold.pluginBackendModeSelect);
+    expect(calls.select.map(item => item.message)).toContain(zhCN.scaffold.pluginBackendSourceSelect);
+    expect(calls.text).toHaveLength(1);
+    expect(calls.text[0]?.message).toBe(zhCN.scaffold.pluginBusinessId);
+    expect(calls.info.some(msg => msg.includes("./backend") && msg.includes("--backend-archive"))).toBe(true);
+  });
+
+  it("defaults to local backend project and shows mode-specific path prompts when no workspace backend exists", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-backend-manual-"));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "custom-backend/crm/tool"), { recursive: true });
+    await writeFile(path.join(root, "prebuilt.zip"), zipSync({ "plugin.yaml": strToU8("name: crm") }));
+
+    // Case 1: choose local backend project ("2")
+    const projectStub = createStubAdapter({
+      // scope: backend only ("2"), backend mode: project ("2"), backend source: "crm", backend meta: "skip", business meta: "skip"
+      select: ["2", "2", "crm", "skip", "skip"],
+      text: ["./custom-backend", "za38.crm"],
+    });
+    const projectPrompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter: projectStub.adapter });
+    const projectSelected = await choosePackage(root, async () => root, projectPrompter, zhCN.scaffold);
+    expect(projectSelected.value.backend).toMatchObject({ project: "custom-backend", source: "crm" });
+    const modePrompt = projectStub.calls.select[1];
+    expect(modePrompt?.message).toBe(zhCN.scaffold.pluginBackendModeSelect);
+    expect(modePrompt?.initialValue).toBe("2");
+    expect(modePrompt?.options[0]?.value).toBe("2");
+    expect(modePrompt?.options[1]?.value).toBe("1");
+    expect(projectStub.calls.text[0]?.message).toBe(zhCN.scaffold.pluginBackendProjectPath);
+    expect(projectStub.calls.text[0]?.message).not.toContain("或");
+
+    // Case 2: choose existing backend ZIP ("1")
+    const archiveStub = createStubAdapter({
+      // scope: backend only ("2"), backend mode: archive ("1"), business meta: "skip"
+      select: ["2", "1", "skip"],
+      text: ["./prebuilt.zip", "za38.prebuilt"],
+    });
+    const archivePrompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter: archiveStub.adapter });
+    const archiveSelected = await choosePackage(root, async () => root, archivePrompter, zhCN.scaffold);
+    expect(archiveSelected.value.backend).toEqual({ archive: "prebuilt.zip" });
+    expect(archiveStub.calls.text[0]?.message).toBe(zhCN.scaffold.pluginBackendArchivePath);
+    expect(archiveStub.calls.text[0]?.message).not.toContain("或");
+  });
+
+  it("keeps saved archive mode when resuming a packaging definition even if workspace backend exists", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-backend-saved-archive-"));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "backend/personal_agent/tool"), { recursive: true });
+    await mkdir(path.join(root, ".za38/packaging"), { recursive: true });
+    await writeFile(path.join(root, "prebuilt.zip"), zipSync({ "plugin.yaml": strToU8("name: crm") }));
+    await writeFile(path.join(root, ".za38/packaging/za38.prebuilt.json"), JSON.stringify({
+      id: "za38.prebuilt",
+      name: "Prebuilt",
+      version: "1.0.0",
+      publisher: { id: "za38", name: "za38" },
+      backend: { archive: "prebuilt.zip" },
+    }));
+
+    const { adapter, calls } = createStubAdapter({
+      // definition: za38.prebuilt.json, scope: backend only ("2"), backend mode: archive ("1"), business meta: "skip"
+      select: ["za38.prebuilt.json", "2", "1", "skip"],
+      text: ["prebuilt.zip", "za38.prebuilt"],
+    });
+    const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+    const selected = await choosePackage(root, async () => path.join(root, "frontend"), prompter, zhCN.scaffold, "backend");
+    expect(selected.value.backend).toEqual({ archive: "prebuilt.zip" });
+    const modePrompt = calls.select.find(item => item.message === zhCN.scaffold.pluginBackendModeSelect);
+    expect(modePrompt?.initialValue).toBe("1");
+    expect(calls.text[0]?.message).toBe(zhCN.scaffold.pluginBackendArchivePath);
+  });
+
+  it("scopes each prompt to a child AbortSignal so leaky adapters do not trigger MaxListenersExceededWarning", async () => {
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => {
+      warnings.push(warning);
+    };
+    process.on("warning", onWarning);
+    try {
+      const parent = new AbortController();
+      let activeChildSignal: AbortSignal | undefined;
+      const leakyAdapter: ClackAdapter = {
+        text: (async opts => {
+          // Mimic @clack/core@1.4.3 adding an abort listener without removing it on submit.
+          opts.signal?.addEventListener("abort", () => {}, { once: true });
+          activeChildSignal = opts.signal;
+          return "ok";
+        }) as ClackAdapter["text"],
+        confirm: (async opts => {
+          opts.signal?.addEventListener("abort", () => {}, { once: true });
+          return true;
+        }) as ClackAdapter["confirm"],
+        select: (async opts => {
+          opts.signal?.addEventListener("abort", () => {}, { once: true });
+          return opts.options[0]?.value ?? "";
+        }) as ClackAdapter["select"],
+        multiselect: (async opts => {
+          opts.signal?.addEventListener("abort", () => {}, { once: true });
+          return [];
+        }) as ClackAdapter["multiselect"],
+        isCancel: ((value: unknown) => typeof value === "symbol") as ClackAdapter["isCancel"],
+        spinner: opts => {
+          opts?.signal?.addEventListener("abort", () => {}, { once: true });
+          return { start() {}, stop() {}, error() {} };
+        },
+      };
+
+      const prompter = createScaffoldPrompter({
+        signal: parent.signal,
+        messages: zhCN.scaffold,
+        interactive: true,
+        adapter: leakyAdapter,
+      });
+
+      for (let i = 0; i < 15; i += 1) {
+        await prompter.text({ message: `step ${i}` });
+        await prompter.select({
+          message: `select ${i}`,
+          options: [{ value: "a", label: "A" }],
+          fallbackPrompt: "select",
+          parseFallback: v => v,
+        });
+        await prompter.confirm({ message: `confirm ${i}` });
+        const spin = prompter.spinner(`spin ${i}`);
+        spin.stop();
+      }
+
+      // Let any scheduled Node process warnings flush.
+      await new Promise(resolve => setImmediate(resolve));
+      expect(warnings.filter(w => w.name === "MaxListenersExceededWarning")).toHaveLength(0);
+      expect(activeChildSignal).toBeDefined();
+      expect(activeChildSignal?.aborted).toBe(false);
+
+      // Verify parent abort still propagates to an in-flight prompt's child signal.
+      let inFlightSignal: AbortSignal | undefined;
+      let release!: () => void;
+      const abortAdapter: ClackAdapter = {
+        ...leakyAdapter,
+        text: (opts => new Promise<string | symbol>(resolve => {
+          inFlightSignal = opts.signal;
+          opts.signal?.addEventListener("abort", () => resolve(Symbol.for("cancel")), { once: true });
+          release = () => resolve("done");
+        })) as ClackAdapter["text"],
+      };
+      const abortPrompter = createScaffoldPrompter({
+        signal: parent.signal,
+        messages: zhCN.scaffold,
+        interactive: true,
+        adapter: abortAdapter,
+      });
+      const pending = abortPrompter.text({ message: "wait" });
+      expect(inFlightSignal?.aborted).toBe(false);
+      parent.abort();
+      expect(inFlightSignal?.aborted).toBe(true);
+      await expect(pending).rejects.toThrow(zhCN.scaffold.pluginOperationCancelled);
+      release?.();
+    } finally {
+      process.off("warning", onWarning);
+    }
   });
 });

@@ -155,7 +155,9 @@ async function askBackendPath(
   };
   for (;;) {
     const input = await prompter.text({
-      message: messages.pluginBackendPath,
+      message: prompter.isInteractive
+        ? (archive ? messages.pluginBackendArchivePath : messages.pluginBackendProjectPath)
+        : messages.pluginBackendPath,
       defaultValue: initial,
       placeholder: initial ?? (archive ? "./backend-plugin.zip" : "./backend"),
       validate,
@@ -209,7 +211,8 @@ export async function choosePackage(
   if (scope !== "2") {
     const target = await frontend();
     project = path.resolve(target) === resolvedRoot ? "." : "./frontend";
-    const plugins = await listBusinessPlugins(target);
+    // The platform preset installs this navigation demo as project-owned source.
+    const plugins = (await listBusinessPlugins(target)).filter(item => item.pluginId !== "project-workspace");
     const { initial, positions, saved, states } = reviewCandidates(old?.frontend, project, plugins, messages, prompter);
     if (!plugins.length) throw new Error("BUSINESS_PLUGIN_NO_CANDIDATES");
     const prior = old?.frontend?.project === project ? old.frontend : undefined;
@@ -284,40 +287,55 @@ export async function choosePackage(
   let archiveBytes: Buffer | undefined;
   if (scope !== "1") {
     const prior = old?.backend;
-    const defaultMode: "1" | "2" = prior && "project" in prior ? "2" : "1";
-    const mode = await prompter.select<"1" | "2">({
-      message: messages.pluginBackendModeSelect,
-      options: [
-        { value: "1", label: messages.pluginBackendModeArchive },
-        { value: "2", label: messages.pluginBackendModeProject },
-      ],
-      initialValue: defaultMode,
-      fallbackPrompt: messages.pluginBackendMode,
-      fallbackDefault: defaultMode,
-      parseFallback(answer) {
-        if (answer === "1" || answer === "2") return answer;
-        throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-      },
-    });
-    const last = (prior && (mode === "1" && "archive" in prior ? prior.archive : mode === "2" && "project" in prior ? prior.project : undefined))
-      ?? (mode === "2" ? defaultBackendDirectory : undefined);
-    let initial = last;
-    if (prior && last) {
-      const info = await lstat(path.resolve(root, last)).catch(() => undefined);
-      if (!(mode === "1" ? info?.isFile() : info?.isDirectory())) {
-        if (prompter.isInteractive) prompter.warn(`${messages.pluginReselect}（${last}）`);
-        else process.stdout.write(messages.pluginReselect + "    " + last + "\n");
-        initial = undefined;
-      }
-    }
-    const { relative, bytes } = await askBackendPath(resolvedRoot, mode, initial, prompter, messages);
-    if (mode === "1") {
-      backend = { archive: relative };
-      archiveBytes = bytes;
-    } else {
-      const existing = prior && "project" in prior && path.resolve(root, prior.project) === path.resolve(root, relative)
-        ? { ...prior, project: relative } : { project: relative };
+    const autoBackendDirectory = prompter.isInteractive && defaultBackendDirectory
+      && (!prior || ("project" in prior && path.resolve(root, prior.project) === path.resolve(root, defaultBackendDirectory)))
+      && (await lstat(path.resolve(root, defaultBackendDirectory)).catch(() => undefined))?.isDirectory()
+      ? defaultBackendDirectory
+      : undefined;
+    if (autoBackendDirectory) {
+      const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, autoBackendDirectory)).split(path.sep).join("/") || ".";
+      if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+      const displayDir = relative === "." ? "." : `./${relative}`;
+      prompter.info(format(messages.pluginBackendProjectAuto, displayDir));
+      const existing = prior && "project" in prior ? { ...prior, project: relative } : { project: relative };
       backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask: prompter, messages })).options;
+    } else {
+      const interactiveDefaultMode: "1" | "2" = prior && "archive" in prior ? "1" : "2";
+      const fallbackDefaultMode: "1" | "2" = prior && "project" in prior ? "2" : "1";
+      const mode = await prompter.select<"1" | "2">({
+        message: messages.pluginBackendModeSelect,
+        options: [
+          { value: "2", label: messages.pluginBackendModeProject, hint: messages.pluginBackendModeProjectHint },
+          { value: "1", label: messages.pluginBackendModeArchive, hint: messages.pluginBackendModeArchiveHint },
+        ],
+        initialValue: interactiveDefaultMode,
+        fallbackPrompt: messages.pluginBackendMode,
+        fallbackDefault: fallbackDefaultMode,
+        parseFallback(answer) {
+          if (answer === "1" || answer === "2") return answer;
+          throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
+        },
+      });
+      const last = (prior && (mode === "1" && "archive" in prior ? prior.archive : mode === "2" && "project" in prior ? prior.project : undefined))
+        ?? (mode === "2" ? defaultBackendDirectory : undefined);
+      let initial = last;
+      if (prior && last) {
+        const info = await lstat(path.resolve(root, last)).catch(() => undefined);
+        if (!(mode === "1" ? info?.isFile() : info?.isDirectory())) {
+          if (prompter.isInteractive) prompter.warn(`${messages.pluginReselect}（${last}）`);
+          else process.stdout.write(messages.pluginReselect + "    " + last + "\n");
+          initial = undefined;
+        }
+      }
+      const { relative, bytes } = await askBackendPath(resolvedRoot, mode, initial, prompter, messages);
+      if (mode === "1") {
+        backend = { archive: relative };
+        archiveBytes = bytes;
+      } else {
+        const existing = prior && "project" in prior && path.resolve(root, prior.project) === path.resolve(root, relative)
+          ? { ...prior, project: relative } : { project: relative };
+        backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask: prompter, messages })).options;
+      }
     }
   }
   const idPlaceholder = old?.id ?? `za38.${selected?.[0]?.pluginId ?? "demo"}`;

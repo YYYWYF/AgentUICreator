@@ -125,6 +125,28 @@ function toClackOption(option: PromptOption<string>): clack.Option<string> {
   return item;
 }
 
+/**
+ * Scope each `@clack/prompts` call to a short-lived child `AbortController`.
+ * `@clack/core@1.4.3` attaches an anonymous `abort` listener to the passed signal
+ * and never removes it on submit, which leaks listeners and triggers Node's
+ * `MaxListenersExceededWarning` after 10 prompts sharing one parent `AbortSignal`.
+ */
+async function withScopedSignal<T>(
+  parent: AbortSignal | undefined,
+  run: (signal: AbortSignal | undefined) => Promise<T>,
+): Promise<T> {
+  if (!parent) return run(undefined);
+  parent.throwIfAborted();
+  const child = new AbortController();
+  const onAbort = () => child.abort(parent.reason);
+  parent.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await run(child.signal);
+  } finally {
+    parent.removeEventListener("abort", onAbort);
+  }
+}
+
 export function isInteractiveTerminal(): boolean {
   return Boolean(process.stdin.isTTY && process.stdout.isTTY);
 }
@@ -214,63 +236,59 @@ export function createScaffoldPrompter(options: CreateScaffoldPrompterOptions): 
     isInteractive: true,
     ask,
     async text(request) {
-      signal?.throwIfAborted();
       const placeholder = request.placeholder ?? request.defaultValue;
       const validate = request.validate
         ? (value: string | undefined) => request.validate!((value ?? "").trim() || request.defaultValue || "")
         : undefined;
-      const result = await adapter.text({
+      const result = await withScopedSignal(signal, promptSignal => adapter.text({
         message: request.message,
         ...(request.defaultValue !== undefined && { defaultValue: request.defaultValue }),
         ...(placeholder !== undefined && { placeholder }),
         ...(request.initialValue !== undefined && { initialValue: request.initialValue }),
         ...(validate && { validate }),
-        ...(signal && { signal }),
-      });
+        ...(promptSignal && { signal: promptSignal }),
+      }));
       if (adapter.isCancel(result)) throw new Error(cancelMessage);
       return result.trim() || request.defaultValue || "";
     },
     async confirm(request) {
-      signal?.throwIfAborted();
-      const result = await adapter.confirm({
+      const result = await withScopedSignal(signal, promptSignal => adapter.confirm({
         message: stripConfirmSuffix(request.message),
         active: messages.promptYes,
         inactive: messages.promptNo,
         initialValue: request.initialValue ?? false,
-        ...(signal && { signal }),
-      });
+        ...(promptSignal && { signal: promptSignal }),
+      }));
       if (adapter.isCancel(result)) throw new Error(cancelMessage);
       return result;
     },
     async select<T extends string>(request: SelectPromptRequest<T>): Promise<T> {
-      signal?.throwIfAborted();
       const validInitial = request.initialValue !== undefined
         && request.options.some(option => option.value === request.initialValue && !option.disabled)
         ? request.initialValue
         : undefined;
-      const result = await adapter.select<string>({
+      const result = await withScopedSignal(signal, promptSignal => adapter.select<string>({
         message: request.message,
         options: request.options.map(toClackOption),
         ...(validInitial !== undefined && { initialValue: validInitial }),
-        ...(signal && { signal }),
-      });
+        ...(promptSignal && { signal: promptSignal }),
+      }));
       if (adapter.isCancel(result)) throw new Error(cancelMessage);
       const matched = request.options.find(option => option.value === result);
       if (!matched) throw new Error(cancelMessage);
       return matched.value;
     },
     async multiselect<T extends string>(request: MultiSelectPromptRequest<T>): Promise<T[]> {
-      signal?.throwIfAborted();
       const validInitialValues = request.initialValues?.filter(
         value => request.options.some(option => option.value === value && !option.disabled),
       );
-      const result = await adapter.multiselect<string>({
+      const result = await withScopedSignal(signal, promptSignal => adapter.multiselect<string>({
         message: request.message,
         options: request.options.map(toClackOption),
         ...(validInitialValues?.length && { initialValues: validInitialValues }),
         required: request.required ?? false,
-        ...(signal && { signal }),
-      });
+        ...(promptSignal && { signal: promptSignal }),
+      }));
       if (adapter.isCancel(result)) throw new Error(cancelMessage);
       const byValue = new Map<string, T>(request.options.map(option => [option.value, option.value]));
       return result.flatMap(value => {
@@ -305,13 +323,31 @@ export function createScaffoldPrompter(options: CreateScaffoldPrompterOptions): 
     },
     spinner(message) {
       if (!adapter.spinner) return noopSpinner;
-      const instance = adapter.spinner(signal ? { signal } : undefined);
-      instance.start(message);
+      let detach: (() => void) | undefined;
+      let spinnerSignal: AbortSignal | undefined;
+      if (signal) {
+        signal.throwIfAborted();
+        const child = new AbortController();
+        const onAbort = () => child.abort(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+        detach = () => signal.removeEventListener("abort", onAbort);
+        spinnerSignal = child.signal;
+      }
+      let instance: ReturnType<NonNullable<ClackAdapter["spinner"]>>;
+      try {
+        instance = adapter.spinner(spinnerSignal ? { signal: spinnerSignal } : undefined);
+        instance.start(message);
+      } catch (error) {
+        detach?.();
+        throw error;
+      }
       return {
         stop(doneMessage) {
+          detach?.();
           instance.stop(doneMessage);
         },
         error(errorMessage) {
+          detach?.();
           instance.error(errorMessage);
         },
       };
