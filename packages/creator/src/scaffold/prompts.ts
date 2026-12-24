@@ -60,7 +60,10 @@ export interface ScaffoldPrompter {
   confirm(options: ConfirmPromptRequest): Promise<boolean>;
   select<T extends string>(options: SelectPromptRequest<T>): Promise<T>;
   multiselect<T extends string>(options: MultiSelectPromptRequest<T>): Promise<T[]>;
+  intro(title: string): void;
+  outro(message: string): void;
   info(message: string): void;
+  success(message: string): void;
   warn(message: string): void;
   note(message: string, title?: string): void;
   spinner(message: string): PromptSpinner;
@@ -74,7 +77,10 @@ export interface ClackAdapter {
   select: typeof clack.select;
   multiselect: typeof clack.multiselect;
   isCancel: typeof clack.isCancel;
+  intro?: ((title?: string) => void) | undefined;
+  outro?: ((message?: string) => void) | undefined;
   info?: ((message: string) => void) | undefined;
+  success?: ((message: string) => void) | undefined;
   warn?: ((message: string) => void) | undefined;
   note?: ((message?: string, title?: string) => void) | undefined;
   spinner?: ((opts?: { signal?: AbortSignal }) => { start(msg?: string): void; stop(msg?: string): void; error(msg?: string): void }) | undefined;
@@ -94,7 +100,10 @@ const defaultAdapter: ClackAdapter = {
   select: clack.select,
   multiselect: clack.multiselect,
   isCancel: clack.isCancel,
+  intro: title => clack.intro(title),
+  outro: message => clack.outro(message),
   info: message => clack.log.info(message),
+  success: message => clack.log.success(message),
   warn: message => clack.log.warn(message),
   note: (message, title) => clack.note(message, title),
   spinner: opts => clack.spinner(opts),
@@ -142,7 +151,12 @@ export function wrapAskPrompter(ask: Ask): ScaffoldPrompter {
       const answer = await ask(options.fallbackPrompt, options.fallbackDefault);
       return options.parseFallback(answer);
     },
+    intro() {},
+    outro() {},
     info(message) {
+      process.stdout.write(message + "\n");
+    },
+    success(message) {
       process.stdout.write(message + "\n");
     },
     warn(message) {
@@ -264,8 +278,18 @@ export function createScaffoldPrompter(options: CreateScaffoldPrompterOptions): 
         return matched !== undefined ? [matched] : [];
       });
     },
+    intro(title) {
+      adapter.intro?.(title);
+    },
+    outro(message) {
+      adapter.outro?.(message);
+    },
     info(message) {
       if (adapter.info) adapter.info(message);
+      else process.stdout.write(message + "\n");
+    },
+    success(message) {
+      if (adapter.success) adapter.success(message);
       else process.stdout.write(message + "\n");
     },
     warn(message) {

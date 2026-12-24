@@ -40,7 +40,10 @@ function createStubAdapter(responses: {
     confirm: [] as Parameters<ClackAdapter["confirm"]>[0][],
     select: [] as Parameters<ClackAdapter["select"]>[0][],
     multiselect: [] as Parameters<ClackAdapter["multiselect"]>[0][],
+    intro: [] as (string | undefined)[],
+    outro: [] as (string | undefined)[],
     info: [] as string[],
+    success: [] as string[],
     warn: [] as string[],
     note: [] as { message?: string | undefined; title?: string | undefined }[],
     spinnerEvents: [] as string[],
@@ -69,8 +72,17 @@ function createStubAdapter(responses: {
     isCancel(value: unknown): value is symbol {
       return value === cancelSymbol;
     },
+    intro(title) {
+      calls.intro.push(title);
+    },
+    outro(message) {
+      calls.outro.push(message);
+    },
     info(message) {
       calls.info.push(message);
+    },
+    success(message) {
+      calls.success.push(message);
     },
     warn(message) {
       calls.warn.push(message);
@@ -279,20 +291,68 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(calls.info.join("\n")).toContain("plugin.json");
   });
 
-  it("uses clack select prompts in za38 create interactive mode", async () => {
+  it("uses clack intro, validated text, descriptive selects, spinner and summary card in za38 create", async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-create-"));
+    tempDirs.push(parent);
+    const targetDir = path.join(parent, "demo-app");
+
     const { adapter, calls } = createStubAdapter({
-      text: ["my-app"],
-      select: ["1", cancelSymbol],
+      text: [targetDir],
+      select: ["1", "platform"],
     });
     const prompter = createScaffoldPrompter({
       messages: zhCN.scaffold,
       interactive: true,
       adapter,
     });
-    await expect(runCreateCLI([], { prompter })).rejects.toThrow(zhCN.scaffold.pluginOperationCancelled);
+    await runCreateCLI(["--no-install"], { prompter });
+    expect(calls.intro).toEqual([zhCN.scaffold.createIntro]);
     expect(calls.text[0]?.message).toBe("新工程目录");
+    expect(calls.text[0]?.placeholder).toBe("my-app");
+    const validateDir = calls.text[0]?.validate;
+    expect(typeof validateDir).toBe("function");
+    if (typeof validateDir === "function") {
+      expect(validateDir("")).toBe(zhCN.scaffold.directoryRequired);
+      expect(validateDir(parent)).toContain("目录已存在");
+    }
     expect(calls.select[0]?.message).toBe(zhCN.scaffold.contentPromptSelect);
+    expect(calls.select[0]?.options.every(option => typeof option.hint === "string" && option.hint.length > 0)).toBe(true);
     expect(calls.select[1]?.message).toBe(zhCN.scaffold.templatePromptSelect);
+    expect(calls.select[1]?.options[0]?.value).toBe("platform");
+    expect(calls.select[1]?.options[0]?.hint).toBe(zhCN.scaffold.templatePlatformHint);
+    expect(calls.spinnerEvents.some(event => event.startsWith("start:正在创建："))).toBe(true);
+    expect(calls.spinnerEvents.some(event => event.startsWith("stop:已创建："))).toBe(true);
+    expect(calls.info).toContain(zhCN.scaffold.installSkipped);
+    const summaryNote = calls.note.find(item => item.title === zhCN.scaffold.createSummaryTitle);
+    expect(summaryNote?.message).toContain(targetDir);
+    expect(summaryNote?.message).toContain("pnpm install");
+    expect(summaryNote?.message).toContain("pnpm dev");
+    expect(summaryNote?.message).toContain("pnpm dev:creator");
+    expect(calls.outro).toEqual([zhCN.scaffold.createOutro]);
+  });
+
+  it("renders a grouped backend environment card with spinner in za38 create interactive mode", async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-create-backend-"));
+    tempDirs.push(parent);
+    const targetDir = path.join(parent, "backend-app");
+    const missingPython = path.join(parent, "missing-python");
+
+    const { adapter, calls } = createStubAdapter({
+      text: [targetDir],
+      select: ["2"],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await expect(runCreateCLI(["--python", missingPython], { prompter })).rejects.toThrow("后端环境");
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.checkingEnvironment}`);
+    expect(calls.spinnerEvents).toContain(`error:${zhCN.scaffold.backendEnvironmentFailed}`);
+    const envNote = calls.note.find(item => item.title === zhCN.scaffold.backendEnvironmentTitle);
+    expect(envNote?.message).toContain("指定的解释器");
+    expect(envNote?.message).toContain("\n\n");
+    expect(envNote?.message).toContain("后端包名：");
   });
 
   it("uses local/npm source select in za38 plugin create frontend interactive mode", async () => {
