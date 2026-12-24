@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { lstatSync, statSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -7,7 +7,9 @@ import type { zhCN } from "../ui/i18n/zh-CN.js";
 import { backendDefinition, resolveBackendSource } from "./backend-plugin-source.js";
 import { releaseSnapshotSchema } from "./plugin-release.js";
 import { publishFile } from "./plugin-publication.js";
-import { placementSchema, validateBusinessId } from "./plugin-archive.js";
+import { versionFilenameIssue } from "./path-input.js";
+import { PluginInputError, readPluginZip } from "./plugin-input.js";
+import { placementSchema, validateBusinessId, validBackendZipName } from "./plugin-archive.js";
 import { resolvePrompter, type Ask, type ScaffoldPrompter } from "./prompts.js";
 
 export type { Ask };
@@ -129,9 +131,54 @@ async function chooseDefinition(root: string, prompter: ScaffoldPrompter, messag
   } catch { throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID"); }
 }
 
+async function askBackendPath(
+  root: string, mode: "1" | "2", initial: string | undefined, prompter: ScaffoldPrompter, messages: Messages,
+) {
+  const archive = mode === "1";
+  const validate = (value: string) => {
+    if (!value.trim()) return messages.pluginBackendPathRequired;
+    const target = path.resolve(root, value);
+    if (path.isAbsolute(path.relative(root, target))) return messages.pluginBackendPathInvalid;
+    try {
+      if (archive) {
+        if (!statSync(target).isFile()) return messages.pluginBackendPathNotFile;
+        if (!validBackendZipName(path.basename(target))) return messages.pluginBackendZipName;
+      } else {
+        const info = lstatSync(target);
+        if (info.isSymbolicLink()) return messages.pluginSourceLink;
+        if (!info.isDirectory()) return messages.pluginBackendPathNotDir;
+      }
+    } catch {
+      return messages.pluginBackendPathMissing;
+    }
+    return undefined;
+  };
+  for (;;) {
+    const input = await prompter.text({
+      message: messages.pluginBackendPath,
+      defaultValue: initial,
+      placeholder: initial ?? (archive ? "./backend-plugin.zip" : "./backend"),
+      validate,
+    });
+    const target = path.resolve(root, input);
+    try {
+      const issue = validate(input);
+      if (issue) throw new PluginInputError(archive ? "BUSINESS_PLUGIN_INVALID_BACKEND" : "BUSINESS_PLUGIN_TARGET_REQUIRED", issue);
+      // Clack validation is synchronous. Read the ZIP asynchronously and retry just this field.
+      const bytes = archive ? await readPluginZip(target, "backend", messages) : undefined;
+      return { relative: path.relative(root, target).split(path.sep).join("/") || ".", bytes };
+    } catch (error) {
+      if (!prompter.isInteractive || !(error instanceof PluginInputError)) throw error;
+      prompter.warn(error.hint);
+      initial = undefined;
+    }
+  }
+}
+
 /** Re-scan the selected project. A saved definition supplies defaults, never execution authority. */
 export async function choosePackage(
   root: string, frontend: () => Promise<string>, askOrPrompter: Ask | ScaffoldPrompter, messages: Messages, defaultBackendDirectory?: string,
+  outputPath?: string,
 ) {
   const prompter = resolvePrompter(askOrPrompter);
   const resolvedRoot = path.resolve(root);
@@ -234,6 +281,7 @@ export async function choosePackage(
     selected = choices.map((item, i) => ({ ...item, required: !optional.includes(i + 1) }));
   }
   let backend: Definition["backend"];
+  let archiveBytes: Buffer | undefined;
   if (scope !== "1") {
     const prior = old?.backend;
     const defaultMode: "1" | "2" = prior && "project" in prior ? "2" : "1";
@@ -262,31 +310,11 @@ export async function choosePackage(
         initial = undefined;
       }
     }
-    const input = await prompter.text({
-      message: messages.pluginBackendPath,
-      defaultValue: initial,
-      placeholder: initial ?? (mode === "1" ? "./backend-plugin.zip" : "./backend"),
-      validate(value) {
-        const trimmed = value.trim();
-        if (!trimmed) return messages.pluginBackendPathRequired;
-        const resolved = path.resolve(resolvedRoot, trimmed);
-        const rel = path.relative(resolvedRoot, resolved);
-        if (path.isAbsolute(rel)) return messages.pluginBackendPathInvalid;
-        try {
-          const info = statSync(resolved);
-          if (mode === "1" && !info.isFile()) return messages.pluginBackendPathNotFile;
-          if (mode === "2" && !info.isDirectory()) return messages.pluginBackendPathNotDir;
-        } catch {
-          return messages.pluginBackendPathMissing;
-        }
-        return undefined;
-      },
-    });
-    if (!input) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-    const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, input)).split(path.sep).join("/") || ".";
-    if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
-    if (mode === "1") backend = { archive: relative };
-    else {
+    const { relative, bytes } = await askBackendPath(resolvedRoot, mode, initial, prompter, messages);
+    if (mode === "1") {
+      backend = { archive: relative };
+      archiveBytes = bytes;
+    } else {
       const existing = prior && "project" in prior && path.resolve(root, prior.project) === path.resolve(root, relative)
         ? { ...prior, project: relative } : { project: relative };
       backend = (await resolveBackendSource(path.resolve(root, relative), existing, { ask: prompter, messages })).options;
@@ -308,6 +336,8 @@ export async function choosePackage(
   let name = defaultName;
   let version = defaultVersion;
   let publisherName = defaultPublisherName;
+  const validateVersion = (value: string) => outputPath === undefined ? versionFilenameIssue(value, messages) : undefined;
+  const invalidDefault = validateVersion(defaultVersion);
   let customizeMeta = !prompter.isInteractive;
   if (prompter.isInteractive) {
     const metaChoice = await prompter.select<"skip" | "edit">({
@@ -330,13 +360,26 @@ export async function choosePackage(
       parseFallback: answer => (answer === "edit" ? "edit" : "skip"),
     });
     customizeMeta = metaChoice === "edit";
-    if (!customizeMeta) {
+    if (!customizeMeta && !invalidDefault) {
       prompter.info(format(messages.pluginMetadataSkippedHint, defaultName, defaultVersion, defaultPublisherName, id));
     }
   }
   if (customizeMeta) {
-    name = await prompter.text({ message: messages.pluginName, defaultValue: prompter.isInteractive ? defaultName : fallbackDefaultName });
-    version = await prompter.text({ message: messages.pluginVersion, defaultValue: defaultVersion });
+    name = await prompter.text({
+      message: messages.pluginName, defaultValue: prompter.isInteractive ? defaultName : fallbackDefaultName,
+      validate: value => value.trim() ? undefined : messages.pluginNameRequired,
+    });
+    if (!name.trim()) throw new PluginInputError("BUSINESS_PLUGIN_DEFINITION_INVALID", messages.pluginNameRequired);
+  }
+  if (customizeMeta || invalidDefault) {
+    if (invalidDefault && prompter.isInteractive) prompter.warn(invalidDefault);
+    version = await prompter.text({
+      message: messages.pluginVersion, defaultValue: invalidDefault ? undefined : defaultVersion, validate: validateVersion,
+    });
+    const issue = validateVersion(version);
+    if (issue) throw new PluginInputError("BUSINESS_PLUGIN_DEFINITION_INVALID", issue);
+  }
+  if (customizeMeta) {
     publisherName = await prompter.text({ message: messages.pluginPublisher, defaultValue: defaultPublisherName });
   }
   const parsed = definition.safeParse({
@@ -353,7 +396,7 @@ export async function choosePackage(
   if (!parsed.success) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
   const value = parsed.data;
   return {
-    value, previous: old,
+    value, previous: old, archiveBytes,
     priorPlacement(id: string) {
       const prior = old?.frontend?.project === project ? old.frontend : undefined;
       const item = prior?.plugins.find(plugin => plugin.id === id);

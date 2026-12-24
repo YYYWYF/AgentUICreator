@@ -1,5 +1,13 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import { parseUIPluginManifest } from "../framework/contracts/ui-plugin";
+import { officialPackagePlugin } from "../source-catalog/index.js";
+import { projectRelativePath } from "./agent-ui-project-paths";
+import { resourcePaths } from "./optional-resource-paths";
+import { collectPluginAssets } from "./plugin-assets";
+import { inspectPluginComposition } from "./plugin-commands";
+import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 import { createCustomPluginInputSchema } from "./create-custom-plugin";
 import { planBusinessPluginInstall } from "./business-plugin";
 
@@ -16,6 +24,23 @@ export type BusinessPluginInput = z.infer<typeof inputSchema>;
 /** Use the same field constraints for CLI prompts and the final creation plan. */
 export function isBusinessPluginFieldValid(field: "pluginId" | "npm" | "member", value: string): boolean {
   return inputSchema.shape[field].safeParse(value).success;
+}
+
+/** Read project identities once for synchronous prompts. The final plan rechecks the live project. */
+export async function inspectBusinessPluginIds(root: string) {
+  const { paths, config } = await resourcePaths(root);
+  await assertNoSymbolicLinkTraversal(root, projectRelativePath(root, paths.pluginsRoot));
+  const [{ assets }, { locations }] = await Promise.all([
+    collectPluginAssets(root, paths, config), inspectPluginComposition(root),
+  ]);
+  const ids = new Set([...assets.map(asset => asset.pluginId), ...locations.map(item => item.plugin.pluginId)]);
+  return (id: string): "official" | "occupied" | undefined => {
+    if (!isBusinessPluginFieldValid("pluginId", id)) return;
+    if (officialPackagePlugin(id)) return "official";
+    // Native lookup also covers incomplete directories and case-insensitive volumes.
+    if (ids.has(id) || existsSync(path.join(paths.pluginsRoot, id))) return "occupied";
+    return undefined;
+  };
 }
 
 const localeReader = `import zh from "./zh-CN.json";

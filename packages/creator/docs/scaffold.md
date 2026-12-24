@@ -148,6 +148,8 @@ za38 backend upgrade --python "C:\Python312\python.exe"   # 指定要升级的�
 
 `za38 plugin create frontend`、`pack`、`install` 使用已有工程。`create frontend` 默认不生成 `locales/` 词典与语言切换读取代码，需要多语言词典时显式传入 `--with-locales`。单端和双端目标沿用 `.agent-ui/workspace.json`。纯前端操作和封装已有的 `--backend-archive` 均不探测 Python。内网脚手架的 `init` 和 `generate` 只负责新建工程。导出与安装使用所选 Python 3.11+ 中的 `za38-02-agent-core-cli` 0.1.15 或以上，工程创建的最低版本仍为 0.1.8。可用 `--python <路径>` 覆盖 `ZA38_PYTHON`。缺包或版本过旧时只提示安装或升级命令。
 
+命令默认使用中文，可用 `--locale en-US` 切换英文。交互向导允许在出错的字段重新输入。脚本和管道输入遇到无效字段时会停止，错误写入标准错误流。可根据提示中的参数名修正命令，例如将 `--backend-version 1.2` 改为 `--backend-version 1.2.0`。参数解析和业务校验的错误码保留在方括号中。
+
 ### 创建前端插件
 
 ```sh
@@ -155,9 +157,17 @@ za38 plugin create frontend
 za38 plugin create frontend demo-plugin1 --template action
 ```
 
-两条命令分别演示向导和直接指定参数。前端插件 ID 长度为 1–100 个字符，可用小写英文字母、数字和短横线，首尾不能用短横线。输入 `demoPlugin1` 时，向导会建议 `demo-plugin1`，由你修改后再继续。打包时使用的业务包 ID（如 `demo.crm`）有独立的命名规则。
+两条命令分别演示向导和直接指定参数。前端插件 ID 长度为 1–100 个字符，可用小写英文字母、数字和短横线，首尾不能用短横线。输入 `demoPlugin1` 时，向导会建议 `demo-plugin1`，由你修改后再继续。如果 ID 已被官方插件或当前工程占用，向导会提示更换。建议值需自行确认输入。打包时使用的业务包 ID（如 `demo.crm`）有独立的命名规则。
 
 封装 npm 组件时，填写公开入口和具名导出，例如 `--npm @acme/widgets --export MyWidget`。向导允许原地修正输入。直接传参或使用管道时，格式错误会指出具体字段并退出，保留错误码 `BUSINESS_PLUGIN_TEMPLATE_INVALID`。无界面服务模板 `service` 不支持 `--with-locales`。
+
+### 交互安装前端插件
+
+运行 `za38 plugin install ./demo.crm-1.0.0.zip`。首次安装默认勾选全部可选插件。同版补装时，向导单独列出已安装并保留的可选插件，只让你勾选要新增的项。全部已安装时跳过多选。
+
+选择立即激活并逐个调整位置后，向导按目标工程的布局、插槽容量、插件能力和渲染要求列出可选插槽。也可以保留建议或暂不放置。已有实例保留位置和启停状态。已安装但未放置的插件默认继续保持未放置，可选择兼容插槽恢复。确认前请核对预览中的依赖和未启用原因。
+
+脚本仍可使用 `--select`、`--placement crm-query=composer.trailingActions`、`--restore` 或 `--install-only`。
 
 ### 打包一个后端插件
 
@@ -171,6 +181,10 @@ za38 plugin pack --id demo.crm --name 客户查询 --release 1.0.0 --backend-arc
 业务名和发布版本由外层 ZIP 保存。Agent 源默认以目录名和 `0.1.0` 打包，已有插件目录沿用 `plugin.yaml`。中文 Agent 目录请显式传 `--backend-name`，使用字母或数字开头的 1–64 位 ASCII 名称，可含点、下划线和连字符。显式版本用 `X.Y.Z`。每个 Python 依赖重复传一次 `--backend-dependency`，内容按 PEP 508 填写。交付前核对输出的资产、文件与跳过项，同一个 Agent 内可能还有其他业务文件。
 
 第二条逐字节封装已有 ZIP，不能混用源码选项。要联合交付，可在 `pack` 后指定前端插件 ID 并使用同样的后端选项。单个前端插件沿用前端清单的名称和版本。接入方安装外层业务 ZIP。
+
+在打包向导中，手动填写的源目录相对于所选后端工程，不能包含 `..`，也不能经过符号链接或 Windows 目录联接。选择已有 ZIP 时，向导会先检查文件名和 ZIP 目录结构。输入有误时可以重新选择文件，之前的选项会保留。后端插件的清单和资产仍由后端工具核验。
+
+输出目录需要提前创建。默认文件名为 `<业务包 ID>-<版本号>.zip`。如果业务版本包含 `/` 等不能用于文件名的字符，可以用 `--out ./dist/demo.crm.zip` 单独指定输出路径。目标文件已存在时，向导允许修改版本、另选文件名或取消。修改版本会沿用当前选择的输出目录，旧包会保留。
 
 ### 安装到已有后端工程
 

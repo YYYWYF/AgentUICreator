@@ -8,6 +8,8 @@ import { promisify } from "node:util";
 import { exportBusinessPlugins, listBusinessPlugins, planBusinessBundleInstall, verifyUIProject } from "@za38.03/agent-ui-creator/project/dev";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it } from "vitest";
+import { wrapAskPrompter, type ScaffoldPrompter, type SelectPromptRequest } from "../src/scaffold/prompts.js";
+import { enUS } from "../src/ui/i18n/en-US.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
 import { assembleFrontend, readBusinessPluginArchive } from "../src/scaffold/plugin-archive.js";
 
@@ -75,12 +77,113 @@ async function authorPlugins(root: string) {
   return plugins;
 }
 
+async function makePanelSpace(root: string) {
+  const model: { root: { children: unknown[] } } = JSON.parse(await readFile(path.join(root, layout), "utf8"));
+  const row = model.root.children[1] as { children: [{ minWidth?: number }] };
+  row.children[0].minWidth = 480;
+  model.root.children[1] = { type: "panel", minWidth: 960, child: row };
+  await writeFile(path.join(root, layout), JSON.stringify(model));
+}
+
 async function authorPackage(root: string) {
   const plugins = await authorPlugins(root);
   const zip = path.join(root, "group.zip");
   await runPluginCLI(["pack", plugins.join(","), "--optional", "panel,detail,spare", "--id", "demo.group", "--out", zip], { root });
   return zip;
 }
+
+it("selects compatible target slots and retains installed options across interactive installs", async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), "za38 安装向导 "));
+  try {
+    const zip = await authorPackage(path.join(temp, "author"));
+    const root = path.join(temp, "target");
+    await host(root);
+    const original = await readFile(path.join(root, layout));
+    const direct = (...flags: string[]) => runPluginCLI(["install", zip, "--locale", "en-US", ...flags], { root, confirm: async () => true });
+    await expect(direct("--select", "entry")).rejects.toThrow(/--select.*detail.*panel.*spare/u);
+    await expect(direct("--restore", "missing")).rejects.toThrow(/--restore.*entry/u);
+    await expect(direct("--placement", "missing=none")).rejects.toThrow(/--placement.*DEFINITION_INVALID/u);
+    await expect(direct("--placement", "entry=auto")).rejects.toThrow(/--placement.*composer[.]leadingActions/u);
+    const messages = enUS.scaffold;
+    const options: string[][] = [];
+    const defaults: string[][] = [];
+    const prompts: string[][] = [];
+    const info: string[] = [];
+    const answers = ["adjust", "composer.trailingActions", "none", "keep"];
+    const prompter: ScaffoldPrompter = {
+      ...wrapAskPrompter(async () => { throw new Error("Unexpected free-form input"); }),
+      isInteractive: true,
+      info: value => info.push(value),
+      note: value => info.push(value),
+      async multiselect(request) {
+        options.push(request.options.map(item => item.value));
+        defaults.push([...(request.initialValues ?? [])]);
+        return request.options.filter(item => item.value !== "spare").map(item => item.value);
+      },
+      async select<T extends string>(request: SelectPromptRequest<T>) {
+        prompts.push(request.options.map(item => item.value));
+        const answer = answers.shift();
+        const choice = request.options.find(item => item.value === answer);
+        if (!choice) throw new Error("Missing " + answer + " in " + prompts.at(-1)?.join(","));
+        return choice.value;
+      },
+      async confirm(request) { return request.message === messages.pluginOnly; },
+    };
+    const run = () => runPluginCLI(["install", zip, "--locale", "en-US"], { root, prompter });
+    await run();
+    expect(prompts[1]).toEqual(expect.arrayContaining(["keep", "none", "composer.leadingActions", "composer.trailingActions"]));
+    expect(prompts[1]).not.toContain("composer.submitAction");
+    expect(prompts[2]).not.toContain("composer.leadingActions");
+    expect(prompts).toHaveLength(4);
+    expect(info.join("\n")).toContain("trailingActions");
+    expect(await readFile(path.join(root, layout))).toEqual(original);
+    expect(existsSync(path.join(root, ui, "plugins/entry"))).toBe(false);
+
+    const install = (select: string) => runPluginCLI(["install", zip, "--select", select], { root, confirm: async () => true });
+    await install("detail");
+    info.length = 0;
+    prompts.length = 0;
+    answers.push("adjust", "keep");
+    await run();
+    expect(options).toEqual([["detail", "panel", "spare"], ["panel", "spare"]]);
+    expect(info.some(line => line.includes("detail") && line.includes("retained"))).toBe(true);
+    expect(defaults).toEqual([["detail", "panel", "spare"], []]);
+    expect(info.some(line => line.includes("No compatible slots") && line.includes("detail"))).toBe(true);
+    expect(prompts).toEqual([["keep", "adjust"], ["keep", "none"]]);
+    await install("all");
+    await runPluginCLI(["install", zip, "--locale", "en-US", "--install-only"], { root, prompter });
+    expect(options).toHaveLength(2);
+
+    const unplaced = path.join(temp, "unplaced");
+    await host(unplaced);
+    await runPluginCLI(["install", zip, "--select", "none", "--placement", "entry=none"], { root: unplaced, confirm: async () => true });
+    prompts.length = 0;
+    answers.push("adjust", "composer.trailingActions");
+    await runPluginCLI(["install", zip, "--select", "none", "--locale", "en-US"], {
+      root: unplaced, prompter: { ...prompter, confirm: async () => true },
+    });
+    expect(prompts[1]).toContain("composer.trailingActions");
+    expect(prompts[1]).not.toContain("none");
+    expect(await readFile(path.join(unplaced, layout), "utf8")).toMatch(/"trailingActions"[\s\S]*"pluginId": "entry"/u);
+  } finally { await rm(temp, { recursive: true, force: true }); }
+}, 120_000);
+
+it("keeps the suggested required slot available only to its own child during adjustment", async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), "za38 required slot "));
+  try {
+    const zip = await authorPackage(path.join(temp, "author"));
+    const { plugins, resources } = readBusinessPluginArchive(await readFile(zip));
+    const root = path.join(temp, "target");
+    await host(root);
+    await makePanelSpace(root);
+    const plan = await planBusinessBundleInstall(root, "demo.group", plugins.map(item => item.source), resources, []);
+    expect(await plan.placementSlots("detail", new Map())).toContain("panel.content");
+    expect(await plan.placementSlots("spare", new Map())).not.toContain("panel.content");
+    expect(await plan.placementSlots("spare", new Map([["detail", { type: "none" }]]))).toContain("panel.content");
+    expect(await plan.placementSlots("panel", new Map())).not.toContain("panel.content");
+    expect(await plan.placementSlots("provider", new Map())).toEqual([]);
+  } finally { await rm(temp, { recursive: true, force: true }); }
+}, 60_000);
 
 it("requires a non-optional child for a required slot and non-optional placement anchors", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "za38 required "));
@@ -121,11 +224,7 @@ it("round trips internal keys, filters resources and activates one candidate com
       const root = path.join(temp, example);
       await host(root, example);
       if (example === "creator-assistant-host") {
-        const model = JSON.parse(await readFile(path.join(root, layout), "utf8"));
-        const row = model.root.children[1];
-        row.children[0].minWidth = 480;
-        model.root.children[1] = { type: "panel", minWidth: 960, child: row };
-        await writeFile(path.join(root, layout), JSON.stringify(model));
+        await makePanelSpace(root);
       }
       const before = await readFile(path.join(root, layout), "utf8");
       const confirm = async () => true;

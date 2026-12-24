@@ -1,7 +1,9 @@
 import path from "node:path";
 import {
-  businessTemplates, isBusinessPluginFieldValid, planBusinessPluginCreation, type BusinessPlacement, type exportBusinessPlugin,
+  businessTemplates, inspectBusinessPluginIds, isBusinessPluginFieldValid, planBusinessPluginCreation,
+  type BusinessPlacement, type exportBusinessPlugin,
 } from "@za38.03/agent-ui-creator/project/dev";
+import { PluginInputError } from "./plugin-input.js";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
 import {
   createScaffoldPrompter, resolvePrompter, type Ask, type PromptOption, type ScaffoldPrompter,
@@ -23,14 +25,32 @@ function invalidCreation(detail: string): never {
   throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID", { cause: detail });
 }
 
-function pluginIdIssue(value: string, messages: Messages): string | undefined {
-  if (isBusinessPluginFieldValid("pluginId", value)) return;
-  // Suggest a portable spelling without silently changing the plugin identity.
-  const suggestion = value.replace(/([A-Z])([A-Z][a-z])/gu, "$1-$2")
-    .replace(/([a-z0-9])([A-Z])/gu, "$1-$2").replace(/[ _]+/gu, "-").toLowerCase();
-  return isBusinessPluginFieldValid("pluginId", suggestion)
-    ? messages.pluginIdInvalid + " " + messages.pluginIdSuggestion.replace("{0}", suggestion)
-    : messages.pluginIdInvalid;
+type InspectId = Awaited<ReturnType<typeof inspectBusinessPluginIds>>;
+
+function pluginIdIssue(value: string, messages: Messages, inspect?: InspectId): PluginInputError | undefined {
+  if (!isBusinessPluginFieldValid("pluginId", value)) {
+    // Suggest a portable spelling without silently changing the plugin identity.
+    const suggestion = value.replace(/([A-Z])([A-Z][a-z])/gu, "$1-$2")
+      .replace(/([a-z0-9])([A-Z])/gu, "$1-$2").replace(/[ _]+/gu, "-").toLowerCase();
+    const hint = isBusinessPluginFieldValid("pluginId", suggestion) && !inspect?.(suggestion)
+      ? messages.pluginIdInvalid + " " + format(messages.pluginIdSuggestion, suggestion)
+      : messages.pluginIdInvalid;
+    return new PluginInputError("BUSINESS_PLUGIN_TEMPLATE_INVALID", hint);
+  }
+  if (!inspect) return;
+  const status = inspect(value);
+  if (!status) return;
+  const code = status === "official" ? "BUSINESS_PLUGIN_INVALID_SOURCE" : "BUSINESS_PLUGIN_CONFLICT";
+  let hint = format(status === "official" ? messages.pluginIdOfficial : messages.pluginIdOccupied, value);
+  for (let suffix = 2; suffix <= 10; suffix++) {
+    const candidate = value + "-" + suffix;
+    if (!isBusinessPluginFieldValid("pluginId", candidate)) break;
+    if (!inspect(candidate)) {
+      hint += " " + format(messages.pluginIdSuggestion, candidate);
+      break;
+    }
+  }
+  return new PluginInputError(code, hint);
 }
 
 export async function createPlugin(
@@ -40,13 +60,22 @@ export async function createPlugin(
   const prompter = resolvePrompter(askOrPrompter);
   if (prompter.isInteractive) prompter.intro(messages.pluginCreateIntro);
   const wizard = input === undefined || options.template === undefined;
-  const validateId = (value: string) => pluginIdIssue(value, messages);
+  // Read the project before rendering a TTY field, but let malformed arguments fail on their own.
+  const inspect = input === undefined && prompter.isInteractive ? await inspectBusinessPluginIds(root) : undefined;
+  const pluginId = input ?? await prompter.text({
+    message: messages.pluginId, placeholder: "demo-plugin1",
+    validate: value => pluginIdIssue(value, messages, inspect)?.hint,
+  });
+  const issue = pluginIdIssue(pluginId, messages, inspect);
+  if (issue) throw issue;
+  if (!inspect) {
+    const conflict = pluginIdIssue(pluginId, messages, await inspectBusinessPluginIds(root));
+    if (conflict) throw conflict;
+  }
   const validateNpm = (value: string) => isBusinessPluginFieldValid("npm", value) ? undefined : messages.pluginNpmInvalid;
   const validateMember = (value: string) => isBusinessPluginFieldValid("member", value) ? undefined : messages.pluginMemberInvalid;
   // Clack retries in place. Arguments and piped answers must fail before consuming the next field.
   const check = (issue: string | undefined) => { if (issue) invalidCreation(issue); };
-  const pluginId = input ?? await prompter.text({ message: messages.pluginId, placeholder: "demo-plugin1", validate: validateId });
-  check(validateId(pluginId));
   const templateLabels: Record<BusinessTemplate, string> = {
     view: messages.pluginTemplateView,
     action: messages.pluginTemplateAction,

@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { listBusinessPlugins, planBusinessBundleInstall, planBusinessPluginCreation } from "@za38.03/agent-ui-creator/project/dev";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runBackendUpgradeCLI } from "../src/scaffold/backend-upgrade.js";
+import { resolveBackendSource } from "../src/scaffold/backend-plugin-source.js";
 import { runCreateCLI } from "../src/scaffold/create-cli.js";
 import { createPlugin } from "../src/scaffold/plugin-authoring.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
@@ -15,6 +16,11 @@ import { zhCN } from "../src/ui/i18n/zh-CN.js";
 
 vi.mock("@za38.03/agent-ui-creator/project/dev", async importOriginal => ({
   ...await importOriginal<typeof import("@za38.03/agent-ui-creator/project/dev")>(),
+  inspectBusinessPluginIds: async () => (id: string) => {
+    if (id === "composer") return "official";
+    if (["crm-card", "crm-card-2"].includes(id)) return "occupied";
+    return undefined;
+  },
   listBusinessPlugins: vi.fn(),
   planBusinessBundleInstall: vi.fn(),
   planBusinessPluginCreation: vi.fn(),
@@ -105,6 +111,22 @@ function createStubAdapter(responses: {
     },
   };
   return { adapter, calls };
+}
+
+function retryInvalidText(adapter: ClackAdapter) {
+  const errors: string[] = [];
+  const read = adapter.text;
+  adapter.text = async opts => {
+    for (;;) {
+      const next = await read(opts);
+      if (typeof next !== "string") return next;
+      const issue = typeof opts.validate === "function" ? await opts.validate(next) : undefined;
+      if (!issue) return next;
+      errors.push(String(issue));
+      if (errors.length > 5) throw new Error("Unexpected retry");
+    }
+  };
+  return errors;
 }
 
 describe("scaffold @clack/prompts adapter", () => {
@@ -299,7 +321,7 @@ describe("scaffold @clack/prompts adapter", () => {
     const targetDir = path.join(parent, "demo-app");
 
     const { adapter, calls } = createStubAdapter({
-      text: [targetDir],
+      text: [path.join(parent, "missing", "app"), targetDir],
       select: ["1", "platform"],
     });
     const prompter = createScaffoldPrompter({
@@ -307,7 +329,9 @@ describe("scaffold @clack/prompts adapter", () => {
       interactive: true,
       adapter,
     });
+    const errors = retryInvalidText(adapter);
     await runCreateCLI(["--no-install"], { prompter });
+    expect(errors).toEqual([expect.stringContaining("父目录")]);
     expect(calls.intro).toEqual([zhCN.scaffold.createIntro]);
     expect(calls.text[0]?.message).toBe("新工程目录");
     expect(calls.text[0]?.placeholder).toBe("my-app");
@@ -358,30 +382,63 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(envNote?.message).toContain("后端包名：");
   });
 
+  it("retries backend metadata fields in place without losing accepted dependencies", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 源目录 "));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "tool"));
+    const { adapter, calls } = createStubAdapter({
+      select: ["."],
+      text: ["", "crm plugin", "crm", "1.2", "01.2.0", "1.2.0", "a>=1", "--bad", "b[extra]>=2", "-"],
+    });
+    const errors = retryInvalidText(adapter);
+    const messages = zhCN.scaffold;
+    const ask = createScaffoldPrompter({ messages, interactive: true, adapter });
+    const result = await resolveBackendSource(root, { project: "." }, { ask, messages });
+    expect(errors).toEqual(["后端插件名", "crm-plugin", "1.2.0", "X.Y.Z", "Python"].map(s => expect.stringContaining(s)));
+    expect(calls.select).toHaveLength(1);
+    expect(result.options).toMatchObject({ name: "crm", version: "1.2.0", dependencies: ["a>=1", "b[extra]>=2"] });
+  });
+
+  it("allows manifest defaults, saved dependencies and the stop marker", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 manifest "));
+    tempDirs.push(root);
+    await writeFile(path.join(root, "plugin.yaml"), "name: crm");
+    const answers = ["1", "", "", "", "-"];
+    const result = await resolveBackendSource(root, { project: ".", dependencies: ["a>=1", "b"] }, {
+      messages: enUS.scaffold, ask: async (_, initial) => answers.shift() || initial || "",
+    });
+    expect(result.options.name).toBeUndefined();
+    expect(result.options.version).toBeUndefined();
+    expect(result.options.dependencies).toEqual(["a>=1"]);
+  });
+
+  it.each([
+    [["bad name"], "--backend-name"],
+    [["crm", "1.2"], "--backend-version"],
+    [["crm", "1.2.0", "--bad"], "--backend-dependency"],
+  ] as const)("stops at the first invalid piped backend field in %j", async (fields, flag) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 piped "));
+    tempDirs.push(root);
+    const answers: string[] = ["2", "2", ".", ".", ...fields, "unread"];
+    const ask = wrapAskPrompter(async () => answers.shift() ?? "");
+    await expect(runPluginCLI(["pack", "--locale", "en-US"], { root, prompter: ask }))
+      .rejects.toThrow(new RegExp(flag + ".*BUSINESS_PLUGIN_BACKEND_SOURCE", "u"));
+    expect(answers).toEqual(["unread"]);
+  });
+
   it("validates frontend fields in place and only plans the corrected values", async () => {
     const { adapter, calls } = createStubAdapter({
-      text: ["demoPlugin1", "demo-plugin1", "bad package", "@team/widgets/sub", "my-widget", "MyWidget"],
+      text: ["demoPlugin1", "composer", "crm-card", "demo-plugin1", "bad package", "@team/widgets/sub", "my-widget", "MyWidget"],
       select: ["action", "npm"], confirm: [false],
     });
-    const errors: string[] = [];
-    const read = adapter.text;
-    adapter.text = async opts => {
-      for (;;) {
-        const next = await read(opts);
-        if (typeof next !== "string") return next;
-        const error = typeof opts.validate === "function" ? await opts.validate(next) : undefined;
-        if (!error) return next;
-        errors.push(String(error));
-        if (errors.length > 3) throw new Error("Unexpected prompt retry");
-      }
-    };
+    const errors = retryInvalidText(adapter);
     const plan = vi.mocked(planBusinessPluginCreation);
     plan.mockClear();
     const apply = vi.fn(async () => {});
     plan.mockResolvedValue({ target: "src/agent-ui/plugins/demo-plugin1", afterPluginId: undefined, apply });
     const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
     await createPlugin(os.tmpdir(), undefined, {}, prompter, zhCN.scaffold, new AbortController().signal);
-    expect(errors).toEqual([expect.stringContaining("demo-plugin1"), expect.stringContaining("npm"), expect.stringContaining("具名导出")]);
+    expect(errors).toEqual(["demo-plugin1", "官方", "crm-card-3", "npm", "具名导出"].map(s => expect.stringContaining(s)));
     expect(calls.select).toHaveLength(2);
     expect(plan).toHaveBeenCalledExactlyOnceWith(os.tmpdir(), {
       pluginId: "demo-plugin1", template: "action", npm: "@team/widgets/sub", member: "MyWidget",
@@ -400,6 +457,8 @@ describe("scaffold @clack/prompts adapter", () => {
 
   it.each([
     [["demoPlugin1"], "demo-plugin1"],
+    [["composer"], "official"],
+    [["crm-card"], "crm-card-3"],
     [["", "--template", "action"], "plugin ID"],
     [["demo", "--template", "other"], "--template"],
     [["demo", "--template", ""], "--template"],
@@ -470,6 +529,88 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinCreating}`);
     expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinCreatingDone}`);
     expect(calls.outro).toEqual([zhCN.scaffold.pluginCreateOutro]);
+  });
+
+  it("retries only the manual backend source and accepts Windows relative separators", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 源目录 "));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "agents", "客户 查询", "tool"), { recursive: true });
+    await symlink(path.join(root, "agents"), path.join(root, "alias"), process.platform === "win32" ? "junction" : "dir");
+    const { adapter, calls } = createStubAdapter({
+      select: ["__custom__"],
+      text: ["C:\\work\\agent", "..\\other", "alias/客户 查询", "missing", "agents\\客户 查询", "crm", "", ""],
+    });
+    const errors = retryInvalidText(adapter);
+    const messages = enUS.scaffold;
+    const ask = createScaffoldPrompter({ messages, interactive: true, adapter });
+    const result = await resolveBackendSource(root, { project: "." }, { ask, messages });
+    expect(errors).toHaveLength(4);
+    expect(errors[0]).toMatch(/relative/u);
+    expect(errors[2]).toMatch(/link|junction/u);
+    expect(errors[3]).toMatch(/director/u);
+    expect(calls.select).toHaveLength(1);
+    expect(result.options.source).toBe("agents/客户 查询");
+  });
+
+  it("corrects the backend archive, release and output before confirmation and keeps the chosen directory", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 ZIP "));
+    tempDirs.push(root);
+    const dist = path.join(root, "输出 目录");
+    await mkdir(dist);
+    const zip = zipSync({ "plugin.yaml": strToU8("name: crm") });
+    await writeFile(path.join(root, "wrong.txt"), zip);
+    await writeFile(path.join(root, "bad.zip"), "not a zip");
+    await writeFile(path.join(root, "agent.ZIP"), zip);
+    await writeFile(path.join(root, "demo.crm-1.0.0.zip"), "keep");
+    await writeFile(path.join(dist, "busy.zip"), "other");
+    const { adapter, calls } = createStubAdapter({
+      select: ["2", "1", "edit", "out", "version"],
+      text: ["wrong.txt", "bad.zip", "agent.ZIP", "demo.crm", "CRM", "2026/12", "1.0.0", "Team",
+        "missing/new.zip", "not-zip.txt", path.join(dist, "busy.zip"), "1.0.1"],
+      confirm: [true, false],
+    });
+    const errors = retryInvalidText(adapter);
+    const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+    await runPluginCLI(["pack"], { root, prompter });
+    expect(errors).toEqual([".zip", "版本", "父目录", "ZIP"].map(s => expect.stringContaining(s)));
+    expect(calls.warn.join(" ")).toContain("bad.zip");
+    expect(calls.confirm).toHaveLength(2);
+    expect(calls.note[0]?.message).toContain(path.join(dist, "demo.crm-1.0.1.zip"));
+    expect(await readFile(path.join(root, "demo.crm-1.0.0.zip"), "utf8")).toBe("keep");
+    expect(await readFile(path.join(dist, "busy.zip"), "utf8")).toBe("other");
+    const published = unzipSync(await readFile(path.join(dist, "demo.crm-1.0.1.zip")));
+    expect(published["backend/agent.ZIP"]).toEqual(zip);
+  });
+
+  it("keeps explicit output paths independent of release labels and preserves their directory on a bump", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 out "));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "dist"));
+    await writeFile(path.join(root, "agent.zip"), zipSync({}));
+    await writeFile(path.join(root, "dist", "previous.zip"), "existing");
+    const { adapter, calls } = createStubAdapter({
+      select: ["2", "1", "edit", "version"],
+      text: ["agent.zip", "demo.crm", "CRM", "2026/12", "Team", "1.1.0"],
+      confirm: [false],
+    });
+    const errors = retryInvalidText(adapter);
+    const prompter = createScaffoldPrompter({ messages: enUS.scaffold, interactive: true, adapter });
+    await runPluginCLI(["pack", "--out", "dist/previous.zip"], { root, prompter });
+    expect(errors).toEqual([]);
+    expect(calls.note[0]?.message).toContain(path.join(root, "dist", "demo.crm-1.1.0.zip"));
+  });
+
+  it("stops piped pack input before metadata on invalid files and localizes missing install input", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 piped "));
+    tempDirs.push(root);
+    await writeFile(path.join(root, "bad.zip"), "damaged");
+    const answers = ["2", "1", "bad.zip", "unread"];
+    const prompter = wrapAskPrompter(async () => answers.shift() ?? "");
+    await expect(runPluginCLI(["pack"], { root, prompter })).rejects.toThrow(/bad\.zip.*INVALID_BACKEND/u);
+    expect(answers).toEqual(["unread"]);
+    await expect(runPluginCLI(["install", "missing.zip", "--locale", "en-US"], { root, prompter }))
+      .rejects.toThrow(/missing\.zip.*INVALID_ZIP/u);
+    await expect(runPluginCLI(["install", "."], { root, prompter })).rejects.toThrow(/文件.*INVALID_ZIP/u);
   });
 
   it("handles existing output ZIP interactively during za38 plugin pack by bumping version and shows spinner/note", async () => {

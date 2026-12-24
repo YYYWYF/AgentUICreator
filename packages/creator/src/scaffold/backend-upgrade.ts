@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
-import { parseArgs, promisify } from "node:util";
+import { promisify } from "node:util";
 import { gt, valid } from "semver";
+import { parseScaffoldArgs } from "./cli-arguments.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { createScaffoldPrompter, type ScaffoldPrompter } from "./prompts.js";
@@ -183,7 +184,7 @@ export async function runBackendUpgradeCLI(args: string[], dependencies: Backend
 }
 
 function parseUpgradeArgs(args: string[]) {
-  return parseArgs({
+  return parseScaffoldArgs({
     args,
     allowPositionals: true,
     strict: true,

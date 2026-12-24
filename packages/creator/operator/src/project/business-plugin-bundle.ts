@@ -7,10 +7,10 @@ import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel, type
 import { writeGeneratedPluginRegistry } from "../generate-plugin-registry";
 import { projectRelativePath, resolveAgentUIProjectPaths, operatorConfigForPaths } from "./agent-ui-project-paths";
 import { applyAppUIOperations, type AppUIOperation } from "./app-ui-operations";
-import { businessRowSpace, checkBusinessPlacement } from "./business-plugin-placement";
+import { businessRowSpace, checkBusinessPlacement, type BusinessPlacement } from "./business-plugin-placement";
 import { planBusinessDirectory, validateBusinessSource, writeBusinessDirectories, type BusinessPluginSource, type BusinessWriteProgress } from "./business-plugin.js";
 import { planBusinessDependencies, resourceDestination, type BusinessDependency } from "./business-plugin-resources.js";
-import { planDefaultPluginInsertion, pluginMoveContractsForGeneration } from "./creator-action-planners";
+import { isVisualAsset, planDefaultPluginInsertion, pluginMoveContractsForGeneration } from "./creator-action-planners";
 import { resourcePaths } from "./optional-resource-paths";
 import { verifyPluginChildSlots } from "./plugin-child-slot-verifier";
 import { verifyPluginStyles } from "./plugin-style-verifier";
@@ -227,25 +227,36 @@ async function planComposition(preview: Preview, sources: BusinessPluginSource[]
     }
     if (before === pending.size) break;
   }
-  const alternatives = new Map<string, string[]>();
-  const locations = collectAppUIPluginLocations(model);
-  for (const { pluginId, placement } of sources) {
-    if (placement.type === "application" || (!decisions.get(pluginId)?.reason && placement.type !== "none")) continue;
-    const asset = facts.assets.find(item => item.pluginId === pluginId)!;
-    const slots: string[] = [];
-    for (const parent of facts.assets) {
-      for (const slot of Object.keys(parent.childSlots ?? {})) {
-        try {
-          checkBusinessPlacement({ type: "plugin_slot", parentPluginId: parent.pluginId, slot }, asset.manifest, locations, facts.assets);
-          slots.push(parent.pluginId + "." + slot);
-        } catch (error) {
-          if (!(error instanceof Error) || (!("code" in error) && error.message !== "BUSINESS_PLUGIN_PARENT_UNAVAILABLE")) throw error;
-        }
+  return { operations, decisions, locations: collectAppUIPluginLocations(model) };
+}
+
+function compatibleSlots(pluginId: string, projected: Preview["locations"], facts: PluginProjectFacts) {
+  const asset = facts.assets.find(item => item.pluginId === pluginId);
+  if (!isVisualAsset(asset)) return [];
+  // Free only this suggestion for the capacity check. Replanning without it
+  // could drop a required parent or give its single slot to a later child.
+  const current = projected.find(item => item.plugin.pluginId === pluginId);
+  const locations = current ? projected.filter(item => item !== current && !item.path.startsWith(current.path + "."))
+    .map(item => {
+      const { target } = current;
+      if (target.type !== "plugin_slot" || item.plugin.id !== target.parentInstanceId) return item;
+      const { slots } = item.plugin;
+      const children = (slots?.[target.slot] ?? []).filter(child => child.id !== current.plugin.id);
+      return { ...item, plugin: { ...item.plugin, slots: { ...slots, [target.slot]: children } } };
+    }) : projected;
+  const slots: string[] = [];
+  for (const parent of facts.assets) {
+    if (parent.pluginId === pluginId) continue;
+    for (const slot of Object.keys(parent.childSlots ?? {})) {
+      try {
+        checkBusinessPlacement({ type: "plugin_slot", parentPluginId: parent.pluginId, slot }, asset.manifest, locations, facts.assets);
+        slots.push(parent.pluginId + "." + slot);
+      } catch (error) {
+        if (!(error instanceof Error) || (!("code" in error) && error.message !== "BUSINESS_PLUGIN_PARENT_UNAVAILABLE")) throw error;
       }
     }
-    if (slots.length) alternatives.set(pluginId, slots);
   }
-  return { operations, decisions, alternatives };
+  return slots;
 }
 
 /** Preview all selected files, dependencies and activation changes before a single confirmation. */
@@ -323,7 +334,7 @@ export async function planBusinessBundleInstall(
   const newIds = candidates.filter(item => !item.refs.length).map(item => item.source.pluginId);
   const facts = newIds.length ? await incomingFacts(root, [...groups, ...resourceGroups], newIds, host, paths.sourceRoot) : host;
   const active = candidates.filter(item => !item.preserve).map(item => item.source);
-  const { decisions, operations, alternatives } = await planComposition(preview, active, facts);
+  const { decisions, operations, locations } = await planComposition(preview, active, facts);
   const priorDependencies = history.filter(ref => ids.includes(ref.pluginId)).flatMap(ref => ref.dependencies);
   const npm = await planBusinessDependencies(root, [...dependencies, ...priorDependencies]);
   async function checkOutputs() {
@@ -340,15 +351,35 @@ export async function planBusinessBundleInstall(
     initial: initial.outputs, async checkPreview() { await checkPreview(); await npm.checkPreview(); },
     layout: preview.relative,
     changes: writes.length > 0 || operations.length > 0 || npm.changes,
+    /** Keep the accepted composition intact until the user changes a placement. */
+    async placementSlots(pluginId: string, overrides: ReadonlyMap<string, BusinessPlacement>) {
+      const current = candidates.find(item => item.source.pluginId === pluginId);
+      if (!current || current.instances.length || current.source.placement.type === "application") return [];
+      let projected = locations;
+      if (overrides.size) {
+        const trial: BusinessPluginSource[] = [];
+        for (const { source, instances, preserve } of candidates) {
+          const placement = overrides.get(source.pluginId);
+          if (instances.length || (preserve && !placement)) continue;
+          trial.push(placement ? { ...source, placement } : source);
+        }
+        projected = (await planComposition(preview, trial, facts)).locations;
+      }
+      return compatibleSlots(pluginId, projected, facts);
+    },
     items: candidates.map(({ source, group, refs, instances, preserve, previous, wasPlaced, files, packages }) => {
       const { pluginId } = source;
       const declaration = facts.declarations.plugins.find(item => item.pluginId === pluginId);
       const decision = decisions.get(pluginId);
+      const adjustable = !instances.length && source.placement.type !== "application"
+        && isVisualAsset(facts.assets.find(asset => asset.pluginId === pluginId));
+      const slots = adjustable && !preserve && (decision?.reason || source.placement.type === "none")
+        ? compatibleSlots(pluginId, locations, facts) : [];
       const owner = refs.find(ref => !ref.sharedFrom)?.businessId;
       const layoutStatus: BusinessReference["layoutStatus"] = instances.length || wasPlaced || (decision && !decision.reason)
         ? "placed" : preserve && previous ? previous.layoutStatus : decision?.reason ? "pendingManual" : "notPlaced";
       return {
-        pluginId, target: group.target, slots: alternatives.get(pluginId), ...decision,
+        pluginId, target: group.target, adjustable, slots: slots.length ? slots : undefined, ...decision,
         owner, preserve, instances: instances.length, disabled: instances.filter(item => !item.plugin.enabled).length,
         layoutStatus, files: group.entries.map(item => group.target + "/" + item.relative),
         resources: files, dependencies: packages,

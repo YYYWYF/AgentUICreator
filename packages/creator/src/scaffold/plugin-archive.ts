@@ -4,6 +4,18 @@ import type { BusinessPluginSource, exportBusinessPlugins } from "@za38.03/agent
 
 const businessId = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
 const backendPath = /^backend\/[^<>:"/\\|?*\u0000-\u001f]+\.[zZ][iI][pP]$/u;
+export const maxArchiveBytes = 256 * 1024 * 1024;
+
+function invalidArchivePart(part: string): boolean {
+  return !part || /[<>:"\\|?*\u0000-\u001f\u007f-\u009f]|[. ]$/u.test(part)
+    || /^(?:con|prn|aux|nul|com\d|lpt\d|\.env)(?:\.|$)|^(?:\.git|\.npmrc|\.pypirc|__proto__|constructor|prototype|id_rsa|id_ed25519)$|\.(?:pem|key|p12|pfx)$/u.test(part);
+}
+
+/** The inner filename must also survive validation when read from the outer archive. */
+export function validBackendZipName(name: string): boolean {
+  return backendPath.test("backend/" + name) && !invalidArchivePart(name.normalize("NFC").toLowerCase());
+}
+
 const packageManifest = z.object({
   schemaVersion: z.literal(1),
   id: z.string().regex(businessId),
@@ -165,7 +177,7 @@ export interface BackendArchive { name: string; bytes: Uint8Array }
 
 const encode = (value: unknown) => strToU8(JSON.stringify(value, null, 2) + "\n");
 
-function checkBackendZip(bytes: Uint8Array) {
+export function checkBackendZip(bytes: Uint8Array) {
   // Read the ZIP directory only. Backend payloads are never inflated or interpreted here.
   try { unzipSync(bytes, { filter: () => false }); }
   catch { throw new Error("BUSINESS_PLUGIN_INVALID_BACKEND"); }
@@ -183,7 +195,7 @@ export function packBusinessPlugin(
   validateBusinessId(id);
   const publisher = id.split(".")[0];
   const entries: Zippable = {};
-  if (backend && !backendPath.test(`backend/${backend.name}`)) throw new Error("BUSINESS_PLUGIN_INVALID_BACKEND");
+  if (backend && !validBackendZipName(backend.name)) throw new Error("BUSINESS_PLUGIN_INVALID_BACKEND");
   const metadata = packageManifest.parse({
     schemaVersion: 1, id, name: plugin.name, version: plugin.version,
     publisher: { id: publisher, name: publisherName ?? publisher },
@@ -225,15 +237,13 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
   let entries: ReturnType<typeof unzipSync>;
   try {
     const seen = new Set<string>();
-    const maxBytes = 256 * 1024 * 1024;
     let total = 0;
-    if (bytes.length > maxBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
+    if (bytes.length > maxArchiveBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
     entries = unzipSync(bytes, { filter({ name, originalSize, size, compression }) {
       const key = name.normalize("NFC").toLowerCase().replace(/\/$/u, "");
       total += originalSize;
-      if ((compression === 0 && size !== originalSize) || seen.size >= 10000 || total > maxBytes || seen.has(key)
-        || key.split("/").some(part => !part || /[<>:"\\|?*\u0000-\u001f\u007f-\u009f]|[. ]$/u.test(part)
-          || /^(?:con|prn|aux|nul|com\d|lpt\d|\.env)(?:\.|$)|^(?:\.git|\.npmrc|\.pypirc|__proto__|constructor|prototype|id_rsa|id_ed25519)$|\.(?:pem|key|p12|pfx)$/u.test(part))) {
+      if ((compression === 0 && size !== originalSize) || seen.size >= 10000 || total > maxArchiveBytes || seen.has(key)
+        || key.split("/").some(invalidArchivePart)) {
         throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
       }
       seen.add(key);
@@ -242,7 +252,7 @@ export function readBusinessPluginArchive(bytes: Uint8Array) {
     let actual = 0;
     for (const content of Object.values(entries)) {
       actual += content.byteLength;
-      if (actual > maxBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
+      if (actual > maxArchiveBytes) throw new Error("BUSINESS_PLUGIN_INVALID_ZIP");
     }
   }
   catch (cause) { throw new Error("BUSINESS_PLUGIN_INVALID_ZIP", { cause }); }

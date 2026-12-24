@@ -2,7 +2,7 @@ export { inspectCreatorProject } from "./project/creator-project-inspector";
 export { createAgentUIInitializationHost } from "./project/bootstrap-host";
 export { handleUIOperatorRequest, runUIOperatorCli } from "./handler";
 export { verifyUIProject, runUIProjectVerificationCli } from "./verify-ui";
-export { planBusinessPluginCreation, businessTemplates, isBusinessPluginFieldValid, type BusinessPluginInput } from "./project/business-plugin-create.js";
+export { planBusinessPluginCreation, businessTemplates, inspectBusinessPluginIds, isBusinessPluginFieldValid, type BusinessPluginInput } from "./project/business-plugin-create.js";
 export type { BusinessPlacement } from "./project/business-plugin-placement.js";
 export { listBusinessPlugins, exportBusinessPlugins, exportBusinessPlugin, planBusinessPluginInstall, type BusinessPluginSource } from "./project/business-plugin.js";
 export { installDemoPlugin } from "./project/install-demo-plugin";

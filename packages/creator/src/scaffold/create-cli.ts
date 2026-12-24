@@ -1,10 +1,11 @@
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import path from "node:path";
-import { parseArgs } from "node:util";
 import { gt, valid } from "semver";
 import { AGENT_UI_MODES, type AgentUIMode } from "@za38.03/agent-ui-creator/bootstrap";
+import { parseScaffoldArgs } from "./cli-arguments.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
+import { invalidWindowsName, parentDirectoryIssue } from "./path-input.js";
 import { createWorkspace } from "./create-workspace.js";
 import { createScaffoldPrompter, type ScaffoldPrompter } from "./prompts.js";
 import { pythonInstallCommands, type PythonInstallation } from "./python-environment.js";
@@ -48,7 +49,7 @@ export interface CreateCLIDependencies {
 }
 
 export async function runCreateCLI(args: string[], dependencies: CreateCLIDependencies = {}) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, strict: true, options: {
+  const { values, positionals } = parseScaffoldArgs({ args, allowPositionals: true, strict: true, options: {
     template: { type: "string" }, frontend: { type: "string" }, backend: { type: "boolean" },
     "backend-config": { type: "string" }, "backend-spec": { type: "string" }, "backend-agent": { type: "string" },
     "backend-port": { type: "string" }, python: { type: "string" }, yes: { type: "boolean", short: "y" },
@@ -82,7 +83,24 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     backendOrigin = `http://127.0.0.1:${port}`;
   }
   const installDependencies = values["no-install"] !== true;
+  const directoryIssue = (value: string) => {
+    if (!value.trim()) return messages.directoryRequired;
+    const target = path.resolve(value);
+    if (process.platform === "win32" && invalidWindowsName(path.basename(target))) return messages.invalidDirectory;
+    const parentIssue = parentDirectoryIssue(target, messages);
+    if (parentIssue) return parentIssue;
+    try {
+      if (lstatSync(target, { throwIfNoEntry: false })) return format(messages.directoryExists, target);
+    } catch {
+      return messages.invalidDirectory;
+    }
+    return undefined;
+  };
   let directory = positionals[0];
+  if (directory !== undefined) {
+    const issue = directoryIssue(directory);
+    if (issue) throw new Error(issue);
+  }
   let selected = values.template;
   const connectExistingBackend = values["backend-config"] !== undefined;
   const chooseContent = !connectExistingBackend && values.frontend === undefined && values.backend === undefined && values["backend-spec"] === undefined;
@@ -102,14 +120,10 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
           message: messages.directoryPrompt.replace(/[：:]\s*$/u, ""),
           placeholder: "my-app",
           fallbackPrompt: messages.directoryPrompt,
-          validate(value) {
-            const trimmed = value.trim();
-            if (!trimmed) return messages.directoryRequired;
-            const resolved = path.resolve(trimmed);
-            if (existsSync(resolved)) return format(messages.directoryExists, resolved);
-            return undefined;
-          },
+          validate: directoryIssue,
         });
+        const issue = directoryIssue(directory);
+        if (issue) throw new Error(issue);
         if (chooseContent) {
           const content = await prompter.select<"1" | "2" | "3">({
             message: messages.contentPromptSelect,

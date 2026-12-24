@@ -120,6 +120,15 @@ it("requires one valid source, a valid identity, one confined ZIP and a supporte
       ["--backend-source", "crm", "--backend-version", "v1"], ["--backend-source", "crm", "--backend-name", "中文"]]) {
       await expect(runPluginCLI([...args, ...extra], ctx)).rejects.toThrow(/BACKEND_SOURCE/u);
     }
+    for (const [flag, value] of [
+      ["--backend-name", ""], ["--backend-name", "x".repeat(65)], ["--backend-version", "01.0.0"],
+      ["--backend-dependency", "--bad"], ["--backend-dependency", "bad requirement"], ["--backend-dependency", "crm>="],
+      ["--backend-dependency", "crm>=1\nother"], ["--backend-dependency", "crm=1"],
+    ] as const) {
+      await expect(runPluginCLI([...args, "--backend-source", "crm", flag + "=" + value], ctx))
+        .rejects.toThrow(new RegExp(flag + ".*BUSINESS_PLUGIN_BACKEND_SOURCE", "u"));
+    }
+    await expect(runPluginCLI([...args, "--backend-source", "客户 查询"], ctx)).rejects.toThrow("--backend-name");
     await expect(runPluginCLI([...source, "--backend-archive", "also.zip"], ctx)).rejects.toThrow("业务插件用法");
     await expect(runPluginCLI(["pack", "--id", "team.agent", "--backend-project", "."], ctx)).rejects.toThrow("业务插件用法");
     await expect(runPluginCLI(["pack", "--id=-.-", ...args.slice(3)], ctx)).rejects.toThrow("INVALID_ID");

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { businessPluginFiles, businessTemplates, planBusinessPluginCreation } from "../src/project/business-plugin-create";
+import { businessPluginFiles, businessTemplates, inspectBusinessPluginIds, planBusinessPluginCreation } from "../src/project/business-plugin-create";
 import { exportBusinessPlugin, listBusinessPlugins, planBusinessPluginInstall } from "../src/project/business-plugin";
 
 const host = fileURLToPath(new URL("../../../../examples/creator-assistant-host/", import.meta.url));
@@ -45,6 +45,15 @@ it("registers all five templates without build scripts, layout edits or automati
     expect(JSON.stringify(installed)).toContain("my-action");
     expect(JSON.stringify(installed)).not.toContain("my-view");
     await mkdir(path.join(root, "src/agent-ui/plugins/taken"));
+    const inspectId = await inspectBusinessPluginIds(root);
+    expect(inspectId("composer")).toBe("official");
+    expect(inspectId("taken")).toBe("occupied");
+    expect(inspectId("my-view")).toBe("occupied");
+    expect(inspectId("my-view-2")).toBeUndefined();
+    // An ID can become occupied between the prompt and final planning.
+    await mkdir(path.join(root, "src/agent-ui/plugins/my-view-2"));
+    await expect(planBusinessPluginCreation(root, { pluginId: "my-view-2", template: "view" }))
+      .rejects.toThrow("BUSINESS_PLUGIN_CONFLICT");
     for (const pluginId of ["composer", "taken", "my-view", "../outside"]) {
       await expect(planBusinessPluginCreation(root, { pluginId, template: "view" })).rejects.toThrow();
     }
