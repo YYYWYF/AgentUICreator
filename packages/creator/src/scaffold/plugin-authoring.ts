@@ -1,5 +1,5 @@
 import {
-  businessTemplates, planBusinessPluginCreation, type BusinessPlacement, type exportBusinessPlugin,
+  businessTemplates, isBusinessPluginFieldValid, planBusinessPluginCreation, type BusinessPlacement, type exportBusinessPlugin,
 } from "@za38.03/agent-ui-creator/project/dev";
 import type { zhCN } from "../ui/i18n/zh-CN.js";
 import {
@@ -14,13 +14,33 @@ export function authoringPrompt(signal: AbortSignal, messages: Messages): Scaffo
   return createScaffoldPrompter({ signal, messages });
 }
 
+function invalidCreation(detail: string): never {
+  throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID", { cause: detail });
+}
+
+function pluginIdIssue(value: string, messages: Messages): string | undefined {
+  if (isBusinessPluginFieldValid("pluginId", value)) return;
+  // Suggest a portable spelling without silently changing the plugin identity.
+  const suggestion = value.replace(/([A-Z])([A-Z][a-z])/gu, "$1-$2")
+    .replace(/([a-z0-9])([A-Z])/gu, "$1-$2").replace(/[ _]+/gu, "-").toLowerCase();
+  return isBusinessPluginFieldValid("pluginId", suggestion)
+    ? messages.pluginIdInvalid + " " + messages.pluginIdSuggestion.replace("{0}", suggestion)
+    : messages.pluginIdInvalid;
+}
+
 export async function createPlugin(
   root: string, input: string | undefined, options: { template?: string; npm?: string; export?: string; "with-locales"?: boolean },
   askOrPrompter: Ask | ScaffoldPrompter, messages: Messages, signal: AbortSignal,
 ) {
   const prompter = resolvePrompter(askOrPrompter);
-  const wizard = !input || !options.template;
-  const pluginId = input ?? await prompter.text({ message: messages.pluginId });
+  const wizard = input === undefined || options.template === undefined;
+  const validateId = (value: string) => pluginIdIssue(value, messages);
+  const validateNpm = (value: string) => isBusinessPluginFieldValid("npm", value) ? undefined : messages.pluginNpmInvalid;
+  const validateMember = (value: string) => isBusinessPluginFieldValid("member", value) ? undefined : messages.pluginMemberInvalid;
+  // Clack retries in place. Arguments and piped answers must fail before consuming the next field.
+  const check = (issue: string | undefined) => { if (issue) invalidCreation(issue); };
+  const pluginId = input ?? await prompter.text({ message: messages.pluginId, placeholder: "demo-plugin1", validate: validateId });
+  check(validateId(pluginId));
   const templateLabels: Record<BusinessTemplate, string> = {
     view: messages.pluginTemplateView,
     action: messages.pluginTemplateAction,
@@ -30,19 +50,23 @@ export async function createPlugin(
   };
   const parseTemplate = (choice: string): BusinessTemplate => {
     const found = businessTemplates.find((key, index) => choice === key || choice === String(index + 1));
-    if (!found) throw new Error("BUSINESS_PLUGIN_TEMPLATE_INVALID");
+    if (!found) invalidCreation(messages.pluginTemplateInvalid.replace("{0}", businessTemplates.join(", ")));
     return found;
   };
   const template = options.template !== undefined
     ? parseTemplate(options.template)
     : await prompter.select<BusinessTemplate>({
       message: messages.pluginTemplateSelect,
-      options: businessTemplates.map(key => ({ value: key, label: templateLabels[key], hint: key })),
+      options: businessTemplates.map(key => {
+        const disabled = key === "service" && options["with-locales"];
+        return { value: key, label: templateLabels[key], disabled, hint: disabled ? messages.pluginServiceLocales : key };
+      }),
       initialValue: "view",
       fallbackPrompt: messages.pluginTemplate,
       fallbackDefault: "1",
       parseFallback: parseTemplate,
     });
+  if (template === "service" && options["with-locales"]) invalidCreation(messages.pluginServiceLocales);
   let npm: string;
   if (options.npm !== undefined) {
     npm = options.npm;
@@ -61,15 +85,18 @@ export async function createPlugin(
       ? await prompter.text({
         message: messages.pluginNpmPrompt,
         placeholder: "@acme/my-widget",
-        validate: value => (value.trim() ? undefined : messages.pluginNpmRequired),
+        validate: value => (value ? validateNpm(value) : messages.pluginNpmRequired),
       })
       : "";
   } else {
     npm = wizard ? await prompter.text({ message: messages.pluginNpm }) : "";
   }
+  if (npm || options.npm !== undefined) check(validateNpm(npm));
   const member = options.export ?? (npm && wizard
-    ? await prompter.text({ message: messages.pluginMember, placeholder: "MyWidget" })
+    ? await prompter.text({ message: messages.pluginMember, placeholder: "MyWidget", validate: validateMember })
     : "");
+  if (Boolean(npm) !== Boolean(member)) invalidCreation(messages.pluginNpmPair);
+  if (member || options.export !== undefined) check(validateMember(member));
   const plan = await planBusinessPluginCreation(root, {
     pluginId, template, ...(npm && { npm }), ...(member && { member }), ...(options["with-locales"] && { withLocales: true }),
   });

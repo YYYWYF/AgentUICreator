@@ -148,6 +148,17 @@ za38 backend upgrade --python "C:\Python312\python.exe"   # 指定要升级的�
 
 `za38 plugin create frontend`、`pack`、`install` 使用已有工程。`create frontend` 默认不生成 `locales/` 词典与语言切换读取代码，需要多语言词典时显式传入 `--with-locales`。单端和双端目标沿用 `.agent-ui/workspace.json`。纯前端操作和封装已有的 `--backend-archive` 均不探测 Python。内网脚手架的 `init` 和 `generate` 只负责新建工程。导出与安装使用所选 Python 3.11+ 中的 `za38-02-agent-core-cli` 0.1.15 或以上，工程创建的最低版本仍为 0.1.8。可用 `--python <路径>` 覆盖 `ZA38_PYTHON`。缺包或版本过旧时只提示安装或升级命令。
 
+### 创建前端插件
+
+```sh
+za38 plugin create frontend
+za38 plugin create frontend demo-plugin1 --template action
+```
+
+两条命令分别演示向导和直接指定参数。前端插件 ID 长度为 1–100 个字符，可用小写英文字母、数字和短横线，首尾不能用短横线。输入 `demoPlugin1` 时，向导会建议 `demo-plugin1`，由你修改后再继续。打包时使用的业务包 ID（如 `demo.crm`）有独立的命名规则。
+
+封装 npm 组件时，填写公开入口和具名导出，例如 `--npm @acme/widgets --export MyWidget`。向导允许原地修正输入。直接传参或使用管道时，格式错误会指出具体字段并退出，保留错误码 `BUSINESS_PLUGIN_TEMPLATE_INVALID`。无界面服务模板 `service` 不支持 `--with-locales`。
+
 ### 打包一个后端插件
 
 ```sh

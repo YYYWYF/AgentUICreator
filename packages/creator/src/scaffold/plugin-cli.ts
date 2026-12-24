@@ -79,8 +79,10 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   }
   const [action, second, third] = positionals;
   const maxPositionals = action === "create" ? 3 : 2;
-  if (positionals.length > maxPositionals || positionals.some(arg => arg === "")
-    || Object.values(values).some(v => typeof v === "string" && !v.trim())) {
+  const creatingFrontend = action === "create" && second === "frontend";
+  if (positionals.length > maxPositionals || (!creatingFrontend && positionals.some(arg => arg === ""))
+    || Object.entries(values).some(([key, value]) => typeof value === "string" && !value.trim()
+      && !(creatingFrontend && ["template", "npm", "export"].includes(key)))) {
     throw new Error(messages.pluginHelp);
   }
   const context = {
@@ -120,7 +122,7 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       : error.cause instanceof AggregateError ? error.cause.message
       : [
         "BUSINESS_PLUGIN_BACKEND_PARTIAL", "BUSINESS_PLUGIN_AGENT_REQUIRED", "BUSINESS_PLUGIN_BACKEND_CONFLICT",
-        "BUSINESS_PLUGIN_WRITE_FAILED",
+        "BUSINESS_PLUGIN_WRITE_FAILED", "BUSINESS_PLUGIN_TEMPLATE_INVALID",
         "BUSINESS_PLUGIN_RECOVERY_REQUIRED", "BUSINESS_PLUGIN_CLEANUP_PENDING", "BUSINESS_PLUGIN_DEFINITION_NOT_SAVED", "BUSINESS_PLUGIN_RELEASE_CHANGED", "BUSINESS_PLUGIN_CONFLICT", "BUSINESS_PLUGIN_PRIVATE_RESOURCE", "BUSINESS_PLUGIN_VERSION_CONFLICT",
         "BUSINESS_PLUGIN_BACKEND_BUSY", "BUSINESS_PLUGIN_BACKEND_REVIEW", "BUSINESS_PLUGIN_BACKEND_SOURCE", "BUSINESS_PLUGIN_TOOL_UNAVAILABLE", "BUSINESS_PLUGIN_LOCALE_INVALID", "BUSINESS_PLUGIN_RESOURCE_INVALID",
         "BUSINESS_PLUGIN_DEPENDENCY_CONFLICT", "BUSINESS_PLUGIN_OPTIONAL_DEPENDENCY",

@@ -13,6 +13,11 @@ const inputSchema = z.strictObject({
 });
 export type BusinessPluginInput = z.infer<typeof inputSchema>;
 
+/** Use the same field constraints for CLI prompts and the final creation plan. */
+export function isBusinessPluginFieldValid(field: "pluginId" | "npm" | "member", value: string): boolean {
+  return inputSchema.shape[field].safeParse(value).success;
+}
+
 const localeReader = `import zh from "./zh-CN.json";
 import en from "./en-US.json";
 

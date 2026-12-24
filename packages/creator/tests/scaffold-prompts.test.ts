@@ -9,7 +9,7 @@ import { runCreateCLI } from "../src/scaffold/create-cli.js";
 import { createPlugin } from "../src/scaffold/plugin-authoring.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
 import { choosePackage } from "../src/scaffold/plugin-definition.js";
-import { createScaffoldPrompter, type ClackAdapter } from "../src/scaffold/prompts.js";
+import { createScaffoldPrompter, wrapAskPrompter, type ClackAdapter } from "../src/scaffold/prompts.js";
 import { enUS } from "../src/ui/i18n/en-US.js";
 import { zhCN } from "../src/ui/i18n/zh-CN.js";
 
@@ -353,6 +353,82 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(envNote?.message).toContain("指定的解释器");
     expect(envNote?.message).toContain("\n\n");
     expect(envNote?.message).toContain("后端包名：");
+  });
+
+  it("validates frontend fields in place and only plans the corrected values", async () => {
+    const { adapter, calls } = createStubAdapter({
+      text: ["demoPlugin1", "demo-plugin1", "bad package", "@team/widgets/sub", "my-widget", "MyWidget"],
+      select: ["action", "npm"], confirm: [false],
+    });
+    const errors: string[] = [];
+    const read = adapter.text;
+    adapter.text = async opts => {
+      for (;;) {
+        const next = await read(opts);
+        if (typeof next !== "string") return next;
+        const error = typeof opts.validate === "function" ? await opts.validate(next) : undefined;
+        if (!error) return next;
+        errors.push(String(error));
+        if (errors.length > 3) throw new Error("Unexpected prompt retry");
+      }
+    };
+    const plan = vi.mocked(planBusinessPluginCreation);
+    plan.mockClear();
+    const apply = vi.fn(async () => {});
+    plan.mockResolvedValue({ target: "src/agent-ui/plugins/demo-plugin1", afterPluginId: undefined, apply });
+    const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+    await createPlugin(os.tmpdir(), undefined, {}, prompter, zhCN.scaffold, new AbortController().signal);
+    expect(errors).toEqual([expect.stringContaining("demo-plugin1"), expect.stringContaining("npm"), expect.stringContaining("具名导出")]);
+    expect(calls.select).toHaveLength(2);
+    expect(plan).toHaveBeenCalledExactlyOnceWith(os.tmpdir(), {
+      pluginId: "demo-plugin1", template: "action", npm: "@team/widgets/sub", member: "MyWidget",
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid IDs before reading the next piped answer", async () => {
+    for (const id of ["", "demoPlugin1", "-demo", "demo-", "demo_1", "a".repeat(101), "C:\\demo", "../demo"]) {
+      const ask = vi.fn(async () => id);
+      await expect(runPluginCLI(["create", "frontend", "--locale", "en-US"], { root: os.tmpdir(), prompter: wrapAskPrompter(ask) }))
+        .rejects.toThrow(/plugin ID/iu);
+      expect(ask).toHaveBeenCalledOnce();
+    }
+  });
+
+  it.each([
+    [["demoPlugin1"], "demo-plugin1"],
+    [["", "--template", "action"], "plugin ID"],
+    [["demo", "--template", "other"], "--template"],
+    [["demo", "--template", ""], "--template"],
+    [["demo", "--template", "action", "--npm", ""], "--npm"],
+    [["demo", "--template", "service", "--with-locales"], "--with-locales"],
+    [["demo", "--template", "action", "--npm", "bad path", "--export", "Widget"], "--npm"],
+    [["demo", "--template", "action", "--npm", "widgets", "--export", "not-valid"], "--export"],
+    [["demo", "--template", "action", "--npm", "widgets"], "--export"],
+    [["demo", "--template", "action", "--export", "Widget"], "--npm"],
+  ] as const)("reports the invalid creation argument in %j before planning", async (args, hint) => {
+    const plan = vi.mocked(planBusinessPluginCreation);
+    plan.mockClear();
+    const ask = vi.fn(async () => "");
+    await expect(runPluginCLI(["create", "frontend", ...args, "--locale", "en-US"], {
+      root: os.tmpdir(), prompter: wrapAskPrompter(ask),
+    }))
+      .rejects.toThrow(hint);
+    expect(ask).not.toHaveBeenCalled();
+    expect(plan).not.toHaveBeenCalled();
+  });
+
+  it("keeps a valid 100-character ID unchanged and disables service when locales are requested", async () => {
+    const pluginId = "1" + "a".repeat(99);
+    const { adapter, calls } = createStubAdapter({
+      text: [pluginId], select: ["action", "local"], confirm: [false],
+    });
+    const plan = vi.mocked(planBusinessPluginCreation);
+    plan.mockResolvedValue({ target: pluginId, afterPluginId: undefined, apply: vi.fn() });
+    const prompter = createScaffoldPrompter({ messages: enUS.scaffold, interactive: true, adapter });
+    await createPlugin(os.tmpdir(), undefined, { "with-locales": true }, prompter, enUS.scaffold, new AbortController().signal);
+    expect(calls.select[0]?.options).toContainEqual(expect.objectContaining({ value: "service", disabled: true }));
+    expect(plan).toHaveBeenLastCalledWith(os.tmpdir(), { pluginId, template: "action", withLocales: true });
   });
 
   it("uses local/npm source select in za38 plugin create frontend interactive mode", async () => {
