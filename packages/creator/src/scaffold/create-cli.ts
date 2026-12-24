@@ -400,10 +400,7 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
           `  cd ${formatCdTarget(result.frontend.projectRoot)}`,
         ];
         if (!installDependencies) frontendLines.push("  pnpm install");
-        frontendLines.push(
-          `  pnpm dev              # ${messages.createSummaryFrontendDev}`,
-          `  pnpm dev:creator      # ${messages.createSummaryFrontendCreator}`,
-        );
+        frontendLines.push(`  pnpm dev              # ${messages.createSummaryFrontendDev}`);
         summarySections.push(frontendLines.join("\n"));
       }
       if (result.backend) {
@@ -414,6 +411,13 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
         if (!installDependencies) backendLines.push("  uv sync");
         backendLines.push(`  uv run python main.py # ${messages.createSummaryBackendRun}`);
         summarySections.push(backendLines.join("\n"));
+      }
+      if (result.frontend) {
+        summarySections.push([
+          messages.createSummaryCreatorTitle,
+          `  cd ${formatCdTarget(result.frontend.projectRoot)}`,
+          `  pnpm dev:creator      # ${messages.createSummaryFrontendCreator}`,
+        ].join("\n"));
       }
       prompter.note(summarySections.join("\n\n"), messages.createSummaryTitle);
       prompter.outro(messages.createOutro);

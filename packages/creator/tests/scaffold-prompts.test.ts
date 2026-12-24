@@ -170,12 +170,7 @@ describe("scaffold @clack/prompts adapter", () => {
     })).rejects.toThrow(enUS.scaffold.pluginOperationCancelled);
   });
 
-  it("uses clack confirm in za38 backend upgrade when interactive", async () => {
-    const output: string[] = [];
-    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
-      output.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
-      return true;
-    });
+  it("uses clack intro, spinner, version note, and confirm in za38 backend upgrade when interactive", async () => {
     const { adapter, calls } = createStubAdapter({ confirm: [false] });
     const prompter = createScaffoldPrompter({
       messages: zhCN.scaffold,
@@ -193,10 +188,17 @@ describe("scaffold @clack/prompts adapter", () => {
       runUpgrade,
       prompter,
     });
+    expect(calls.intro).toEqual([zhCN.scaffold.backendUpgradeIntro]);
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.backendUpgradeChecking}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.backendUpgradeChecked}`);
+    expect(calls.note).toHaveLength(1);
+    expect(calls.note[0]?.title).toBe(zhCN.scaffold.backendUpgradeInfoTitle);
+    expect(calls.note[0]?.message).toContain("0.1.8");
+    expect(calls.note[0]?.message).toContain("0.1.9");
     expect(calls.confirm).toHaveLength(1);
     expect(calls.confirm[0]).toMatchObject({ message: "确认升级？", initialValue: true });
     expect(runUpgrade).not.toHaveBeenCalled();
-    expect(output.join("")).toContain(zhCN.scaffold.backendUpgradeCancelled);
+    expect(calls.info).toContain(zhCN.scaffold.backendUpgradeCancelled);
   });
 
   it("uses clack select and multiselect in za38 plugin pack and re-prompts when all plugins are marked optional", async () => {
@@ -327,6 +329,7 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(summaryNote?.message).toContain(targetDir);
     expect(summaryNote?.message).toContain("pnpm install");
     expect(summaryNote?.message).toContain("pnpm dev");
+    expect(summaryNote?.message).toContain(zhCN.scaffold.createSummaryCreatorTitle);
     expect(summaryNote?.message).toContain("pnpm dev:creator");
     expect(calls.outro).toEqual([zhCN.scaffold.createOutro]);
   });
@@ -449,12 +452,24 @@ describe("scaffold @clack/prompts adapter", () => {
       adapter,
     });
     await createPlugin("/tmp/demo", undefined, {}, prompter, zhCN.scaffold, new AbortController().signal);
+    expect(calls.intro).toEqual([zhCN.scaffold.pluginCreateIntro]);
     expect(calls.select.map(call => call.message)).toEqual([
       zhCN.scaffold.pluginTemplateSelect,
       zhCN.scaffold.pluginSourceSelect,
     ]);
+    expect(calls.select[0]?.options[0]?.hint).toBe(zhCN.scaffold.pluginTemplateViewHint);
     expect(calls.text).toHaveLength(1);
     expect(apply).toHaveBeenCalledTimes(1);
+    const previewNote = calls.note.find(item => item.title === zhCN.scaffold.pluginCreatePreviewTitle);
+    expect(previewNote?.message).toContain("src/agent-ui/plugins/my-card/");
+    expect(previewNote?.message).not.toContain("    ");
+    const doneNote = calls.note.find(item => item.title === zhCN.scaffold.pluginCreateDoneTitle);
+    expect(doneNote?.message).toContain("src/agent-ui/plugins/my-card/");
+    expect(doneNote?.message).toContain("src/agent-ui/plugins/registry.generated.ts");
+    expect(doneNote?.message).toContain("src/agent-ui/app-ui.json");
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinCreating}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinCreatingDone}`);
+    expect(calls.outro).toEqual([zhCN.scaffold.pluginCreateOutro]);
   });
 
   it("handles existing output ZIP interactively during za38 plugin pack by bumping version and shows spinner/note", async () => {
@@ -474,13 +489,17 @@ describe("scaffold @clack/prompts adapter", () => {
       adapter,
     });
     await runPluginCLI(["pack"], { root, prompter });
+    expect(calls.intro).toEqual([zhCN.scaffold.pluginPackIntro]);
     expect(calls.warn.join("\n")).toContain("za38.demo-1.0.0.zip");
     expect(calls.select.some(call => call.message === zhCN.scaffold.pluginOutputExistsSelect)).toBe(true);
     expect(calls.note).toHaveLength(1);
     expect(calls.note[0]?.title).toBe(zhCN.scaffold.pluginPackPreviewTitle);
     expect(calls.note[0]?.message).toContain("za38.demo-1.0.1.zip");
+    expect(calls.note[0]?.message).not.toContain("∅");
     expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinPacking}`);
     expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinPackingDone}`);
+    expect(calls.success.join("\n")).toContain("za38.demo-1.0.1.zip");
+    expect(calls.outro).toEqual([zhCN.scaffold.pluginPackOutro]);
   });
 
   it("asks positively whether to activate plugins during za38 plugin install and renders install preview note", async () => {

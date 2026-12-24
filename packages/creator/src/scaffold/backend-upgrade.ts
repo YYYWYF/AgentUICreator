@@ -61,72 +61,125 @@ export async function runBackendUpgradeCLI(args: string[], dependencies: Backend
   if (values.help || subcommand === undefined) { output(messages.backendUpgradeHelp); return; }
   if (subcommand !== "upgrade" || positionals.length > 1) throw new Error(format(messages.backendUnknownSubcommand, subcommand));
 
-  const explicitPython = values.python?.trim() || process.env.ZA38_PYTHON?.trim();
-  const inspectPython = dependencies.inspectPython
-    ?? (() => inspectPythonEnvironment(process.platform, undefined, explicitPython ? { explicitPython } : {}));
-  const python = await inspectPython();
-  if (python.status !== "ready") {
-    if (explicitPython) throw new Error(format(messages.pythonOverrideFailed, explicitPython));
-    if (python.status === "missing") throw new Error(messages.pythonMissing);
-    throw new Error(format(messages.pythonOutdated, python.installation.version.join("."), python.installation.executable));
-  }
-  const packageName = backendScaffoldTool.packageName;
-  if (!packageName) throw new Error(messages.backendPackageUnconfigured);
-
-  const probePackage = dependencies.probePackage ?? probeBackendPackage;
-  const installed = await probePackage(python.installation, packageName);
-  const current = installed.status === "ready" ? installed.version : undefined;
-  const latest = await (dependencies.probeLatest ?? probeBackendLatestVersion)(python.installation, packageName);
-  const command = formatPipUpgradeCommand(python.installation.executable, packageName);
-
-  output(format(messages.backendUpgradeInterpreter, python.installation.executable));
-  output(format(messages.backendUpgradeCurrent, current ?? (installed.status === "missing" ? messages.backendUpgradeNotInstalled : messages.backendUpgradeUnknown)));
-  output(format(messages.backendUpgradeLatest, latest ?? messages.backendUpgradeUnknown));
-  for (const line of shellCommandLines(command, {
-    single: messages.backendUpgradeCommand,
-    alternatives: messages.backendUpgradeCommandAlternatives,
-    cmd: messages.shellCommandCmd,
-    powerShell: messages.shellCommandPowerShell,
-  })) output(line);
-  if (!latest) { output(messages.backendUpgradeLatestUnavailable); return; }
-  if (current && valid(current) && !gt(latest, current)) { output(format(messages.backendUpgradeAlreadyLatest, current)); return; }
-  if (values["dry-run"]) { output(messages.backendUpgradeDryRun); return; }
-  if (!values.yes) {
-    if (!dependencies.prompter && !process.stdin.isTTY) throw new Error(messages.backendUpgradeNeedsYes);
-    const abort = new AbortController();
-    const stop = () => abort.abort();
-    process.once("SIGINT", stop);
-    const ownPrompter = dependencies.prompter
-      ? undefined
-      : createScaffoldPrompter({ signal: abort.signal, messages, cancelMessage: messages.backendUpgradeCancelled });
-    const prompter = dependencies.prompter ?? ownPrompter!;
-    let confirmed: boolean;
-    try {
-      confirmed = await prompter.confirm({
-        message: messages.backendUpgradeConfirm,
-        initialValue: true,
-      });
-    } finally {
-      process.off("SIGINT", stop);
-      ownPrompter?.close();
-    }
-    if (!confirmed) { output(messages.backendUpgradeCancelled); return; }
-  }
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  const ownPrompter = dependencies.prompter
+    ? undefined
+    : createScaffoldPrompter({ signal: abort.signal, messages, cancelMessage: messages.backendUpgradeCancelled });
+  const prompter = dependencies.prompter ?? ownPrompter!;
 
   try {
-    await (dependencies.runUpgrade ?? runPipUpgrade)(python.installation, packageName);
-  } catch (error) {
-    const text = errorOutput(error);
-    if (/No module named pip/iu.test(text)) {
-      throw new Error(format(messages.backendUpgradePipMissing, `uv pip install --python "${python.installation.executable}" --upgrade ${packageName}`));
+    if (prompter.isInteractive) prompter.intro(messages.backendUpgradeIntro);
+    const checkSpinner = prompter.isInteractive ? prompter.spinner(messages.backendUpgradeChecking) : undefined;
+
+    const explicitPython = values.python?.trim() || process.env.ZA38_PYTHON?.trim();
+    const inspectPython = dependencies.inspectPython
+      ?? (() => inspectPythonEnvironment(process.platform, undefined, explicitPython ? { explicitPython } : {}));
+    const python = await inspectPython();
+    if (python.status !== "ready") {
+      checkSpinner?.error(messages.backendUpgradeCheckFailed);
+      if (explicitPython) throw new Error(format(messages.pythonOverrideFailed, explicitPython));
+      if (python.status === "missing") throw new Error(messages.pythonMissing);
+      throw new Error(format(messages.pythonOutdated, python.installation.version.join("."), python.installation.executable));
     }
-    throw new Error(format(messages.backendUpgradeFailed, text || messages.backendCreateFailedUnknown));
+    const packageName = backendScaffoldTool.packageName;
+    if (!packageName) {
+      checkSpinner?.error(messages.backendUpgradeCheckFailed);
+      throw new Error(messages.backendPackageUnconfigured);
+    }
+
+    const probePackage = dependencies.probePackage ?? probeBackendPackage;
+    const installed = await probePackage(python.installation, packageName);
+    const current = installed.status === "ready" ? installed.version : undefined;
+    const latest = await (dependencies.probeLatest ?? probeBackendLatestVersion)(python.installation, packageName);
+    const command = formatPipUpgradeCommand(python.installation.executable, packageName);
+    const commandHints = shellCommandLines(command, {
+      single: messages.backendUpgradeCommand,
+      alternatives: messages.backendUpgradeCommandAlternatives,
+      cmd: messages.shellCommandCmd,
+      powerShell: messages.shellCommandPowerShell,
+    });
+    checkSpinner?.stop(messages.backendUpgradeChecked);
+
+    const infoLines = [
+      format(messages.backendUpgradeInterpreter, python.installation.executable),
+      format(messages.backendUpgradeCurrent, current ?? (installed.status === "missing" ? messages.backendUpgradeNotInstalled : messages.backendUpgradeUnknown)),
+      format(messages.backendUpgradeLatest, latest ?? messages.backendUpgradeUnknown),
+    ];
+    if (prompter.isInteractive) {
+      prompter.note([infoLines.join("\n"), commandHints.join("\n")].join("\n\n"), messages.backendUpgradeInfoTitle);
+    } else {
+      for (const line of infoLines) output(line);
+      for (const line of commandHints) output(line);
+    }
+
+    if (!latest) {
+      if (prompter.isInteractive) {
+        prompter.warn(messages.backendUpgradeLatestUnavailable);
+        prompter.outro(messages.backendUpgradeOutro);
+      } else output(messages.backendUpgradeLatestUnavailable);
+      return;
+    }
+    if (current && valid(current) && !gt(latest, current)) {
+      const msg = format(messages.backendUpgradeAlreadyLatest, current);
+      if (prompter.isInteractive) {
+        prompter.success(msg);
+        prompter.outro(messages.backendUpgradeOutro);
+      } else output(msg);
+      return;
+    }
+    if (values["dry-run"]) {
+      if (prompter.isInteractive) {
+        prompter.info(messages.backendUpgradeDryRun);
+        prompter.outro(messages.backendUpgradeOutro);
+      } else output(messages.backendUpgradeDryRun);
+      return;
+    }
+    if (!values.yes) {
+      if (!dependencies.prompter && !process.stdin.isTTY) throw new Error(messages.backendUpgradeNeedsYes);
+      process.once("SIGINT", stop);
+      let confirmed: boolean;
+      try {
+        confirmed = await prompter.confirm({
+          message: messages.backendUpgradeConfirm,
+          initialValue: true,
+        });
+      } finally {
+        process.off("SIGINT", stop);
+      }
+      if (!confirmed) {
+        if (prompter.isInteractive) prompter.info(messages.backendUpgradeCancelled);
+        else output(messages.backendUpgradeCancelled);
+        return;
+      }
+    }
+
+    const runSpinner = prompter.isInteractive ? prompter.spinner(messages.backendUpgradeRunning) : undefined;
+    try {
+      await (dependencies.runUpgrade ?? runPipUpgrade)(python.installation, packageName);
+    } catch (error) {
+      runSpinner?.error(messages.backendUpgradeRunFailed);
+      const text = errorOutput(error);
+      if (/No module named pip/iu.test(text)) {
+        throw new Error(format(messages.backendUpgradePipMissing, `uv pip install --python "${python.installation.executable}" --upgrade ${packageName}`));
+      }
+      throw new Error(format(messages.backendUpgradeFailed, text || messages.backendCreateFailedUnknown));
+    }
+    const updated = await probePackage(python.installation, packageName);
+    if (updated.status !== "ready" || !valid(updated.version) || gt(latest, updated.version)) {
+      runSpinner?.error(messages.backendUpgradeRunFailed);
+      throw new Error(format(messages.backendUpgradeUnconfirmed, latest, updated.status === "ready" ? updated.version : messages.backendUpgradeUnknown));
+    }
+    const succeeded = format(messages.backendUpgradeSucceeded, updated.version);
+    if (prompter.isInteractive) {
+      runSpinner?.stop(succeeded);
+      prompter.outro(messages.backendUpgradeOutro);
+    } else {
+      output(succeeded);
+    }
+  } finally {
+    ownPrompter?.close();
   }
-  const updated = await probePackage(python.installation, packageName);
-  if (updated.status !== "ready" || !valid(updated.version) || gt(latest, updated.version)) {
-    throw new Error(format(messages.backendUpgradeUnconfirmed, latest, updated.status === "ready" ? updated.version : messages.backendUpgradeUnknown));
-  }
-  output(format(messages.backendUpgradeSucceeded, updated.version));
 }
 
 function parseUpgradeArgs(args: string[]) {

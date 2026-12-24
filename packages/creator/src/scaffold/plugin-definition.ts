@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -33,12 +34,13 @@ export type Definition = z.infer<typeof definition>;
 type Candidate = Awaited<ReturnType<typeof listBusinessPlugins>>[number];
 
 function reviewCandidates(
-  prior: Definition["frontend"], project: string, plugins: Candidate[], messages: Messages, printList: boolean,
+  prior: Definition["frontend"], project: string, plugins: Candidate[], messages: Messages, prompter: ScaffoldPrompter,
 ) {
   const indices = new Set<number>();
   const positions = new Map<string, number>();
   const saved = new Set(prior?.plugins.map(item => item.id));
   const states: Record<string, string> = { enabled: messages.pluginEnabled, disabled: messages.pluginDisabled, unplaced: messages.pluginUnplaced };
+  const printList = !prompter.isInteractive;
   plugins.forEach((item, i) => {
     positions.set(item.pluginId, positions.has(item.pluginId) ? 0 : i + 1);
     if (printList) {
@@ -47,7 +49,11 @@ function reviewCandidates(
     }
   });
   if (!prior) return { positions, saved, states };
-  if (prior.project !== project) process.stdout.write(messages.pluginProject + "    " + prior.project + " → " + project + "\n");
+  const warnings: string[] = [];
+  if (prior.project !== project) {
+    if (prompter.isInteractive) warnings.push(`${messages.pluginProject}：${prior.project} → ${project}`);
+    else process.stdout.write(messages.pluginProject + "    " + prior.project + " → " + project + "\n");
+  }
   for (const { id } of prior.plugins) {
     const index = positions.get(id);
     const item = index ? plugins[index - 1] : undefined;
@@ -58,10 +64,17 @@ function reviewCandidates(
     else if (before && before.name !== item.name) reason = before.name + " → " + item.name;
     else if (before?.placed && item.status === "unplaced") reason = messages.pluginUnplaced;
     else indices.add(index);
-    if (reason) process.stdout.write(id + "    " + reason + "\n");
+    if (reason) {
+      if (prompter.isInteractive) warnings.push(`${id}：${reason}`);
+      else process.stdout.write(id + "    " + reason + "\n");
+    }
   }
   const valid = prior.project === project && indices.size === prior.plugins.length;
-  if (!valid) process.stdout.write(messages.pluginReselect + "\n");
+  if (!valid) {
+    if (prompter.isInteractive) warnings.push(messages.pluginReselect);
+    else process.stdout.write(messages.pluginReselect + "\n");
+  }
+  if (warnings.length) prompter.warn(warnings.join("\n"));
   return { positions, saved, states, initial: valid ? [...indices].join(",") : undefined };
 }
 
@@ -124,14 +137,17 @@ export async function choosePackage(
   const resolvedRoot = path.resolve(root);
   const previous = await chooseDefinition(root, prompter, messages);
   const old = previous?.value;
-  if (old) process.stdout.write([messages.pluginPrevious, old.id, old.name, old.version].join("    ") + "\n");
+  if (old) {
+    if (prompter.isInteractive) prompter.info(`${messages.pluginPrevious}：${old.id}（${old.name} v${old.version}）`);
+    else process.stdout.write([messages.pluginPrevious, old.id, old.name, old.version].join("    ") + "\n");
+  }
   const defaultScope: "1" | "2" | "3" = old?.backend ? (old.frontend ? "3" : "2") : "1";
   const scope = await prompter.select<"1" | "2" | "3">({
     message: messages.pluginScopeSelect,
     options: [
-      { value: "1", label: messages.contentFrontendOnly },
-      { value: "2", label: messages.contentBackendOnly },
-      { value: "3", label: messages.contentBoth },
+      { value: "1", label: messages.contentFrontendOnly, hint: messages.pluginScopeFrontendHint },
+      { value: "2", label: messages.contentBackendOnly, hint: messages.pluginScopeBackendHint },
+      { value: "3", label: messages.contentBoth, hint: messages.pluginScopeBothHint },
     ],
     initialValue: defaultScope,
     fallbackPrompt: messages.pluginScope,
@@ -147,7 +163,7 @@ export async function choosePackage(
     const target = await frontend();
     project = path.resolve(target) === resolvedRoot ? "." : "./frontend";
     const plugins = await listBusinessPlugins(target);
-    const { initial, positions, saved, states } = reviewCandidates(old?.frontend, project, plugins, messages, !prompter.isInteractive);
+    const { initial, positions, saved, states } = reviewCandidates(old?.frontend, project, plugins, messages, prompter);
     if (!plugins.length) throw new Error("BUSINESS_PLUGIN_NO_CANDIDATES");
     const prior = old?.frontend?.project === project ? old.frontend : undefined;
     const chosenIndices = await prompter.multiselect<string>({
@@ -241,11 +257,31 @@ export async function choosePackage(
     if (prior && last) {
       const info = await lstat(path.resolve(root, last)).catch(() => undefined);
       if (!(mode === "1" ? info?.isFile() : info?.isDirectory())) {
-        process.stdout.write(messages.pluginReselect + "    " + last + "\n");
+        if (prompter.isInteractive) prompter.warn(`${messages.pluginReselect}（${last}）`);
+        else process.stdout.write(messages.pluginReselect + "    " + last + "\n");
         initial = undefined;
       }
     }
-    const input = await prompter.text({ message: messages.pluginBackendPath, defaultValue: initial });
+    const input = await prompter.text({
+      message: messages.pluginBackendPath,
+      defaultValue: initial,
+      placeholder: initial ?? (mode === "1" ? "./backend-plugin.zip" : "./backend"),
+      validate(value) {
+        const trimmed = value.trim();
+        if (!trimmed) return messages.pluginBackendPathRequired;
+        const resolved = path.resolve(resolvedRoot, trimmed);
+        const rel = path.relative(resolvedRoot, resolved);
+        if (path.isAbsolute(rel)) return messages.pluginBackendPathInvalid;
+        try {
+          const info = statSync(resolved);
+          if (mode === "1" && !info.isFile()) return messages.pluginBackendPathNotFile;
+          if (mode === "2" && !info.isDirectory()) return messages.pluginBackendPathNotDir;
+        } catch {
+          return messages.pluginBackendPathMissing;
+        }
+        return undefined;
+      },
+    });
     if (!input) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
     const relative = path.relative(resolvedRoot, path.resolve(resolvedRoot, input)).split(path.sep).join("/") || ".";
     if (path.isAbsolute(relative)) throw new Error("BUSINESS_PLUGIN_DEFINITION_INVALID");
@@ -334,7 +370,8 @@ export async function choosePackage(
       // A direct Python URL can contain credentials. Keep it out of shared defaults.
       if (value.backend && "project" in value.backend && value.backend.dependencies?.some(dep => dep.includes("@"))) {
         value.backend.dependencies = value.backend.dependencies.filter(dep => !dep.includes("@"));
-        process.stdout.write(messages.pluginReleaseDirectReference + "\n");
+        if (prompter.isInteractive) prompter.warn(messages.pluginReleaseDirectReference);
+        else process.stdout.write(messages.pluginReleaseDirectReference + "\n");
       }
       const dir = await definitionFolder(root, true);
       const update = previous && previous.value.id === id ? previous : undefined;
@@ -342,7 +379,8 @@ export async function choosePackage(
       const cleanup = await publishFile(file, Buffer.from(JSON.stringify(value, null, 2) + "\n"),
         bytes => definition.parse(JSON.parse(bytes.toString())), signal, update && { root, source: update.original });
       if (cleanup) process.stderr.write(messages.pluginTempCleanup + " " + cleanup + "\n");
-      process.stdout.write(messages.pluginSaved + " " + file + "\n");
+      if (prompter.isInteractive) prompter.info(`${messages.pluginSaved}：${file}`);
+      else process.stdout.write(messages.pluginSaved + " " + file + "\n");
     },
   };
 }

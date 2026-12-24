@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
   businessTemplates, isBusinessPluginFieldValid, planBusinessPluginCreation, type BusinessPlacement, type exportBusinessPlugin,
 } from "@za38.03/agent-ui-creator/project/dev";
@@ -8,6 +9,10 @@ import {
 
 type Messages = typeof zhCN.scaffold;
 type BusinessTemplate = (typeof businessTemplates)[number];
+
+function format(template: string, ...values: string[]) {
+  return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
 
 /** Create an interactive TTY prompter with automatic non-TTY line-input fallback. */
 export function authoringPrompt(signal: AbortSignal, messages: Messages): ScaffoldPrompter {
@@ -33,6 +38,7 @@ export async function createPlugin(
   askOrPrompter: Ask | ScaffoldPrompter, messages: Messages, signal: AbortSignal,
 ) {
   const prompter = resolvePrompter(askOrPrompter);
+  if (prompter.isInteractive) prompter.intro(messages.pluginCreateIntro);
   const wizard = input === undefined || options.template === undefined;
   const validateId = (value: string) => pluginIdIssue(value, messages);
   const validateNpm = (value: string) => isBusinessPluginFieldValid("npm", value) ? undefined : messages.pluginNpmInvalid;
@@ -48,6 +54,13 @@ export async function createPlugin(
     container: messages.pluginTemplateContainer,
     service: messages.pluginTemplateService,
   };
+  const templateHints: Record<BusinessTemplate, string> = {
+    view: messages.pluginTemplateViewHint,
+    action: messages.pluginTemplateActionHint,
+    message: messages.pluginTemplateMessageHint,
+    container: messages.pluginTemplateContainerHint,
+    service: messages.pluginTemplateServiceHint,
+  };
   const parseTemplate = (choice: string): BusinessTemplate => {
     const found = businessTemplates.find((key, index) => choice === key || choice === String(index + 1));
     if (!found) invalidCreation(messages.pluginTemplateInvalid.replace("{0}", businessTemplates.join(", ")));
@@ -59,7 +72,7 @@ export async function createPlugin(
       message: messages.pluginTemplateSelect,
       options: businessTemplates.map(key => {
         const disabled = key === "service" && options["with-locales"];
-        return { value: key, label: templateLabels[key], disabled, hint: disabled ? messages.pluginServiceLocales : key };
+        return { value: key, label: templateLabels[key], disabled, hint: disabled ? messages.pluginServiceLocales : templateHints[key] };
       }),
       initialValue: "view",
       fallbackPrompt: messages.pluginTemplate,
@@ -100,18 +113,64 @@ export async function createPlugin(
   const plan = await planBusinessPluginCreation(root, {
     pluginId, template, ...(npm && { npm }), ...(member && { member }), ...(options["with-locales"] && { withLocales: true }),
   });
-  const createSummary = `${plan.target}/    ${template}    ${npm || messages.pluginLocal}`;
-  if (prompter.isInteractive) prompter.info(createSummary);
-  else process.stdout.write(createSummary + "\n");
+  if (prompter.isInteractive) {
+    const previewLines = [
+      `${messages.pluginCreateFieldId}：${pluginId}`,
+      `${messages.pluginCreateFieldTemplate}：${templateLabels[template]}（${template}）`,
+      `${messages.pluginCreateFieldSource}：${npm ? `${npm} (${member})` : messages.pluginLocal}`,
+      `${messages.pluginCreateFieldTarget}：${plan.target}/`,
+      ...(template !== "service"
+        ? [`${messages.pluginCreateFieldLocales}：${options["with-locales"] ? messages.pluginCreateLocalesEnabled : messages.pluginCreateLocalesDisabled}`]
+        : []),
+    ];
+    prompter.note(previewLines.join("\n"), messages.pluginCreatePreviewTitle);
+  } else {
+    process.stdout.write(`${plan.target}/    ${template}    ${npm || messages.pluginLocal}\n`);
+  }
   if (wizard && !await prompter.confirm({ message: messages.pluginCreateConfirm, initialValue: true })) {
     if (prompter.isInteractive) prompter.info(messages.pluginOperationCancelled);
     else process.stdout.write(messages.pluginOperationCancelled + "\n");
     return;
   }
   signal.throwIfAborted();
-  await plan.apply();
-  if (prompter.isInteractive) prompter.info(messages.pluginCreated + " " + pluginId);
-  else process.stdout.write(messages.pluginCreated + " " + pluginId + "\n");
+  const spin = prompter.isInteractive ? prompter.spinner(messages.pluginSpinCreating) : undefined;
+  try {
+    await plan.apply();
+    spin?.stop(messages.pluginSpinCreatingDone);
+  } catch (error) {
+    spin?.error();
+    throw error;
+  }
+  if (prompter.isInteractive) {
+    const targetDir = `${plan.target}/`;
+    const pluginsDir = path.posix.dirname(plan.target);
+    const sourceRoot = path.posix.dirname(pluginsDir);
+    const registryPath = path.posix.join(pluginsDir, "registry.generated.ts");
+    const layoutPath = path.posix.join(sourceRoot, "app-ui.json");
+    const entryFile = template === "service" ? "index.ts" : "index.tsx";
+    const doneSections = [
+      [
+        `${messages.pluginCreateFieldId}：${pluginId}`,
+        `${messages.pluginCreateFieldTarget}：${targetDir}`,
+      ].join("\n"),
+      [
+        messages.pluginCreateDoneSummaryTitle,
+        `  ${format(messages.pluginCreateDoneFiles, entryFile)}`,
+        `  ${format(messages.pluginCreateDoneRegistry, registryPath)}`,
+        `  ${format(messages.pluginCreateDoneLayout, layoutPath)}`,
+      ].join("\n"),
+      [
+        messages.pluginCreateDoneNextTitle,
+        `  ${format(messages.pluginCreateDoneNextEdit, targetDir)}`,
+        `  ${format(messages.pluginCreateDoneNextPlace, layoutPath)}`,
+        `  ${messages.pluginCreateDoneNextPack}`,
+      ].join("\n"),
+    ];
+    prompter.note(doneSections.join("\n\n"), messages.pluginCreateDoneTitle);
+    prompter.outro(messages.pluginCreateOutro);
+  } else {
+    process.stdout.write(messages.pluginCreated + " " + pluginId + "\n");
+  }
 }
 
 function samePlacement(a: BusinessPlacement, b: BusinessPlacement): boolean {

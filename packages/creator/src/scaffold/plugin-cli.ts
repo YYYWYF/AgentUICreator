@@ -233,6 +233,7 @@ async function withSpinner<T>(prompter: ScaffoldPrompter, start: string, done: s
 
 async function pack(input: string | undefined, options: Options, ctx: Context, signal: AbortSignal, prompter: ScaffoldPrompter) {
   const { root, messages } = ctx;
+  if (prompter.isInteractive) prompter.intro(messages.pluginPackIntro);
   const interactive = !input && !options.id && !options.name && !options.release && !options["backend-archive"] && !options["backend-project"];
   const layout = interactive ? await readWorkspace(root) : undefined;
   const selection = interactive ? await choosePackage(root, () => frontendRoot(root), prompter, messages, layout?.backend?.directory) : undefined;
@@ -376,7 +377,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
           : []),
         ...((archive ?? project) ? [`${messages.pluginPackBackendLabel}：${archive ?? project}`] : []),
         `${messages.pluginPackOutputLabel}：${output}`,
-        ...(preview.length ? ["", ...preview.map(line => line.replace(/ {4}/gu, " · "))] : []),
+        ...(preview.length ? ["", ...preview.map(line => line.replace(/ {4}/gu, " · ").replace(/∅/gu, messages.pluginNone))] : []),
       ];
       prompter.note(summaryLines.join("\n"), messages.pluginPackPreviewTitle);
     } else {
@@ -398,18 +399,23 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
     () => publishFile(output, packBusinessPlugin(id, plugin, backend, definition?.publisher.name), readBusinessPluginArchive, signal),
   );
   if (cleanup) process.stderr.write(messages.pluginTempCleanup + " " + cleanup + "\n");
-  if (prompter.isInteractive) prompter.info(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}`);
-  else process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
+  if (prompter.isInteractive) {
+    prompter.success(`${messages.pluginPacked}：${plugin.name} v${plugin.version}\n${output}`);
+  } else {
+    process.stdout.write(`${messages.pluginPacked} ${plugin.name} ${plugin.version}\n${output}\n`);
+  }
   if (save && selection) {
     try { await selection.save(overrides, signal); }
     catch (cause) {
       throw new Error("BUSINESS_PLUGIN_DEFINITION_NOT_SAVED", { cause: output + " " + (cause instanceof Error ? pluginErrorCode(cause) : "") });
     }
   }
+  if (prompter.isInteractive) prompter.outro(messages.pluginPackOutro);
 }
 
 async function install(input: string, options: Options, ctx: Context, signal: AbortSignal, prompter: ScaffoldPrompter): Promise<void> {
   const { root, messages } = ctx;
+  if (prompter.isInteractive) prompter.intro(messages.pluginInstallIntro);
   if (options.id || options.out || options.name || options.release || options["backend-archive"]
     || (options.scope && !["frontend", "backend", "both"].includes(options.scope))) throw new Error(messages.pluginHelp);
   const inputFile = path.resolve(root, input);
@@ -569,9 +575,11 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       dependencies: messages.pluginProgressDependencies, sources: messages.pluginProgressSources,
       prepared: messages.pluginProgressPrepared, committed: messages.pluginProgressCommitted,
     };
-    process.stdout.write([...preview, messages.pluginResume, target.project, task.progressPath, phases[pending.phase],
+    const resumeLines = [...preview, messages.pluginResume, target.project, task.progressPath, phases[pending.phase],
       pending.record.plugins.map(item => item.pluginId).join(", "), choices["install-only"] ? "--install-only" : "",
-      choices.placement && "--placement " + choices.placement, choices.restore && "--restore " + choices.restore].filter(Boolean).join("\n") + "\n");
+      choices.placement && "--placement " + choices.placement, choices.restore && "--restore " + choices.restore].filter(Boolean);
+    if (prompter.isInteractive) prompter.note(resumeLines.join("\n"), messages.pluginResumeTitle);
+    else process.stdout.write(resumeLines.join("\n") + "\n");
     if (!await confirm()) return;
     const result = await withInstallationLock(root, "workspace", signal, async () => {
       await revalidate();
@@ -595,7 +603,12 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
       });
     });
     if (result === "preview") return await install(input, resumed, ctx, signal, prompter);
-    process.stdout.write(messages.pluginInstalled + " " + metadata.id + "\n");
+    if (prompter.isInteractive) {
+      prompter.success(`${messages.pluginInstalled}：${metadata.id}`);
+      prompter.outro(messages.pluginInstallOutro);
+    } else {
+      process.stdout.write(messages.pluginInstalled + " " + metadata.id + "\n");
+    }
     return;
   }
   let frontend: Awaited<ReturnType<typeof planFrontend>> | undefined;
@@ -613,7 +626,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     return;
   }
   if (!await confirm()) return;
-  const installedLines: string[] = [];
+  const installedLines: { kind: "info" | "success" | "warn"; text: string }[] = [];
   await withInstallationLock(root, "workspace", signal, async () => {
     const checkInputs = async () => {
       await revalidate();
@@ -647,15 +660,29 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
           () => store.save({ ...next, frontend: { ...next.frontend, [target.key]: frontend.record } }), ctx.checkpoint, ctx.runPackages);
       }),
     );
-    if (resolved.length) installedLines.push([...new Set(resolved)].join(", "));
+    if (resolved.length) installedLines.push({ kind: "info", text: [...new Set(resolved)].join(", ") });
     for (const item of frontend.plan.items) {
-      installedLines.push(messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : ""));
+      if (prompter.isInteractive) {
+        if (item.reason) {
+          installedLines.push({ kind: "warn", text: `${messages.pluginInstalled}：${item.pluginId}\n${messages.pluginManual}` });
+        } else {
+          installedLines.push({ kind: "success", text: `${messages.pluginInstalled}：${item.pluginId}` });
+        }
+      } else {
+        installedLines.push({
+          kind: "info",
+          text: messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : ""),
+        });
+      }
     }
   });
   for (const line of installedLines) {
-    if (prompter.isInteractive) prompter.info(line);
-    else process.stdout.write(line + "\n");
+    if (!prompter.isInteractive) process.stdout.write(line.text + "\n");
+    else if (line.kind === "success") prompter.success(line.text);
+    else if (line.kind === "warn") prompter.warn(line.text);
+    else prompter.info(line.text);
   }
+  if (prompter.isInteractive) prompter.outro(messages.pluginInstallOutro);
 }
 
 function formatManualReason(reason: string, messages: Messages, errors: Record<string, string>) {
@@ -678,7 +705,8 @@ async function planFrontend(
   const installed = new Set(previous?.plugins.map(item => item.pluginId));
   const optional = plugins.filter(plugin => !plugin.required).map(plugin => plugin.id);
   if (optional.length && (!interactive || !prompter.isInteractive || options.select !== undefined)) {
-    process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
+    if (prompter.isInteractive) prompter.info(`${messages.pluginOptionalItem}：${optional.join(", ")}`);
+    else process.stdout.write(messages.pluginOptionalItem + "    " + optional.join(", ") + "\n");
   }
   const initialSelected = previous ? optional.filter(id => installed.has(id)) : [...optional];
   const initial = previous ? initialSelected.join(",") || "none" : "all";

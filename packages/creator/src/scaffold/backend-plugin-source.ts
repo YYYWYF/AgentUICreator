@@ -60,7 +60,8 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
   if (!source || wizard) {
     const choices = await candidates(project);
     if (source && !choices.includes(source)) {
-      if (wizard) process.stdout.write(wizard.messages.pluginReselect + "    " + source + "\n");
+      if (wizard && prompter?.isInteractive) prompter.warn(`${wizard.messages.pluginReselect}（${source}）`);
+      else if (wizard) process.stdout.write(wizard.messages.pluginReselect + "    " + source + "\n");
       source = undefined;
     }
     if (wizard && prompter) {
@@ -78,10 +79,18 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
           parseFallback: answer => answer,
         });
         source = picked === "__custom__"
-          ? await prompter.text({ message: wizard.messages.pluginBackendSourceCustom })
+          ? await prompter.text({
+            message: wizard.messages.pluginBackendSourceCustom,
+            placeholder: "agents/my_agent",
+            validate: value => (value.trim() ? undefined : wizard.messages.pluginBackendSourceRequired),
+          })
           : picked;
       } else if (prompter.isInteractive) {
-        source = await prompter.text({ message: wizard.messages.pluginBackendSourceCustom });
+        source = await prompter.text({
+          message: wizard.messages.pluginBackendSourceCustom,
+          placeholder: "agents/my_agent",
+          validate: value => (value.trim() ? undefined : wizard.messages.pluginBackendSourceRequired),
+        });
       } else {
         choices.forEach((name, i) => process.stdout.write(String(i + 1) + ". " + name + "\n"));
         const answer = await prompter.ask(wizard.messages.pluginBackendSource, initial);
