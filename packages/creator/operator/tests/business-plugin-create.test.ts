@@ -45,9 +45,11 @@ it("registers all five templates without build scripts, layout edits or automati
     expect(JSON.stringify(installed)).toContain("my-action");
     expect(JSON.stringify(installed)).not.toContain("my-view");
     await mkdir(path.join(root, "src/agent-ui/plugins/taken"));
+    await symlink(path.join(root, "src/agent-ui/plugins/does-not-exist"), path.join(root, "src/agent-ui/plugins/dangling"));
     const inspectId = await inspectBusinessPluginIds(root);
     expect(inspectId("composer")).toBe("official");
     expect(inspectId("taken")).toBe("occupied");
+    expect(inspectId("dangling")).toBe("occupied");
     expect(inspectId("my-view")).toBe("occupied");
     expect(inspectId("my-view-2")).toBeUndefined();
     // An ID can become occupied between the prompt and final planning.

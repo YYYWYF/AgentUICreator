@@ -107,7 +107,8 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
       || (privateAgent && (values["backend-all-agents"] || !agentScope.safeParse(privateAgent).success)))) {
       throw new Error(messages.pluginHelp);
     }
-    const sourceOptions = values["backend-source"] || values["backend-name"] || values["backend-version"] || values["backend-dependency"];
+    const sourceOptions = values["backend-source"] !== undefined || values["backend-name"] !== undefined
+      || values["backend-version"] !== undefined || values["backend-dependency"] !== undefined;
     if (sourceOptions && (action !== "pack" || !values["backend-project"] || values["backend-archive"])) throw new Error(messages.pluginHelp);
     if (action !== "create" && (values.template || values.npm || values.export || values["with-locales"])) throw new Error(messages.pluginHelp);
     if ((action !== "pack" && values.optional) || (action !== "install" && (values.select || values["install-only"] || values.scope || values["frontend-project"] || values.restore))
@@ -277,7 +278,8 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   const release = definition?.version ?? options.release;
   const archive = definition?.backend && "archive" in definition.backend ? definition.backend.archive : options["backend-archive"];
   const project = definition?.backend && "project" in definition.backend ? definition.backend.project : options["backend-project"];
-  if (!id || (archive && project) || (options.python && !project) || (ids.length === 1 && input && (options.name || options.release))) {
+  if (!id || (archive && project) || (options.python && !project) || (ids.length === 1 && input && (options.name || options.release))
+    || (!ids.length && (!name || !release || !(archive || project) || options.placement))) {
     throw new Error(messages.pluginHelp);
   }
   validateBusinessId(id);
@@ -285,6 +287,15 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
   if (archive) {
     const file = path.resolve(root, archive);
     backend = { name: path.basename(file), bytes: selection?.archiveBytes ?? await readPluginZip(file, "backend", messages) };
+  }
+  let backendSource: { directory: string; selected: Awaited<ReturnType<typeof resolveBackendSource>> } | undefined;
+  if (project) {
+    const directory = await projectDirectory(root, project, messages);
+    const prior = definition?.backend && "project" in definition.backend ? definition.backend : {
+      project, source: options["backend-source"], name: options["backend-name"],
+      version: options["backend-version"], dependencies: options["backend-dependency"],
+    };
+    backendSource = { directory, selected: await resolveBackendSource(directory, prior, { messages }) };
   }
   let plugin: Parameters<typeof packBusinessPlugin>[1];
   const overrides = new Map<string, BusinessPlacement>();
@@ -333,14 +344,14 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
     const bundle = assembleFrontend(exported, optional);
     plugin = { ...bundle, name: name ?? bundle.name, version: release ?? bundle.version };
   } else {
-    if (!name || !release || !(archive || project) || options.placement) throw new Error(messages.pluginHelp);
-    plugin = { name, version: release };
+    plugin = { name: name!, version: release! };
   }
   if (out === undefined && versionFilenameIssue(plugin.version, messages)) throw new Error(messages.pluginInvalidFilenameVersion);
   let output = path.resolve(root, out ?? `${id}-${plugin.version}.zip`);
+  let explicitOut = out !== undefined;
   for (;;) {
     const issue = outputPathIssue(root, output, messages);
-    if (issue) throw new PluginInputError("BUSINESS_PLUGIN_WRITE_FAILED", "--out " + issue);
+    if (issue) throw new PluginInputError("BUSINESS_PLUGIN_WRITE_FAILED", (explicitOut ? "--out " : "") + issue);
     const existing = await lstat(output).catch((error: unknown) => {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw new PluginInputError("BUSINESS_PLUGIN_WRITE_FAILED", messages.pluginOutputPathInvalid + " " + output);
@@ -377,6 +388,7 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
       plugin = { ...plugin, version: nextVersion };
       selection.value.version = nextVersion;
       output = path.join(path.dirname(output), `${id}-${plugin.version}.zip`);
+      explicitOut = false;
     } else {
       const nextOut = await prompter.text({
         message: messages.pluginOutputPathPrompt,
@@ -384,18 +396,13 @@ async function pack(input: string | undefined, options: Options, ctx: Context, s
         validate: value => outputPathIssue(root, value, messages),
       });
       output = path.resolve(root, nextOut);
+      explicitOut = false;
     }
   }
   let backendManifest: Awaited<ReturnType<typeof exportBackendPlugin>>["manifest"] | undefined;
-  if (project) {
-    const directory = await projectDirectory(root, project, messages);
-    const prior = definition?.backend && "project" in definition.backend ? definition.backend : {
-      project, source: options["backend-source"], name: options["backend-name"],
-      version: options["backend-version"], dependencies: options["backend-dependency"],
-    };
-    const selected = await resolveBackendSource(directory, prior, { messages });
+  if (backendSource) {
     if (prompter.isInteractive) prompter.info(messages.pluginSpinExportBackend);
-    const exported = await exportBackendPlugin(directory, selected, signal, ctx);
+    const exported = await exportBackendPlugin(backendSource.directory, backendSource.selected, signal, ctx);
     backend = exported;
     backendManifest = exported.manifest;
   }
@@ -744,8 +751,10 @@ async function adjustPlacements(
 ) {
   const placeable = plan.items.flatMap(({ pluginId, adjustable, preserve }, index) => {
     if (!adjustable) return [];
-    const hint = preserve ? messages.pluginKeepUnplaced : describePlacement(items[index]!.source.placement, messages);
-    return [{ pluginId, hint, preserve }];
+    const placement = items[index]!.source.placement;
+    const unplaced = preserve || placement.type === "none";
+    const hint = preserve ? messages.pluginKeepUnplaced : describePlacement(placement, messages);
+    return [{ pluginId, hint, preserve, unplaced }];
   });
   if (!placeable.length) return;
   prompter.info(placeable.map(({ pluginId, hint }) => `${pluginId}：${hint}`).join("\n"));
@@ -762,16 +771,16 @@ async function adjustPlacements(
   if (mode === "keep") return;
   const overrides = new Map<string, BusinessPlacement>();
   const choices: string[] = [];
-  for (const { pluginId, hint, preserve } of placeable) {
+  for (const { pluginId, hint, preserve, unplaced } of placeable) {
     const slots = (await plan.placementSlots(pluginId, overrides)).filter(value => slotOverridePattern.test(value));
     if (!slots.length) prompter.info(format(messages.pluginNoCompatibleSlots, pluginId));
-    if (preserve && !slots.length) continue;
+    if (unplaced && !slots.length) continue;
     const choice = await prompter.select<string>({
       message: format(messages.pluginAdjustItemSelect, pluginId),
       options: [
         preserve ? { value: "keep", label: hint } : { value: "keep", label: messages.pluginAdjustItemKeep, hint },
         ...slots.map(value => ({ value, label: value })),
-        ...(!preserve ? [{ value: "none", label: messages.pluginPlacementNoneOption }] : []),
+        ...(!unplaced ? [{ value: "none", label: messages.pluginPlacementNoneOption }] : []),
       ],
       initialValue: "keep",
       fallbackPrompt: messages.pluginAdjust,

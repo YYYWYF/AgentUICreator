@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { parseUIPluginManifest } from "../framework/contracts/ui-plugin";
@@ -37,8 +37,12 @@ export async function inspectBusinessPluginIds(root: string) {
   return (id: string): "official" | "occupied" | undefined => {
     if (!isBusinessPluginFieldValid("pluginId", id)) return;
     if (officialPackagePlugin(id)) return "official";
-    // Native lookup also covers incomplete directories and case-insensitive volumes.
-    if (ids.has(id) || existsSync(path.join(paths.pluginsRoot, id))) return "occupied";
+    // Native lookup also covers incomplete directories, dangling links and case-insensitive volumes.
+    const occupied = (() => {
+      try { return lstatSync(path.join(paths.pluginsRoot, id), { throwIfNoEntry: false }) !== undefined; }
+      catch { return true; }
+    })();
+    if (ids.has(id) || occupied) return "occupied";
     return undefined;
   };
 }

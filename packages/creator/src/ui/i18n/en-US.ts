@@ -144,6 +144,7 @@ export const enUS = {
     pluginInvalidPlacement: "Use --placement at most once per selected plugin, e.g. crm-query=composer.leadingActions or crm-query=none.",
     pluginInvalidOptional: "Use --optional with frontend plugin IDs included in this package. Available plugins are {0}.",
     pluginNameRequired: "Enter a package display name (--name), e.g. CRM.",
+    pluginVersionRequired: "Enter a package version (--release), e.g. 1.0.0.",
     pluginBackendSourceChoice: "Specify one source directory with --backend-source, e.g. agents/my_agent. Discovered directories are {0}.",
     invalidLocale: "--locale must be zh-CN or en-US.",
     invalidPython: "--python requires a valid Python interpreter path or command.",

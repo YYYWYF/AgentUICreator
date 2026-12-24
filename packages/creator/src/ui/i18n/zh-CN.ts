@@ -144,6 +144,7 @@ export const zhCN = {
     pluginInvalidPlacement: "请用 --placement 为每个选中的插件最多指定一次位置，例如 crm-query=composer.leadingActions 或 crm-query=none。",
     pluginInvalidOptional: "--optional 只能指定本次打包的前端插件 ID。可用插件为 {0}。",
     pluginNameRequired: "请填写插件包名称（--name），例如 CRM。",
+    pluginVersionRequired: "请填写插件版本号（--release），例如 1.0.0。",
     pluginBackendSourceChoice: "请用 --backend-source 指定一个源目录，例如 agents/my_agent。扫描到的目录为 {0}。",
     invalidLocale: "--locale 只支持 zh-CN 或 en-US。",
     invalidPython: "--python 需要提供有效的 Python 解释器路径或命令。",

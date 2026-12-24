@@ -167,7 +167,7 @@ async function askBackendPath(
       const issue = validate(input);
       if (issue) throw new PluginInputError(archive ? "BUSINESS_PLUGIN_INVALID_BACKEND" : "BUSINESS_PLUGIN_TARGET_REQUIRED", issue);
       // Clack validation is synchronous. Read the ZIP asynchronously and retry just this field.
-      const bytes = archive ? await readPluginZip(target, "backend", messages) : undefined;
+      const bytes = archive ? await readPluginZip(target, "backend", messages, { flag: false }) : undefined;
       return { relative: path.relative(root, target).split(path.sep).join("/") || ".", bytes };
     } catch (error) {
       if (!prompter.isInteractive || !(error instanceof PluginInputError)) throw error;
@@ -354,7 +354,9 @@ export async function choosePackage(
   let name = defaultName;
   let version = defaultVersion;
   let publisherName = defaultPublisherName;
-  const validateVersion = (value: string) => outputPath === undefined ? versionFilenameIssue(value, messages) : undefined;
+  const validateVersion = (value: string) => outputPath === undefined
+    ? versionFilenameIssue(value, messages)
+    : value.trim() ? undefined : messages.pluginVersionRequired;
   const invalidDefault = validateVersion(defaultVersion);
   let customizeMeta = !prompter.isInteractive;
   if (prompter.isInteractive) {

@@ -123,7 +123,7 @@ function retryInvalidText(adapter: ClackAdapter) {
       const issue = typeof opts.validate === "function" ? await opts.validate(next) : undefined;
       if (!issue) return next;
       errors.push(String(issue));
-      if (errors.length > 5) throw new Error("Unexpected retry");
+      if (errors.length > 10) throw new Error("Unexpected retry");
     }
   };
   return errors;
@@ -403,15 +403,15 @@ describe("scaffold @clack/prompts adapter", () => {
     await mkdir(path.join(root, "tool"));
     const { adapter, calls } = createStubAdapter({
       select: ["."],
-      text: ["", "crm plugin", "crm", "1.2", "01.2.0", "1.2.0", "a>=1", "--bad", "b[extra]>=2", "-"],
+      text: ["", "crm plugin", "crm", "1.2", "01.2.0", "1.2.0", "a>=1", "--bad", "requests ()", "requests (=1.0)", "requests (>=2.28)", "b[extra]>=2", "-"],
     });
     const errors = retryInvalidText(adapter);
     const messages = zhCN.scaffold;
     const ask = createScaffoldPrompter({ messages, interactive: true, adapter });
     const result = await resolveBackendSource(root, { project: "." }, { ask, messages });
-    expect(errors).toEqual(["后端插件名", "crm-plugin", "1.2.0", "X.Y.Z", "Python"].map(s => expect.stringContaining(s)));
+    expect(errors).toEqual(["后端插件名", "crm-plugin", "1.2.0", "X.Y.Z", "Python", "Python", "Python"].map(s => expect.stringContaining(s)));
     expect(calls.select).toHaveLength(1);
-    expect(result.options).toMatchObject({ name: "crm", version: "1.2.0", dependencies: ["a>=1", "b[extra]>=2"] });
+    expect(result.options).toMatchObject({ name: "crm", version: "1.2.0", dependencies: ["a>=1", "requests (>=2.28)", "b[extra]>=2"] });
   });
 
   it("allows manifest defaults, saved dependencies and the stop marker", async () => {
@@ -425,6 +425,17 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(result.options.name).toBeUndefined();
     expect(result.options.version).toBeUndefined();
     expect(result.options.dependencies).toEqual(["a>=1"]);
+  });
+
+  it("stops piped backend metadata at an empty name when the directory basename is invalid even with a saved name", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 源目录 "));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "tool"));
+    const answers = ["1", "", "unread"];
+    await expect(resolveBackendSource(root, { project: ".", source: ".", name: "crm" }, {
+      messages: enUS.scaffold, ask: async () => answers.shift() ?? "",
+    })).rejects.toThrow(/BUSINESS_PLUGIN_BACKEND_SOURCE/u);
+    expect(answers).toEqual(["unread"]);
   });
 
   it.each([
@@ -468,6 +479,17 @@ describe("scaffold @clack/prompts adapter", () => {
         .rejects.toThrow(/plugin ID/iu);
       expect(ask).toHaveBeenCalledOnce();
     }
+  });
+
+  it("stops piped backend metadata at an empty name when the directory basename is invalid even with a saved name", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38 源目录 "));
+    tempDirs.push(root);
+    await mkdir(path.join(root, "tool"));
+    const answers = ["1", "", "unread"];
+    await expect(resolveBackendSource(root, { project: ".", source: ".", name: "crm" }, {
+      messages: enUS.scaffold, ask: async () => answers.shift() ?? "",
+    })).rejects.toThrow(/BUSINESS_PLUGIN_BACKEND_SOURCE/u);
+    expect(answers).toEqual(["unread"]);
   });
 
   it.each([
@@ -589,6 +611,7 @@ describe("scaffold @clack/prompts adapter", () => {
     await runPluginCLI(["pack"], { root, prompter });
     expect(errors).toEqual([".zip", "版本", "父目录", "ZIP"].map(s => expect.stringContaining(s)));
     expect(calls.warn.join(" ")).toContain("bad.zip");
+    expect(calls.warn.join(" ")).not.toContain("--backend-archive");
     expect(calls.confirm).toHaveLength(2);
     expect(calls.note[0]?.message).toContain(path.join(dist, "demo.crm-1.0.1.zip"));
     expect(await readFile(path.join(root, "demo.crm-1.0.0.zip"), "utf8")).toBe("keep");

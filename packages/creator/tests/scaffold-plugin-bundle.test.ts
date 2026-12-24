@@ -165,6 +165,24 @@ it("selects compatible target slots and retains installed options across interac
     expect(prompts[1]).toContain("composer.trailingActions");
     expect(prompts[1]).not.toContain("none");
     expect(await readFile(path.join(unplaced, layout), "utf8")).toMatch(/"trailingActions"[\s\S]*"pluginId": "entry"/u);
+
+    const noDefaultDir = path.join(temp, "no-default");
+    await host(noDefaultDir);
+    await runPluginCLI(["create", "frontend", "plain-view", "--template", "view"], { root: noDefaultDir });
+    const noDefaultZip = path.join(noDefaultDir, "plain.zip");
+    await runPluginCLI(["pack", "plain-view", "--id", "demo.plain", "--placement", "plain-view=none", "--out", noDefaultZip], {
+      root: noDefaultDir,
+    });
+    const noDefaultTarget = path.join(temp, "no-default-target");
+    await host(noDefaultTarget);
+    prompts.length = 0;
+    info.length = 0;
+    answers.push("adjust");
+    await runPluginCLI(["install", noDefaultZip, "--locale", "en-US"], {
+      root: noDefaultTarget, prompter,
+    });
+    expect(prompts).toEqual([["keep", "adjust"]]);
+    expect(info.some(line => line.includes("No compatible slots") && line.includes("plain-view"))).toBe(true);
   } finally { await rm(temp, { recursive: true, force: true }); }
 }, 120_000);
 

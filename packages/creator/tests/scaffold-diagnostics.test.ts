@@ -25,6 +25,8 @@ it("identifies pack fields without leaking dependency values or prompting for th
     const run = (...flags: string[]) => runPluginCLI([...args, ...flags], { root });
     await expect(runPluginCLI(["pack", "entry", "--id", "demo.crm", "--optional", "other"], { root }))
       .rejects.toThrow(/--optional.*entry/u);
+    await expect(runPluginCLI(["pack", "entry", "--id", "demo.crm", "--backend-project", "missing"], { root }))
+      .rejects.toThrow(/--backend-project.*missing.*TARGET_REQUIRED/u);
     await expect(run("--backend-project", "missing")).rejects.toThrow(/--backend-project.*missing.*TARGET_REQUIRED/u);
     await expect(run("--backend-project", ".", "--backend-source", "..\\other", "--locale=en-US"))
       .rejects.toThrow(/--backend-source.*relative.*BACKEND_SOURCE/u);
@@ -36,12 +38,21 @@ it("identifies pack fields without leaking dependency values or prompting for th
     await expect(run("--out", "missing/demo.zip", "--backend-archive", "missing.zip"))
       .rejects.toThrow(/--out.*父目录.*WRITE_FAILED/u);
     await writeFile(path.join(root, "crm.zip"), zipSync({ "plugin.yaml": strToU8("name: crm") }));
+    await expect(run("--backend-project", ".", "--backend-archive", "crm.zip", "--backend-name="))
+      .rejects.toThrow("业务插件用法");
     await expect(run("--backend-archive", "crm.zip", "--release", "1/0", "--locale", "en-US"))
       .rejects.toThrow(/--release.*--out/u);
+    await expect(runPluginCLI(["pack", "--id", "con.demo", "--name", "CRM", "--release", "1.0.0", "--backend-archive", "crm.zip", "--locale", "en-US"], { root }))
+      .rejects.toThrow(/^(?!.*--out).*WRITE_FAILED/u);
     const answers = ["2", "1", "crm.zip", "demo.crm", "", "unread"];
     const prompter = wrapAskPrompter(async () => answers.shift() ?? "");
     await expect(runPluginCLI(["pack"], { root, prompter })).rejects.toThrow(/名称.*DEFINITION_INVALID/u);
     expect(answers).toEqual(["unread"]);
+    const versionAnswers = ["2", "1", "crm.zip", "demo.crm", "CRM", "", "unread"];
+    const versionPrompter = wrapAskPrompter(async () => versionAnswers.shift() ?? "");
+    await expect(runPluginCLI(["pack", "--out", "out.zip"], { root, prompter: versionPrompter }))
+      .rejects.toThrow(/--release.*DEFINITION_INVALID/u);
+    expect(versionAnswers).toEqual(["unread"]);
     expect(await readdir(root)).toEqual(["crm.zip"]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -14,9 +14,12 @@ export class PluginInputError extends Error {
 }
 
 /** Check the file before loading it. Backend payloads remain opaque and are never extracted. */
-export async function readPluginZip(file: string, kind: "backend" | "business", messages: typeof zhCN.scaffold): Promise<Buffer> {
+export async function readPluginZip(
+  file: string, kind: "backend" | "business", messages: typeof zhCN.scaffold, options: { flag?: boolean } = {},
+): Promise<Buffer> {
   const code = kind === "backend" ? "BUSINESS_PLUGIN_INVALID_BACKEND" : "BUSINESS_PLUGIN_INVALID_ZIP";
-  const failure = (hint: string) => new PluginInputError(code, (kind === "backend" ? "--backend-archive " : "") + hint + " " + file);
+  const prefix = kind === "backend" && options.flag !== false ? "--backend-archive " : "";
+  const failure = (hint: string) => new PluginInputError(code, prefix + hint + " " + file);
   if (kind === "backend" && !validBackendZipName(path.basename(file))) throw failure(messages.pluginBackendZipName);
   const info = await stat(file).catch(() => undefined);
   if (!info?.isFile()) throw failure(messages.pluginZipUnreadable);

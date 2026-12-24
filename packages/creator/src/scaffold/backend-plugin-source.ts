@@ -46,7 +46,7 @@ function dependencyIssue(value: string, messages: Messages) {
   const name = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?/u.exec(parsed.data);
   if (!name) return messages.pluginBackendDependencyInvalid;
   const rest = parsed.data.slice(name[0].length).trimStart();
-  if (rest && !/^(?:\[|\(|;|@|~=|===?|!=|<=?|>=?)\s*[^\s=<>!~]/u.test(rest)) {
+  if (rest && !/^(?:(?:\[|;|@)\s*\S|\(\s*(?:~=|===?|!=|<=?|>=?)\s*[^\s=<>!~]|(?:~=|===?|!=|<=?|>=?)\s*[^\s=<>!~])/u.test(rest)) {
     return messages.pluginBackendDependencyInvalid;
   }
 }
@@ -199,8 +199,9 @@ export async function resolveBackendSource(project: string, prior: BackendDefini
         if (issue) throw new PluginInputError(invalid, issue);
         return value;
       };
+      const hasFallbackName = Boolean(plugin) || backendName.safeParse(basename).success;
       selected.name = await readField(messages.pluginBackendName, defaultName,
-        value => value ? nameIssue(value, messages) : plugin || defaultName ? undefined : messages.pluginBackendNameRequired) || undefined;
+        value => value ? nameIssue(value, messages) : hasFallbackName ? undefined : messages.pluginBackendNameRequired) || undefined;
       selected.version = await readField(messages.pluginBackendVersion, defaultVersion,
         value => value ? versionIssue(value, messages) : undefined) || undefined;
       selected.dependencies = [];
