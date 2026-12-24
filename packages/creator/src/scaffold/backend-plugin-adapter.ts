@@ -23,6 +23,175 @@ export interface BackendPluginDependencies extends BackendEnvironmentDependencie
   execute?: typeof executePython;
 }
 
+export interface BackendInstallOutcome {
+  readonly plugin: { readonly name: string; readonly version: string };
+  readonly project: string;
+  readonly targets: readonly string[];
+  readonly scopes?: readonly string[];
+  readonly receiptOnly?: boolean;
+  readonly warnings: readonly string[];
+  readonly missingDependencies: readonly string[];
+  readonly undeclaredModules: readonly string[];
+  readonly coreIssue?: string;
+  readonly missingEnv: readonly string[];
+  readonly emptyEnv: readonly string[];
+  readonly writtenEnv: readonly string[];
+  readonly backups: readonly string[];
+}
+
+function formatTemplate(template: string, ...values: string[]) {
+  return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function uniqueStrings(values: readonly string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+export function extractBackendOutcome(options: {
+  messages: Messages;
+  plugin: { readonly name: string; readonly version: string };
+  project: string;
+  targets: readonly string[];
+  scopes?: readonly string[];
+  receiptOnly?: boolean;
+  inspect: PluginResponse<"inspect">;
+  results?: readonly PluginResponse<"installAgent">[];
+}): BackendInstallOutcome {
+  const { messages, plugin, project, targets, scopes, receiptOnly, inspect, results = [] } = options;
+  const warnings: string[] = [];
+  const missingDependencies: string[] = [];
+  const undeclaredModules: string[] = [];
+  const missingEnv: string[] = [];
+  const emptyEnv: string[] = [];
+  const writtenEnv: string[] = [];
+  const backups: string[] = [];
+  let coreIssue: string | undefined;
+
+  const inspectCore = !inspect.core.ok
+    ? `${inspect.core.ok === null ? messages.pluginBackendUnknown : messages.pluginBackendIncompatible}：${diagnostic(inspect.core.message)}`
+    : undefined;
+
+  if (!results.length) {
+    warnings.push(...inspect.warnings.map(diagnostic));
+    missingDependencies.push(...inspect.dependencies.filter(dep => !dep.ok).map(dep => dep.requirement.split("@", 1)[0]!.trim()));
+    undeclaredModules.push(...inspect.undeclared_modules);
+    coreIssue = inspectCore;
+  } else {
+    for (const item of results) {
+      warnings.push(...item.warnings.map(diagnostic));
+      const deps = item.dependencies ?? inspect.dependencies;
+      missingDependencies.push(...deps.filter(dep => !dep.ok).map(dep => dep.requirement.split("@", 1)[0]!.trim()));
+      undeclaredModules.push(...(item.undeclared_modules ?? inspect.undeclared_modules));
+      const core = item.core ?? inspect.core;
+      if (core && !core.ok && !coreIssue) {
+        coreIssue = `${core.ok === null ? messages.pluginBackendUnknown : messages.pluginBackendIncompatible}：${diagnostic(core.message)}`;
+      }
+      if (item.env) {
+        missingEnv.push(...item.env.missing.map(entry => entry.name));
+        emptyEnv.push(...item.env.empty.map(entry => entry.name));
+        writtenEnv.push(...item.env.written);
+      }
+      if (item.backup) backups.push(item.backup);
+    }
+  }
+
+  return {
+    plugin,
+    project,
+    targets: uniqueStrings(targets),
+    ...(scopes?.length ? { scopes: uniqueStrings(scopes) } : {}),
+    ...(receiptOnly ? { receiptOnly: true } : {}),
+    warnings: uniqueStrings(warnings),
+    missingDependencies: uniqueStrings(missingDependencies),
+    undeclaredModules: uniqueStrings(undeclaredModules),
+    ...(coreIssue ? { coreIssue } : {}),
+    missingEnv: uniqueStrings(missingEnv),
+    emptyEnv: uniqueStrings(emptyEnv),
+    writtenEnv: uniqueStrings(writtenEnv),
+    backups: uniqueStrings(backups),
+  };
+}
+
+export function formatInteractiveBackendPreview(options: {
+  messages: Messages;
+  project: string;
+  archiveName: string;
+  inspect: PluginResponse<"inspect">;
+  installed: PluginResponse<"list">;
+  executable: string;
+  installPath?: string;
+  agentLines?: readonly string[];
+  modeSummary: string;
+  resumeLines?: readonly string[];
+  extraWarnings?: readonly string[];
+}): string[] {
+  const { messages, project, archiveName, inspect, installed, executable, installPath, agentLines, modeSummary, resumeLines, extraWarnings } = options;
+  const lines: string[] = [`${messages.pluginBackendTarget}：${project}`];
+  const title = inspect.manifest.title ? diagnostic(inspect.manifest.title) : undefined;
+  const titlePart = title && title !== inspect.manifest.name ? ` · ${title}` : "";
+  const fromArchive = formatTemplate(messages.pluginBackendFromArchive, archiveName);
+  lines.push(`${messages.pluginBackendPluginLabel}：${inspect.manifest.name} v${inspect.manifest.version}${titlePart}（${fromArchive}）`);
+  if (inspect.manifest.description) {
+    lines.push(`${messages.pluginBackendDescLabel}：${diagnostic(inspect.manifest.description)}`);
+  }
+  if (installPath) {
+    lines.push(`${messages.pluginBackendInstallPathLabel}：${installPath}`);
+  }
+  if (inspect.manifest.assets.length) {
+    lines.push(`${messages.pluginBackendAssets}：${inspect.manifest.assets.join(", ")}`);
+  }
+  if (inspect.manifest.env?.length) {
+    const envList = inspect.manifest.env
+      .map(item => `${item.name}（${item.required ? messages.pluginEnvRequired : messages.pluginEnvOptional}）`)
+      .join("、");
+    lines.push(`${messages.pluginBackendEnv}：${envList}`);
+  }
+  lines.push(`${messages.pluginBackendArchiveInfoLabel}：${formatTemplate(
+    messages.pluginBackendArchiveSummary,
+    String(inspect.file_count),
+    formatBytes(inspect.uncompressed_size),
+    inspect.archive_sha256.slice(0, 12),
+  )}`);
+  if (agentLines?.length) {
+    lines.push(`${messages.pluginBackendAgentsLabel}：`);
+    for (const line of agentLines) lines.push(`  ${line}`);
+  }
+  if (!installed.plugins.length) {
+    lines.push(`${messages.pluginBackendInstalled}：${messages.pluginNone}`);
+  } else {
+    lines.push(`${messages.pluginBackendInstalled}（${installed.plugins.length}）：`);
+    for (const entry of installed.plugins) {
+      const version = entry.version ? ` v${entry.version}` : "";
+      lines.push(`  • ${entry.name}${version}（${entry.scope}）`);
+      if (!entry.valid) lines.push(`    ⚠ ${messages.pluginBackendBroken}：${diagnostic(entry.error ?? entry.dir_name)}`);
+      if (entry.shadowed_by.length) lines.push(`    ⚠ ${messages.pluginBackendShadow}：${entry.shadowed_by.join(", ")}`);
+      else if (entry.scope !== "project" && entry.name === inspect.manifest.name) {
+        lines.push(`    ⚠ ${messages.pluginBackendShadow}：${entry.scope}`);
+      }
+    }
+  }
+  lines.push(`${messages.pluginBackendModeLabel}：${modeSummary}`);
+  for (const line of resumeLines ?? []) lines.push(`${messages.pluginBackendResumeLabel}：${line}`);
+  const missingDeps = inspect.dependencies.filter(dep => !dep.ok).map(dep => dep.requirement.split("@", 1)[0]!.trim());
+  if (missingDeps.length) lines.push(`⚠ ${messages.pluginBackendMissing}：${missingDeps.join(", ")}`);
+  if (inspect.undeclared_modules.length) lines.push(`⚠ ${messages.pluginBackendUndeclared}：${inspect.undeclared_modules.join(", ")}`);
+  if (!inspect.core.ok) {
+    const label = inspect.core.ok === null ? messages.pluginBackendUnknown : messages.pluginBackendIncompatible;
+    lines.push(`⚠ ${label}：${diagnostic(inspect.core.message)}`);
+  }
+  for (const warning of inspect.warnings) lines.push(`⚠ ${messages.pluginBackendWarnings}：${diagnostic(warning)}`);
+  for (const warning of extraWarnings ?? []) lines.push(`⚠ ${warning}`);
+  lines.push(`${messages.pluginBackendPythonCliLabel}：${executable}`);
+  lines.push(`${messages.pluginPreviewTipLabel}：${messages.pluginBackendPython}`);
+  return lines;
+}
+
 async function withStaging<T>(messages: Messages, run: (directory: string) => Promise<T>): Promise<T> {
   const directory = await mkdtemp(path.join(tmpdir(), "za38-plugin-"));
   try { return await run(await realpath(directory)); }
@@ -178,7 +347,7 @@ export async function inspectBackendInstall(archive: BackendArchive, project: st
   ];
   const report = (result: PluginResponse<"installAgent">) => process.stdout.write([...details(messages, result), messages.pluginBackendLoaded].join("\n") + "\n");
   const showList = (current: PluginResponse<"list">) => process.stdout.write(describeList(messages, current, name).join("\n") + "\n");
-  return { root, run, inspect, plugin, stage, list, installed, preview, report, showList };
+  return { root, executable, run, inspect, plugin, stage, list, installed, preview, report, showList };
 }
 
 /** Preview outside the project. Re-stage from the original bytes only after confirmation. */
@@ -187,7 +356,7 @@ export async function planBackendPluginInstall(
   business: { id: string; version: string; key: string },
 ) {
   const { messages } = dependencies;
-  const { root, run, inspect, plugin, stage, list, installed, preview, report } = await inspectBackendInstall(archive, project, dependencies, signal);
+  const { root, executable, run, inspect, plugin, stage, list, installed, preview, report } = await inspectBackendInstall(archive, project, dependencies, signal);
   const { name, version } = plugin;
   const operation = await backendOperation(project, dependencies.root, business, plugin, inspect.archive_sha256);
   preview.push(messages.pluginBackendEffects, path.join(root, "plugin", name));
@@ -209,9 +378,21 @@ export async function planBackendPluginInstall(
     process.stdout.write(preview.join("\n") + "\n");
     throw error;
   }
+  const interactivePreview = formatInteractiveBackendPreview({
+    messages,
+    project,
+    archiveName: archive.name,
+    inspect,
+    installed,
+    executable,
+    installPath: target,
+    modeSummary: messages.pluginBackendEffects,
+    ...(resume ? { resumeLines: [messages.pluginReceiptOnly] } : {}),
+  });
   return {
-    preview, plugin,
-    async apply(revalidate: () => Promise<void>, save: () => Promise<void>) {
+    preview, interactivePreview, plugin,
+    async apply(revalidate: () => Promise<void>, save: () => Promise<void>, options?: { silent?: boolean }): Promise<BackendInstallOutcome> {
+      let appliedResult: PluginResponse<"install"> | undefined;
       await operation.locked(async ({ start, confirm, clear, partial }) => {
         if (!isDeepStrictEqual(installed, await list())) throw new Error("BUSINESS_PLUGIN_BACKEND_CHANGED");
         const finish = async () => {
@@ -257,9 +438,19 @@ export async function planBackendPluginInstall(
             if (error instanceof PluginProcessError) throw error;
             throw new Error("BUSINESS_PLUGIN_BACKEND_UNKNOWN", { cause: error });
           }
-          report(result);
+          appliedResult = result;
+          if (!options?.silent) report(result);
           await finish();
         });
+      });
+      return extractBackendOutcome({
+        messages,
+        plugin,
+        project,
+        targets: [appliedResult?.target ?? target],
+        ...(resume ? { receiptOnly: true } : {}),
+        inspect,
+        ...(appliedResult ? { results: [appliedResult] } : {}),
       });
     },
   };

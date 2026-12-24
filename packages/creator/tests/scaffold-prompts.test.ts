@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listBusinessPlugins, planBusinessBundleInstall, planBusinessPluginCreation } from "@za38.03/agent-ui-creator/project/dev";
+import { businessProjectState, listBusinessPlugins, planBusinessBundleInstall, planBusinessPluginCreation } from "@za38.03/agent-ui-creator/project/dev";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { backendReply } from "./backend-plugin-fixture.js";
 import { runBackendUpgradeCLI } from "../src/scaffold/backend-upgrade.js";
 import { resolveBackendSource } from "../src/scaffold/backend-plugin-source.js";
 import { runCreateCLI } from "../src/scaffold/create-cli.js";
@@ -21,6 +22,7 @@ vi.mock("@za38.03/agent-ui-creator/project/dev", async importOriginal => ({
     if (["crm-card", "crm-card-2"].includes(id)) return "occupied";
     return undefined;
   },
+  businessProjectState: vi.fn(),
   listBusinessPlugins: vi.fn(),
   planBusinessBundleInstall: vi.fn(),
   planBusinessPluginCreation: vi.fn(),
@@ -754,8 +756,155 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(calls.note).toHaveLength(1);
     expect(calls.note[0]?.title).toBe(zhCN.scaffold.pluginInstallPreviewTitle);
     expect(calls.note[0]?.message).toContain(`${zhCN.scaffold.pluginBusinessIdLabel}：za38.demo`);
+    expect(calls.note[0]?.message).toContain(zhCN.scaffold.pluginSectionFrontend);
+    expect(calls.note[0]?.message).toContain(`${zhCN.scaffold.pluginFrontendTarget}：`);
     expect(calls.note[0]?.message).not.toContain("    ");
     expect(calls.info).toContain(zhCN.scaffold.pluginCancelled);
+  });
+
+  it("renders distinct frontend and backend sections in install preview and post-install summary card", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-install-both-"));
+    tempDirs.push(root);
+    await mkdir(path.join(root, ".agent-ui"), { recursive: true });
+    await mkdir(path.join(root, "frontend"), { recursive: true });
+    await mkdir(path.join(root, "backend"), { recursive: true });
+    await writeFile(path.join(root, ".agent-ui", "workspace.json"), JSON.stringify({
+      schemaVersion: 1,
+      frontend: { directory: "frontend" },
+      backend: { directory: "backend" },
+    }));
+
+    const backendBytes = zipSync({ "plugin.yaml": strToU8("name: crm\nversion: 0.1.0\n") });
+    const zipPath = path.join(root, "za38.full-1.0.0.zip");
+    await writeFile(zipPath, zipSync({
+      "plugin.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        id: "za38.full",
+        name: "Full Demo",
+        version: "1.0.0",
+        publisher: { id: "za38", name: "za38" },
+        frontend: { manifest: "frontend/manifest.json" },
+        backend: { archive: "backend/crm.zip" },
+      })),
+      "frontend/manifest.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        plugins: [{ id: "demo-card", path: "plugins/demo-card", required: true }],
+        composition: "composition.json",
+        dependencies: "dependencies.json",
+      })),
+      "frontend/composition.json": strToU8(JSON.stringify({
+        schemaVersion: 1,
+        instances: [{ key: "demo-card", pluginId: "demo-card", placement: { type: "plugin_slot", parentPluginId: "composer", slot: "leadingActions" } }],
+      })),
+      "frontend/dependencies.json": strToU8(JSON.stringify({ dependencies: [] })),
+      "frontend/plugins/demo-card/manifest.json": strToU8(JSON.stringify({ id: "demo-card", name: "Demo Card", version: "1.0.0" })),
+      "backend/crm.zip": backendBytes,
+    }));
+
+    vi.mocked(businessProjectState).mockResolvedValue({
+      outputs: {},
+      journal: null,
+    } as Awaited<ReturnType<typeof businessProjectState>>);
+    vi.mocked(planBusinessBundleInstall).mockResolvedValue({
+      layout: "src/agent-ui/app-ui.json",
+      changes: true,
+      initial: {},
+      items: [{
+        pluginId: "demo-card",
+        target: "src/agent-ui/plugins/demo-card",
+        layoutStatus: "placed",
+        files: [],
+        resources: [],
+        dependencies: [],
+        provides: [],
+        inject: [],
+        preserve: false,
+        instances: 1,
+        disabled: 0,
+      }],
+      npm: { manager: "pnpm", packages: [], changes: false },
+      mappings: new Map(),
+      checkPreview: async () => {},
+      apply: async () => [],
+      placementSlots: async () => [],
+    } as unknown as Awaited<ReturnType<typeof planBusinessBundleInstall>>);
+
+    const stdoutChunks: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+      stdoutChunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    });
+
+    const { adapter, calls } = createStubAdapter({
+      // confirm[0]: activate frontend plugins -> true; confirm[1]: confirm install -> true
+      confirm: [true, true],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+
+    await runPluginCLI(["install", zipPath], {
+      root,
+      prompter,
+      inspectPython: async () => ({
+        status: "ready",
+        installation: { command: "python", executable: "/usr/bin/python3", args: [], version: [3, 12, 4] },
+      }),
+      probePackage: async () => ({ status: "ready", version: "0.1.15" }),
+      execute: async (_python, args, cwd) => backendReply(args, cwd),
+    });
+
+    // No raw stdout backend report should leak into interactive Clack output.
+    expect(stdoutChunks.join("")).toBe("");
+
+    // Distinct backend and frontend spinners should run for planning and applying.
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinPlanBackend}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinPlanBackendDone}`);
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinPlanFrontend}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinPlanFrontendDone}`);
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinApplyBackend}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinApplyBackendDone}`);
+    expect(calls.spinnerEvents).toContain(`start:${zhCN.scaffold.pluginSpinApplyFrontend}`);
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.pluginSpinApplyFrontendDone}`);
+
+    // Card 1: Install preview with separated frontend and backend sections.
+    expect(calls.note).toHaveLength(2);
+    const previewNote = calls.note[0]!;
+    expect(previewNote.title).toBe(zhCN.scaffold.pluginInstallPreviewTitle);
+    const previewMsg = previewNote.message ?? "";
+    expect(previewMsg).toContain(zhCN.scaffold.pluginSectionFrontend);
+    expect(previewMsg).toContain(zhCN.scaffold.pluginSectionBackend);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginFrontendTarget}：${path.join(root, "frontend")}`);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendTarget}：${path.join(root, "backend")}`);
+    expect(previewMsg).toContain("• demo-card（");
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendPluginLabel}：crm v0.1.0`);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendInstallPathLabel}：`);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendArchiveInfoLabel}：2 个文件 · 230 B · SHA-256 `);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendInstalled}：${zhCN.scaffold.pluginNone}`);
+    expect(previewMsg).toContain(`${zhCN.scaffold.pluginBackendPythonCliLabel}：/usr/bin/python3`);
+    expect(previewMsg).toContain(`⚠ ${zhCN.scaffold.pluginBackendMissing}：requests>=2.28`);
+    expect(previewMsg).not.toContain("    ");
+
+    // Card 2: Post-install summary with clear next steps for both frontend and backend.
+    const summaryNote = calls.note[1]!;
+    expect(summaryNote.title).toBe(zhCN.scaffold.pluginInstallSummaryTitle);
+    const summaryMsg = summaryNote.message ?? "";
+    expect(summaryMsg).toContain("Full Demo v1.0.0（za38.full）");
+    expect(summaryMsg).toContain(zhCN.scaffold.pluginSectionFrontend);
+    expect(summaryMsg).toContain(zhCN.scaffold.pluginSectionBackend);
+    expect(summaryMsg).toContain(path.join(root, "frontend"));
+    expect(summaryMsg).toContain("demo-card");
+    expect(summaryMsg).toContain("cd frontend");
+    expect(summaryMsg).toContain("pnpm dev");
+    expect(summaryMsg).toContain(path.join(root, "backend"));
+    expect(summaryMsg).toContain("crm v0.1.0 → ");
+    expect(summaryMsg).toContain(`⚠ ${zhCN.scaffold.pluginBackendMissingEnv}：CRM_KEY`);
+    expect(summaryMsg).toContain("cd backend");
+    expect(summaryMsg).toContain("uv sync");
+    expect(summaryMsg).toContain("uv run python main.py");
+    expect(calls.outro).toEqual([zhCN.scaffold.pluginInstallOutro]);
   });
 
   it("auto-uses workspace backend directory in interactive pack without asking mode or path", async () => {

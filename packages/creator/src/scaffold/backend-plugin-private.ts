@@ -2,7 +2,7 @@ import { lstat, readdir, stat as followStat } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { inspectBackendInstall } from "./backend-plugin-adapter.js";
+import { extractBackendOutcome, formatInteractiveBackendPreview, inspectBackendInstall, type BackendInstallOutcome } from "./backend-plugin-adapter.js";
 import { diagnostic, PluginProcessError, sameAbsolutePath, verifiedRetryScopes, type PluginResponse } from "./backend-plugin-process.js";
 import { backendAssetDirectories } from "./backend-plugin-source.js";
 import { agentScope, assertNotActiveBackendPid, backendGuard, pathIdentity, type PrivateReceipts } from "./plugin-installation-record.js";
@@ -121,7 +121,7 @@ export async function planPrivateInstall(
   dependencies: Context, signal: AbortSignal,
 ) {
   const { messages } = dependencies;
-  const { root, run, inspect, plugin, stage, list, installed, preview, report, showList } =
+  const { root, executable, run, inspect, plugin, stage, list, installed, preview, report, showList } =
     await inspectBackendInstall(archive, project, dependencies, signal);
   const { name, version } = plugin;
   const guard = await backendGuard(project, dependencies.root, name, "private");
@@ -183,9 +183,24 @@ export async function planPrivateInstall(
   }
   const batch = "all" in request && !task.source && !Object.keys(prior).length;
   preview.push(batch ? messages.pluginAllAgents : messages.pluginAgentEffects);
-  if (installed.plugins.some(item => item.scope === "project" && item.name === name)) {
+  const shadowedProject = installed.plugins.some(item => item.scope === "project" && item.name === name);
+  if (shadowedProject) {
     preview.push(messages.pluginBackendShadow + "    " + agents.join(", "));
   }
+  const interactivePreview = formatInteractiveBackendPreview({
+    messages,
+    project,
+    archiveName: archive.name,
+    inspect,
+    installed,
+    executable,
+    agentLines: agents.map(scope => `• ${scope}：${absent.has(scope) ? `${messages.pluginPrivateInstall} → ${target(scope)}` : messages.pluginBackendSkipped}`),
+    modeSummary: batch ? messages.pluginAllAgents : messages.pluginAgentEffects,
+    ...(task.source !== undefined
+      ? { resumeLines: [messages.pluginResume, ...state.failures.map(item => [item.scope, item.code, item.exit_code, item.message].join(" "))] }
+      : {}),
+    ...(shadowedProject ? { extraWarnings: [`${messages.pluginBackendShadow}：${agents.join(", ")}`] } : {}),
+  });
   const verify = async () => {
     await guard.checkTarget();
     if (!isDeepStrictEqual(initial, await inventory(root, request, known)) || !isDeepStrictEqual(installed, await list())
@@ -193,9 +208,15 @@ export async function planPrivateInstall(
     for (const scope of agents) await checkScope(scope, installed);
   };
   return {
-    preview, agents, changes: absent.size > 0 || task.source !== undefined,
+    preview, interactivePreview, plugin, agents, changes: absent.size > 0 || task.source !== undefined,
     checkPreview: () => guard.locked(verify),
-    async apply(revalidate: () => Promise<void>, save: (items: PrivateReceipts) => Promise<void>) {
+    async apply(
+      revalidate: () => Promise<void>,
+      save: (items: PrivateReceipts) => Promise<void>,
+      options?: { silent?: boolean },
+    ): Promise<BackendInstallOutcome> {
+      const appliedResults: PluginResponse<"installAgent">[] = [];
+      const appliedTargets: string[] = [];
       await guard.locked(async () => {
         await verify();
         await revalidate();
@@ -237,8 +258,12 @@ export async function planPrivateInstall(
             await task.write(state);
             await persist();
             for (const item of results) {
-              process.stdout.write(item.target + "\n");
-              report(item);
+              appliedResults.push(item);
+              appliedTargets.push(item.target);
+              if (!options?.silent) {
+                process.stdout.write(item.target + "\n");
+                report(item);
+              }
             }
             if (state.running.length) throw new PluginProcessError(true, "receipt_mismatch", state.running.join(", "));
           } catch (error) {
@@ -264,6 +289,16 @@ export async function planPrivateInstall(
           try { await guard.checkTarget(); await task.clear(); }
           catch (cause) { throw new Error("BUSINESS_PLUGIN_CLEANUP_PENDING", { cause }); }
         }
+      });
+      return extractBackendOutcome({
+        messages,
+        plugin,
+        project,
+        targets: appliedTargets.length ? appliedTargets : agents.map(target),
+        scopes: state.successes.length ? state.successes : agents,
+        ...(absent.size === 0 && task.source !== undefined ? { receiptOnly: true } : {}),
+        inspect,
+        results: appliedResults,
       });
     },
   };

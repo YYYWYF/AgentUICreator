@@ -3,7 +3,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { exportBusinessPlugins, planBusinessBundleInstall, type BusinessPlacement } from "@za38.03/agent-ui-creator/project/dev";
 import { z } from "zod";
-import { digest, exportBackendPlugin, planBackendPluginInstall, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
+import { digest, exportBackendPlugin, planBackendPluginInstall, type BackendInstallOutcome, type BackendPluginDependencies } from "./backend-plugin-adapter.js";
 import { diagnostic, PluginProcessError } from "./backend-plugin-process.js";
 import { frontendTask, withInstallationLock, type InstallationCheckpoint } from "./plugin-installation-task.js";
 import { publishFile } from "./plugin-publication.js";
@@ -225,6 +225,131 @@ const slotOverridePattern = /^([a-z0-9-]+)\.([\w-]+)$/u;
 
 function format(template: string, ...values: string[]) {
   return template.replace(/\{(\d+)\}/gu, (match, index: string) => values[Number(index)] ?? match);
+}
+
+function formatCdLine(baseDir: string, targetPath: string): string | undefined {
+  const relative = path.relative(baseDir, targetPath);
+  if (relative === "") return undefined;
+  const display = !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : targetPath;
+  return `  cd ${/\s/u.test(display) ? `"${display}"` : display}`;
+}
+
+function formatRelativeTarget(baseDir: string, targetPath: string): string {
+  const relative = path.relative(baseDir, targetPath);
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : targetPath;
+}
+
+function frontendDevCommand(manager: string | undefined): string {
+  if (manager === "npm") return "npm run dev";
+  return `${manager || "pnpm"} dev`;
+}
+
+function buildInstallSummary(options: {
+  root: string;
+  messages: Messages;
+  metadata: { readonly id: string; readonly name: string; readonly version: string };
+  frontend?: {
+    readonly project: string;
+    readonly changed: boolean;
+    readonly pluginIds: readonly string[];
+    readonly manualPluginIds: readonly string[];
+    readonly installOnly: boolean;
+    readonly resolvedDependencies: readonly string[];
+    readonly packageManager?: string;
+  };
+  backend?: {
+    readonly project: string;
+    readonly outcome?: BackendInstallOutcome;
+    readonly skippedPlugin?: { readonly name: string; readonly version: string };
+  };
+}): string {
+  const { root, messages, metadata, frontend, backend } = options;
+  const sections: string[] = [
+    format(messages.pluginInstallSummaryPackage, metadata.name, metadata.version, metadata.id),
+  ];
+
+  if (frontend) {
+    const lines: string[] = [
+      messages.pluginSectionFrontend,
+      format(messages.pluginInstallSummaryDir, frontend.project),
+    ];
+    if (frontend.changed) {
+      if (frontend.pluginIds.length) {
+        lines.push(format(messages.pluginInstallSummaryFrontendPlugins, frontend.pluginIds.join("、")));
+      }
+      if (frontend.installOnly) {
+        lines.push(messages.pluginInstallSummaryFrontendInactive);
+      } else if (frontend.manualPluginIds.length) {
+        lines.push(`⚠ ${format(messages.pluginInstallSummaryFrontendManual, frontend.manualPluginIds.join("、"))}`);
+      } else {
+        lines.push(messages.pluginInstallSummaryFrontendActive);
+      }
+      if (frontend.resolvedDependencies.length) {
+        lines.push(format(messages.pluginInstallSummaryFrontendDeps, frontend.resolvedDependencies.join(", ")));
+      }
+    } else {
+      lines.push(messages.pluginInstallSummaryFrontendNoChange);
+    }
+    const cdLine = formatCdLine(root, frontend.project);
+    const devCmd = frontendDevCommand(frontend.packageManager);
+    lines.push(messages.pluginInstallSummaryFrontendStartTitle);
+    if (cdLine) lines.push(cdLine);
+    lines.push(`  ${devCmd.padEnd(21)} # ${messages.pluginInstallSummaryFrontendRun}`);
+    sections.push(lines.join("\n"));
+  }
+
+  if (backend) {
+    const lines: string[] = [
+      messages.pluginSectionBackend,
+      format(messages.pluginInstallSummaryDir, backend.project),
+    ];
+    const outcome = backend.outcome;
+    if (outcome) {
+      if (outcome.receiptOnly) {
+        lines.push(format(messages.pluginInstallSummaryBackendReceiptOnly, outcome.plugin.name, outcome.plugin.version));
+      } else if (outcome.scopes?.length) {
+        lines.push(format(messages.pluginInstallSummaryBackendAgents, outcome.plugin.name, outcome.plugin.version, outcome.scopes.join("、")));
+      } else {
+        const displayTarget = outcome.targets[0] ? formatRelativeTarget(backend.project, outcome.targets[0]) : `plugin/${outcome.plugin.name}`;
+        lines.push(format(messages.pluginInstallSummaryBackendWritten, outcome.plugin.name, outcome.plugin.version, displayTarget));
+      }
+      if (outcome.missingDependencies.length) {
+        lines.push(`⚠ ${messages.pluginBackendMissing}：${outcome.missingDependencies.join(", ")}`);
+      }
+      if (outcome.undeclaredModules.length) {
+        lines.push(`⚠ ${messages.pluginBackendUndeclared}：${outcome.undeclaredModules.join(", ")}`);
+      }
+      if (outcome.coreIssue) lines.push(`⚠ ${outcome.coreIssue}`);
+      if (outcome.missingEnv.length) {
+        lines.push(`⚠ ${messages.pluginBackendMissingEnv}：${outcome.missingEnv.join(", ")}`);
+      }
+      if (outcome.emptyEnv.length) {
+        lines.push(`⚠ ${messages.pluginBackendEmptyEnv}：${outcome.emptyEnv.join(", ")}`);
+      }
+      if (outcome.writtenEnv.length) {
+        lines.push(`${messages.pluginBackendWrittenEnv}：${outcome.writtenEnv.join(", ")}`);
+      }
+      if (outcome.backups.length) {
+        lines.push(`${messages.pluginBackendBackup}：${outcome.backups.join(", ")}`);
+      }
+      for (const warning of outcome.warnings) {
+        lines.push(`⚠ ${messages.pluginBackendWarnings}：${warning}`);
+      }
+      lines.push(`${messages.pluginPreviewTipLabel}：${messages.pluginInstallSummaryBackendHint}`);
+    } else if (backend.skippedPlugin) {
+      lines.push(format(messages.pluginInstallSummaryBackendSkipped, backend.skippedPlugin.name, backend.skippedPlugin.version));
+    }
+    const cdLine = formatCdLine(root, backend.project);
+    lines.push(messages.pluginInstallSummaryBackendStartTitle);
+    if (cdLine) lines.push(cdLine);
+    if (outcome?.missingDependencies.length) {
+      lines.push(`  ${"uv sync".padEnd(21)} # ${messages.pluginInstallSummaryBackendSync}`);
+    }
+    lines.push(`  ${"uv run python main.py".padEnd(21)} # ${messages.pluginInstallSummaryBackendRun}`);
+    sections.push(lines.join("\n"));
+  }
+
+  return sections.join("\n\n");
 }
 
 function bumpPatchVersion(version: string): string {
@@ -477,12 +602,11 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   const layout = await readWorkspace(root);
   const store = await installationRecords(root, metadata.id, true);
   const { current, peers } = store;
-  const preview = prompter.isInteractive
-    ? [
-      `${messages.pluginBusinessIdLabel}：${metadata.id}`,
-      `${metadata.name} v${metadata.version}（${metadata.publisher.name}）`,
-    ]
-    : [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
+  const interactiveHeader = [
+    `${messages.pluginBusinessIdLabel}：${metadata.id}`,
+    `${metadata.name} v${metadata.version}（${metadata.publisher.name}）`,
+  ];
+  const preview = [metadata.name + " " + metadata.version + "    " + metadata.id + "    " + metadata.publisher.name];
   const receipt = { status: "installed" as const, version: metadata.version };
   // Resolve all selected targets before probing Python or planning any new writes.
   const conflicts: string[] = [];
@@ -529,9 +653,7 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
           cause: [metadata.id, metadata.version, frontendTarget.project, ...changed.map(item => item.pluginId)].join("    "),
         });
       }
-      preview.push(prompter.isInteractive
-        ? `${messages.pluginInstalledScope}：${previous.plugins.map(item => item.pluginId).join("、")}`
-        : [messages.pluginInstalledScope, ...previous.plugins.map(item => item.pluginId)].join("    "));
+      preview.push([messages.pluginInstalledScope, ...previous.plugins.map(item => item.pluginId)].join("    "));
     }
   }
   const confirm = async () => {
@@ -558,39 +680,43 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   let installBackend: Awaited<ReturnType<typeof planBackendPluginInstall>> | undefined;
   let skipBackend: Awaited<ReturnType<typeof backendOperation>> | undefined;
   let cleanBackend = false;
+  let interactiveBackendPreview: string[] | undefined;
   if (backend && withBackend && backendTarget) {
     const business = { id: metadata.id, version: metadata.version, key: backendTarget.key };
-    if (prompter.isInteractive) {
-      preview.push("", `${messages.pluginBackendTarget}：${backendTarget.project}（${backend.name}）`);
-    } else {
-      preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
-    }
+    preview.push(messages.pluginBackendTarget + "    " + backendTarget.project + "    (" + backend.name + ")");
     if (privateRequest) {
       if (priorBackend && !priorBackend.plugin) throw new Error("BUSINESS_PLUGIN_BACKEND_REVIEW");
       privateInstall = await withSpinner(
         prompter,
-        messages.pluginSpinPlanInstall,
-        messages.pluginSpinPlanInstallDone,
+        messages.pluginSpinPlanBackend,
+        messages.pluginSpinPlanBackendDone,
         () => planPrivateInstall(backend, backendTarget.project, privateRequest, business,
           current.privateBackend?.[backendTarget.key] ?? {}, ctx, signal),
       );
-      preview.push(...(prompter.isInteractive ? privateInstall.preview.map(line => `  ${line.replace(/ {4}/gu, " · ")}`) : privateInstall.preview));
+      preview.push(...privateInstall.preview);
+      interactiveBackendPreview = [messages.pluginSectionBackend, ...privateInstall.interactivePreview];
     } else if (priorBackend?.plugin) {
       skipBackend = await backendOperation(backendTarget.project, root, business, priorBackend.plugin, digest(backend.bytes));
       cleanBackend = await skipBackend.preview();
       await skipBackend.checkInstalled();
       if (cleanBackend) preview.push(messages.pluginResume);
-      preview.push(prompter.isInteractive
-        ? `  ${messages.pluginBackendSkipped}（${priorBackend.plugin.name} ${priorBackend.plugin.version}）`
-        : [messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
+      preview.push([messages.pluginBackendSkipped, priorBackend.plugin.name, priorBackend.plugin.version].join("    "));
+      interactiveBackendPreview = [
+        messages.pluginSectionBackend,
+        `${messages.pluginBackendTarget}：${backendTarget.project}`,
+        `${messages.pluginBackendPluginLabel}：${priorBackend.plugin.name} v${priorBackend.plugin.version}（${format(messages.pluginBackendFromArchive, backend.name)}）`,
+        `${messages.pluginBackendStatusLabel}：${messages.pluginBackendSkipped}`,
+        ...(cleanBackend ? [`${messages.pluginBackendResumeLabel}：${messages.pluginResume}`] : []),
+      ];
     } else {
       installBackend = await withSpinner(
         prompter,
-        messages.pluginSpinPlanInstall,
-        messages.pluginSpinPlanInstallDone,
+        messages.pluginSpinPlanBackend,
+        messages.pluginSpinPlanBackendDone,
         () => planBackendPluginInstall(backend, backendTarget.project, !!priorBackend, ctx, signal, business),
       );
-      preview.push(...(prompter.isInteractive ? installBackend.preview.map(line => `  ${line.replace(/ {4}/gu, " · ")}`) : installBackend.preview));
+      preview.push(...installBackend.preview);
+      interactiveBackendPreview = [messages.pluginSectionBackend, ...installBackend.interactivePreview];
     }
   }
   async function reuseBackend() {
@@ -621,8 +747,24 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     const resumeLines = [...preview, messages.pluginResume, target.project, task.progressPath, phases[pending.phase],
       pending.record.plugins.map(item => item.pluginId).join(", "), choices["install-only"] ? "--install-only" : "",
       choices.placement && "--placement " + choices.placement, choices.restore && "--restore " + choices.restore].filter(Boolean);
-    if (prompter.isInteractive) prompter.note(resumeLines.join("\n"), messages.pluginResumeTitle);
-    else process.stdout.write(resumeLines.join("\n") + "\n");
+    if (prompter.isInteractive) {
+      const interactiveResume = [
+        interactiveHeader.join("\n"),
+        [
+          messages.pluginSectionFrontend,
+          `${messages.pluginFrontendTarget}：${target.project}`,
+          `${messages.pluginBackendResumeLabel}：${messages.pluginResume}`,
+          `${phases[pending.phase]}`,
+          `${messages.pluginPackFrontendLabel}：${pending.record.plugins.map(item => item.pluginId).join("、")}`,
+          task.progressPath,
+          ...(choices["install-only"] ? ["--install-only"] : []),
+          ...(choices.placement ? [`--placement ${choices.placement}`] : []),
+          ...(choices.restore ? [`--restore ${choices.restore}`] : []),
+        ].join("\n"),
+        ...(interactiveBackendPreview ? [interactiveBackendPreview.join("\n")] : []),
+      ];
+      prompter.note(interactiveResume.join("\n\n"), messages.pluginResumeTitle);
+    } else process.stdout.write(resumeLines.join("\n") + "\n");
     if (!await confirm()) return;
     const result = await withInstallationLock(root, "workspace", signal, async () => {
       await revalidate();
@@ -647,7 +789,25 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     });
     if (result === "preview") return await install(input, resumed, ctx, signal, prompter);
     if (prompter.isInteractive) {
-      prompter.success(`${messages.pluginInstalled}：${metadata.id}`);
+      prompter.note(buildInstallSummary({
+        root,
+        messages,
+        metadata,
+        frontend: {
+          project: target.project,
+          changed: true,
+          pluginIds: pending.record.plugins.map(item => item.pluginId),
+          manualPluginIds: [],
+          installOnly: Boolean(choices["install-only"]),
+          resolvedDependencies: [],
+        },
+        ...(withBackend && backendTarget ? {
+          backend: {
+            project: backendTarget.project,
+            ...(priorBackend?.plugin ? { skippedPlugin: priorBackend.plugin } : privateInstall ? { skippedPlugin: privateInstall.plugin } : {}),
+          },
+        } : {}),
+      }), messages.pluginInstallSummaryTitle);
       prompter.outro(messages.pluginInstallOutro);
     } else {
       process.stdout.write(messages.pluginInstalled + " " + metadata.id + "\n");
@@ -660,8 +820,14 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     frontend = await planFrontend(frontendTarget, archive, options, messages, ctx.errors, prompter, interactive, [current, ...peers], backendKey, privateInstall?.agents);
     preview.push(...frontend.preview);
   }
-  if (prompter.isInteractive) prompter.note(preview.join("\n"), messages.pluginInstallPreviewTitle);
-  else process.stdout.write(preview.join("\n") + "\n");
+  if (prompter.isInteractive) {
+    const sections = [
+      interactiveHeader.join("\n"),
+      ...(frontend ? [frontend.interactivePreview.join("\n")] : []),
+      ...(interactiveBackendPreview ? [interactiveBackendPreview.join("\n")] : []),
+    ];
+    prompter.note(sections.join("\n\n"), messages.pluginInstallPreviewTitle);
+  } else process.stdout.write(preview.join("\n") + "\n");
   signal.throwIfAborted();
   if (!installBackend && !privateInstall?.changes && !frontend?.changes && !cleanBackend) {
     if (prompter.isInteractive) prompter.info(messages.pluginNoChanges);
@@ -670,6 +836,8 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
   }
   if (!await confirm()) return;
   const installedLines: { kind: "info" | "success" | "warn"; text: string }[] = [];
+  let backendOutcome: BackendInstallOutcome | undefined;
+  let resolvedFrontendDeps: string[] = [];
   await withInstallationLock(root, "workspace", signal, async () => {
     const checkInputs = async () => {
       await revalidate();
@@ -680,52 +848,80 @@ async function install(input: string, options: Options, ctx: Context, signal: Ab
     await reuseBackend();
     if (privateInstall && backendKey) {
       const key = backendKey;
-      await privateInstall.apply(checkInputs, async additions => {
+      const runPrivate = () => privateInstall.apply(checkInputs, async additions => {
         const { current } = store;
         const privateBackend = { ...current.privateBackend, [key]: { ...current.privateBackend?.[key], ...additions } };
         await store.save({ ...current, privateBackend });
-      });
+      }, { silent: prompter.isInteractive });
+      const outcome = privateInstall.changes
+        ? await withSpinner(prompter, messages.pluginSpinApplyBackend, messages.pluginSpinApplyBackendDone, runPrivate)
+        : await runPrivate();
+      if (privateInstall.changes) backendOutcome = outcome;
     }
     if (installBackend && backendKey) {
       const next = { ...current, backend: { ...current.backend, [backendKey]: { ...receipt, plugin: installBackend.plugin } } };
-      await installBackend.apply(checkInputs, () => store.save(next));
+      backendOutcome = await withSpinner(
+        prompter,
+        messages.pluginSpinApplyBackend,
+        messages.pluginSpinApplyBackendDone,
+        () => installBackend.apply(checkInputs, () => store.save(next), { silent: prompter.isInteractive }),
+      );
     }
     if (!frontend?.changes || !frontendTarget || !task) return;
     const target = frontendTarget;
     const next = store.current;
     const resolved = await withSpinner(
       prompter,
-      messages.pluginSpinApplying,
-      messages.pluginSpinApplyingDone,
+      messages.pluginSpinApplyFrontend,
+      messages.pluginSpinApplyFrontendDone,
       () => withInstallationLock(target.project, "frontend", signal, async () => {
         await revalidate();
         return task.apply(frontend.plan, frontend.record, frontend.choices, revalidate,
           () => store.save({ ...next, frontend: { ...next.frontend, [target.key]: frontend.record } }), ctx.checkpoint, ctx.runPackages);
       }),
     );
-    if (resolved.length) installedLines.push({ kind: "info", text: [...new Set(resolved)].join(", ") });
+    resolvedFrontendDeps = [...new Set(resolved)];
+    if (resolvedFrontendDeps.length) installedLines.push({ kind: "info", text: resolvedFrontendDeps.join(", ") });
     for (const item of frontend.plan.items) {
-      if (prompter.isInteractive) {
-        if (item.reason) {
-          installedLines.push({ kind: "warn", text: `${messages.pluginInstalled}：${item.pluginId}\n${messages.pluginManual}` });
-        } else {
-          installedLines.push({ kind: "success", text: `${messages.pluginInstalled}：${item.pluginId}` });
-        }
-      } else {
-        installedLines.push({
-          kind: "info",
-          text: messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : ""),
-        });
-      }
+      installedLines.push({
+        kind: "info",
+        text: messages.pluginInstalled + " " + item.pluginId + (item.reason ? "    " + messages.pluginManual : ""),
+      });
     }
   });
-  for (const line of installedLines) {
-    if (!prompter.isInteractive) process.stdout.write(line.text + "\n");
-    else if (line.kind === "success") prompter.success(line.text);
-    else if (line.kind === "warn") prompter.warn(line.text);
-    else prompter.info(line.text);
+  if (prompter.isInteractive) {
+    prompter.note(buildInstallSummary({
+      root,
+      messages,
+      metadata,
+      ...(withFrontend && frontendTarget && frontend ? {
+        frontend: {
+          project: frontendTarget.project,
+          changed: frontend.changes,
+          pluginIds: frontend.plan.items.map(item => item.pluginId),
+          manualPluginIds: frontend.plan.items.filter(item => Boolean(item.reason)).map(item => item.pluginId),
+          installOnly: Boolean(frontend.choices["install-only"]),
+          resolvedDependencies: resolvedFrontendDeps,
+          packageManager: frontend.plan.npm.manager,
+        },
+      } : {}),
+      ...(withBackend && backendTarget ? {
+        backend: {
+          project: backendTarget.project,
+          ...(backendOutcome
+            ? { outcome: backendOutcome }
+            : priorBackend?.plugin
+              ? { skippedPlugin: priorBackend.plugin }
+              : privateInstall
+                ? { skippedPlugin: privateInstall.plugin }
+                : {}),
+        },
+      } : {}),
+    }), messages.pluginInstallSummaryTitle);
+    prompter.outro(messages.pluginInstallOutro);
+  } else {
+    for (const line of installedLines) process.stdout.write(line.text + "\n");
   }
-  if (prompter.isInteractive) prompter.outro(messages.pluginInstallOutro);
 }
 
 function formatManualReason(reason: string, messages: Messages, errors: Record<string, string>) {
@@ -852,8 +1048,8 @@ async function planFrontend(
     .map(dep => ({ name: dep.name, range: dep.range ?? "*", ...(dep.plugins && { plugins: dep.plugins }) }));
   const planInstall = (restore: string[]) => withSpinner(
     prompter,
-    messages.pluginSpinPlanInstall,
-    messages.pluginSpinPlanInstallDone,
+    messages.pluginSpinPlanFrontend,
+    messages.pluginSpinPlanFrontendDone,
     () => planBusinessBundleInstall(target.project, metadata.id,
       items.map(item => ({ ...item.source, resources: item.resources ?? [] })), files, packages, history, restore),
   );
@@ -888,77 +1084,81 @@ async function planFrontend(
   }
   const shared = records.flatMap(record => Object.entries(record.frontend)
     .filter(([key, entry]) => entry.layout === layout && (record.id !== metadata.id || key !== target.key)).map(([key]) => record.id + "@" + key));
-  const preview = prompter.isInteractive
-    ? [
-      "",
-      `${messages.pluginProject}：${target.project}`,
-      `${messages.pluginLayoutScope}：${layout}`,
-      messages.pluginLayoutImpact,
-    ]
-    : [
-      messages.pluginProject + "    " + target.project, messages.pluginLayoutScope + "    " + layout, messages.pluginLayoutImpact,
-    ];
+  const preview = [
+    messages.pluginProject + "    " + target.project, messages.pluginLayoutScope + "    " + layout, messages.pluginLayoutImpact,
+  ];
+  const interactivePreview = [
+    messages.pluginSectionFrontend,
+    `${messages.pluginFrontendTarget}：${target.project}`,
+    ...(previous ? [`${messages.pluginInstalledScope}：${previous.plugins.map(item => item.pluginId).join("、")}`] : []),
+    `${messages.pluginLayoutScope}：${layout}`,
+    ...(shared.length ? [`${messages.pluginPreviewSharedLayoutLabel}：${shared.join(", ")}`] : []),
+    `${messages.pluginPreviewTipLabel}：${messages.pluginLayoutImpact}`,
+  ];
   if (shared.length) {
-    preview.push(prompter.isInteractive
-      ? `${messages.pluginSharedLayout}：${shared.join(", ")}`
-      : messages.pluginSharedLayout + "    " + shared.join(", "));
+    preview.push(messages.pluginSharedLayout + "    " + shared.join(", "));
   }
   for (const [i, item] of items.entries()) {
     const result = plan.items[i]!;
     const after = result.afterPluginId ? " (" + messages.pluginAfter + " " + result.afterPluginId + ")" : "";
     const action = !result.owner ? messages.pluginTarget : result.owner === metadata.id ? messages.pluginKeepSource : messages.pluginReuse;
-    if (prompter.isInteractive) {
-      preview.push("");
-      preview.push([action, result.owner, `${result.target}/`].filter(Boolean).join("："));
-      const details: string[] = [];
-      if (result.preserve) {
-        details.push(result.instances
-          ? `${messages.pluginKeepInstances}：${result.instances}（${messages.pluginDisabled} ${result.disabled}）`
-          : canRestore.has(item.id)
-            ? `${messages.pluginKeepAbsent} --restore ${item.id}`
-            : messages.pluginKeepAbsentManual);
-      } else {
-        details.push(`${messages.pluginPlacementLabel}：${describePlacement(item.source.placement, messages)}${after}${result.size ? `（${result.size}）` : ""}`);
-      }
-      details.push(...resourceSummary(messages, item.localization, []));
-      if (result.reason) details.push(`${messages.pluginManual}（${formatManualReason(result.reason, messages, errors)}）`);
-      if (result.provides.length) details.push(`${messages.pluginProvides}：${result.provides.join(", ")}`);
-      if (result.inject.length) details.push(`${messages.pluginInject}：${result.inject.join(", ")}`);
-      if (!manual && result.slots) details.push(`${messages.pluginSlots}：${result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", ")}`);
-      for (const key of item.resources ?? []) details.push(`${key} → ${plan.mappings.get(key)}`);
-      for (const line of details) preview.push(`  ${line}`);
+    const interactiveAction = !result.owner
+      ? messages.pluginTarget
+      : result.owner === metadata.id
+        ? `${messages.pluginKeepSource} · ${result.owner}`
+        : `${messages.pluginReuseShort} · ${result.owner}`;
+    interactivePreview.push("");
+    interactivePreview.push(`• ${item.id}（${interactiveAction} → ${result.target}/）`);
+    const details: string[] = [];
+    if (result.preserve) {
+      details.push(result.instances
+        ? `${messages.pluginKeepInstances}：${result.instances}（${messages.pluginDisabled} ${result.disabled}）`
+        : canRestore.has(item.id)
+          ? `${messages.pluginKeepAbsent} --restore ${item.id}`
+          : messages.pluginKeepAbsentManual);
     } else {
-      preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
-      if (result.preserve) {
-        preview.push(result.instances
-          ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
-          : canRestore.has(item.id)
-            ? messages.pluginKeepAbsent + "    --restore " + item.id
-            : messages.pluginKeepAbsentManual);
-      } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
-      preview.push(...resourceSummary(messages, item.localization, []));
-      if (result.reason) {
-        preview.push(messages.pluginManual + "    " + formatManualReason(result.reason, messages, errors));
-      }
-      if (result.provides.length) preview.push(messages.pluginProvides + "    " + result.provides.join(", "));
-      if (result.inject.length) preview.push(messages.pluginInject + "    " + result.inject.join(", "));
-      if (!manual && result.slots) preview.push(messages.pluginSlots + "    " + result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", "));
-      for (const key of item.resources ?? []) preview.push(key + " → " + plan.mappings.get(key));
+      details.push(`${messages.pluginPlacementLabel}：${describePlacement(item.source.placement, messages)}${after}${result.size ? `（${result.size}）` : ""}`);
     }
+    details.push(...resourceSummary(messages, item.localization, []));
+    if (result.reason) details.push(`⚠ ${messages.pluginManual}（${formatManualReason(result.reason, messages, errors)}）`);
+    if (result.provides.length) details.push(`${messages.pluginProvides}：${result.provides.join(", ")}`);
+    if (result.inject.length) details.push(`${messages.pluginInject}：${result.inject.join(", ")}`);
+    if (!manual && result.slots) details.push(`${messages.pluginSlots}：${result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", ")}`);
+    for (const key of item.resources ?? []) details.push(`${key} → ${plan.mappings.get(key)}`);
+    for (const line of details) interactivePreview.push(`  ${line}`);
+
+    preview.push([action, result.owner, result.target + "/"].filter(Boolean).join("    "));
+    if (result.preserve) {
+      preview.push(result.instances
+        ? messages.pluginKeepInstances + "    " + result.instances + "    " + messages.pluginDisabled + " " + result.disabled
+        : canRestore.has(item.id)
+          ? messages.pluginKeepAbsent + "    --restore " + item.id
+          : messages.pluginKeepAbsentManual);
+    } else preview.push(describePlacement(item.source.placement, messages) + after + (result.size ? "    " + result.size : ""));
+    preview.push(...resourceSummary(messages, item.localization, []));
+    if (result.reason) {
+      preview.push(messages.pluginManual + "    " + formatManualReason(result.reason, messages, errors));
+    }
+    if (result.provides.length) preview.push(messages.pluginProvides + "    " + result.provides.join(", "));
+    if (result.inject.length) preview.push(messages.pluginInject + "    " + result.inject.join(", "));
+    if (!manual && result.slots) preview.push(messages.pluginSlots + "    " + result.slots.map(slot => "--placement " + item.id + "=" + slot).join(", "));
+    for (const key of item.resources ?? []) preview.push(key + " → " + plan.mappings.get(key));
   }
-  if (prompter.isInteractive) {
+  if (plan.npm.packages.length || plan.npm.changes) {
+    interactivePreview.push("");
     if (plan.npm.packages.length) {
-      preview.push("");
+      interactivePreview.push(`${messages.pluginPreviewDepsLabel}：`);
       for (const pkg of plan.npm.packages) {
-        preview.push(`npm：${pkg.name}@${pkg.required}（${pkg.declared ?? messages.pluginAdd} / ${pkg.installed ?? messages.pluginMissing}）`);
+        interactivePreview.push(`  • ${pkg.name}@${pkg.required}（${pkg.declared ?? messages.pluginAdd} / ${pkg.installed ?? messages.pluginMissing}）`);
       }
     }
-    if (plan.npm.changes) preview.push(`${plan.npm.manager}：${messages.pluginManagerEffects}`);
-  } else {
-    for (const pkg of plan.npm.packages) preview.push([pkg.name + "@" + pkg.required,
-      pkg.declared ?? messages.pluginAdd, pkg.installed ?? messages.pluginMissing].join("    "));
-    if (plan.npm.changes) preview.push(plan.npm.manager + "    " + messages.pluginManagerEffects);
+    if (plan.npm.changes) {
+      interactivePreview.push(`${messages.pluginPreviewTipLabel}：${plan.npm.manager} · ${messages.pluginManagerEffects}`);
+    }
   }
+  for (const pkg of plan.npm.packages) preview.push([pkg.name + "@" + pkg.required,
+    pkg.declared ?? messages.pluginAdd, pkg.installed ?? messages.pluginMissing].join("    "));
+  if (plan.npm.changes) preview.push(plan.npm.manager + "    " + messages.pluginManagerEffects);
   const installedPlugins = new Map(previous?.plugins.map(plugin => [plugin.pluginId, plugin]));
   for (const [i, item] of plan.items.entries()) {
     const { pluginId, layoutStatus, files, resources, dependencies, owner } = item;
@@ -974,7 +1174,7 @@ async function planFrontend(
     ...(backendTarget && { backendTarget }), ...(backendAgents && { backendAgents }),
   };
   const choicesForRetry = { select: choice, "install-only": Boolean(manual), ...(placement && { placement }), ...(options.restore && { restore: options.restore }) };
-  return { preview, plan, record, choices: choicesForRetry, changes: plan.changes || !isDeepStrictEqual(previous, record) };
+  return { preview, interactivePreview, plan, record, choices: choicesForRetry, changes: plan.changes || !isDeepStrictEqual(previous, record) };
 }
 
 function mergeBackendAgents(
