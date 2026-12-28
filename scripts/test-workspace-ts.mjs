@@ -42,6 +42,7 @@ run(process.execPath, [
   "scripts/package-mcp-sources.test.mjs",
   "scripts/clean-package-dist.test.mjs",
   "scripts/package-release-metadata.test.mjs",
+  "packages/creator/scripts/fetch-harness-agent.test.mjs",
   "scripts/version-packages.test.mjs",
   "packages/creator/operator/scripts/test-runtime-integrity.mjs",
 ]);

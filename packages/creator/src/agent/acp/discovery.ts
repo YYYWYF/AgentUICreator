@@ -187,6 +187,7 @@ export function resolveAcpCommand(
     : environment[name];
   const local = getEnv("LOCALAPPDATA");
   const bundled = [
+    readEnvValue([config, environment], "HARNESS_AGENT_DIR", windows),
     readEnvValue([config, environment], "HARNESS_BUNDLED_AGENT_DIR", windows),
     windows && local ? native.join(local, "HarnessWorkbench", "agent") : undefined,
     native.join(windows ? getEnv("USERPROFILE") ?? home : home, ".harness-workbench", "agent"),
@@ -207,7 +208,7 @@ export function resolveAcpCommand(
     if (executable(file)) return found("path", file);
   }
   return { available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND",
-    reason: `Harness ACP is unavailable. Install ${packageName} (or harness-agent) or set CREATOR_ACP_EXECUTABLE to its absolute path.` };
+    reason: `Harness ACP is unavailable. Run "pnpm fetch:agent" to download the kernel bundle (or set HARNESS_AGENT_DIR to an extracted bundle), install ${packageName} (or harness-agent), or set CREATOR_ACP_EXECUTABLE to its absolute path.` };
 }
 
 export function acpHandshakeTimeout(config: NodeJS.ProcessEnv): number {

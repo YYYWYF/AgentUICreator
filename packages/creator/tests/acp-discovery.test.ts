@@ -142,3 +142,29 @@ test("discovers a bundled POSIX Agent with versioned site-packages and no manife
     },
   });
 });
+
+test("honors HARNESS_AGENT_DIR before HARNESS_BUNDLED_AGENT_DIR for fetched bundles", () => {
+  const fetched = "D:\\kernels\\fetched-agent";
+  const legacy = "D:\\kernels\\legacy-agent";
+  const result = resolveAcpCommand({}, {
+    platform: "win32",
+    arch: "x64",
+    environment: { HARNESS_AGENT_DIR: fetched, HARNESS_BUNDLED_AGENT_DIR: legacy },
+    home: "C:\\Users\\fixture",
+    resolvePackageDir: () => undefined,
+    fileExists: file => [
+      `${fetched}\\bundle-manifest.json`,
+      `${fetched}\\python\\python.exe`,
+      `${legacy}\\bundle-manifest.json`,
+      `${legacy}\\python\\python.exe`,
+    ].includes(file),
+  });
+  expect(result).toMatchObject({
+    available: true,
+    source: "bundled",
+    command: {
+      executable: `${fetched}\\python\\python.exe`,
+      args: ["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"],
+    },
+  });
+});

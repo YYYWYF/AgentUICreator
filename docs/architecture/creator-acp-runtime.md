@@ -1,8 +1,8 @@
 # Creator ACP 运行时架构与实施设计
 
-> **状态**：已实施并在 `dev_acp` 默认启用 ACP 裸跑模式 + Windows x64 npm 平台包自动发现（`@za38.03/harness-agent-win32-x64`）+ Creator `.env.local` 模型配置自动映射透传；`CREATOR_RUNTIME_ENGINE=builtin` 保留为显式回退，`CREATOR_ACP_BARE=0` 保留为完整 Creator MCP/Skills 护栏模式  
-> **适用范围**：`packages/creator`（开发期工具包，绝不进入生产前端依赖）  
-> **主联调目标**：随 npm `optionalDependencies` 分发的独立 `harness-agent` 内核包（`@za38.03/harness-agent-win32-x64`）或本机 `harness-agent acp`（ACP `protocolVersion = 1`）
+> **状态**：已实施并在 `dev_acp` 默认启用 ACP 裸跑模式 + Windows x64 内核自动发现（`postinstall --best-effort` / `pnpm fetch:agent` 从对象存储拉取，npm 平台包保留为备选通道）+ Creator `.env.local` 模型配置自动映射透传；`CREATOR_RUNTIME_ENGINE=builtin` 保留为显式回退，`CREATOR_ACP_BARE=0` 保留为完整 Creator MCP/Skills 护栏模式
+> **适用范围**：`packages/creator`（开发期工具包，绝不进入生产前端依赖）
+> **主联调目标**：对象存储分发的独立 `harness-agent` 内核包（通过 `postinstall` / `pnpm fetch:agent` 落到本机内核目录）或本机 `harness-agent acp`（ACP `protocolVersion = 1`）
 
 ---
 
@@ -155,15 +155,15 @@ export type AcpCommandResolution =
 
 探测顺序：
 1. **显式覆盖 `CREATOR_ACP_EXECUTABLE`**：必须满足 `path.isAbsolute(executable)` 且文件可执行；解析 `CREATOR_ACP_ARGS_JSON`（默认 `["acp"]`）。若配置非法直接报错，不静默回退。
-2. **随 npm 安装的平台内核包（`source: "npm"`）**：通过 `createRequire` 解析 `@za38.03/harness-agent-${process.platform}-${process.arch}/bundle-manifest.json`（Windows x64 为 `@za38.03/harness-agent-win32-x64`，声明在 `packages/creator/package.json` 的 `optionalDependencies` 中）：
+2. **随 npm 安装的平台内核包（`source: "npm"`，备选通道）**：通过 `createRequire` 解析 `@za38.03/harness-agent-${process.platform}-${process.arch}/bundle-manifest.json`（保留给手工安装 `.tgz` 或未来 npm 源单包上限放开后复用）：
    - Windows：`python/python.exe` + `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`（使用 `-B` 严禁向只读/pnpm 硬链接的 `node_modules` 写入 `__pycache__`，使用 `-X utf8` 在 `-I` 隔离模式下强制 UTF-8，同时设置 `PYTHONNOUSERSITE=1`、`PYTHONUTF8=1`、`PYTHONDONTWRITEBYTECODE=1`）；
    - POSIX：`python/bin/python3`（或 `python`）+ `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`。
-3. **本机独立运行包（`source: "bundled"`）**：按序检查 `HARNESS_BUNDLED_AGENT_DIR`、macOS/Linux 下的 `~/.harness-workbench/agent`、Windows 下的 `%LOCALAPPDATA%\HarnessWorkbench\agent` 与 `%USERPROFILE%\.harness-workbench\agent`，复用上述隔离启动参数；否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
+3. **本机独立运行包（`source: "bundled"`，`postinstall` / `pnpm fetch:agent` 主分发落点）**：按序检查 `HARNESS_AGENT_DIR`、`HARNESS_BUNDLED_AGENT_DIR`、Windows 下的 `%LOCALAPPDATA%\HarnessWorkbench\agent` 与 `%USERPROFILE%\.harness-workbench\agent`、macOS/Linux 下的 `~/.harness-workbench/agent`，复用上述隔离启动参数；否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
 4. **当前激活虚拟环境 `VIRTUAL_ENV`**：检查 `Scripts/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）（不做 `realpathSync`，保留 `pyvenv.cfg` 定位）。
 5. **系统 `PATH` 检索**：Windows 检查 `harness-agent.exe`（禁止无 shell 直接执行 `.cmd`），POSIX 检查 `harness-agent`。
-6. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "Harness ACP is unavailable. Install @za38.03/harness-agent-<platform>-<arch> ..." }`。
+6. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "Harness ACP is unavailable. Run \"pnpm fetch:agent\" ..." }`。
 
-> **内网 Windows x64 发包顺序**：先在 `harness-code` 仓库的 Windows x64 构建机执行 `npm run package:agent:npm` 并将 `@za38.03/harness-agent-win32-x64@<version>` 发布至内网 npm 源；再在 `AgentUICreator` 仓库核对 `packages/creator/package.json` 的 `optionalDependencies` 版本、运行 `pnpm install --lockfile-only --no-frozen-lockfile` 更新锁文件、执行 `pnpm build:package` 后发布 `@za38.03/agent-ui-creator`。
+> **内网 Windows x64 分发顺序**：先在 `harness-code` 仓库打包并上传 Windows x64 内核 `.tgz` 与 `agent-manifest.json` 到对象存储；再在 `AgentUICreator` 仓库的 `packages/creator/package.json` 中填写 `harnessAgent.version` 与 `harnessAgent.manifestUrl`（公共/外网仓库保持 `manifestUrl: ""` 留空，运行期可由 `HARNESS_AGENT_MANIFEST_URL` 覆盖），执行 `pnpm build:package` 后发布 `@za38.03/agent-ui-creator`；终端用户安装后由 `postinstall --best-effort` 或 `pnpm fetch:agent` 自动拉取并校验内核。
 
 ---
 
