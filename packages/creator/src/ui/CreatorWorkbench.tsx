@@ -1138,6 +1138,12 @@ function setupError(error: unknown): CreatorSetupError {
   return { message: error instanceof Error ? error.message : String(error) };
 }
 
+// Surface the controlled send action without treating a mention as an installation request.
+function referencesYstLogin(request: string): boolean {
+  return /\byst-login\b/iu.test(request) || (/(?:一事通|\byst\b)/iu.test(request)
+    && /登录|登陆|登出|认证|单点|接入|\b(?:sso|login|sign[ -]?in)\b/iu.test(request));
+}
+
 function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workbench" }: CreatorWorkbenchProps) {
   const localeMessages = useCreatorLocale();
   const localeMessagesRef = useLocaleMessagesRef(localeMessages);
@@ -1198,6 +1204,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
   const runInFlightRef = useRef(false);
   const workspaceIdRef = useRef<string | undefined>(undefined);
   const commandState = useCreatorCommandState(input, workspaceState?.status === "ready" ? workspaceState.workspace.id : undefined);
+  const ystRequest = commandState.parsed.kind === "text" && referencesYstLogin(input);
   const [commandBusy, setCommandBusy] = useState(false);
   const [commandPreviewRevision, setCommandPreviewRevision] = useState(0);
   const commandInFlight = useRef(false);
@@ -1435,9 +1442,22 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     if (!["sync", "enable", "disable", "takeover"].includes(parsed.id)) { updateItems(current => [...current, activity]); fail(formatLocaleMessage(localeMessages.commands.unknownCommand, parsed.id)); return; }
     let selectedOption: import("../commands/types.js").CreatorCommandOption | undefined;
     if (["enable", "disable", "takeover"].includes(parsed.id)) {
-      const option = commandState.catalog.commands.find(command => command.id === parsed.id)?.options.find(option => option.id === parsed.args.join(" "));
+      const options = commandState.catalog.commands.find(command => command.id === parsed.id)?.options;
+      const value = parsed.args.join(" ");
+      const option = options?.find(item => item.id === value)
+        ?? (parsed.id === "enable" && value === "yst-login" ? options?.find(item => item.id === "add:yst-login") : undefined);
       if (!option) { commandState.show(); return; }
       if (option.disabled) return;
+      if (parsed.id === "enable" && option.action === "add" && option.pluginId === "yst-login") {
+        if (workspaceState.project.mode !== "platform") {
+          updateItems(current => [...current, { ...activity, status: "failed", error: localeMessages.commands.ystStandalone }]);
+          setInput("");
+        } else {
+          setInput(localeMessages.commands.ystRequest);
+          document.getElementById("creator-request")?.focus();
+        }
+        return;
+      }
       selectedOption = option;
     }
     updateItems(current => [...current, activity]);
@@ -1717,6 +1737,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
               id: randomUUID(),
               role: "error",
               content: questionExpired ? localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart
+                : event.code === "CREATOR_ACP_HTTP_MCP_UNSUPPORTED" ? localeMessages.commands.ystMcpUnavailable
                 : creatorRunOutcomeText(event.metadata, event.message, localeMessages),
               ...(errorReceipt ? { receipt: errorReceipt } : {}),
             },
@@ -1724,7 +1745,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         },
       } satisfies Parameters<CreatorAgentClient["run"]>[0];
       const result = reconnectRunId !== undefined ? await agent.reconnect(reconnectRunId, subscriber)
-        : response === undefined ? await agent.run(subscriber, runId)
+        : response === undefined ? await agent.run(subscriber, runId, requestOverride === undefined && ystRequest ? "yst-login" : undefined)
         : await agent.resumeInterrupt(response.question.interruptId, response.answers, subscriber, runId);
       completed = true;
       if (isRecord(result.result) && result.result.completion === "stopped") {
@@ -2490,6 +2511,8 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                 rows={2}
                 value={input}
               />
+              {ystRequest ? <small role="status">{workspaceState.project.mode === "platform"
+                ? localeMessages.commands.ystHint : localeMessages.commands.ystStandalone}</small> : null}
               <div>
                 <div className="creator-composer-tools">
                   <Button variant="ghost" size="xs" className="creator-composer-clear" type="button"
@@ -2506,7 +2529,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                   </Button>
                 ) : (
                   <Button size="sm" disabled={commandBusy || input.trim() === "" || (commandState.parsed.kind === "text" && !creatorRuntimeReady) || items.some(item => item.kind === "question" && (item.status === "pending" || item.status === "submitting"))} type="submit">
-                    <ArrowUp aria-hidden="true" />{localeMessages.creatorWorkbench.send}
+                    <ArrowUp aria-hidden="true" />{ystRequest ? localeMessages.commands.ystSend : localeMessages.creatorWorkbench.send}
                   </Button>
                 )}
               </div>

@@ -129,7 +129,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.url !== "/creator") { response(res, 404, { error: "CREATOR_ROUTE_NOT_FOUND" }); return; }
   const parsed = await body(req, 2_097_152);
   if (typeof parsed.threadId !== "string" || !parsed.threadId || typeof parsed.runId !== "string" || !parsed.runId || !Array.isArray(parsed.messages)) throw new Error("CREATOR_RUN_INPUT_INVALID");
-  const command = isRecord(parsed.forwardedProps) ? parsed.forwardedProps.command : undefined;
+  const { command, creatorTools } = isRecord(parsed.forwardedProps) ? parsed.forwardedProps : {};
+  if (creatorTools !== undefined && (creatorTools !== "yst-login" || command !== undefined)) throw new Error("CREATOR_RUN_INPUT_INVALID");
   if (isRecord(command) && command.resume !== undefined && (!isRecord(command.resume) || typeof command.resume.interruptId !== "string")) throw new Error("CREATOR_RUN_INPUT_INVALID");
   const input = parsed as unknown as AgentInput;
   const previous = streams.get(input.runId);

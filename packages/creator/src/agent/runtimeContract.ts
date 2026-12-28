@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { CreatorRuntimeEngine } from "../shared.js";
 
+export type CreatorToolRequest = "yst-login";
+
 export interface AgentInput {
   threadId: string;
   runId: string;
   messages: unknown[];
-  forwardedProps?: { command?: { resume?: { interruptId: string; answers: Record<string, string[]> } } };
+  forwardedProps?: { creatorTools?: CreatorToolRequest; command?: { resume?: { interruptId: string; answers: Record<string, string[]> } } };
 }
 
 export type Publish = (event: Record<string, unknown>) => Promise<void>;

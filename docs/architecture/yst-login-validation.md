@@ -92,3 +92,21 @@ pnpm --dir packages/runtime exec vitest run tests/multi-agent.test.tsx tests/mul
 **本轮结果**　294 项定向测试通过，其中 Creator 145 项（含 2 项 ACP 串联测试）、Operator 17 项、Plugins 102 项、Renderer 13 项、Runtime 17 项。最终构建产物另起临时工程复测，受控 ACP 完成接入，未声明 Creator 依赖时 TypeScript 与 Vite 生产构建通过。生产浏览器回跳保留 item 与锚点，移除 creator-preview 和模拟身份字段。重新接入开发 Dock 后，指定后端只显示隔离说明，切回应用原连接恢复账号和历史请求。
 
 包构建、发布元数据、包完整性、国际化、Creator 与 Operator 类型检查通过。Plugins 类型检查仍有 web-component-element.test.tsx 的 7 处 HTMLElement.config 错误。check:project-code 的格式差异与 3 处未使用声明同 P4。未跑全仓测试。
+
+## P5.6　默认工作台接入与撤销
+
+- 工作台点名一事通登录后显示本次工具入口。首次从 `/enable` 选择时只生成可编辑草稿。独立应用可发送，窗助手、嵌入式在菜单中提示沿用宿主登录。已安装插件的启停继续走原命令。
+- 默认裸 ACP 和受控 ACP 分别缓存会话。接入前后的普通消息不附带 MCP，确认沿用原执行。只读模式不暴露写工具，HTTP MCP 不可用时中止并给出切换提示。工具选择不代表接入授权。
+- 复现撤销后空插件目录影响重新接入。使用准备清单记录尚不存在的父目录，撤销只尝试移除本次创建的空目录。覆盖已有空目录、用户新增文件、未落盘的计划项、撤销后重新预览和重做。
+- 开发态配置变更先写入，Dock 在 Vite 配置重启期间抑制旧模块图的重复刷新，避免浏览器在端口尚未重新监听时发出导航。新服务恢复正常热更新。模拟 Windows 盘符、中文空格路径与反斜杠。
+- 复验使用固定脚本的 ACP 子进程。真实 Harness 自主选工具、内网认证和真实 Windows 仍待测试。生产应用不依赖这些开发态入口。
+
+```sh
+pnpm --filter @za38.03/agent-ui-creator exec vitest run --maxWorkers=1 tests/CreatorWorkbenchQuestion.test.tsx tests/CreatorWorkbenchTakeover.test.tsx tests/creator-dock-integration.test.ts tests/yst-login.test.ts
+pnpm --filter @za38.03/agent-ui-creator exec vitest run tests/acp-mcp-server.test.ts -t 'ACP confirms YST|default ACP keeps'
+pnpm --filter @za38.03/agent-ui-creator exec vitest run tests/creator-agent-runtime.test.ts -t 'newly created empty'
+```
+
+**复验结果**　macOS Chrome 在临时 Platform 工程中通过菜单和输入框发起接入。确认前核对入口与布局文件未变，批准后出现登录和账号各一个，静态验证通过。撤销后 Vite 自动重新连接，页面和 Dock 恢复，入口与布局逐字节还原。再次接入可见差异，选择取消后文件保持原样。临时工程未提供业务历史后端，历史数据未纳入本轮浏览器验收。
+
+定向回归共覆盖 109 项。首轮 99 项中 3 项超时，串行复跑这 3 项和 3 项接入测试均通过。另有 5 项 Dock 集成和 5 项事务回归通过。五包构建、Creator 类型检查、国际化、发布元数据和包完整性检查通过。仓库代码质量检查仍报告既有 Plugins 格式差异和 3 处未使用声明，与 P5 输出一致。

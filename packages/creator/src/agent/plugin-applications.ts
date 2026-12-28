@@ -54,7 +54,7 @@ export async function prepareCompositionApplications(context: ToolContext, input
     if (current.packages.length) throw Object.assign(new Error("PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED"), { code: "PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED", preparation: current });
     if (!current.files.length) continue;
     context.signal.throwIfAborted();
-    const snapshot = await context.activity.captureSource();
+    const snapshot = await context.activity.captureSource(current.files);
     let result;
     try {
       const applied = await completePluginEnablement(context.root, current);

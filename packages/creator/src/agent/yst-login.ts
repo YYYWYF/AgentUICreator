@@ -138,23 +138,30 @@ export function registerYstLogin(add: AddCreatorTool, context: ToolContext, conf
         await context.validation?.ensureBaseline();
         const current = await plan(context.root);
         if (current.hash !== proposed.hash) throw new Error("YST_PLAN_STALE");
-        const run = async (apply: () => Promise<string[]>) => {
-          const before = await context.activity.captureSource();
+        const run = async (apply: () => Promise<string[]>, plannedFiles?: readonly string[]) => {
+          const before = await context.activity.captureSource(plannedFiles);
           context.signal.throwIfAborted();
           let changedPaths: string[] | undefined;
           try { changedPaths = await apply(); }
           finally { await context.activity.observeOperatorChanges(before, changedPaths ? { changedPaths } : undefined); }
         };
-        if (current.preparation.files.length) {
-          await run(async () => (await completePluginEnablement(context.root, current.preparation)).createdPaths);
-        }
-        for (const { file, before, text } of current.changes) {
+        const applyChange = async ({ file, before, text }: typeof current.changes[number]) => {
           context.signal.throwIfAborted();
           await context.activity.capture(file);
           await replaceCreatorFileAtomically(context.root, file, text, before, context.signal);
           context.activity.recordAfter(file, { exists: true, content: text, hash: creatorContentHash(text) });
           context.activity.revision++;
           await context.activity.observations.observe(file);
+        };
+        // Vite restarts on config changes. Start that restart before any module can request a page reload.
+        // RunActivity preserves first-write order for undo and reapply as well.
+        const proxy = current.changes.find(change => change.file === "vite.config.ts");
+        if (proxy) await applyChange(proxy);
+        if (current.preparation.files.length) {
+          await run(async () => (await completePluginEnablement(context.root, current.preparation)).createdPaths, current.preparation.files);
+        }
+        for (const change of current.changes) {
+          if (change !== proxy) await applyChange(change);
         }
         if (current.insert) await run(async () => (await addAgentUIPlugin(context.root, id, current.modelHash)).changedPaths);
         return { status: "applied", ...current.summary };

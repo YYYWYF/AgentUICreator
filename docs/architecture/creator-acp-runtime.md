@@ -22,6 +22,8 @@
 3. **模型配置统一走 Creator（`.agent-ui/creator/.env.local`）**：`discovery.ts` 继续剥离原始 `CREATOR_MODEL_*` 键（不向子进程泄漏未约定变量），同时将 Creator 配置的 `CREATOR_MODEL_BASE_URL`、`CREATOR_MODEL_API_KEY`、`CREATOR_MODEL_NAME`（及合法的 `CREATOR_MODEL_TIMEOUT_SECONDS` / `CREATOR_MODEL_MAX_RETRIES`）自动映射为标准 `HARNESS_BASE_URL`、`HARNESS_API_KEY`、`HARNESS_API_KEY_ENV=HARNESS_API_KEY`、`HARNESS_MODEL` 注入 ACP 子进程；用户无需在终端电脑单独维护 `~/.harness/config.toml`。未配置 `CREATOR_MODEL_*` 时仍回退 `HARNESS_*` 环境变量与本机 `~/.harness/config.toml`。
 4. **默认启用 ACP 裸跑 + npm 平台包零 Python 分发**：`CREATOR_RUNTIME_ENGINE` 默认为 `"acp"`，`CREATOR_ACP_BARE` 默认为 `"1"`（直接运行纯 Harness Agent，不注入 Creator 领域 MCP/Skills/提示词）。`packages/creator/package.json` 通过 `optionalDependencies` 精确锁定 `@za38.03/harness-agent-win32-x64`（纯内核独立 Python 运行包，不含桌面端），Windows x64 用户安装 `@za38.03/agent-ui-creator` 后无需预装 Python 即可直接启动。旧内置引擎可通过 `CREATOR_RUNTIME_ENGINE=builtin` 显式切回。
 
+**单次使用 Creator 工具**　工作台对点名一事通登录的消息显示“用 Creator 工具发送”。选择后在新请求中传 `forwardedProps.creatorTools = "yst-login"`。运行时依据这一显式字段选择完整工具模式，不分析聊天文本来决定授权。相同线程的裸会话和受控会话分别缓存，避免原生写入权限和 MCP 挂载互相沿用。恢复确认只能沿用原执行，断线重连只订阅已有事件。缺少 HTTP MCP 支持时返回错误。只读模式仍不提供接入写工具。
+
 ### 1.3 必须遵守的仓库硬红线
 - **生产前端零耦合**：所有 ACP Client、MCP Server 与子进程管理代码仅存在于 `packages/creator/src/agent/acp/` 与 `server.ts`（Node 侧），不得被 `packages/creator/browser/`、`packages/core`、`packages/renderer`、`packages/runtime`、`packages/plugins`、`packages/web-component` 或生成项目引用。
 - **严格禁止 `any`**：新增及修改的自有 TypeScript 源码与测试严禁出现 `any`、`as any` 或隐式 `any`；未知外部输入一律使用 `unknown` 显式收窄。
@@ -108,7 +110,7 @@
 | `CREATOR_ACP_EXECUTABLE` | 绝对路径字符串（可选） | 显式指定外部 ACP 可执行文件，优先于自动探测 |
 | `CREATOR_ACP_ARGS_JSON` | JSON 字符串数组（可选，默认 `["acp"]`） | 仅与 `CREATOR_ACP_EXECUTABLE` 配合；非字符串数组抛 `CREATOR_ACP_CONFIGURATION_INVALID` |
 | `CREATOR_ACP_HANDSHAKE_TIMEOUT_MS` | 正整数毫秒（默认 `15000`） | `initialize`、`session/new`、`session/set_mode` 握手超时 |
-| `CREATOR_ACP_BARE` | `"0"` \| `"1"`（默认 `"1"`） | **裸跑 / 完整模式切换开关**：当前默认 `"1"`，屏蔽全部 Creator MCP 工具、`additionalDirectories` Skills、首轮领域提示词与外层自动补修，仅以原始用户消息直通外部 ACP Agent 并在工作区内放行其内置工具（仍拦截越界目录信任；该模式下改动不经 `RunActivity` 记账，不支持 Creator 一键撤销）；显式设为 `"0"` 启用完整 Creator MCP/Skills/护栏模式。非法值抛 `CREATOR_ACP_BARE_INVALID` |
+| `CREATOR_ACP_BARE` | `"0"` \| `"1"`（默认 `"1"`） | **裸跑 / 完整模式切换开关**：当前默认 `"1"`，普通请求屏蔽全部 Creator MCP 工具、`additionalDirectories` Skills、首轮领域提示词与外层自动补修，仅以原始用户消息直通外部 ACP Agent 并在工作区内放行其内置工具（仍拦截越界目录信任；该模式下改动不经 `RunActivity` 记账，不支持 Creator 一键撤销）；显式设为 `"0"` 启用完整 Creator MCP/Skills/护栏模式。非法值抛 `CREATOR_ACP_BARE_INVALID` |
 
 #### 统一运行时接口（`packages/creator/src/agent/runtimeContract.ts`）
 抽离 `CreatorAgentRuntime` 与 `CreatorAcpRuntime` 的共同接口，避免 `server.ts` 到处做 `if/else` 分支：

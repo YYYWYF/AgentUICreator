@@ -58,7 +58,9 @@ export function useCreatorCommandState(input: string, workspaceId: string | unde
           pluginId: option.pluginId ?? option.id,
           ...(option.action === "add" ? {} : { detail: option.id }),
           badgeState: option.action === "add" ? "available" as const : option.status === "installed" ? "enabled" as const : "disabled" as const,
-          badge: option.action === "add" ? messages.pluginNotAdded : option.status === "installed" ? messages.pluginEnabled : messages.pluginDisabled }
+          badge: option.action === "add"
+            ? (option.pluginId === "yst-login" ? messages.ystDraft : messages.pluginNotAdded)
+            : option.status === "installed" ? messages.pluginEnabled : messages.pluginDisabled }
           : command.id === "takeover" ? { pluginId: option.pluginId ?? option.id, description: copy[`pluginDescription_${option.pluginId}`] ?? option.description ?? messages.customPluginDescription }
           : statusLabel(option.status) ? { description: statusLabel(option.status)! } : {}),
         ...(option.disabled === undefined ? {} : { disabled: option.disabled }),

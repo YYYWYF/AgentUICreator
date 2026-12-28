@@ -62,3 +62,47 @@ it.each([false, true])("runs /takeover through the command menu with approval=%s
   expect(container.textContent).toContain(approved ? "已接管源码" : "已取消，未提取源码");
   expect(fetcher.mock.calls.every(([url]) => url === "/__creator/commands")).toBe(true);
 });
+
+it.each(["platform", "assistant", "embedded"] as const)("routes /enable yst-login on %s without direct writes", async mode => {
+  vi.mocked(getWorkspaceState).mockResolvedValue({
+    status: "ready", workspace: { id: "project-1", name: "Project", displayPath: "/project" },
+    project: { mode, sourceRoot: "src/ui" }, runtime: { status: "ready" },
+  });
+  const fetcher = vi.fn(async (url: string) => {
+    if (url !== "/__creator/commands") throw new Error("Unexpected Agent request");
+    return Response.json({ commands: [{ id: "enable", kind: "choice", scope: "project", options: [
+      { id: "add:yst-login", pluginId: "yst-login", action: "add", status: "available" },
+    ] }] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  HTMLElement.prototype.scrollTo = vi.fn();
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => { root!.render(<CreatorWorkbench>Preview</CreatorWorkbench>); });
+  const input = container.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "/enable ");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const option = container.querySelector<HTMLButtonElement>('[role="option"]')!;
+  expect(option.textContent).toContain("先填写接入请求");
+  await act(async () => { option.click(); });
+  expect(executeCreatorCommand).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.every(([url]) => url === "/__creator/commands")).toBe(true);
+  if (mode === "platform") {
+    expect(input.value).toContain("接入一事通登录");
+    expect(input.form!.textContent).toContain("用 Creator 工具发送");
+    expect(document.activeElement).toBe(input);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "/enable yst-login");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => input.form!.requestSubmit());
+    expect(input.value).toContain("接入一事通登录");
+    expect(executeCreatorCommand).not.toHaveBeenCalled();
+  } else {
+    expect(input.value).toBe("");
+    expect(container.textContent).toContain("沿用宿主登录");
+  }
+});

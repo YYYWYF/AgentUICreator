@@ -3,6 +3,7 @@ import { CREATOR_API_PATH, CREATOR_CONTROL_API_PATH } from "../shared.js";
 import { CREATOR_WORKSPACE_ID_HEADER } from "../workspace/types.js";
 import { questionFromInterrupt, type CreatorQuestionActivity } from "./creatorInterruptTypes.js";
 import { CREATOR_OBSERVATION_REQUEST_EVENT, isRuntimeObservationRequest } from "../host-preview/protocol.js";
+import type { CreatorToolRequest } from "./runtimeContract.js";
 import { fetchCreatorRun } from "./creatorRunTransport.js";
 
 export type CreatorRunSubscriber = Omit<AgentSubscriber, "onCustomEvent"> & {
@@ -30,10 +31,10 @@ export class CreatorAgentClient {
   addMessage(message: Message): void { this.#agent.addMessage(message); }
   abort(): void { this.#agent.abortRun(); }
 
-  run(subscriber: CreatorRunSubscriber, runId: string = randomUUID()): Promise<RunAgentResult> {
+  run(subscriber: CreatorRunSubscriber, runId: string = randomUUID(), creatorTools?: CreatorToolRequest): Promise<RunAgentResult> {
     this.#reconnecting = false;
     this.#currentRunId = runId;
-    return this.#agent.runAgent({ runId }, this.#subscriber(subscriber));
+    return this.#agent.runAgent({ runId, ...(creatorTools ? { forwardedProps: { creatorTools } } : {}) }, this.#subscriber(subscriber));
   }
 
   reconnect(runId: string, subscriber: CreatorRunSubscriber): Promise<RunAgentResult> {

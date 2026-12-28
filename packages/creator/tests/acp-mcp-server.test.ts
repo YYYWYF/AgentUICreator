@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,9 +70,9 @@ async function fixture(
   const base = `http://127.0.0.1:${port}`;
   const headers = { Authorization: `Bearer ${authToken}`, "Content-Type": "application/json" };
   const post = (route: string, body: unknown) => fetch(base + route, { method: "POST", headers, body: JSON.stringify(body) });
-  const run = async (runId: string, content: string, resume?: { interruptId: string; answers: Record<string, string[]> }, threadId = "fixture") => {
+  const run = async (runId: string, content: string, resume?: { interruptId: string; answers: Record<string, string[]> }, threadId = "fixture", creatorTools?: "yst-login") => {
     const response = await post("/creator", { threadId, runId, messages: [{ role: "user", content }],
-      forwardedProps: resume ? { command: { resume } } : {} });
+      forwardedProps: resume ? { command: { resume } } : { creatorTools } });
     const body = await response.text();
     expect(response.ok, `${body}\n${logs.join("\n")}`).toBe(true);
     return body.split("\n").flatMap(line => {
@@ -370,14 +370,23 @@ test("routes ACP runtime layout inspection through the existing preview observat
   expect(events.at(-1)).toMatchObject({ result: { completion: "success" } });
 }, 90_000);
 
-test("controlled ACP confirms YST Host edits and composes a sidebar account in one undoable run", async context => {
-  const f = await fixture(context, "domain-write", "platform");
+test.for(["controlled", "default"] as const)("%s ACP confirms YST Host edits and composes a sidebar account in one undoable run", { timeout: 120_000 }, async (mode, context) => {
+  const scoped = mode === "default";
+  const f = await fixture(context, "domain-write", "platform", "static_only",
+    scoped ? { CREATOR_RUNTIME_ENGINE: undefined, CREATOR_ACP_BARE: undefined } : {});
+  const checkBare = async (id: string) => {
+    const events = await f.run(id, "bare-inspect");
+    const text = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
+    if (typeof text !== "string") throw new Error("Missing bare session report");
+    expect(JSON.parse(text)).toMatchObject({ mcpServers: [], fullPrompt: "bare-inspect", additionalDirectories: null });
+  };
+  if (scoped) await checkBare("before");
   const entry = path.join(f.root, "src/main.tsx");
   const model = path.join(f.root, "src/agent-ui/app-ui.json");
   const originalEntry = await readFile(entry, "utf8");
   const originalModel = await readFile(model, "utf8");
   const request = "独立应用接入一事通登录，侧栏底部显示账号和退出入口";
-  const proposed = await f.run("yst-connect", request);
+  const proposed = await f.run("yst-connect", request, undefined, "fixture", scoped ? "yst-login" : undefined);
   expect(proposed.at(-1), JSON.stringify(proposed)).toMatchObject({ result: { completion: "needs_user_input" } });
   expect(await readFile(entry, "utf8")).toBe(originalEntry);
   const approved = await f.run("yst-approved", request, answerFrom(proposed, [["approve"]]));
@@ -391,4 +400,32 @@ test("controlled ACP confirms YST Host edits and composes a sidebar account in o
   expect((await f.post("/creator-control", { threadId: "fixture", runId: "yst-connect", action: "undo" })).ok).toBe(true);
   expect(await readFile(entry, "utf8")).toBe(originalEntry);
   expect(await readFile(model, "utf8")).toBe(originalModel);
-}, 120_000);
+  const pluginDirs = await readdir(path.join(f.root, "src/agent-ui/plugins"));
+  expect(pluginDirs).not.toContain("yst-login");
+  expect(pluginDirs).not.toContain("auth-account");
+  if (scoped) await checkBare("after");
+});
+
+test("default ACP keeps YST tools read-only and never falls back to native writes without HTTP MCP", async context => {
+  const read = await fixture(context, "domain-read", false, "static_only", { CREATOR_ACP_BARE: undefined });
+  for (const forwardedProps of [
+    { creatorTools: "unknown" },
+    { creatorTools: "yst-login", command: { resume: { interruptId: "invalid", answers: {} } } },
+  ]) {
+    const invalid = await read.post("/creator", { threadId: "fixture", runId: "invalid", messages: [], forwardedProps });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: "CREATOR_RUN_INPUT_INVALID" });
+  }
+  const events = await read.run("view", "inventory", undefined, "fixture", "yst-login");
+  const delta = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
+  if (typeof delta !== "string") throw new Error("Missing tool inventory");
+  expect(JSON.parse(delta)).toMatchObject({
+    firstPrompt: expect.stringContaining("creator_connect_yst_login"),
+    tools: expect.not.arrayContaining([expect.objectContaining({ name: "connect_yst_login" })]),
+  });
+  const unsupported = await fixture(context, "domain-write", false, "static_only", {
+    CREATOR_ACP_BARE: undefined, MOCK_ACP_NO_HTTP_MCP: "1",
+  });
+  expect((await unsupported.run("no-mcp", "bare-inspect", undefined, "fixture", "yst-login")).at(-1))
+    .toMatchObject({ type: "RUN_ERROR", code: "CREATOR_ACP_HTTP_MCP_UNSUPPORTED" });
+}, 30_000);

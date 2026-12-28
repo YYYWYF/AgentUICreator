@@ -481,3 +481,54 @@ it("hides upstream names in restored replies and tool details while retaining ra
   expect(sessionStorage.getItem(key)).toContain("reasoning");
   expect(sessionStorage.getItem(key)).toContain("assistant-ui Conversation Runtime");
 });
+
+it("sends the original YST request through Creator tools once and keeps ordinary messages unchanged", async () => {
+  sessionStorage.clear();
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { runId: string; threadId: string };
+    requests.push(body);
+    return stream([
+      { type: "RUN_STARTED", threadId: body.threadId, runId: body.runId },
+      { type: "RUN_FINISHED", threadId: body.threadId, runId: body.runId },
+    ]);
+  });
+  const { container } = await mount();
+  const input = container.querySelector("textarea")!;
+  const send = async (text: string, scoped: boolean) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(input.form!.textContent?.includes("Creator 工具")).toBe(scoped);
+    await act(async () => input.form!.requestSubmit());
+  };
+  const request = "接入一事通登录，在侧边栏展示当前用户";
+  await send(request, true);
+  await send("把侧边栏加宽", false);
+  expect(requests).toHaveLength(2);
+  expect(requests[0]).toMatchObject({ forwardedProps: { creatorTools: "yst-login" }, messages: [{ role: "user", content: request }] });
+  expect(requests[1]).not.toHaveProperty("forwardedProps.creatorTools");
+});
+
+it("explains missing HTTP MCP support on a YST request without retrying in native mode", async () => {
+  sessionStorage.clear();
+  const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { runId: string; threadId: string };
+    return stream([
+      { type: "RUN_STARTED", threadId: body.threadId, runId: body.runId },
+      { type: "RUN_ERROR", code: "CREATOR_ACP_HTTP_MCP_UNSUPPORTED", message: "Unsupported transport" },
+    ]);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { container } = await mount();
+  const input = container.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Connect YST login");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(input.form!.textContent).toContain("用 Creator 工具发送");
+  await act(async () => input.form!.requestSubmit());
+  expect(container.textContent).toContain("当前 Agent 不支持 HTTP MCP");
+  expect(fetcher).toHaveBeenCalledOnce();
+});

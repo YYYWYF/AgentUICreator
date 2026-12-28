@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { creatorDockIntegration } from "../src/dock/integration.js";
 import { createCreatorDockRsbuildPlugin } from "../src/dock/rsbuild.js";
 import { createCreatorDockVitePlugin } from "../src/dock/vite.js";
+import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 
@@ -84,7 +85,7 @@ it("Vite passes the removed status route through without probing Creator", async
   const plugin = createCreatorDockVitePlugin({ projectRoot: process.cwd() });
   (plugin.config as Function)({});
   let middleware!: Function;
-  (plugin.configureServer as Function)({ middlewares: { use: (handler: Function) => { middleware = handler; } } });
+  (plugin.configureServer as Function)({ config: {}, middlewares: { use: (handler: Function) => { middleware = handler; } } });
   const fetchStatus = vi.fn();
   vi.stubGlobal("fetch", fetchStatus);
   try {
@@ -95,4 +96,26 @@ it("Vite passes the removed status route through without probing Creator", async
     expect(fetchStatus).not.toHaveBeenCalled();
     expect(response.end).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); }
+});
+
+it("lets the restarted Vite server reload the Dock instead of reloading during undo", () => {
+  const plugin = createCreatorDockVitePlugin();
+  const watcher = new EventEmitter();
+  const configure = plugin.configureServer as unknown as (server: object) => void;
+  const update = plugin.hotUpdate as unknown as () => unknown;
+  const server = { config: { configFile: "C:/平台 Host/vite.config.ts" }, watcher, middlewares: { use: vi.fn() } };
+  vi.useFakeTimers();
+  try {
+    configure(server);
+    watcher.emit("all", "change", "C:/平台 Host/src/main.tsx");
+    expect(update()).toBeUndefined();
+    watcher.emit("all", "change", "C:\\平台 Host\\vite.config.ts");
+    expect(update()).toEqual([]);
+    vi.advanceTimersByTime(5_001);
+    expect(update()).toBeUndefined();
+    watcher.emit("all", "change", server.config.configFile);
+    expect(update()).toEqual([]);
+    configure({ ...server, watcher: new EventEmitter() });
+    expect(update()).toBeUndefined();
+  } finally { vi.useRealTimers(); }
 });

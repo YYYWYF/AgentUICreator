@@ -492,3 +492,22 @@ it("supports portable globs and terminates pathological regular expressions", as
   expect(matchesGlob("src/x.ts", "**/*.tsx")).toBe(false);
   await expect(regexSearch([{ path: "source.ts", content: "a".repeat(40000) + "!" }], "(a+)+$", new AbortController().signal)).rejects.toThrow("CREATOR_REGEX_TIMEOUT");
 }, 3000);
+
+it("removes only newly created empty plugin directories on undo of a partial plan", async () => {
+  const root = await project();
+  const activity = new RunActivity(root, "application-directories", new AbortController().signal);
+  const files = ["src/existing/index.ts", "src/new/index.ts", "src/edited/index.ts"];
+  await mkdir(path.join(root, "src/existing"));
+  const snapshot = await activity.captureSource([...files, "src/skipped/index.ts"]);
+  for (const file of files) {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await writeFile(path.join(root, file), "export {};");
+  }
+  await activity.observeOperatorChanges(snapshot, { changedPaths: files });
+  await activity.persist();
+  await writeFile(path.join(root, "src/edited/keep.txt"), "manual");
+  await restoreTransaction(root, activity.runId, "undo");
+  expect(await readdir(path.join(root, "src"))).not.toContain("new");
+  expect(await readdir(path.join(root, "src/existing"))).toEqual([]);
+  expect(await readFile(path.join(root, "src/edited/keep.txt"), "utf8")).toBe("manual");
+});

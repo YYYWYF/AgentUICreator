@@ -50,12 +50,14 @@ it("confirms a bounded Host plan, rejects stale approval and supports undo and r
   const approve = await tool(async (_name, steps, apply) => apply({ [steps[0]!.id]: ["approve"] }));
   expect(await approve.login.invoke({ preview: true })).toMatchObject({ applicationPlugins: ["yst-login"] });
   expect(await approve.login.invoke({ preview: false })).toMatchObject({ status: "applied" });
-  await activity.persist();
+  const receipt = await activity.persist();
+  expect(receipt.transaction.changedPaths[0]).toBe("vite.config.ts");
   expect((await getAgentUIPluginInstances(root)).filter(item => item.pluginId === "yst-login")).toHaveLength(1);
   expect(await planYstHost(root)).toEqual([]);
   expect(await approve.login.invoke({ preview: false })).toMatchObject({ changed: false, edits: [], create: [], applicationPlugins: [] });
   await restoreTransaction(root, "yst-test", "undo");
   expect(await readFile(entry, "utf8")).toBe(original);
+  await expect(approve.login.invoke({ preview: true })).resolves.toMatchObject({ applicationPlugins: ["yst-login"] });
   await restoreTransaction(root, "yst-test", "reapply");
   expect(await readFile(entry, "utf8")).toMatch(/^import ".+bootstrap-callback";/);
 }, 120000);

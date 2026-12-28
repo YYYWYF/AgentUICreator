@@ -90,7 +90,9 @@ export class RunActivity {
     if (this.before.size > MAX_FILES || Buffer.byteLength(JSON.stringify([...this.before])) > MAX_BYTES / 2) throw new Error("CREATOR_TRANSACTION_TOO_LARGE");
   }
   recordAfter(file: string, value: CreatorFileState) { this.after.set(file.replace(/^\/+/, ""), value); }
-  async captureSource() {
+  async captureSource(plannedFiles: readonly string[] = []) {
+    // Operator-created files need the same pre-write parent directory history as direct edits.
+    for (const file of plannedFiles) await this.capture(file);
     for (const file of this.after.keys()) await this.capture(file);
     const snapshot = new Map<string, CreatorFileState>();
     const names = [...await walk(this.root, "", 5000), ...await walk(this.root, ".agent-ui", 5000, new Set(["creator", "mocks", "visual-observations", "operator"]))];
@@ -126,7 +128,9 @@ export class RunActivity {
       files.push({ path: file, status: !before.exists ? "created" : !after.exists ? "deleted" : "modified", before, after });
     }
     if (files.length || this.unrecoverablePaths.size) {
-      const record: Transaction = { runId: this.runId, createdAt: new Date().toISOString(), mutationRevision: this.revision, validationRevision: this.validationRevision, files, createdDirectories: [...this.createdDirectories], ...(this.unrecoverablePaths.size ? { unrecoverablePaths: [...this.unrecoverablePaths] } : {}) };
+      // A rejected or partial operation may have captured paths that it never created.
+      const createdDirectories = [...this.createdDirectories].filter(directory => files.some(file => file.path.startsWith(directory + "/")));
+      const record: Transaction = { runId: this.runId, createdAt: new Date().toISOString(), mutationRevision: this.revision, validationRevision: this.validationRevision, files, createdDirectories, ...(this.unrecoverablePaths.size ? { unrecoverablePaths: [...this.unrecoverablePaths] } : {}) };
       let payload = JSON.stringify(record);
       if (files.length > MAX_FILES || Buffer.byteLength(payload) > MAX_BYTES) {
         for (const file of files) this.unrecoverablePaths.add(file.path);

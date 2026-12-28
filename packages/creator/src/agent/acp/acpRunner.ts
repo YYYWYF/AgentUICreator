@@ -65,6 +65,8 @@ interface View {
   detach(): void;
 }
 interface Execution {
+  readonly bare: boolean;
+  readonly sessionKey: string;
   context: ToolContext;
   controller: AbortController;
   view: View | undefined;
@@ -153,7 +155,9 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
       readOnly: this.mode === "domain-read", verificationMode: this.verificationMode,
       behaviorVerificationEnabled: this.behaviorVerificationEnabled, messages: agentMessages(this.#environment.CREATOR_LOCALE),
     };
-    execution = { controller, context, view: undefined, tail: Promise.resolve(), toolWork: Promise.resolve(),
+    // ACP binds MCP servers at session creation. Never reuse a native session for a controlled request or vice versa.
+    const bare = this.bare && input.forwardedProps?.creatorTools !== "yst-login";
+    execution = { bare, sessionKey: JSON.stringify([threadId, bare]), controller, context, view: undefined, tail: Promise.resolve(), toolWork: Promise.resolve(),
       confirmation: undefined, preparingConfirmation: false, pausing: false, toolIntakeOpen: true, modelCalls: 0, toolCalls: 0, textSent: false };
     const current = execution;
     const view = this.#attach(current, input, signal, publish, cancelMarker);
@@ -220,7 +224,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     const { threadId, signal, activity } = context;
     let exposedTools = new Set<string>();
     let scope: AcpToolContext | undefined;
-    if (!this.bare) {
+    if (!execution.bare) {
       const handlers = await createCreatorToolHandlers(context, {
         exactDiskEdits: true,
         confirm: async (toolName, steps, apply, planHash) => {
@@ -270,11 +274,11 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
       this.#toolContexts.set(threadId, scope);
     }
     const client = execution.client = await this.#connect(signal);
-    const existing = this.#sessions.get(threadId);
+    const existing = this.#sessions.get(execution.sessionKey);
     let sessionId = existing?.sessionId;
     let additionalDirectoriesRoot = existing?.additionalDirectoriesRoot;
     if (!sessionId) {
-      if (this.bare) {
+      if (execution.bare) {
         const session = await this.#handshake(client, signal, () => client.newSession([]));
         sessionId = session.sessionId;
         await activity.log("acp_bare_session", { sessionId });
@@ -298,13 +302,14 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
         if (!session.defaultModeSupported) await activity.log("acp_mode_unavailable");
       }
     }
-    let prompt = this.bare
+    let prompt = execution.bare
       ? context.userMessage
       : await buildAcpPrompt(context, !existing, {
+        ystLogin: execution.view?.input.forwardedProps?.creatorTools === "yst-login",
         ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
       });
     if (!existing) {
-      this.#sessions.set(threadId, {
+      this.#sessions.set(execution.sessionKey, {
         sessionId,
         ...(additionalDirectoriesRoot ? { additionalDirectoriesRoot } : {}),
       });
@@ -313,7 +318,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     let repairs = 0;
     for (;;) {
       signal.throwIfAborted();
-      execution.toolIntakeOpen = !this.bare;
+      execution.toolIntakeOpen = !execution.bare;
       if (scope) this.#toolContexts.set(threadId, scope);
       const result = await this.#prompt(execution, client, sessionId, prompt, exposedTools);
       signal.throwIfAborted();
@@ -348,7 +353,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
         prompt = "Creator Host executed the user's approved operation. Continue from this verified result.\n" + JSON.stringify(applied);
         continue;
       }
-      if (!this.bare && result.stopReason === "end_turn" && activity.revision > 0 && activity.validationRevision !== activity.revision) {
+      if (!execution.bare && result.stopReason === "end_turn" && activity.revision > 0 && activity.validationRevision !== activity.revision) {
         const validation = await context.validation!.validate({});
         if (validation.status === "failed" && repairs < 2) {
           repairs++;
@@ -403,11 +408,11 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   ) {
     const { context } = execution;
     const { signal, activity, threadId } = context;
-    const policy = new AcpPermissionPolicy(exposedTools, { allowNativeTools: this.bare, readOnly: context.readOnly });
+    const policy = new AcpPermissionPolicy(exposedTools, { allowNativeTools: execution.bare, readOnly: context.readOnly });
     const mapper = new AcpEventMapper(event => this.#publish(execution, event), update => {
-      if (!this.bare && update.sessionUpdate === "current_mode_update" && unsafeModes.has(update.currentModeId.toLowerCase())) {
+      if (!execution.bare && update.sessionUpdate === "current_mode_update" && unsafeModes.has(update.currentModeId.toLowerCase())) {
         execution.controller.abort(acpError("CREATOR_ACP_UNSAFE_MODE"));
-        this.#sessions.delete(threadId);
+        this.#sessions.delete(execution.sessionKey);
       }
       if (["current_mode_update", "available_commands_update", "usage_update"].includes(update.sessionUpdate)) {
         void activity.log("acp_session_update", { kind: update.sessionUpdate }).catch(() => {});
@@ -540,7 +545,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     const execution = this.#executions.get(threadId);
     if (!pending || pending.id !== interruptId || !execution) throw acpError("CREATOR_INTERRUPT_NOT_FOUND");
     this.pending.delete(threadId);
-    this.#sessions.delete(threadId);
+    this.#sessions.delete(execution.sessionKey);
     pending.settle(undefined);
     execution.controller.abort(acpError("CREATOR_INTERRUPT_ABANDONED"));
     await execution.tail.catch(() => {});

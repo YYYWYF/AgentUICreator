@@ -7,6 +7,7 @@ const CLIENT_PATH = "/__agent-ui/creator-dock/client.js";
 
 /** Development integration only. The user's CLI independently owns Creator. */
 export function createCreatorDockVitePlugin(options: CreatorDockIntegrationOptions = {}): Plugin {
+  let restartDeadline = 0;
   let integration: ReturnType<typeof creatorDockIntegration>;
   return {
     name: "agent-ui-creator-dock", apply: "serve",
@@ -15,7 +16,20 @@ export function createCreatorDockVitePlugin(options: CreatorDockIntegrationOptio
       const watch = creatorWatchOptions(config.server?.watch);
       return { server: { proxy: integration.proxies, ...(watch === undefined ? {} : { watch }) } };
     },
+    hotUpdate() {
+      // The reconnecting Vite client reloads once the new server is listening. A reload
+      // from the old module graph can strand it on a blank page during multi-file undo.
+      if (Date.now() < restartDeadline) return [];
+    },
     configureServer(server) {
+      restartDeadline = 0;
+      const configFile = server.config.configFile?.replaceAll("\\", "/");
+      if (configFile) {
+        server.watcher.on("all", (_event, file) => {
+          // Bound suppression if a broken config leaves the previous server running.
+          if (file.replaceAll("\\", "/") === configFile) restartDeadline = Date.now() + 5_000;
+        });
+      }
       server.middlewares.use(async (request, response, next) => {
         const pathname = request.url?.split("?", 1)[0];
         if (pathname !== CLIENT_PATH) { next(); return; }
