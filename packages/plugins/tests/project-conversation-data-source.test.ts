@@ -216,3 +216,21 @@ it('reads running from detail and returns the unconsumed current-turn SSE with o
   expect(headers.get('Accept')).toBe('text/event-stream');
   expect(headers.get('Content-Type')).toBe('application/json');
 });
+
+it('isolates preview credentials for history, writes and streams', async () => {
+  let count = 0;
+  conversationConnection.headers = () => { throw new Error('Application credentials requested'); };
+  const preview = createConversationDataSource({
+    endpoint: '/chat',
+    connection: { credentials: 'omit', headers: () => ({}) },
+    fetch: async (_input, init) => {
+      expect(init?.credentials).toBe('omit');
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      count++;
+      return new Response(null, { status: 401 });
+    },
+  });
+  await Promise.allSettled([preview.list(), preview.get('id'), preview.delete('id'), preview.rename!('id', 'x'),
+    preview.archive!('id'), preview.unarchive!('id'), preview.stream!('id', { signal: new AbortController().signal })]);
+  expect(count).toBe(7);
+});

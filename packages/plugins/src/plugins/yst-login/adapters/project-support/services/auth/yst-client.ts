@@ -81,6 +81,117 @@ const failures: Record<string, LoginIssue> = {
 export function createYstClient(agentId?: string) {
   let generation = 0;
   let refs = 0;
+  let refresh: string | undefined;
+  let renewal: ReturnType<typeof setTimeout> | undefined;
+  let deadline = 0;
+  let currentTask: Promise<void> | undefined;
+  let activeRequest: AbortController | undefined;
+  let channel: BroadcastChannel | undefined;
+  let confirmedAt = 0;
+  let locked = false;
+
+  function stop() {
+    ++generation;
+    clearTimeout(timer);
+    clearTimeout(renewal);
+    deadline = 0;
+    activeRequest?.abort();
+    activeRequest = undefined;
+    currentTask = undefined;
+    refresh = undefined;
+  }
+  function single(action: () => Promise<void>) {
+    if (currentTask) return currentTask;
+    const task = action().finally(() => {
+      if (currentTask === task) currentTask = undefined;
+    });
+    currentTask = task;
+    return task;
+  }
+  async function auth(path: string, init: RequestInit = {}) {
+    if (!/^\/(?!\/)[a-z0-9_/-]+$/i.test(ystConfig.api)) throw new Error('YST_CONFIGURATION');
+    const abort = new AbortController();
+    activeRequest = abort;
+    const timeout = setTimeout(() => abort.abort(), 15000);
+    try {
+      const response = await fetch(ystConfig.api + '/' + path, {
+        ...init,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: abort.signal,
+      });
+      const result: unknown = await response.json().catch(() => null);
+      return { response, result };
+    } finally {
+      clearTimeout(timeout);
+      if (activeRequest === abort) activeRequest = undefined;
+    }
+  }
+  function canRenew() {
+    return ystConfig.renewal === 'server' || Boolean(refresh);
+  }
+  function schedule(expires: unknown) {
+    clearTimeout(renewal);
+    if (typeof expires !== 'number' || !Number.isFinite(expires) || expires <= 0) return;
+    const delay = Math.max(1000, expires * 1000 - (canRenew() ? Math.min(60000, expires * 200) : 0));
+    deadline = Date.now() + delay;
+    renewal = setTimeout(wake, Math.min(delay, 2147483647));
+  }
+  function wake() {
+    if (!snapshot.user || source(agentId) !== 'application' || !deadline) return;
+    if (Date.now() < deadline) {
+      clearTimeout(renewal);
+      renewal = setTimeout(wake, Math.min(deadline - Date.now(), 2147483647));
+      return;
+    }
+    void single(() => (canRenew() ? renew(generation) : check(generation)));
+  }
+  async function renew(current: number) {
+    const rotate = async () => {
+      if (current !== generation || !snapshot.user) return;
+      const { response, result } = await auth('refresh', {
+        method: 'POST',
+        ...(ystConfig.renewal === 'memory'
+          ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: refresh }) }
+          : {}),
+      });
+      if (current !== generation) return;
+      if (!response.ok || !record(result) || result.returnCode !== 'SUC0000' || !record(result.body)) {
+        refresh = undefined;
+        if (record(result) && result.returnCode === 'AUTH0401') return beginLogin();
+        const code = record(result) && typeof result.returnCode === 'string' ? result.returnCode : '';
+        return block(Object.hasOwn(failures, code) ? failures[code]! : 'unavailable');
+      }
+      if (ystConfig.renewal === 'memory') {
+        if (typeof result.body.refresh_token !== 'string' || !result.body.refresh_token) return block('invalid');
+        refresh = result.body.refresh_token;
+      }
+      await check(current, false, result.body.expires_in);
+    };
+    try {
+      if (window.navigator?.locks) await window.navigator.locks.request(scope, rotate);
+      else await rotate();
+    } catch {
+      if (current === generation) block('unavailable');
+    }
+  }
+  function lock(at: number) {
+    if (at < confirmedAt || source(agentId) !== 'application') return;
+    stop();
+    locked = true;
+    consumeCallback();
+    try {
+      sessionStorage.removeItem(attempt);
+      sessionStorage.setItem(signedOut, String(at));
+    } catch {
+      return block('storage');
+    }
+    block('signedOut');
+  }
+  function receive(event: MessageEvent<unknown>) {
+    if (typeof event.data === 'number' && Number.isFinite(event.data)) lock(event.data);
+  }
   let callbackPending = isCallback;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let snapshot: AuthSessionSnapshot = { status: 'checking', busy: false, error: null, user: null };
@@ -99,6 +210,8 @@ export function createYstClient(agentId?: string) {
     listeners.forEach((listener) => listener());
   }
   function block(issue: LoginIssue, failed = false) {
+    clearTimeout(renewal);
+    deadline = 0;
     emit({ status: 'anonymous', user: null, busy: false, error: failed ? 'sign-out-failed' : null, issue });
   }
   function grant(user: AuthUser) {
@@ -106,6 +219,7 @@ export function createYstClient(agentId?: string) {
     emit({ status: 'authenticated', busy: false, error: null, user });
   }
   function beginLogin() {
+    if (snapshot.busy) return;
     if (source(agentId) === 'mock') {
       grant(mockUser());
       return;
@@ -119,7 +233,7 @@ export function createYstClient(agentId?: string) {
     } catch {
       return block('storage');
     }
-    ++generation;
+    stop();
     emit({ status: 'checking', busy: true, error: null, user: null });
     const url = new URL(ystConfig.api + '/login', location.origin);
     url.searchParams.set('redirect_uri', new URL(target, location.origin).href);
@@ -128,28 +242,24 @@ export function createYstClient(agentId?: string) {
   function mockUser(): AuthUser {
     return profile({ open_id: 'preview', user_name: 'Preview' })!;
   }
-  async function check(current: number) {
+  async function check(current: number, allowRenew = true, lifetime?: unknown) {
     let saved: unknown;
     try {
       const raw = sessionStorage.getItem(attempt);
       saved = raw && JSON.parse(raw);
-      if (sessionStorage.getItem(signedOut) && !saved) return block('signedOut');
+      if (locked || (sessionStorage.getItem(signedOut) && !saved)) return block('signedOut');
     } catch {
       return block('storage');
     }
     try {
       if (!/^\/(?!\/)[a-z0-9_/-]+$/i.test(ystConfig.api)) return block('configuration');
-      const response = await fetch(ystConfig.api + '/current-status', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-      });
-      const result: unknown = await response.json().catch(() => null);
+      const { response, result } = await auth('current-status');
       if (current !== generation || source(agentId) !== 'application') return;
       const code = record(result) && typeof result.returnCode === 'string' ? result.returnCode : '';
       if (response.status === 403) return block('forbidden');
       if (code === 'AUTH0401' && (response.status === 401 || response.ok)) {
         if (saved || callbackPending) return block('callback');
+        if (allowRenew && snapshot.user && canRenew()) return renew(current);
         return beginLogin();
       }
       if (!response.ok || code !== 'SUC0000' || !record(result) || !record(result.body)) {
@@ -170,14 +280,20 @@ export function createYstClient(agentId?: string) {
         sessionStorage.removeItem(signedOut);
         history.replaceState(null, '', safeTarget(saved.target));
         callbackPending = false;
-        consumeCallback();
+        const data = consumeCallback();
+        refresh = data.refresh;
+        lifetime ??= data.expires;
+        confirmedAt = Date.now();
+        locked = false;
       }
+      schedule(result.body.expires_in ?? lifetime);
       grant(user);
     } catch {
       if (generation === current) block('unavailable');
     }
   }
   async function restore() {
+    if (currentTask) return currentTask;
     clearTimeout(timer);
     const current = ++generation;
     const mode = source(agentId);
@@ -190,25 +306,21 @@ export function createYstClient(agentId?: string) {
     }
     if (mode === 'mock') return grant(mockUser());
     if (mode === 'connected') return block('external');
-    await check(current);
+    await single(() => check(current));
   }
   async function signOut() {
-    const current = ++generation;
-    block('signedOut');
-    if (source(agentId) !== 'application') return;
+    if (source(agentId) !== 'application') return block('signedOut');
+    const at = Date.now();
+    lock(at);
+    const current = generation;
+    channel?.postMessage(at);
+    emit({ ...snapshot, busy: true });
     try {
-      sessionStorage.removeItem(attempt);
-      sessionStorage.setItem(signedOut, '1');
-      const result = await fetch(ystConfig.api + '/logout', {
-        method: 'POST',
-        credentials: 'same-origin',
-        redirect: 'error',
-      });
-      if (!result.ok) throw new Error('YST_LOGOUT');
-      if (result.status !== 204) {
-        const body: unknown = await result.json();
-        if (!record(body) || body.returnCode !== 'SUC0000') throw new Error('YST_LOGOUT');
+      const { response, result } = await auth('logout', { method: 'POST' });
+      if (!response.ok || (response.status !== 204 && (!record(result) || result.returnCode !== 'SUC0000'))) {
+        throw new Error('YST_LOGOUT');
       }
+      if (current === generation) block('signedOut');
     } catch {
       if (current === generation) block('signedOut', true);
     }
@@ -218,12 +330,21 @@ export function createYstClient(agentId?: string) {
     const next = source(agentId);
     if (next === previousMode) return;
     previousMode = next;
-    ++generation;
+    stop();
     emit({ status: 'checking', busy: false, user: null, error: null });
     void restore();
   }
   function retain(release: () => void): AuthSessionService {
     refs++;
+    if (refs === 1) {
+      if (typeof window.BroadcastChannel === 'function') {
+        channel = new window.BroadcastChannel(scope);
+        channel.onmessage = receive;
+      }
+      window.addEventListener('pageshow', wake);
+      window.addEventListener('focus', wake);
+      window.addEventListener('visibilitychange', wake);
+    }
     if (development) {
       window.addEventListener('agent-ui:preview-connecting', switchSource);
       window.addEventListener('agent-ui:preview-environment', switchSource);
@@ -246,8 +367,11 @@ export function createYstClient(agentId?: string) {
         if (!active) return;
         active = false;
         if (--refs) return;
-        ++generation;
-        clearTimeout(timer);
+        stop();
+        channel?.close();
+        window.removeEventListener('pageshow', wake);
+        window.removeEventListener('focus', wake);
+        window.removeEventListener('visibilitychange', wake);
         listeners.clear();
         window.removeEventListener('agent-ui:preview-connecting', switchSource);
         window.removeEventListener('agent-ui:preview-environment', switchSource);
@@ -255,11 +379,58 @@ export function createYstClient(agentId?: string) {
       },
     };
   }
-  return { retain };
+  function observe() {
+    const current = generation;
+    const userId = snapshot.user?.userId;
+    const valid = () => current === generation && userId === snapshot.user?.userId && source(agentId) === 'application';
+    return async (response: Response) => {
+      if (!valid()) throw new DOMException('Session changed', 'AbortError');
+      if (response.status !== 401 || !userId) return;
+      const body: unknown = response.headers.get('content-type')?.includes('json')
+        ? await response
+            .clone()
+            .json()
+            .catch(() => null)
+        : null;
+      if (!valid()) return;
+      const code = record(body) && typeof body.returnCode === 'string' ? body.returnCode : '';
+      if (Object.hasOwn(failures, code)) {
+        stop();
+        return block(failures[code]!);
+      }
+      await single(() => check(current));
+    };
+  }
+  return { retain, observe };
+}
+
+function channelKey(agentId?: string) {
+  return development ? (agentId ?? '') : scope;
+}
+
+/** Bind an approved application transport. Never replay writes or consume a successful stream. */
+export function ystFetch(agentId?: string, transport: typeof fetch = globalThis.fetch.bind(globalThis)): typeof fetch {
+  return async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.origin);
+    const mode = source(agentId);
+    if (mode === 'waiting') throw new DOMException('Preview pending', 'AbortError');
+    if (mode !== 'application') {
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      headers.delete('authorization');
+      headers.delete('cookie');
+      return transport(input, { ...init, headers, credentials: 'omit' });
+    }
+    if (url.origin !== location.origin || url.pathname.startsWith(ystConfig.api + '/')) return transport(input, init);
+    const observe = channels.get(channelKey(agentId))?.observe();
+    const response = await transport(input, { ...init, credentials: 'same-origin' });
+    if (!response.redirected && (!response.url || new URL(response.url).origin === location.origin))
+      await observe?.(response);
+    return response;
+  };
 }
 
 export function acquireYstSession(agentId?: string) {
-  const key = development ? (agentId ?? '') : scope;
+  const key = channelKey(agentId);
   const client = channels.get(key) ?? createYstClient(agentId);
   channels.set(key, client);
   return client.retain(() => channels.delete(key));

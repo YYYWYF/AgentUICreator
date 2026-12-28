@@ -16,6 +16,7 @@ export const conversationConnection: {
 export interface ConversationDataSourceDependencies {
   endpoint: string;
   fetch?: typeof globalThis.fetch;
+  connection?: Pick<typeof conversationConnection, 'headers' | 'credentials'>;
 }
 
 async function assertResponseOk(response: Response): Promise<void> {
@@ -64,6 +65,7 @@ function readConversationBody(value: unknown): unknown {
 // edit a method directly to use different URLs, response mappings, Axios or an SDK.
 export function createConversationDataSource({
   endpoint,
+  connection = conversationConnection,
   fetch: request = globalThis.fetch.bind(globalThis),
 }: ConversationDataSourceDependencies): ConversationDataSource {
   // Conversation APIs live beside the chat route, not under the AG-UI endpoint.
@@ -77,8 +79,8 @@ export function createConversationDataSource({
       const suffix = query.size > 0 ? `?${query.toString()}` : '';
       const response = await request(`${baseUrl}/conversations${suffix}`, {
         method: 'GET',
-        headers: conversationConnection.headers(),
-        credentials: conversationConnection.credentials,
+        headers: connection.headers(),
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
       });
       await assertResponseOk(response);
@@ -109,8 +111,8 @@ export function createConversationDataSource({
     async get(id, { signal } = {}) {
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}`, {
         method: 'GET',
-        headers: conversationConnection.headers(),
-        credentials: conversationConnection.credentials,
+        headers: connection.headers(),
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
       });
       await assertResponseOk(response);
@@ -139,13 +141,13 @@ export function createConversationDataSource({
     // 详情 status 为 running 时订阅当前轮。若与发送共用接口，将地址改为发送地址。
     // 服务端须重放当前轮的 AG-UI SSE 并继续推送，不能重新执行任务。
     async stream(threadId, { signal }) {
-      const headers = new Headers(conversationConnection.headers());
+      const headers = new Headers(connection.headers());
       headers.set('Accept', 'text/event-stream');
       headers.set('Content-Type', 'application/json');
       return request(`${baseUrl}/stream`, {
         method: 'POST',
         headers,
-        credentials: conversationConnection.credentials,
+        credentials: connection.credentials,
         body: JSON.stringify({ threadId }),
         signal,
       });
@@ -153,19 +155,19 @@ export function createConversationDataSource({
     async delete(id, { signal } = {}) {
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: conversationConnection.headers(),
-        credentials: conversationConnection.credentials,
+        headers: connection.headers(),
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
       });
       await assertResponseOk(response);
     },
     async rename(id, title, { signal } = {}) {
-      const headers = new Headers(conversationConnection.headers());
+      const headers = new Headers(connection.headers());
       headers.set('Content-Type', 'application/json');
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers,
-        credentials: conversationConnection.credentials,
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
         body: JSON.stringify({ title }),
       });
@@ -174,8 +176,8 @@ export function createConversationDataSource({
     async archive(id, { signal } = {}) {
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}/archive`, {
         method: 'POST',
-        headers: conversationConnection.headers(),
-        credentials: conversationConnection.credentials,
+        headers: connection.headers(),
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
       });
       await assertResponseOk(response);
@@ -183,8 +185,8 @@ export function createConversationDataSource({
     async unarchive(id, { signal } = {}) {
       const response = await request(`${baseUrl}/conversations/${encodeURIComponent(id)}/unarchive`, {
         method: 'POST',
-        headers: conversationConnection.headers(),
-        credentials: conversationConnection.credentials,
+        headers: connection.headers(),
+        credentials: connection.credentials,
         ...(signal === undefined ? {} : { signal }),
       });
       await assertResponseOk(response);

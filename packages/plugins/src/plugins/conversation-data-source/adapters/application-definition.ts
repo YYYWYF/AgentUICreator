@@ -20,14 +20,16 @@ export const conversationDataSourcePlugin: UIPluginDefinition = {
   manifest: implementation.manifest,
   provides: [AGENT_UI_CONVERSATION_DATA_SOURCE_SERVICE],
   setup: implementation.bindSetup(({ services, application }: Parameters<NonNullable<UIPluginDefinition['setup']>>[0]) => {
+    const preview = getPreviewAgentEnvironment(development, application?.agentId);
     const endpoint = resolveConversationDataEndpoint({
-      configuredEndpoint: getPreviewAgentEnvironment(development, application?.agentId)?.conversationDataEndpointOverride,
+      configuredEndpoint: preview?.conversationDataEndpointOverride,
     });
     const source =
       endpoint === undefined
         ? createEmptyConversationDataSource()
         : createConversationDataSource({
             endpoint,
+            ...(preview ? { connection: { headers: () => ({}), credentials: 'omit' as const } } : {}),
             fetch: createAgentBackendTransport({ development, agentId: application?.agentId }).fetch,
           });
     services.provide(AGENT_UI_CONVERSATION_DATA_SOURCE_SERVICE, source);

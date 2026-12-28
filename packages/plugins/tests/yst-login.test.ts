@@ -111,3 +111,83 @@ it('ignores spoofed preview signals in production', async () => {
   expect(h.request).toHaveBeenCalledOnce();
   expect(h.session.getSnapshot().issue).toBe('unavailable');
 });
+
+it('coalesces trusted business 401s and never replays writes', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse());
+  await h.session.restore();
+  const delay = pendingResponse();
+  h.request.mockReturnValue(delay.promise);
+  const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 401 }));
+  const api = h.api.ystFetch(undefined, send);
+  await api('https://other.test/data');
+  expect(h.request).toHaveBeenCalledTimes(1);
+  const calls = Promise.all([api('/chat', { method: 'POST' }), api('/history')]);
+  await vi.waitFor(() => expect(h.request).toHaveBeenCalledTimes(2));
+  delay.send(statusResponse());
+  expect((await calls).map(r => r.status)).toEqual([401, 401]);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(h.request).toHaveBeenCalledTimes(2);
+  expect(h.navigate).not.toHaveBeenCalled();
+});
+
+it('prevents an external preview 401 from entering application auth', async () => {
+  const h = await host(undefined, true);
+  Object.assign(h.browser, { __agentUIPreviewEnvironment: { type: 'connected', identity: 'other' } });
+  const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 401 }));
+  await h.api.ystFetch(undefined, send)('/history', { credentials: 'include', headers: { Authorization: 'test' } });
+  const init = send.mock.calls[0]![1];
+  expect(init?.credentials).toBe('omit');
+  expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+  expect(h.request).not.toHaveBeenCalled();
+});
+
+it('renews from a server-managed lifetime and discards stale refresh after sign out', async () => {
+  vi.useFakeTimers();
+  const h = await host();
+  const delay = pendingResponse();
+  h.request.mockResolvedValueOnce(Response.json({
+    returnCode: 'SUC0000', body: { user_info: { open_id: 'A' }, expires_in: 10 },
+  })).mockReturnValueOnce(delay.promise).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await h.session.restore();
+  await vi.advanceTimersByTimeAsync(8001);
+  expect(h.request.mock.calls[1]?.[0]).toBe('/api/auth/refresh');
+  expect(h.request.mock.calls[1]?.[1]?.body).toBeUndefined();
+  await h.session.signOut();
+  delay.send(Response.json({ returnCode: 'SUC0000', body: { expires_in: 60 } }));
+  await vi.advanceTimersByTimeAsync(61000);
+  expect(h.request).toHaveBeenCalledTimes(3);
+  expect(h.session.gate.getSnapshot().status).toBe('blocked');
+});
+
+it('synchronously locks a receiving tab before its immediate reload', async () => {
+  const h = await host();
+  h.session.dispose();
+  let receive: (event: MessageEvent<number>) => void = () => { throw new Error('missing listener'); };
+  Object.assign(h.browser, { BroadcastChannel: class {
+    set onmessage(f: typeof receive) { receive = f; }
+    close() {}
+  } });
+  const session = h.api.acquireYstSession();
+  h.request.mockResolvedValueOnce(statusResponse());
+  await session.restore();
+  receive(new MessageEvent('message', { data: Date.now() }));
+  expect(h.storage.has(h.config.signedOut)).toBe(true);
+  session.dispose();
+  const reload = h.api.acquireYstSession();
+  await reload.restore();
+  expect(reload.getSnapshot().issue).toBe('signedOut');
+  expect(h.request).toHaveBeenCalledOnce();
+  reload.dispose();
+});
+
+it('rejects stale business results after the account is revoked', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await h.session.restore();
+  const delay = pendingResponse();
+  const response = h.api.ystFetch(undefined, () => delay.promise)('/history');
+  await h.session.signOut();
+  delay.send(new Response('old'));
+  await expect(response).rejects.toMatchObject({ name: 'AbortError' });
+});
