@@ -20,7 +20,7 @@ description: 各项业务服务的接入入口、鉴权方式与能力边界说�
 | [传递业务参数](./business-context) | `<Agent ctx={...} getRunContext={...} />` | 随请求附带业务 JSON 或页面上下文 |
 | [自定义 AG-UI 事件](./custom-ag-ui-events) | 项目插件的 `index.tsx` 与 `definition.ts` | 将自定义事件渲染为业务消息卡片 |
 | [语音转写](./speech-to-text) | `<Agent dictation={{ websocketUrl }} />` | WebSocket 流式 PCM 转写，识别结果写入草稿 |
-| 一号通登录（开发中） | [一号通登录](./auth-service) | 当前由外部系统完成登录，通过 `request.headers` 与 `user` 传入 |
+| 一事通登录 | [一事通登录](./auth-service) | 独立应用可选 `yst-login`，浮窗和嵌入应用沿用宿主登录 |
 
 ## 组合多项服务
 

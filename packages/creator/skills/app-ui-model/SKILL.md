@@ -2,7 +2,7 @@
 name: app-ui-model
 description: Load for low-level AppUIModel composition changes, including custom add, remove, hide, move, resize, placement, Layout, or nested Plugin Slot changes. The Host-owned insert_plugin_default semantic fast path does not require this Skill.
 compatibility: Agent UI Plugin Creator authoring model.
-allowed-tools: enable_creator_tools read_file ls glob grep inspect_ui_project inspect_app_ui_model inspect_ui_slots list_ui_plugins inspect_ui_plugin inspect_agent_ui_sources mutate_app_ui_model purge_ui_plugin ask_user_question
+allowed-tools: connect_yst_login enable_creator_tools read_file ls glob grep inspect_ui_project inspect_app_ui_model inspect_ui_slots list_ui_plugins inspect_ui_plugin inspect_agent_ui_sources mutate_app_ui_model purge_ui_plugin ask_user_question
 ---
 
 # AppUIModel Composition Manual
@@ -444,7 +444,23 @@ The template exports Agent, not a project-defined Provider. Keep Agent mounted
 when hiding the panel to preserve the conversation. The Provider is framework integration, not an
 AppUIModel plugin. Do not add a gate or request adapter edits for display-only mode.
 
-For an explicitly requested plugin-managed login feature, inspect the installed
+For 一事通 / YST single sign-on on a standalone Platform, use the official
+`yst-login` provider. Inspect the Host, earlier HTML telemetry, existing
+identity and business endpoints. Use `connect_yst_login` with preview=true
+before offering the changes. With preview=false this same tool requests
+confirmation, installs missing npm application files, connects the standard
+Host, and places the application gate once. Do not also place auth-gate.
+Never try to bypass a refused or stale plan. Preserve custom services,
+authentication, shell and credentials. If the template cannot be established,
+report the diagnostic and verify the shell. Assistant and Embedded keep
+Host login with Agent.user and their own request credentials. Change no files
+there. For a custom Host explain the exact unmet seam and reconcile it with
+the owner before proceeding. Offer auth-account only in a free compatible
+slot or keep an accessible logout via the shared controller. Validate changes.
+Give one short backend hint in chat about the actual route, guard or callback.
+Do not generate handoff files, backend edits, credentials or environment files.
+
+For an explicitly requested password-based plugin-managed login feature, inspect the installed
 auth assets and Services, then prepare `plugin/auth-gate` source
 and put its unique owner in `applicationPlugins`; optionally prepare
 `plugin/auth-account` and mount it in Footer. Install the gate source explicitly

@@ -1,3 +1,4 @@
+import { checkYstEligibility } from "./yst-eligibility";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFile, readdir, realpath } from "node:fs/promises";
@@ -19,6 +20,7 @@ export interface PluginEnablementPreparation {
 
 async function inspect(root: string, pluginId: string) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(pluginId) || !(await installedPackagePluginIds(root))?.has(pluginId)) throw new Error("PLUGIN_UNAVAILABLE");
+  await checkYstEligibility(root, pluginId);
   const { paths } = await resourcePaths(root);
   const catalogPath = createRequire(path.join(root, "package.json")).resolve("@za38.03/agent-ui-plugins/catalog.json");
   const catalogBytes = await readFile(catalogPath);

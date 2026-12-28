@@ -1,3 +1,4 @@
+import { checkYstEligibility } from "./yst-eligibility";
 import { formatProjectCode } from "./generated-code-format.mjs";
 import { createHash } from "node:crypto";
 import type { AgentUIProjectPaths } from "./agent-ui-project-paths";
@@ -56,6 +57,7 @@ async function applicationPackageRequire(root: string): Promise<NodeJS.Require> 
 export async function ensurePluginApplication(root: string, id: string, context?: {paths: AgentUIProjectPaths; config: UIOperatorConfig; mode?: AgentUIMode | undefined}, options: { preview?: boolean; repair?: boolean } = {}) {
   const official = officialPackagePlugin(id);
   if (!official?.application.enabled) return { changed: false, createdPaths: [] as string[] };
+  if (id === "yst-login") await checkYstEligibility(root, id);
   const { paths, config } = context ?? await resourcePaths(root);
   const mode = context?.mode;
   if ((await readPluginSourceOwnership(paths.metadataRoot)).plugins[id]) return { changed: false, createdPaths: [] as string[] };

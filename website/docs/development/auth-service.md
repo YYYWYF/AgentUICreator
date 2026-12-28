@@ -1,10 +1,36 @@
 ---
-title: "一号通登录（开发中）"
+title: "一事通登录"
 ---
 
-# 一号通登录（开发中）
+# 一事通登录
 
-一号通登录接入**开发中**。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
+独立应用可选官方插件 `yst-login`。未登录时浏览器跳转到一事通认证中心，认证成功后回到原应用地址。主动退出后点击重新登录才再次跳转。同一应用不能同时启用密码登录插件 `auth-gate`。
+
+## 用 Creator 接入
+
+在受控 Creator 会话中提出“为这个独立应用接入一事通登录”。确认前检查列出的应用层、入口、历史请求和开发代理差异。默认 ACP 裸模式没有这些受控工具，可在启动 Creator 时将 `CREATOR_ACP_BARE` 设置为 `0` 后开启新会话，或使用内置引擎。
+
+Creator 只改前端。后端需要启用登录保护，登记真实回调，确认认证和业务接口共享会话。标准配置使用同源 `/api/auth` 和前端落点 `/login`，子路径部署时请在项目的 `services/auth/bootstrap-callback.ts` 调整基路径并核对代理。首次加载应先清理回跳片段，再启动埋点。
+
+账号菜单可用 `auth-account`。自定义插件通过项目共享 Hook 订阅状态和用户资料，退出时调用同一个会话服务。
+
+```tsx
+import { useAuthSession } from '../../services/hooks/useAuthSession';
+import { useYstUser } from '../../services/hooks/useYstUser';
+
+export function useAccount() {
+  const status = useAuthSession(state => state.status);
+  const { serviceAvailable, signOut } = useAuthSession();
+  const user = useYstUser();
+  return { status, serviceAvailable, user, signOut };
+}
+```
+
+无服务或未登录时资料为 null。默认由服务端托管刷新凭据，需要服务端返回剩余有效期并支持续期。兼容模式 `renewal: 'memory'` 只在当前页内存保留回跳的刷新凭据。刷新页面或新开标签页后，现有 Cookie 过期时重新登录。
+
+开发预览可用 `?creator-dock` 明确展开 Dock 并等待连接。Mock 只在开发预览中有效。连接其他后端时请独立核实该环境的登录配置。
+
+浮窗和嵌入应用使用宿主已有登录。分别设置展示身份和请求凭据。
 
 ## 外部登录凭据与用户信息
 

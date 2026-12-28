@@ -26,6 +26,7 @@ export async function prepareCompositionApplications(context: ToolContext, input
       if (action?.kind === "add_existing_plugin") ids.add(action.target.pluginId);
     }
   }
+  if (ids.has("yst-login") && ids.has("auth-gate")) throw new Error("YST_PROVIDER_CONFLICT");
   const plans: PluginEnablementPreparation[] = [];
   for (const pluginId of ids) {
     context.signal.throwIfAborted();

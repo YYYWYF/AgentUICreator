@@ -50,6 +50,7 @@ const groups: Record<string, string[]> = {
     "theme-switch",
     "locale-switch",
     "auth-gate",
+    "yst-login",
     "auth-account"
   ]
 };

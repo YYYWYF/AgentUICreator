@@ -97,3 +97,28 @@ it("dependency failure leaves application files absent and never claims preparat
   await expect(completePluginEnablement(root, plan, async () => { throw new Error("install failed"); })).rejects.toThrow("install failed");
   await expect(readFile(path.join(root, "src/ui/plugins/composer/index.tsx"))).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+it('installs YST only on standalone, preserves shared services and prevents conflicting gates', async () => {
+  const root = await fixture();
+  const config = path.join(root, '.agent-ui/project.json');
+  for (const mode of ['assistant', 'embedded']) {
+    await writeFile(config, JSON.stringify({ mode, sourceRoot: 'src/ui' }));
+    await expect(preparePluginEnablement(root, 'yst-login')).rejects.toThrow('YST_STANDALONE_ONLY');
+    await expect(readFile(path.join(root, 'src/ui/services/auth/yst-client.ts'))).rejects.toMatchObject({ code: 'ENOENT' });
+  }
+  await writeFile(config, JSON.stringify({ mode: 'platform', sourceRoot: 'src/ui' }));
+  const model = path.join(root, 'src/ui/app-ui/app-ui.json');
+  const install = async (id: string) => completePluginEnablement(root, await preparePluginEnablement(root, id), vi.fn());
+  await install('auth-account');
+  const shared = path.join(root, 'src/ui/services/hooks/useAuthSession.ts');
+  const original = await readFile(shared, 'utf8');
+  await install('yst-login');
+  expect(await readFile(shared, 'utf8')).toBe(original);
+  expect((await preparePluginEnablement(root, 'yst-login')).files).toEqual([]);
+  const files = ['auth/bootstrap-callback', 'auth/yst-client', 'hooks/useYstUser'];
+  for (const name of files) expect(await readFile(path.join(root, 'src/ui/services', name + '.ts'), 'utf8')).toBeTruthy();
+  await writeFile(model, JSON.stringify({ applicationPlugins: [{ pluginId: 'yst-login' }] }));
+  await expect(preparePluginEnablement(root, 'auth-gate')).rejects.toThrow('YST_PROVIDER_CONFLICT');
+  await writeFile(model, JSON.stringify({ applicationPlugins: [{ pluginId: 'auth-gate' }] }));
+  await expect(preparePluginEnablement(root, 'yst-login')).rejects.toThrow('YST_PROVIDER_CONFLICT');
+});

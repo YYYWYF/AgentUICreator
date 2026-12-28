@@ -1,3 +1,4 @@
+import { registerYstLogin } from "./yst-login.js";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -99,7 +100,7 @@ export interface ToolContext {
   noChangeOutcome?: { toolName: string; status: "already_current" | "declined"; identity: string; file?: { path: string; hash: string }; metadataOnly?: boolean; postconditions?: CreatorPostcondition[] };
 }
 const READ_TOOLS = new Set(["verify_creator_outcome", "ls", "glob", "grep", "read_file", "read_creator_context", "read_creator_documentation", "ask_user_question", "inspect_ui_edit_context", "inspect_ui_project", "inspect_app_ui_model", "inspect_ui_plugin", "inspect_ui_capabilities", "enable_creator_tools", "inspect_static_diagnostics", "inspect_runtime_errors", "inspect_runtime_layout", "inspect_creator_transactions", "inspect_creator_transaction"]);
-const CORE = new Set(["prepare_ui_plugin_development", "verify_creator_outcome", "ls", "glob", "grep", "read_file", "read_creator_context", "read_creator_documentation", "edit_file", "edit_file_from_read", "create_ui_source_file", "delete_ui_source_file", "ask_user_question", "inspect_ui_edit_context", "inspect_ui_project", "inspect_app_ui_model", "inspect_ui_plugin", "inspect_ui_capabilities", "validate_creator_changes", "enable_creator_tools"]);
+const CORE = new Set(["connect_yst_login", "prepare_ui_plugin_development", "verify_creator_outcome", "ls", "glob", "grep", "read_file", "read_creator_context", "read_creator_documentation", "edit_file", "edit_file_from_read", "create_ui_source_file", "delete_ui_source_file", "ask_user_question", "inspect_ui_edit_context", "inspect_ui_project", "inspect_app_ui_model", "inspect_ui_plugin", "inspect_ui_capabilities", "validate_creator_changes", "enable_creator_tools"]);
 export const TOOL_GROUPS: Record<string, string[]> = {
   composition: ["inspect_ui_slots", "preflight_ui_plugin_placement", "mutate_app_ui_model", "inspect_app_ui_model_source", "repair_app_ui_model", "purge_ui_plugin"],
   plugin_authoring: ["list_ui_plugins", "inspect_agent_ui_sources", "apply_agent_ui_source_item", "inspect_ui_plugin_source_references", "prepare_ui_plugin_development", "create_ui_plugin", "create_custom_plugin", "takeover_plugin_source", "plan_plugin_source_takeover", "mutate_ui_plugin_source", "verify_ui_plugin_behavior", "inspect_ui_plugin_delivery"],
@@ -380,6 +381,7 @@ export async function createCreatorToolHandlers(context: ToolContext, options: {
     const fallback = await regexSearch(candidates, input.pattern, context.signal);
     return fallback.map(hit => input.output_mode === "files_with_matches" ? hit.path : input.output_mode === "count" ? { path: hit.path, count: hit.count } : { path: hit.path, matches: hit.matches });
   });
+  registerYstLogin(add, context, options.confirm);
   add("edit_file", "Replace exact text in a freshly read project application or owned adapter. AppUIModel and upstream source are protected.", z.object({ file_path: z.string(), old_string: z.string().min(1), new_string: z.string(), replace_all: z.boolean().default(false) }), async input => {
     const name = await assertWrite(context, input.file_path);
     const before = options.exactDiskEdits ? await fileState(context.root, name) : await context.activity.observations.assertFreshForEdit(name);
