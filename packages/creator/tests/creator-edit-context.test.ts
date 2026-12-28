@@ -1419,3 +1419,14 @@ it("keeps later locale member names and prioritizes the queried domain within a 
   rememberPublicApiRead(context, { sharedTypes: { status: "available", module: "@za38.03/agent-ui-plugins", packageVersion: "4.0.0", symbols: [{ name: "Other", status: "available", type: "string" }] } });
   expect(String(workingPublicApiContext(context, 700)[0]!.content)).not.toContain("3.2.1");
 });
+
+it.each(["src/main.tsx", "src/AgentMount.tsx", "vite.config.ts"])("keeps %s outside ordinary Creator writes", async file => {
+  passingValidation();
+  const context = await project();
+  await writeFile(path.join(context.root, file), original);
+  await createTools(context);
+  await expect(context.hostTools!.get("edit_file")!({
+    file_path: file, old_string: "48", new_string: "56",
+  })).rejects.toThrow("TOOL_PERMISSION_DENIED");
+  expect(await readFile(path.join(context.root, file), "utf8")).toBe(original);
+});
