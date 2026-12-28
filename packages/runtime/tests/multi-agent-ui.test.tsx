@@ -72,6 +72,7 @@ it.each(["controlled", "always", "web-component", "workflow", "single", "preview
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="send-a"]')!.click());
     await act(async () => { await vi.waitFor(() => expect(requests).toHaveLength(1)); });
     expect(requests[0]!.url).toBe(mode === "preview-workflow" ? "/mock" : workflow ? "/api/orders" : "/api/a");
+    if (mode === "preview-workflow") expect(vi.mocked(globalThis.fetch).mock.calls[0]?.[1]?.credentials).toBe("omit");
     expect(requests[0]!.body.messages).toMatchObject([{ content: "send to writer" }]);
     expect(a.hidden).toBe(false); if (b) expect(b.hidden).toBe(mode !== "always");
     if (workflow) {

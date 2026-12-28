@@ -11,7 +11,7 @@ export const attempt = scope + ':attempt';
 export const signedOut = scope + ':signed-out';
 let refresh: string | undefined;
 let expires: number | undefined;
-export const isCallback = typeof window !== 'undefined' && window.location.pathname === landing;
+export let isCallback = typeof window !== 'undefined' && window.location.pathname === landing;
 if (isCallback) {
   const params = new URLSearchParams(window.location.hash.slice(1));
   window.history.replaceState(null, '', landing);
@@ -23,6 +23,7 @@ if (isCallback) {
 
 /** Only the first confirmed callback may consume the in-memory renewal data. */
 export function consumeCallback() {
+  isCallback = false;
   const value = { refresh, expires };
   refresh = undefined;
   expires = undefined;

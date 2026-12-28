@@ -4,6 +4,8 @@ export const enUS = {
     assistant: "Assistant",
     openAssistant: "Open assistant",
     closeAssistant: "Close assistant",
+    previewTimeout: "Preview timed out. Check that Creator is running.",
+    retryPreview: "Reload preview",
     startupFailed: "Application startup failed",
     unknownGateError: "Unknown Application Gate error.",
     gateCannotRender: "The active Application Gate cannot be rendered.",

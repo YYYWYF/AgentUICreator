@@ -4,6 +4,8 @@ export const zhCN = {
     assistant: "助手",
     openAssistant: "打开助手",
     closeAssistant: "关闭助手",
+    previewTimeout: "预览连接超时，请检查 Creator 是否已启动。",
+    retryPreview: "重新加载预览",
     startupFailed: "应用启动失败",
     unknownGateError: "未知的应用启动错误。",
     gateCannotRender: "无法显示当前应用启动界面。",

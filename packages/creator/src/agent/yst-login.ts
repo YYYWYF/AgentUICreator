@@ -19,6 +19,11 @@ function replaceOnce(text: string, from: string, to: string, file: string) {
 /** Only known frontend seams may be changed. The model cannot supply paths, code or proxy targets. */
 export async function planYstHost(root: string) {
   const { source } = await projectCommandPaths(root);
+  const html = await readCreatorFileState(root, "index.html");
+  if (html.content) {
+    const first = html.content.match(/<script\b[^>]*>/iu)?.[0];
+    if (!first || !/\bsrc=["']\/?src\/main\.tsx["']/u.test(first)) throw new Error("YST_IMPORT_ORDER_REVIEW_REQUIRED: index.html");
+  }
   if (!/^[\p{L}\p{N}_./ -]+$/u.test(source)) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED");
   const relative = path.posix.relative("src", source);
   const prefix = (relative.startsWith(".") ? "" : "./") + relative + (relative ? "/" : "");
@@ -101,7 +106,8 @@ async function plan(root: string) {
   const changes = await planYstHost(root);
   const summary = { create: preparation.files, applicationPlugins: insert ? [id] : [],
     edits: changes.map(({ file, diff }) => ({ file, diff })) };
-  const hash = creatorContentHash(JSON.stringify([preparation.stateHash, summary, changes.map(change => change.before.hash)]));
+  const html = await readCreatorFileState(root, "index.html");
+  const hash = creatorContentHash(JSON.stringify([preparation.stateHash, html.hash, summary, changes.map(change => change.before.hash)]));
   return { preparation, changes, summary, hash, insert };
 }
 

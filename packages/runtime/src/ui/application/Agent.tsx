@@ -161,6 +161,27 @@ function AuthenticatedConversation({ frontendTools, getRunContext, transientMess
   );
 }
 
+/** Explicit preview targets must not inherit application credentials. */
+const previewFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  headers.delete("authorization");
+  headers.delete("cookie");
+  return globalThis.fetch(input, { ...init, headers, credentials: "omit" });
+};
+
+function PendingPreview() {
+  const project = useProject();
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setExpired(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!expired) return null;
+  const locale = project.defaultLocale;
+  const messages = resolveAgentUILocaleMessages(locale, project.locales[locale]).runtime;
+  return <div role="alert">{messages.previewTimeout} <button type="button" onClick={() => window.location.reload()}>{messages.retryPreview}</button></div>;
+}
+
 /** Project composition belongs to Agent; the optional shared Host provider comes from npm. */
 function AgentContent({ user, ...props }: AgentProps) {
   const inheritedUser = useHostUser();
@@ -172,8 +193,8 @@ function AgentContent({ user, ...props }: AgentProps) {
   return <AgentUIHostUserProvider user={user === undefined ? inheritedUser : user}>
     <AgentUIOutlet />
     <AgentUIProjectProvider value={previewProject}>
-      {previewPending ? null : <AgentSession key={JSON.stringify([preview?.identity ?? "product", props.endpoint])} {...props}
-        {...(preview ? { endpoint: preview.runtimeEndpoint, request: undefined, fetch: undefined, beforeRequest: undefined, initialThreadId: undefined, syncThreadToUrl: false, threadId: undefined, onThreadIdChange: undefined } : {})} />}
+      {previewPending ? <PendingPreview /> : <AgentSession key={JSON.stringify([preview?.identity ?? "product", props.endpoint])} {...props}
+        {...(preview ? { endpoint: preview.runtimeEndpoint, request: undefined, fetch: previewFetch, beforeRequest: undefined, initialThreadId: undefined, syncThreadToUrl: false, threadId: undefined, onThreadIdChange: undefined } : {})} />}
     </AgentUIProjectProvider>
   </AgentUIHostUserProvider>;
 }

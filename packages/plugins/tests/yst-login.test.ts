@@ -191,3 +191,66 @@ it('rejects stale business results after the account is revoked', async () => {
   delay.send(new Response('old'));
   await expect(response).rejects.toMatchObject({ name: 'AbortError' });
 });
+
+it('re-authenticates after reload in memory mode without a local refresh credential', async () => {
+  vi.useFakeTimers();
+  const h = await host();
+  h.config.ystConfig.renewal = 'memory';
+  h.request.mockResolvedValueOnce(Response.json({
+    returnCode: 'SUC0000', body: { user_info: { open_id: 'A' }, expires_in: 10 },
+  })).mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await h.session.restore();
+  await vi.advanceTimersByTimeAsync(10001);
+  expect(h.request.mock.calls.map(args => args[0])).toEqual(['/api/auth/current-status', '/api/auth/current-status']);
+  expect(h.navigate).toHaveBeenCalledOnce();
+  expect(JSON.stringify([...h.storage])).not.toMatch(/token/);
+});
+
+it('times out a missing Dock handshake without falling back to application credentials', async () => {
+  vi.useFakeTimers();
+  const h = await host('https://app.test/?creator-dock', true);
+  await h.session.restore();
+  await vi.advanceTimersByTimeAsync(10001);
+  expect(h.session.getSnapshot().issue).toBe('preview');
+  expect(h.request).not.toHaveBeenCalled();
+  expect(h.navigate).not.toHaveBeenCalled();
+});
+
+it('does not treat a consumed callback as a new one on the next mount', async () => {
+  const h = await host('https://app.test/login#access_token=unused');
+  h.storage.set(h.config.attempt, JSON.stringify({ target: '/first', at: Date.now() }));
+  h.request.mockImplementation(async () => statusResponse());
+  await h.session.restore();
+  h.session.dispose();
+  const second = h.api.acquireYstSession();
+  disposals.push(second.dispose);
+  await second.restore();
+  expect(second.gate.getSnapshot().status).toBe('ready');
+  expect(h.history.replaceState).toHaveBeenCalledTimes(2);
+});
+
+it.each(['offline', 'forbidden', 'empty', 'no-user', 'non-json'])('blocks %s without starting SSO', async state => {
+  const h = await host();
+  if (state === 'offline') h.request.mockRejectedValue(new TypeError('offline'));
+  else if (state === 'forbidden') h.request.mockResolvedValue(new Response(null, { status: 403 }));
+  else if (state === 'empty') h.request.mockResolvedValue(new Response(null, { status: 204 }));
+  else if (state === 'no-user') h.request.mockResolvedValue(Response.json({ returnCode: 'SUC0000', body: {} }));
+  else h.request.mockResolvedValue(new Response('<html></html>'));
+  await h.session.restore();
+  expect(h.session.gate.getSnapshot().status).toBe('blocked');
+  expect(h.session.getSnapshot().issue).toBe(state === 'forbidden' ? 'forbidden' : state === 'no-user' ? 'invalid' : 'unavailable');
+  expect(h.navigate).not.toHaveBeenCalled();
+});
+
+it('clears local identity before a failed sign out and retries only logout', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse())
+    .mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0501' }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await h.session.restore();
+  await h.session.signOut();
+  expect(h.session.getSnapshot()).toMatchObject({ user: null, error: 'sign-out-failed' });
+  await h.session.retry?.();
+  expect(h.session.getSnapshot()).toMatchObject({ user: null, error: null, issue: 'signedOut' });
+  expect(h.request.mock.calls.map(args => args[0])).toEqual(['/api/auth/current-status', '/api/auth/logout', '/api/auth/logout']);
+});

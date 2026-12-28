@@ -9,6 +9,7 @@ import { getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/com
 import { RunActivity, restoreTransaction } from "../src/agent/activity.js";
 import { createCreatorToolHandlers, type ConfirmCreatorTool, type ToolContext } from "../src/agent/tool-handlers.js";
 import { CreatorValidation } from "../src/agent/validation.js";
+import { exposedAcpToolNames } from "../src/agent/acp/mcpServer.js";
 import { planYstHost } from "../src/agent/yst-login.js";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
@@ -37,7 +38,10 @@ it("confirms a bounded Host plan, rejects stale approval and supports undo and r
     const context: ToolContext = { root, threadId: "yst", skills: path.join(pkg, "skills"), contracts: path.join(pkg, "contracts/creator"),
       signal, readOnly: false, userMessage: "接入一事通", groups: new Set(), authorizedPlugins: new Set(),
       diagnostics: new Map(), verificationMode: "static_only", activity };
-    return (await createCreatorToolHandlers(context, { confirm })).get("connect_yst_login")!;
+    const handlers = await createCreatorToolHandlers(context, { confirm });
+    expect(exposedAcpToolNames(handlers, context).has("connect_yst_login")).toBe(true);
+    expect(exposedAcpToolNames(handlers, { ...context, readOnly: true }).has("connect_yst_login")).toBe(false);
+    return handlers.get("connect_yst_login")!;
   }
   const decline = await tool(async (_name, steps, apply) => apply({ [steps[0]!.id]: ["decline"] }));
   expect(await decline.invoke({ preview: false })).toMatchObject({ status: "declined" });
@@ -70,4 +74,6 @@ it("refuses to overwrite custom Host authentication", async t => {
   await writeFile(path.join(root, "src/main.tsx"), "createRoot(root);\r\n");
   await writeFile(path.join(root, "src/AgentMount.tsx"), "<Agent user={existing} />");
   await expect(planYstHost(root)).rejects.toThrow("YST_HOST_AUTH_REVIEW_REQUIRED");
+  await writeFile(path.join(root, "index.html"), '<script src="/analytics.js"></script><script src="/src/main.tsx"></script>');
+  await expect(planYstHost(root)).rejects.toThrow("YST_IMPORT_ORDER_REVIEW_REQUIRED");
 });

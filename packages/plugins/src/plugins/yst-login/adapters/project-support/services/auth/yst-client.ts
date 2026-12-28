@@ -219,7 +219,7 @@ export function createYstClient(agentId?: string) {
     emit({ status: 'authenticated', busy: false, error: null, user });
   }
   function beginLogin() {
-    if (snapshot.busy) return;
+    if (!refs || snapshot.busy) return;
     if (source(agentId) === 'mock') {
       grant(mockUser());
       return;
@@ -309,6 +309,7 @@ export function createYstClient(agentId?: string) {
     await single(() => check(current));
   }
   async function signOut() {
+    if (!refs || snapshot.busy) return;
     if (source(agentId) !== 'application') return block('signedOut');
     const at = Date.now();
     lock(at);
