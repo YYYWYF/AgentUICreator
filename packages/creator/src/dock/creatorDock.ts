@@ -131,6 +131,10 @@ export function installCreatorDock({ creatorUrl, workspaceId, messages, initiall
       host.setAttribute("data-connecting", "");
       window.dispatchEvent(new Event("agent-ui:preview-connecting"));
       frame.src = frameUrl.href;
+    } else if (!opening && host.hasAttribute("data-connecting") && !(window as Window & { __agentUIPreviewEnvironmentReady?: boolean }).__agentUIPreviewEnvironmentReady) {
+      host.removeAttribute("data-connecting");
+      frame.removeAttribute("src");
+      window.dispatchEvent(new Event("agent-ui:preview-connecting"));
     }
     frame.hidden = !opening;
     try { sessionStorage.setItem(openKey, String(opening)); } catch { /* Keep the panel usable without browser storage. */ }

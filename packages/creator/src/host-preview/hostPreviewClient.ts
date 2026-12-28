@@ -75,6 +75,7 @@ export function installCreatorHostPreviewBridge(): () => void {
         selectTarget();
         delete (window as Window & { __agentUIPreviewEnvironment?: unknown }).__agentUIPreviewEnvironment;
         (window as Window & { __agentUIPreviewEnvironmentReady?: boolean }).__agentUIPreviewEnvironmentReady = true;
+        document.getElementById("agent-ui-creator-dock")?.removeAttribute("data-connecting");
         window.dispatchEvent(new Event("agent-ui:preview-environment"));
         return;
       }
@@ -89,6 +90,7 @@ export function installCreatorHostPreviewBridge(): () => void {
       selectTarget();
       (window as Window & { __agentUIPreviewEnvironment?: unknown }).__agentUIPreviewEnvironment = value;
       (window as Window & { __agentUIPreviewEnvironmentReady?: boolean }).__agentUIPreviewEnvironmentReady = true;
+      document.getElementById("agent-ui-creator-dock")?.removeAttribute("data-connecting");
       window.dispatchEvent(new Event("agent-ui:preview-environment"));
     };
     const runState = (event: Event) => {

@@ -46,3 +46,26 @@ it("reads the page renderer on opening, ignoring conflicting versions and unboun
     expect(open("project")).toBe("17.0.2");
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("clears data-connecting and frame src when collapsed before preview handshake completes", () => {
+  const events: string[] = [];
+  const onConnecting = () => events.push("connecting");
+  window.addEventListener("agent-ui:preview-connecting", onConnecting);
+  const dispose = installCreatorDock({ creatorUrl: "http://127.0.0.1:47832", workspaceId: "project", messages: creatorDockMessages("zh-CN") });
+  try {
+    const host = document.getElementById("agent-ui-creator-dock")!;
+    const toggle = host.shadowRoot!.querySelector("button")!;
+    const frame = host.shadowRoot!.querySelector("iframe")!;
+    toggle.click();
+    expect(host.hasAttribute("data-connecting")).toBe(true);
+    expect(frame.hasAttribute("src")).toBe(true);
+    events.length = 0;
+    toggle.click();
+    expect(host.hasAttribute("data-connecting")).toBe(false);
+    expect(frame.hasAttribute("src")).toBe(false);
+    expect(events).toEqual(["connecting"]);
+  } finally {
+    window.removeEventListener("agent-ui:preview-connecting", onConnecting);
+    dispose();
+  }
+});

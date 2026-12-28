@@ -532,3 +532,45 @@ it("explains missing HTTP MCP support on a YST request without retrying in nativ
   expect(container.textContent).toContain("当前 Agent 不支持 HTTP MCP");
   expect(fetcher).toHaveBeenCalledOnce();
 });
+
+it.each(["assistant", "embedded"] as const)("stops YST installation locally on %s while allowing questions", async mode => {
+  sessionStorage.clear();
+  const { getWorkspaceState } = await import("../src/ui/workspaceClient.js");
+  vi.mocked(getWorkspaceState).mockResolvedValueOnce({
+    status: "ready", workspace: { id: "workspace-1", name: "Project", displayPath: "/project" },
+    project: { mode, sourceRoot: "agent-ui" }, runtime: { status: "ready" },
+  });
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { runId: string; threadId: string };
+    requests.push(body);
+    return stream([
+      { type: "RUN_STARTED", threadId: body.threadId, runId: body.runId },
+      { type: "RUN_FINISHED", threadId: body.threadId, runId: body.runId },
+    ]);
+  });
+  const { container } = await mount();
+  const input = container.querySelector("textarea")!;
+  const send = async (message: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, message);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(input.form!.textContent).toContain("沿用宿主登录");
+    expect(input.form!.textContent).not.toContain("用 Creator 工具发送");
+    await act(async () => input.form!.requestSubmit());
+  };
+  await send("接入一事通登录");
+  await send("帮我把 yst-login 插件加到页面");
+  await send("Can you enable YST login?");
+  await send("请问能帮我接入一事通登录吗？");
+  await send("给这个应用做个一事通登录");
+  await send("启用一事通");
+  expect(requests).toHaveLength(0);
+  expect(input.value).toBe("");
+  expect(container.textContent).toContain("沿用宿主登录");
+  const question = "为什么一事通登录只支持独立应用？";
+  await send(question);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ messages: [{ role: "user", content: question }] });
+});

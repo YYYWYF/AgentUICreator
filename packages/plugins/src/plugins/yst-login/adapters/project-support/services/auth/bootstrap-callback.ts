@@ -6,8 +6,18 @@ export const ystConfig: {
   renewal: 'server' | 'memory';
 } = { base: '/', api: '/api/auth', returnQuery: ['threadId', 'view', 'item', 'q'], renewal: 'server' };
 
-export const landing = ystConfig.base + 'login';
-export const scope = 'yst:' + ystConfig.base + ':' + ystConfig.api;
+export function normalizeBase(base: string) {
+  const clean = base.startsWith('/') ? base : '/' + base;
+  return clean.endsWith('/') ? clean : clean + '/';
+}
+
+export function inBase(pathname: string, base = ystConfig.base) {
+  const root = normalizeBase(base);
+  return root === '/' ? pathname.startsWith('/') : pathname === root.slice(0, -1) || pathname.startsWith(root);
+}
+
+export const landing = normalizeBase(ystConfig.base) + 'login';
+export const scope = 'yst:' + normalizeBase(ystConfig.base) + ':' + ystConfig.api;
 export const attempt = scope + ':attempt';
 export const signedOut = scope + ':signed-out';
 let refresh: string | undefined;
@@ -16,9 +26,9 @@ export let isCallback = typeof window !== 'undefined' && window.location.pathnam
 if (isCallback) {
   const params = new URLSearchParams(window.location.hash.slice(1));
   window.history.replaceState(null, '', landing);
+  expires = Number(params.get('expires_in')) || undefined;
   if (ystConfig.renewal === 'memory') {
     refresh = params.get('refresh_token') || undefined;
-    expires = Number(params.get('expires_in')) || undefined;
   }
 }
 

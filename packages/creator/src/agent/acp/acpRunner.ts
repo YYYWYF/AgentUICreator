@@ -7,12 +7,9 @@ import { readCreatorHostEnvironment, resolveCreatorAgentMode, resolveCreatorVeri
 import { CREATOR_ACP_BARE_ENV } from "../../shared.js";
 import { RunActivity } from "../activity.js";
 import type { CreatorQuestionStep } from "../creatorInterruptTypes.js";
-import { editingProjectIdentity } from "../editing-session.js";
-import { readCreatorFileState } from "../files/creatorFileState.js";
-import { projectCheckIdentity } from "../inspection.js";
 import { agentMessages } from "../messages.js";
 import { requestOperator } from "../operator.js";
-import { checkCreatorPostconditions } from "../outcome.js";
+import { checkCreatorPostconditions, isNoChangeEvidenceCurrent } from "../outcome.js";
 import { inspectRuntime } from "../runtime-evidence.js";
 import { isRecord, type AgentInput, type CreatorRuntimeLike, type Publish } from "../runtimeContract.js";
 import { createCreatorToolHandlers, TOOL_GROUPS, visibleTool, type ConfirmCreatorTool, type ToolContext } from "../tool-handlers.js";
@@ -242,7 +239,8 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
       const seen = new Map<string, number>();
       const activeScope: AcpToolContext = { context, handlers, invoke: async (name, args) => {
         if (!execution.toolIntakeOpen) throw acpError("CREATOR_MCP_CONTEXT_UNAVAILABLE");
-        const writes = !visibleTool(name, { ...context, readOnly: true, groups: allGroups });
+        const writes = !visibleTool(name, { ...context, readOnly: true, groups: allGroups })
+          && !(name === "connect_yst_login" && args.preview === true);
         if (!execution.view || execution.pausing || this.pending.has(threadId) || (writes && (execution.confirmation || execution.preparingConfirmation))) {
           if (writes && !execution.pausing && execution.sessionId) execution.client?.cancel(execution.sessionId);
           throw acpError("CREATOR_INTERRUPT_PENDING");
@@ -495,10 +493,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     if (!noChange && reason === "end_turn" && outcome) {
       if (outcome.postconditions) {
         if ((await checkCreatorPostconditions(context, outcome.postconditions)).status === "satisfied") noChange = outcome;
-      } else {
-        const identity = outcome.metadataOnly ? await editingProjectIdentity(context.root) : await projectCheckIdentity(context.root, signal);
-        if (outcome.identity === identity && (!outcome.file || outcome.file.hash === (await readCreatorFileState(context.root, outcome.file.path)).hash)) noChange = outcome;
-      }
+      } else if (await isNoChangeEvidenceCurrent(context, outcome)) noChange = outcome;
     }
     if (!decision && reason === "end_turn" && context.requiredPostconditions) {
       context.sourceConditionsFailed = (await checkCreatorPostconditions(context, context.requiredPostconditions)).status !== "satisfied";

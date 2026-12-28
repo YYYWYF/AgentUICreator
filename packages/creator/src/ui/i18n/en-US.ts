@@ -536,6 +536,7 @@ export const enUS = {
     "cancel": "Cancel",
     "cancelledReply": "This operation was cancelled. Further changes and retries for this request have stopped.",
     "ystQuestion": "Apply these YST login changes?",
+    "ystRollbackConflict": "YST setup stopped. These files could not be safely restored. Review their current contents manually.",
     "ystApply": "Apply frontend changes",
     "takeoverQuestion": "Take over the implementation source of {0} into this project?",
     "takeoverOverwrite": "The destination folder already exists: {0}. Confirmation will overwrite source files with matching names. Overwrite?",

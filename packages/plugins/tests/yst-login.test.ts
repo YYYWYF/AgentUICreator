@@ -35,7 +35,8 @@ it('delegates sign in once and refuses repeated anonymous navigation', async () 
   expect(h.navigate).toHaveBeenCalledTimes(1);
   const url = new URL(h.navigate.mock.calls[0]![0]);
   expect(url.pathname).toBe('/api/auth/login');
-  expect(url.searchParams.get('redirect_uri')).toBe(h.location.href);
+  expect(url.searchParams.get('redirect_uri')).toBe('/base/thread?item=2');
+  expect(JSON.parse(h.storage.get(h.config.attempt)!).target).toBe('/base/thread?item=2#notes');
   await h.session.restore();
   expect(h.navigate).toHaveBeenCalledTimes(1);
   expect(h.session.gate.getSnapshot().status).toBe('blocked');
@@ -372,6 +373,84 @@ it('preserves approved route keys but drops preview controls and arbitrary ident
   h.request.mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
   await h.session.restore();
   const login = new URL(h.navigate.mock.calls[0]![0]);
-  expect(login.searchParams.get('redirect_uri')).toBe('https://app.test/work?threadId=abc#notes');
+  expect(login.searchParams.get('redirect_uri')).toBe('/work?threadId=abc');
+  expect(JSON.parse(h.storage.get(h.config.attempt)!).target).toBe('/work?threadId=abc#notes');
   expect(JSON.stringify([...h.storage])).not.toMatch(/creator-dock|private|token/);
+});
+
+it('falls back to status check without kicking the user when server-managed refresh returns AUTH0401 on a stateless SDK', async () => {
+  vi.useFakeTimers();
+  const h = await host('https://app.test/login#access_token=ignored&refresh_token=ignored&expires_in=10');
+  h.storage.set(h.config.attempt, JSON.stringify({ target: '/work', at: Date.now() }));
+  h.request
+    .mockResolvedValueOnce(statusResponse())
+    .mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }))
+    .mockResolvedValueOnce(statusResponse());
+  await h.session.restore();
+  expect(h.location.pathname).toBe('/work');
+  await vi.advanceTimersByTimeAsync(8001);
+  expect(h.request.mock.calls.map(c => c[0])).toEqual(['/api/auth/current-status', '/api/auth/refresh', '/api/auth/current-status']);
+  expect(h.session.gate.getSnapshot().status).toBe('ready');
+  expect(h.navigate).not.toHaveBeenCalled();
+  h.request.mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await vi.advanceTimersByTimeAsync(1998);
+  expect(h.request).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(h.request.mock.calls[3]?.[0]).toBe('/api/auth/current-status');
+  expect(h.session.gate.getSnapshot().status).not.toBe('ready');
+  expect(h.navigate).toHaveBeenCalledOnce();
+});
+
+it('recovers authenticated sessions on direct /login visits, slow SSO callbacks, or slight clock skew', async () => {
+  const direct = await host('https://app.test/login');
+  direct.request.mockResolvedValueOnce(statusResponse());
+  await direct.session.restore();
+  expect(direct.session.gate.getSnapshot().status).toBe('ready');
+  expect(direct.location.pathname).toBe('/');
+  direct.session.dispose();
+
+  const slow = await host('https://app.test/login#access_token=unused');
+  slow.storage.set(slow.config.attempt, JSON.stringify({ target: '/work', at: Date.now() - 900000 }));
+  slow.request.mockResolvedValueOnce(statusResponse());
+  await slow.session.restore();
+  expect(slow.session.gate.getSnapshot().status).toBe('ready');
+  expect(slow.location.pathname).toBe('/');
+  expect(slow.storage.has(slow.config.attempt)).toBe(false);
+  slow.session.dispose();
+
+  const skew = await host('https://app.test/login#access_token=unused');
+  skew.storage.set(skew.config.attempt, JSON.stringify({ target: '/work', at: Date.now() + 10000 }));
+  skew.request.mockResolvedValueOnce(statusResponse());
+  await skew.session.restore();
+  expect(skew.session.gate.getSnapshot().status).toBe('ready');
+  expect(skew.location.pathname).toBe('/work');
+});
+
+it('preserves scheduled renewal across same-user status rechecks when current-status omits expires_in', async () => {
+  vi.useFakeTimers();
+  const h = await host();
+  h.request
+    .mockResolvedValueOnce(Response.json({ returnCode: 'SUC0000', body: { user_info: { open_id: 'A' }, expires_in: 10 } }))
+    .mockResolvedValueOnce(statusResponse('A'))
+    .mockResolvedValueOnce(Response.json({ returnCode: 'SUC0000', body: { expires_in: 60 } }))
+    .mockResolvedValueOnce(statusResponse('A'));
+  await h.session.restore();
+  await vi.advanceTimersByTimeAsync(2000);
+  await h.api.ystFetch(undefined, async () => new Response(null, { status: 401 }))('/history');
+  expect(h.request).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(6500);
+  expect(h.request.mock.calls[2]?.[0]).toBe('/api/auth/refresh');
+});
+
+it('normalizes subpath base without trailing slash and blocks sibling-prefix targets', async () => {
+  const h = await host('https://app.test/app-other/secret');
+  h.config.ystConfig.base = '/app';
+  expect(h.config.normalizeBase('/app')).toBe('/app/');
+  expect(h.config.inBase('/app', '/app')).toBe(true);
+  expect(h.config.inBase('/app/thread', '/app')).toBe(true);
+  expect(h.config.inBase('/app-other/secret', '/app')).toBe(false);
+  h.request.mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await h.session.restore();
+  const login = new URL(h.navigate.mock.calls[0]![0]);
+  expect(login.searchParams.get('redirect_uri')).toBe('/app/');
 });

@@ -185,13 +185,13 @@ export async function createCreatorToolHandlers(context: ToolContext, options: {
         }
         const readIdentity = toolReadIdentity(name, input);
         if (readIdentity) await context.activity.log("tool_read_request", { toolName: name, input: readIdentity, revision: context.activity.revision });
-        if (/^(?:edit_|create_|delete_|mutate_|takeover_|purge_|apply_|undo_|reapply_)/u.test(name)) delete context.noChangeOutcome;
+        if (/^(?:edit_|create_|delete_|mutate_|takeover_|purge_|apply_|undo_|reapply_|connect_)/u.test(name) && !(name === "connect_yst_login" && isRecord(input) && input.preview === true)) delete context.noChangeOutcome;
         const result = await admitted(input);
         const investigation = context.investigation!.record(name, input, result, context.activity.revision);
         if (investigation) await context.activity.log("investigation_repeated_observation", { toolName: name, revision: context.activity.revision });
         if (["inspect_ui_plugin", "inspect_ui_edit_context"].includes(name) && isRecord(input)) rememberPublicApiRead(context, result,
           [input.focus, input.query, ...(Array.isArray(input.sharedSymbols) ? input.sharedSymbols : [])].filter((value): value is string => typeof value === "string"));
-        if (!READ_TOOLS.has(name) && isRecord(result) && (result.changed === false || result.status === "declined")) {
+        if (!READ_TOOLS.has(name) && isRecord(result) && ((result.changed === false && name !== "connect_yst_login") || result.status === "declined")) {
           const identity = await projectCheckIdentity(context.root, context.signal);
           if (identity !== undefined) context.noChangeOutcome = { toolName: name, status: result.status === "declined" ? "declined" : "already_current", identity };
           else if (result.status === "declined" || (typeof result.path === "string" && context.activity.observations.get(result.path)?.exists)) {

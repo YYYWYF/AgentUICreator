@@ -19,11 +19,9 @@ import { CreatorContextWindow } from "./context-window.js";
 import { ConversationContextStore } from "./conversation-context.js";
 import { workingContext } from "./working-context.js";
 import { inspectRuntime } from "./runtime-evidence.js";
-import { editingProjectIdentity, EditingSessionStore } from "./editing-session.js";
-import { projectCheckIdentity } from "./inspection.js";
-import { readCreatorFileState } from "./files/creatorFileState.js";
+import { EditingSessionStore } from "./editing-session.js";
 import { pluginDirectoryNavigation, preparePluginDirectory } from "./plugin-directory.js";
-import { checkCreatorPostconditions } from "./outcome.js";
+import { checkCreatorPostconditions, isNoChangeEvidenceCurrent } from "./outcome.js";
 import { assertExecutionOpen } from "./execution-decision.js";
 
 export interface AgentInput { threadId: string; runId: string; messages: any[]; forwardedProps?: { command?: { resume?: { interruptId: string; answers: Record<string, string[]> } } } }
@@ -45,9 +43,7 @@ async function recordedNoChange(context: ToolContext) {
     delete context.noChangeOutcome;
     return undefined;
   }
-  const identity = outcome?.metadataOnly ? await editingProjectIdentity(context.root) : outcome ? await projectCheckIdentity(context.root, context.signal) : undefined;
-  const fileFresh = !outcome?.file || outcome.file.hash === (await readCreatorFileState(context.root, outcome.file.path)).hash;
-  return outcome && outcome.identity === identity && fileFresh
+  return outcome && await isNoChangeEvidenceCurrent(context, outcome)
     ? { toolName: outcome.toolName, status: outcome.status }
     : context.developmentDecision ? { status: context.developmentDecision } : undefined;
 }
@@ -307,7 +303,9 @@ export class CreatorAgentRuntime {
               // execute or gain authority, and a general Agent can recover.
               return await handler({ ...request, tool: unavailable });
             }
-            if (request.toolCall.name === "verify_creator_outcome" || (!visibleTool(request.toolCall.name, { ...context, readOnly: true }) && request.toolCall.name !== "validate_creator_changes")) {
+            const args: unknown = request.toolCall.args;
+            const ystPreview = request.toolCall.name === "connect_yst_login" && typeof args === "object" && args !== null && "preview" in args && args.preview === true;
+            if (request.toolCall.name === "verify_creator_outcome" || (!ystPreview && !visibleTool(request.toolCall.name, { ...context, readOnly: true }) && request.toolCall.name !== "validate_creator_changes")) {
               context.completionEvidenceRequired = true;
             }
             const result = await handler(request);

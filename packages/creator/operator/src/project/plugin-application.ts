@@ -180,14 +180,15 @@ export async function ensurePluginApplication(root: string, id: string, context?
   }
   if (!files.size && !sharedEdits.length) return { changed: false, createdPaths: [] as string[] };
   const { lock } = await readAgentUISourceLock(root, config);
-  if (!options.preview) await commitAgentUISourceTransaction(root, config, "initialize_plugin_application", [...[...files].map(([file, content]) => ({ target: `${target}/${file}`, content: Buffer.from(content) })),...sharedEdits], serializeAgentUISourceLock(lock));
-  return {
-    changed: true,
-    createdPaths: [
-      ...[...files.keys()].map(file => path.relative(paths.projectRoot, path.join(directory, file)).split(path.sep).join("/")),
-      ...sharedEdits.map(file => path.relative(paths.projectRoot, path.join(paths.sourceRoot, ...file.target.split("/"))).split(path.sep).join("/")),
-    ],
-  };
+  const edits = [...[...files].map(([file, content]) => ({ target: `${target}/${file}`, content: Buffer.from(content) })), ...sharedEdits];
+  const createdPaths = edits.map(file => path.relative(paths.projectRoot, path.join(paths.sourceRoot, ...file.target.split("/"))).split(path.sep).join("/"));
+  if (options.preview) return { changed: true, createdPaths };
+  // The Host can detect concurrent edits even before its first read of the committed files.
+  const createdHashes = Object.fromEntries(edits.map((file, index) => [
+    createdPaths[index]!, createHash("sha256").update(file.content).digest("hex"),
+  ]));
+  await commitAgentUISourceTransaction(root, config, "initialize_plugin_application", edits, serializeAgentUISourceLock(lock));
+  return { changed: true, createdPaths, createdHashes };
 }
 
 /** Rewrite only parsed static module specifiers; preserve JSX, comments and CRLF. */

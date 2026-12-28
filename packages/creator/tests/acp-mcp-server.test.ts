@@ -428,4 +428,12 @@ test("default ACP keeps YST tools read-only and never falls back to native write
   });
   expect((await unsupported.run("no-mcp", "bare-inspect", undefined, "fixture", "yst-login")).at(-1))
     .toMatchObject({ type: "RUN_ERROR", code: "CREATOR_ACP_HTTP_MCP_UNSUPPORTED" });
-}, 30_000);
+
+  const previewOnly = await fixture(context, "domain-write", "platform", "static_only", {
+    CREATOR_RUNTIME_ENGINE: undefined, CREATOR_ACP_BARE: undefined,
+  });
+  const previewEvents = await previewOnly.run("yst-preview", "预览一事通登录接入差异", undefined, "fixture", "yst-login");
+  expect(previewEvents.at(-1), JSON.stringify(previewEvents)).toMatchObject({
+    type: "RUN_FINISHED", result: { completion: "success" },
+  });
+}, 60_000);

@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as Plugins from "@za38.03/agent-ui-plugins";
 import * as AuthGate from "../dist/auth-gate/index.js";
 import * as AuthAccount from "../dist/auth-account/index.js";
+import * as YstLogin from "../dist/yst-login/index.js";
 import { PluginServiceRuntimeProvider } from "../src/plugin-api/PluginServiceContext";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -155,4 +156,22 @@ it.each([undefined, null, { userId: "host", userName: "Host identity" }])("prese
   if (hostUser !== undefined) expect(host.querySelector("button")).toBeNull();
   await act(async () => root!.render(<Tree user={{ userId: "override", userName: "Application override" }} />));
   expect(host.textContent).toContain("Application override");
+});
+
+it("renders centered YST gate container and secondary sign-in escape hatch on remote sign-out failure", async () => {
+  const onRetry = vi.fn();
+  const onLogin = vi.fn();
+  const host = await mount(
+    <Plugins.AgentUIRoot theme="light">
+      <Plugins.AgentUILocaleProvider locale="zh-CN">
+        <YstLogin.YstLoginPlugin failedLogout issue="signedOut" onRetry={onRetry} onLogin={onLogin} />
+      </Plugins.AgentUILocaleProvider>
+    </Plugins.AgentUIRoot>,
+  );
+  expect(host.querySelector(".yst-login-plugin .yst-login-card .yst-login-actions")).not.toBeNull();
+  const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
+  expect(buttons).toHaveLength(2);
+  await act(async () => { buttons[0]!.click(); buttons[1]!.click(); });
+  expect(onRetry).toHaveBeenCalledOnce();
+  expect(onLogin).toHaveBeenCalledOnce();
 });

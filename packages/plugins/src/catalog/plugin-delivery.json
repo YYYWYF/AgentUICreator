@@ -2053,7 +2053,10 @@
         "adapters/application-definition.ts"
       ]
     ],
-    "projectFiles": [],
+    "projectFiles": [
+      "styles.css",
+      "styles.css.d.ts"
+    ],
     "definitionExports": [
       "bindSetup"
     ],

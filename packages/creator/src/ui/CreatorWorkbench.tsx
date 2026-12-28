@@ -1141,7 +1141,13 @@ function setupError(error: unknown): CreatorSetupError {
 // Surface the controlled send action without treating a mention as an installation request.
 function referencesYstLogin(request: string): boolean {
   return /\byst-login\b/iu.test(request) || (/(?:一事通|\byst\b)/iu.test(request)
-    && /登录|登陆|登出|认证|单点|接入|\b(?:sso|login|sign[ -]?in)\b/iu.test(request));
+    && /登录|登陆|登出|认证|单点|接入|启用|安装|对接|\b(?:sso|login|sign[ -]?in)\b/iu.test(request));
+}
+
+function requestsYstInstallation(request: string): boolean {
+  const text = request.replace(/^(?:请问|请教)[，,\s]*/u, "");
+  if (/^(?:想了解|解释|说明|介绍|怎么|怎样|如何|为什么|是否支持|what\b|why\b|how\b|explain\b)/iu.test(text)) return false;
+  return /接入|对接|集成|安装|启用|开启|添加|加上|加到|加个|做个|做一个|配置|实现|开通|改成|切换到|\b(?:connect|integrate|install|enable|add|configure|implement|set up)\b/iu.test(text);
 }
 
 function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workbench" }: CreatorWorkbenchProps) {
@@ -1204,7 +1210,8 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
   const runInFlightRef = useRef(false);
   const workspaceIdRef = useRef<string | undefined>(undefined);
   const commandState = useCreatorCommandState(input, workspaceState?.status === "ready" ? workspaceState.workspace.id : undefined);
-  const ystRequest = commandState.parsed.kind === "text" && referencesYstLogin(input);
+  const ystMentioned = commandState.parsed.kind === "text" && referencesYstLogin(input);
+  const ystRequest = ystMentioned && workspaceState?.status === "ready" && workspaceState.project.mode === "platform";
   const [commandBusy, setCommandBusy] = useState(false);
   const [commandPreviewRevision, setCommandPreviewRevision] = useState(0);
   const commandInFlight = useRef(false);
@@ -1532,6 +1539,16 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     if (runWorkspaceId === undefined) return;
     if (reconnectRunId === undefined && storedRun(runWorkspaceId, agent.threadId, localeMessages)) {
       updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
+      return;
+    }
+    if (reconnectRunId === undefined && response === undefined && requestOverride === undefined &&
+        ystMentioned && workspaceState.project.mode !== "platform" && requestsYstInstallation(request)) {
+      // Keep unsupported installation requests out of the native Agent and its future history.
+      setInput("");
+      updateItems(current => [...current,
+        { kind: "message", id: randomUUID(), role: "user", content: request },
+        { kind: "message", id: randomUUID(), role: "assistant", content: localeMessages.commands.ystStandalone },
+      ]);
       return;
     }
     const runId = reconnectRunId ?? randomUUID();
@@ -2511,7 +2528,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                 rows={2}
                 value={input}
               />
-              {ystRequest ? <small role="status">{workspaceState.project.mode === "platform"
+              {ystMentioned && workspaceState?.status === "ready" ? <small role="status">{workspaceState.project.mode === "platform"
                 ? localeMessages.commands.ystHint : localeMessages.commands.ystStandalone}</small> : null}
               <div>
                 <div className="creator-composer-tools">

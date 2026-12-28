@@ -158,6 +158,12 @@ async function handle({ id, method, params, result: reply }) {
       result(id, { stopReason: "end_turn" });
       return;
     }
+    if (text === "预览一事通登录接入差异") {
+      const preview = await call(session, "connect_yst_login", { preview: true });
+      textUpdate(sessionId, JSON.stringify(preview));
+      result(id, { stopReason: "end_turn" });
+      return;
+    }
     if (text === "独立应用接入一事通登录，侧栏底部显示账号和退出入口") {
       const preview = await call(session, "connect_yst_login", { preview: true });
       const response = preview.ok ? await call(session, "connect_yst_login", { preview: false }) : preview;

@@ -31,26 +31,36 @@ export function CanonicalYstLoginPlugin({
   issue,
   onLogin,
   onRetry,
+  className,
   ...props
 }: YstLoginPluginProps) {
   const messages = useLocale('auth');
   const login = !failedLogout && (issue === 'signedOut' || issue === 'invalid' || issue === 'callback');
   return (
-    <div {...props} data-ui-plugin='yst-login'>
-      <p role={pending || login ? 'status' : 'alert'}>
-        {pending
-          ? messages.checking
-          : failedLogout
-            ? messages.signOutFailed
-            : issue
-              ? messages[issue]
-              : messages.notSignedIn}
-      </p>
-      {!pending && issue !== 'connected' && (
-        <Button type='button' onClick={login ? onLogin : onRetry}>
-          {login ? messages.ystSignIn : messages.retryYst}
-        </Button>
-      )}
+    <div {...props} className={['yst-login-plugin', className].filter(Boolean).join(' ')} data-ui-plugin='yst-login'>
+      <div className='yst-login-card'>
+        <p role={pending || login ? 'status' : 'alert'}>
+          {pending
+            ? messages.checking
+            : failedLogout
+              ? messages.signOutFailed
+              : issue
+                ? messages[issue]
+                : messages.notSignedIn}
+        </p>
+        {!pending && issue !== 'connected' && (
+          <div className='yst-login-actions'>
+            <Button type='button' onClick={login ? onLogin : onRetry}>
+              {login ? messages.ystSignIn : messages.retryYst}
+            </Button>
+            {failedLogout && onLogin && (
+              <Button type='button' variant='outline' onClick={onLogin}>
+                {messages.ystSignIn}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

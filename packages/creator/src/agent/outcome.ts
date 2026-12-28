@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { inspectProject } from "./inspection.js";
+import { ystLoginStillCurrent } from "./yst-login.js";
+import { inspectProject, projectCheckIdentity } from "./inspection.js";
 import { editingProjectIdentity } from "./editing-session.js";
 import { resolveReadPath } from "./project-read.js";
-import { creatorContentHash } from "./files/creatorFileState.js";
+import { creatorContentHash, readCreatorFileState } from "./files/creatorFileState.js";
 import type { ToolContext } from "./tools.js";
 
 export const creatorPostconditions = z.array(z.discriminatedUnion("kind", [
@@ -50,4 +51,18 @@ export async function checkCreatorPostconditions(context: ToolContext, checks: C
   if (await editingProjectIdentity(context.root) !== identity) throw new Error("CREATOR_OUTCOME_EVIDENCE_STALE");
   return { status: facts.every(fact => fact.matched) ? "satisfied" : "not_satisfied", facts,
     evidenceBoundary: "Exact current source/composition conditions only; not runtime behavior, validation or mutation authorization." };
+}
+
+/** Both engines must recheck the same project facts before accepting a no-change result. */
+export async function isNoChangeEvidenceCurrent(context: ToolContext, outcome: NonNullable<ToolContext["noChangeOutcome"]>): Promise<boolean> {
+  if (outcome.toolName === "connect_yst_login" && outcome.status === "already_current") {
+    try {
+      return await ystLoginStillCurrent(context.root, outcome.identity);
+    } catch {
+      context.signal.throwIfAborted();
+      return false;
+    }
+  }
+  const identity = outcome.metadataOnly ? await editingProjectIdentity(context.root) : await projectCheckIdentity(context.root, context.signal);
+  return outcome.identity === identity && (!outcome.file || outcome.file.hash === (await readCreatorFileState(context.root, outcome.file.path)).hash);
 }

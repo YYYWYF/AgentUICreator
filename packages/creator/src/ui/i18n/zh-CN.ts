@@ -536,6 +536,7 @@ export const zhCN = {
     "cancel": "取消",
     "cancelledReply": "已取消本次操作，后续修改和重试已停止。",
     "ystQuestion": "是否按以下差异接入一事通登录？",
+    "ystRollbackConflict": "一事通接入未完成。以下文件无法安全回滚，已保留当前内容，请手动核对。",
     "ystApply": "确认前端修改",
     "takeoverQuestion": "是否将 {0} 的实现源码接管到项目？",
     "takeoverOverwrite": "准备写入的位置已有文件夹：{0}。确认后将覆盖其中的同名源码文件。确定要覆盖吗？",

@@ -1,14 +1,20 @@
+import { rmdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { addAgentUIPlugin, completePluginEnablement, getAgentUIPluginInstances, preparePluginEnablement } from "@za38.03/agent-ui-creator/project/commands";
 import { projectCommandPaths } from "./activity.js";
-import { creatorContentHash, readCreatorFileState, replaceCreatorFileAtomically } from "./files/creatorFileState.js";
+import { CREATOR_MISSING_FILE_HASH, type CreatorFileState, creatorContentHash, readCreatorFileState, removeCreatorFile, replaceCreatorFileAtomically, resolveCreatorProjectFile } from "./files/creatorFileState.js";
 import { cancelExecution } from "./execution-decision.js";
 import { defaultAgentMessages } from "./messages.js";
 import type { AddCreatorTool, ConfirmCreatorTool, ToolContext } from "./tool-handlers.js";
 
 const id = "yst-login";
 const name = "connect_yst_login";
+
+function isLeadingStatement(text: string, line: string): boolean {
+  const rest = text.replace(/^(?:\uFEFF)?(?:\s+|\/\/[^\r\n]*\r?\n|\/\*[\s\S]*?\*\/)*/u, "");
+  return rest.startsWith(line);
+}
 
 function replaceOnce(text: string, from: string, to: string, file: string) {
   if (text.includes(to)) {
@@ -43,7 +49,7 @@ export async function planYstHost(root: string) {
     let text = original;
     const diff: string[] = [];
     const prepend = (line: string) => {
-      if (text.startsWith(line)) return;
+      if (isLeadingStatement(text, line)) return;
       if (text.includes(line)) throw new Error("YST_IMPORT_ORDER_REVIEW_REQUIRED: " + file);
       text = line + newline + text;
       diff.push("+ " + line);
@@ -118,6 +124,12 @@ async function plan(root: string) {
   return { preparation, changes, summary, hash, insert, modelHash };
 }
 
+/** Re-evaluate the real Host, application files and instance before a no-op receipt. */
+export async function ystLoginStillCurrent(root: string, identity: string): Promise<boolean> {
+  const current = await plan(root);
+  return current.hash === identity && !current.insert && !current.preparation.files.length && !current.changes.length;
+}
+
 /** Use the same confirmation, change tracking and recovery facilities as the other Creator tools. */
 export function registerYstLogin(add: AddCreatorTool, context: ToolContext, confirm: ConfirmCreatorTool) {
   add(name, "Preview or confirm official YST standalone login. Installs the npm application, connects standard frontend Host files and inserts one application gate. No backend edits.",
@@ -126,6 +138,7 @@ export function registerYstLogin(add: AddCreatorTool, context: ToolContext, conf
       const proposed = await plan(context.root);
       if (preview) return proposed.summary;
       if (!proposed.insert && !proposed.preparation.files.length && !proposed.changes.length) {
+        context.noChangeOutcome = { toolName: name, status: "already_current", identity: proposed.hash };
         return { changed: false, ...proposed.summary };
       }
       const messages = context.messages ?? defaultAgentMessages;
@@ -138,32 +151,92 @@ export function registerYstLogin(add: AddCreatorTool, context: ToolContext, conf
         await context.validation?.ensureBaseline();
         const current = await plan(context.root);
         if (current.hash !== proposed.hash) throw new Error("YST_PLAN_STALE");
-        const run = async (apply: () => Promise<string[]>, plannedFiles?: readonly string[]) => {
+        const rollbackFiles = new Map<string, CreatorFileState>();
+        const createdDirsBefore = new Set(context.activity.createdDirectories);
+        const run = async (apply: () => Promise<{ changedPaths: string[]; createdHashes?: Record<string, string> }>, plannedFiles?: readonly string[]) => {
           const before = await context.activity.captureSource(plannedFiles);
           context.signal.throwIfAborted();
-          let changedPaths: string[] | undefined;
-          try { changedPaths = await apply(); }
-          finally { await context.activity.observeOperatorChanges(before, changedPaths ? { changedPaths } : undefined); }
+          let result: Awaited<ReturnType<typeof apply>> | undefined;
+          try {
+            result = await apply();
+          } finally {
+            await context.activity.observeOperatorChanges(before, result);
+          }
+          const conflicts: string[] = [];
+          for (const file of result.changedPaths) {
+            const previous = before.get(file) ?? { exists: false, hash: CREATOR_MISSING_FILE_HASH };
+            if (!rollbackFiles.has(file)) rollbackFiles.set(file, previous);
+            if (plannedFiles) {
+              const hash = result.createdHashes?.[file];
+              if (!hash || context.activity.after.get(file)?.hash !== hash) {
+                // Keep external edits out of the receipt. Compare only with the Operator's write.
+                if (hash) context.activity.recordAfter(file, { exists: true, hash });
+                context.activity.unrecoverablePaths.add(file);
+                conflicts.push(file);
+              }
+            }
+          }
+          if (conflicts.length) throw new Error("CREATOR_RUN_FILE_CHANGED_EXTERNALLY: " + conflicts.join(", "));
         };
         const applyChange = async ({ file, before, text }: typeof current.changes[number]) => {
           context.signal.throwIfAborted();
           await context.activity.capture(file);
           await replaceCreatorFileAtomically(context.root, file, text, before, context.signal);
+          rollbackFiles.set(file, before);
           context.activity.recordAfter(file, { exists: true, content: text, hash: creatorContentHash(text) });
           context.activity.revision++;
           await context.activity.observations.observe(file);
         };
+        const rollback = async () => {
+          for (const [file, before] of [...rollbackFiles].reverse()) {
+            if (context.activity.unrecoverablePaths.has(file)) continue;
+            try {
+              const written = context.activity.after.get(file);
+              if (!written) throw new Error("CREATOR_TRANSACTION_CONTENT_UNAVAILABLE");
+              // Compare against our write inside the filesystem helper, never against a fresh read.
+              if (!before.exists) await removeCreatorFile(context.root, file, written);
+              else if (before.content !== undefined) await replaceCreatorFileAtomically(context.root, file, before.content, written);
+              else throw new Error("CREATOR_TRANSACTION_CONTENT_UNAVAILABLE");
+              context.activity.recordAfter(file, before);
+              await context.activity.observations.observe(file);
+            } catch {
+              context.activity.unrecoverablePaths.add(file);
+            }
+          }
+          const createdDirs = [...context.activity.createdDirectories]
+            .filter(dir => !createdDirsBefore.has(dir))
+            .sort((a, b) => b.length - a.length);
+          for (const dir of createdDirs) {
+            try {
+              await rmdir(resolveCreatorProjectFile(context.root, dir).absolutePath);
+              context.activity.createdDirectories.delete(dir);
+            } catch { /* Keep non-empty or already-removed directories. */ }
+          }
+        };
         // Vite restarts on config changes. Start that restart before any module can request a page reload.
         // RunActivity preserves first-write order for undo and reapply as well.
-        const proxy = current.changes.find(change => change.file === "vite.config.ts");
-        if (proxy) await applyChange(proxy);
-        if (current.preparation.files.length) {
-          await run(async () => (await completePluginEnablement(context.root, current.preparation)).createdPaths, current.preparation.files);
+        try {
+          const proxy = current.changes.find(change => change.file === "vite.config.ts");
+          if (proxy) await applyChange(proxy);
+          if (current.preparation.files.length) {
+            await run(async () => {
+              const applied = await completePluginEnablement(context.root, current.preparation);
+              return { ...applied, changedPaths: applied.createdPaths };
+            }, current.preparation.files);
+          }
+          for (const change of current.changes) {
+            if (change !== proxy) await applyChange(change);
+          }
+          if (current.insert) await run(() => addAgentUIPlugin(context.root, id, current.modelHash));
+        } catch (error) {
+          await rollback();
+          const conflicts = [...rollbackFiles.keys()].filter(file => context.activity.unrecoverablePaths.has(file));
+          if (conflicts.length) {
+            throw Object.assign(new Error(messages.ystRollbackConflict + " " + conflicts.join(", "), { cause: error }),
+              { code: "CREATOR_RUN_FILE_CHANGED_EXTERNALLY" });
+          }
+          throw error;
         }
-        for (const change of current.changes) {
-          if (change !== proxy) await applyChange(change);
-        }
-        if (current.insert) await run(async () => (await addAgentUIPlugin(context.root, id, current.modelHash)).changedPaths);
         return { status: "applied", ...current.summary };
       }, proposed.hash);
     });
