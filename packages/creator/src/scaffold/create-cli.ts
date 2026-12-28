@@ -44,6 +44,7 @@ function formatCdTarget(targetPath: string): string {
 const templateChoices: Readonly<Record<string, AgentUIMode>> = { "1": "assistant", "2": "embedded", "3": "platform" };
 
 export interface CreateCLIDependencies {
+  inspectEnvironment?: (explicitPython?: string) => ReturnType<typeof inspectBackendEnvironment>;
   probeLatest?: BackendLatestProbe;
   prompter?: ScaffoldPrompter;
 }
@@ -194,7 +195,9 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
       const envSpinner = prompter.isInteractive ? prompter.spinner(messages.checkingEnvironment) : undefined;
       if (!prompter.isInteractive) output(messages.checkingEnvironment);
       const explicitPython = values.python?.trim() || process.env.ZA38_PYTHON?.trim();
-      const environment = await inspectBackendEnvironment(undefined, explicitPython ? { explicitPython } : {});
+      const environment = await (dependencies.inspectEnvironment
+        ? dependencies.inspectEnvironment(explicitPython)
+        : inspectBackendEnvironment(undefined, explicitPython ? { explicitPython } : {}));
       const python = environment.python;
       const executable = python.status === "ready" ? python.installation.executable : undefined;
       const packageName = environment.tool.packageName;
@@ -276,14 +279,6 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
             messages.backendUpgradeHint,
             ...commandLines(upgradeLabels, formatPipUpgradeCommand(python.installation.executable, packageName)),
           ].join("\n"));
-        }
-
-        if (environment.ready && python.status === "ready") {
-          if (backendSpec) {
-            sections.push(format(messages.backendGenerateCommand, backendSpec.specPath) + (backendSpec.allowPlaintextSecrets ? " --allow-plaintext-secrets" : ""));
-          } else if (executable) {
-            sections.push(commandLines(createLabels, formatBackendCreateCommand(executable, environment.tool.createCommand)).join("\n"));
-          }
         }
 
         prompter.note(sections.join("\n\n"), messages.backendEnvironmentTitle);

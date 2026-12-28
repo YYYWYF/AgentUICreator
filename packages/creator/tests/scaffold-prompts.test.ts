@@ -399,6 +399,52 @@ describe("scaffold @clack/prompts adapter", () => {
     expect(envNote?.message).toContain("后端包名：");
   });
 
+  it("omits the redundant backend creation command from the interactive ready environment card", async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), "za38-prompts-create-backend-ready-"));
+    tempDirs.push(parent);
+    const targetDir = path.join(parent, "backend-app");
+
+    const { adapter, calls } = createStubAdapter({
+      text: [targetDir],
+      select: ["2"],
+    });
+    const prompter = createScaffoldPrompter({
+      messages: zhCN.scaffold,
+      interactive: true,
+      adapter,
+    });
+    await expect(runCreateCLI(["--no-install"], {
+      prompter,
+      probeLatest: async () => undefined,
+      inspectEnvironment: async () => ({
+        python: {
+          status: "ready",
+          installation: {
+            command: "python",
+            args: [],
+            version: [3, 12, 4],
+            executable: path.join(parent, "missing-python-exec"),
+          },
+        },
+        packageStatus: "ready",
+        packageVersion: "0.1.15",
+        tool: {
+          packageName: "za38-02-agent-core-cli",
+          installCommand: "python -m pip install za38-02-agent-core-cli",
+          upgradeCommand: "python -m pip install --upgrade za38-02-agent-core-cli",
+          createCommand: "python -m za38_02_agent_core_cli init",
+        },
+        ready: true,
+      }),
+    })).rejects.toThrow("后端工程创建失败");
+    expect(calls.spinnerEvents).toContain(`stop:${zhCN.scaffold.backendEnvironmentReady}`);
+    const envNote = calls.note.find(item => item.title === zhCN.scaffold.backendEnvironmentTitle);
+    expect(envNote?.message).toContain("Python 3.12.4");
+    expect(envNote?.message).toContain("已在当前 Python 环境中找到后端脚手架包 0.1.15");
+    expect(envNote?.message).not.toContain("后端创建命令");
+    expect(envNote?.message).not.toContain("za38_02_agent_core_cli init");
+  });
+
   it("retries backend metadata fields in place without losing accepted dependencies", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "za38 源目录 "));
     tempDirs.push(root);
