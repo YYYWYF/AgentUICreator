@@ -98,6 +98,7 @@ export const zhCN = {
     "unavailable": "认证服务暂时不可用，请稍后重试。",
     "forbidden": "当前账号没有访问权限。",
     "preview": "预览连接尚未就绪，请重试。",
+    "connected": "当前预览不使用应用登录态。请切换到 Mock 或应用原连接，或在独立窗口联调指定后端。",
     "external": "请在独立窗口完成登录后重试。",
     "storage": "请允许本页使用会话存储后重试。",
     "notSignedIn": "未登录",

@@ -2,8 +2,9 @@
 export const ystConfig: {
   base: string;
   api: string;
+  returnQuery: readonly string[];
   renewal: 'server' | 'memory';
-} = { base: '/', api: '/api/auth', renewal: 'server' };
+} = { base: '/', api: '/api/auth', returnQuery: ['threadId', 'view', 'item', 'q'], renewal: 'server' };
 
 export const landing = ystConfig.base + 'login';
 export const scope = 'yst:' + ystConfig.base + ':' + ystConfig.api;

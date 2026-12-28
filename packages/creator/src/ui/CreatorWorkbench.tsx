@@ -1482,6 +1482,9 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     } catch (error) {
       if (session === sessionRef.current) {
         const code = error instanceof Error && "code" in error ? error.code : undefined;
+        if (code === "YST_HOST_CONNECTION_REQUIRED") return fail(localeMessages.commands.ystConnectionRequired);
+        if (code === "YST_PROVIDER_CONFLICT") return fail(localeMessages.commands.ystConflict);
+        if (typeof code === "string" && code.startsWith("YST_STANDALONE_ONLY")) return fail(localeMessages.commands.ystStandalone);
         fail(code === "CREATOR_COMMAND_BUSY" || code === "OPERATOR_BUSY" ? localeMessages.commands.busy : parsed.id === "takeover" ? code === "PLUGIN_SOURCE_PLAN_STALE" ? localeMessages.commands.takeoverStale : formatLocaleMessage(localeMessages.commands.takeoverFailed, typeof code === "string" ? code : "CREATOR_COMMAND_FAILED") : code === "PLUGIN_ENABLEMENT_PREPARATION_STALE" ? localeMessages.commands.preparationStale : preparationStarted ? localeMessages.commands.preparationFailed : parsed.id === "sync" ? localeMessages.commands.syncFailed : parsed.id === "enable" || parsed.id === "disable" ? localeMessages.commands.toggleFailed : localeMessages.commands.failed);
       }
     } finally {

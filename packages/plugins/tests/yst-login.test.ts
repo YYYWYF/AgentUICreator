@@ -254,3 +254,124 @@ it('clears local identity before a failed sign out and retries only logout', asy
   expect(h.session.getSnapshot()).toMatchObject({ user: null, error: null, issue: 'signedOut' });
   expect(h.request.mock.calls.map(args => args[0])).toEqual(['/api/auth/current-status', '/api/auth/logout', '/api/auth/logout']);
 });
+
+it('does not navigate or query the application for an unselected preview Agent', async () => {
+  const h = await host(undefined, true);
+  Object.assign(h.browser, {
+    __agentUIPreviewEnvironment: { type: 'mock', identity: 'mock-a', agentId: 'A' },
+    __agentUIPreviewEnvironmentReady: true,
+  });
+  h.request.mockResolvedValue(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  const selected = h.api.acquireYstSession('A');
+  const other = h.api.acquireYstSession('B');
+  disposals.push(selected.dispose, other.dispose);
+  await Promise.all([selected.restore(), other.restore()]);
+  expect(selected.gate.getSnapshot().status).toBe('ready');
+  expect(other.gate.getSnapshot().status).toBe('blocked');
+  expect(h.request).not.toHaveBeenCalled();
+  expect(h.navigate).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('starts at most one navigation for simultaneous Agents (development %s)', async dev => {
+  const h = await host(undefined, dev);
+  const second = h.api.acquireYstSession('B');
+  disposals.push(second.dispose);
+  h.request.mockImplementation(async () => Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await Promise.all([h.session.restore(), second.restore()]);
+  expect(h.navigate).toHaveBeenCalledOnce();
+});
+
+it('revokes old requests even if the same account returns after an identity change', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse()).mockResolvedValueOnce(statusResponse('B')).mockResolvedValueOnce(statusResponse());
+  await h.session.restore();
+  const phases: string[] = [];
+  h.session.gate.subscribe(() => phases.push(h.session.gate.getSnapshot().status));
+  const late = pendingResponse();
+  const old = h.api.ystFetch(undefined, () => late.promise)('/history');
+  const check = h.api.ystFetch(undefined, async () => new Response(null, { status: 401 }));
+  await check('/chat');
+  await check('/chat');
+  expect(phases).toEqual(['blocked', 'ready', 'blocked', 'ready']);
+  late.send(new Response('stale history'));
+  await expect(old).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+it('keeps logout failure retryable after reload without restoring a stale cookie', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse()).mockRejectedValueOnce(new Error('offline'));
+  await h.session.restore();
+  await h.session.signOut();
+  h.session.dispose();
+  const reload = h.api.acquireYstSession();
+  disposals.push(reload.dispose);
+  await reload.restore();
+  expect(reload.getSnapshot().error).toBe('sign-out-failed');
+  h.request.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await reload.retry?.();
+  expect(h.request.mock.calls.map(c => c[0])).toEqual(['/api/auth/current-status', '/api/auth/logout', '/api/auth/logout']);
+});
+
+it('rechecks a restored back-forward cache page and locks on missed logout', async () => {
+  const h = await host();
+  h.request.mockResolvedValueOnce(statusResponse()).mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await h.session.restore();
+  h.browser.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  await vi.waitFor(() => expect(h.session.getSnapshot().issue).toBe('signedOut'));
+  expect(h.storage.has(h.config.signedOut)).toBe(true);
+  expect(h.navigate).not.toHaveBeenCalled();
+});
+
+it('waits for deferred Dock startup then authenticates when the panel stays closed', async () => {
+  const h = await host(undefined, true);
+  vi.stubGlobal('document', { getElementById: () => null, querySelector: () => ({}) });
+  await h.session.restore();
+  expect(h.request).not.toHaveBeenCalled();
+  h.request.mockResolvedValueOnce(statusResponse());
+  vi.stubGlobal('document', { getElementById: () => ({ hasAttribute: () => false }) });
+  h.browser.dispatchEvent(new Event('agent-ui:preview-connecting'));
+  await vi.waitFor(() => expect(h.session.gate.getSnapshot().status).toBe('ready'));
+  expect(h.request).toHaveBeenCalledOnce();
+});
+
+it('does not put credential fragments in the saved target or send them to login', async () => {
+  const h = await host('https://app.test/orders#access_token=test-only');
+  h.request.mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await h.session.restore();
+  expect(h.navigate).toHaveBeenCalledOnce();
+  expect(JSON.stringify([h.navigate.mock.calls, ...h.storage])).not.toContain('test-only');
+  await expect(h.session.signIn({ account: '', password: '' })).rejects.toThrow('YST_PASSWORD_SIGN_IN_UNSUPPORTED');
+});
+
+it('keeps connected preview blocked until the application connection is explicitly restored', async () => {
+  const h = await host(undefined, true);
+  Object.assign(h.browser, { __agentUIPreviewEnvironment: { type: 'connected', identity: 'other' } });
+  await h.session.restore();
+  expect(h.session.getSnapshot().issue).toBe('connected');
+  expect(h.request).not.toHaveBeenCalled();
+  h.request.mockResolvedValueOnce(statusResponse());
+  Object.assign(h.browser, { __agentUIPreviewEnvironment: undefined, __agentUIPreviewEnvironmentReady: true });
+  h.browser.dispatchEvent(new Event('agent-ui:preview-environment'));
+  await vi.waitFor(() => expect(h.session.gate.getSnapshot().status).toBe('ready'));
+});
+
+it('rejects business requests before restore and during local lockout', async () => {
+  const h = await host();
+  const send = vi.fn<typeof fetch>();
+  const request = h.api.ystFetch(undefined, send);
+  await expect(request('/chat')).rejects.toMatchObject({ name: 'AbortError' });
+  h.request.mockResolvedValueOnce(statusResponse()).mockRejectedValueOnce(new Error('offline'));
+  await h.session.restore();
+  await h.session.signOut();
+  await expect(request('/history')).rejects.toMatchObject({ name: 'AbortError' });
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('preserves approved route keys but drops preview controls and arbitrary identity fields', async () => {
+  const h = await host('https://app.test/work?threadId=abc&creator-dock&open_id=private&%61ccess_token=test#notes');
+  h.request.mockResolvedValueOnce(Response.json({ returnCode: 'AUTH0401' }, { status: 401 }));
+  await h.session.restore();
+  const login = new URL(h.navigate.mock.calls[0]![0]);
+  expect(login.searchParams.get('redirect_uri')).toBe('https://app.test/work?threadId=abc#notes');
+  expect(JSON.stringify([...h.storage])).not.toMatch(/creator-dock|private|token/);
+});

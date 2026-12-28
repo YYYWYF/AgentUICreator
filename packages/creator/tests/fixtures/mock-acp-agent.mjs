@@ -158,6 +158,13 @@ async function handle({ id, method, params, result: reply }) {
       result(id, { stopReason: "end_turn" });
       return;
     }
+    if (text === "独立应用接入一事通登录，侧栏底部显示账号和退出入口") {
+      const preview = await call(session, "connect_yst_login", { preview: true });
+      const response = preview.ok ? await call(session, "connect_yst_login", { preview: false }) : preview;
+      textUpdate(sessionId, JSON.stringify(response));
+      result(id, { stopReason: "end_turn" });
+      return;
+    }
     if (text === "takeover") {
       const response = await call(session, "takeover_plugin_source", { pluginId: "composer" });
       textUpdate(sessionId, JSON.stringify(response));
@@ -180,6 +187,17 @@ async function handle({ id, method, params, result: reply }) {
     }
     if (text.startsWith("Creator Host executed")) {
       const applied = JSON.parse(text.split("\n").at(-1));
+      if (applied.applicationPlugins?.includes("yst-login")) {
+        const snapshot = await call(session, "inspect_ui_project", { view: "composition" });
+        const { appUIModel, pluginInstances } = snapshot.result;
+        const history = pluginInstances.find(item => item.pluginId === "conversation-thread-list");
+        const mutation = await call(session, "mutate_app_ui_model", {
+          appUIModelHash: appUIModel.hash,
+          operations: [{ type: "insert_layout_relative", anchorRef: history.target.slotRef, direction: "below",
+            size: "max-content", node: { type: "slot", plugins: [{ pluginId: "auth-account" }] } }],
+        });
+        if (!mutation.ok) throw Error(JSON.stringify(mutation));
+      }
       if (applied.targetPluginId === "example-card") {
         const edit = await call(session, "create_ui_source_file", { path: "src/ui/plugins/example-card/marker.ts", content: "export const authorized = true;\n" });
         if (!edit.ok) throw Error(JSON.stringify(edit));

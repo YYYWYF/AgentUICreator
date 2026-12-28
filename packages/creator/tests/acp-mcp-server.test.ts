@@ -8,6 +8,7 @@ import { initializeAgentUIProject } from "@za38.03/agent-ui-creator/bootstrap";
 import { createAgentUIInitializationHost } from "@za38.03/agent-ui-creator/project/dev";
 import { CreatorProcessManager } from "../src/CreatorProcessManager.js";
 import { requestOperator } from "../src/agent/operator.js";
+import { initializeYstHost } from "./support/yst-host.js";
 import { isRecord } from "../src/agent/runtimeContract.js";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -15,7 +16,7 @@ const mockAgent = fileURLToPath(new URL("./fixtures/mock-acp-agent.mjs", import.
 async function fixture(
   context: TestContext,
   mode = "domain-write",
-  initialize = false,
+  initialize: boolean | "platform" = false,
   verificationMode = "static_only",
   extraEnv: Record<string, string | undefined> = {},
 ) {
@@ -35,7 +36,8 @@ async function fixture(
     try { await manager.dispose(); }
     finally { await rm(root, { recursive: true, force: true }); }
   });
-  if (initialize) {
+  if (initialize === "platform") await initializeYstHost(root);
+  else if (initialize) {
     await mkdir(path.join(root, "src"));
     const packageNames = ["@za38.03/agent-ui-core", "@za38.03/agent-ui-renderer", "@za38.03/agent-ui-runtime", "@za38.03/agent-ui-plugins",
       "react", "react-dom", "typescript"];
@@ -367,3 +369,26 @@ test("routes ACP runtime layout inspection through the existing preview observat
   expect(JSON.parse(result)).toMatchObject({ ok: true, result: { compositionFresh: true, observationRefresh: { status: "received" } } });
   expect(events.at(-1)).toMatchObject({ result: { completion: "success" } });
 }, 90_000);
+
+test("controlled ACP confirms YST Host edits and composes a sidebar account in one undoable run", async context => {
+  const f = await fixture(context, "domain-write", "platform");
+  const entry = path.join(f.root, "src/main.tsx");
+  const model = path.join(f.root, "src/agent-ui/app-ui.json");
+  const originalEntry = await readFile(entry, "utf8");
+  const originalModel = await readFile(model, "utf8");
+  const request = "独立应用接入一事通登录，侧栏底部显示账号和退出入口";
+  const proposed = await f.run("yst-connect", request);
+  expect(proposed.at(-1), JSON.stringify(proposed)).toMatchObject({ result: { completion: "needs_user_input" } });
+  expect(await readFile(entry, "utf8")).toBe(originalEntry);
+  const approved = await f.run("yst-approved", request, answerFrom(proposed, [["approve"]]));
+  expect(approved.at(-1), JSON.stringify(approved.at(-1)) + f.logs.join("\n")).toMatchObject({
+    type: "RUN_FINISHED", result: { completion: "success", receipt: { transaction: { runId: "yst-connect", undoable: true } } },
+  });
+  expect(await readFile(entry, "utf8")).toMatch(/^import ".+bootstrap-callback";/);
+  const applied = await readFile(model, "utf8");
+  expect(applied.match(/"yst-login"/gu)).toHaveLength(1);
+  expect(applied.match(/"auth-account"/gu)).toHaveLength(1);
+  expect((await f.post("/creator-control", { threadId: "fixture", runId: "yst-connect", action: "undo" })).ok).toBe(true);
+  expect(await readFile(entry, "utf8")).toBe(originalEntry);
+  expect(await readFile(model, "utf8")).toBe(originalModel);
+}, 120_000);

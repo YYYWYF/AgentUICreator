@@ -16,7 +16,7 @@ export interface YstUser {
   platformUserType?: string;
   avatarUrl?: string;
 }
-export type LoginIssue = 'signedOut' | 'invalid' | 'callback' | 'configuration' | 'unavailable' | 'forbidden' | 'preview' | 'external' | 'storage';
+export type LoginIssue = 'signedOut' | 'invalid' | 'callback' | 'configuration' | 'unavailable' | 'forbidden' | 'preview' | 'connected' | 'external' | 'storage';
 export interface AuthUser {
   yst?: YstUser;
   displayId?: string | null;

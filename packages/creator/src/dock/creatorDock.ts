@@ -148,6 +148,7 @@ export function installCreatorDock({ creatorUrl, workspaceId, messages, initiall
   let restoreOpen = initiallyOpen;
   try { restoreOpen ||= sessionStorage.getItem(openKey) === "true"; } catch { /* Keep the configured initial state. */ }
   if (restoreOpen) toggle.click();
+  else window.dispatchEvent(new Event("agent-ui:preview-connecting"));
   return () => {
     window.removeEventListener("resize", resize);
     host.remove();

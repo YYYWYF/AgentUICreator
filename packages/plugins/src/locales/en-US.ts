@@ -98,6 +98,7 @@ export const enUS = {
     "unavailable": "Authentication unavailable. Try again later.",
     "forbidden": "Access denied for this account.",
     "preview": "Preview is not ready. Retry the connection.",
+    "connected": "This preview cannot use the application session. Select Mock or the application connection, or test the selected backend in a separate window.",
     "external": "Sign in in a separate window, then retry.",
     "storage": "Allow session storage and retry.",
     "notSignedIn": "Not signed in",

@@ -64,3 +64,31 @@ pnpm check:package-integrity
 工作区构建、包构建、发布元数据、完整性与国际化检查通过。Creator、Operator、Runtime 类型检查通过。Plugins 类型检查仍为基线相同的七处 Web Component 诊断。项目代码检查与 P0 相比仅检查文件数增加，格式和未使用声明问题未增加。
 
 **尚未完成真实验收**　A06–A10 的真实回调、实际 SDK、端点保护、跨页轮换、凭据撤销、真实双账号数据隔离，以及 A11 的读屏和主题、A12 的真实 Windows 与部署环境均需另行验证。目标工程的额外业务请求、非标准挂载点、早发脚本、已有认证需要逐个审阅。未发布。
+
+## P5 · 本地评审与独立应用验收
+
+2026-12-28，复查 P0–P4。本次使用临时 Platform 工程、虚构账号和回环地址。保留默认裸 ACP 行为，未接入后端工程，未发布。
+
+| 场景 | 复验方法与观察 |
+| --- | --- |
+| T02、T29–T31 · 受控 Creator | 以 `CREATOR_ACP_BARE=0` 启动 Creator，测试进程按固定脚本调用 MCP，先预览再确认，批准后重新读取布局，在默认历史列表下方追加 `auth-account`。登录与账号各一份，撤回后入口和布局恢复原文。模型自主选工具、识别已有退出入口和生成后端短提示仍待真实 Harness 验证 |
+| T17 · 账号操作 | Chrome 中账号名称和四位工号可见，Esc 收起、Enter 重开菜单，退出按钮获得焦点。服务端退出模拟返回 503，发起页刷新保留重试，另一页刷新保持已退出。重试成功后主动登录，显示第二个账号。403 不自动跳转，服务恢复后重试进入工作区 |
+| T23 · 会话边界 | 回归测试先复现后修复并发 Agent 导航、未选中 Agent 抢占预览、A → B → A 旧历史回包、退出失败刷新丢失重试、浏览器前进后退缓存恢复漏检。应用内同源业务请求在会话尚未就绪、已锁定时中止。回跳默认只保留 threadId、view、item、q 和简单业务锚点，其他业务参数由项目在 bootstrap-callback.ts 的 returnQuery 中审阅配置 |
+| T25 · 预览隔离 | 使用实际 Vite Dock 脚本和模拟面板通过 MessageChannel 握手。显式打开和无查询参数恢复展开均进入 Mock。Mock、指定后端及原应用切换中，7 次模拟历史请求都未向上游传 Cookie 或 Authorization，模拟 401 未触发应用登录。指定后端不支持复用应用身份。完整 Workbench 和真实上游待验 |
+| 接入限制 | 通用添加路径不承担首次 Host 改造。辅助工具只处理标准 Host，缺少历史入口、出现额外脚本、已有请求或身份时需要人工核实。通用启用与密码登录冲突会提示处理。浮窗和嵌入仅使用宿主认证 |
+| 临时依赖环境 | 独立临时工程首次校验未指定包管理器，系统 pnpm 11 尝试解析本地链接依赖，返回 committed_unverified。按仓库的 pnpm 8.12.0 重新生成工程后受控流程返回 success。未修改工作区依赖 |
+
+补充复验入口如下。先完成包构建，再执行 Creator 集成测试。Renderer 需要使用包的 test 脚本准备源码视图。
+
+```sh
+pnpm --filter @za38.03/agent-ui-creator exec vitest run tests/acp-mcp-server.test.ts -t "controlled ACP confirms|bare"
+pnpm --filter @za38.03/agent-ui-creator test:operator tests/plugin-enablement.test.ts tests/yst-project.test.ts tests/plugin-default-enablement.test.ts
+pnpm --dir packages/renderer test tests/application-session-boundary.test.tsx tests/auth-session.test.ts tests/auth-gate-integration.test.ts tests/host-user-account.test.tsx
+pnpm --dir packages/runtime exec vitest run tests/multi-agent.test.tsx tests/multi-agent-ui.test.tsx
+```
+
+内网 SDK、真实凭据轮换与撤销、跨账号服务端授权、非标准上传和审批、真实 Windows、读屏与部署仍需单独验收。模拟结果不能用于发布签收。
+
+**本轮结果**　294 项定向测试通过，其中 Creator 145 项（含 2 项 ACP 串联测试）、Operator 17 项、Plugins 102 项、Renderer 13 项、Runtime 17 项。最终构建产物另起临时工程复测，受控 ACP 完成接入，未声明 Creator 依赖时 TypeScript 与 Vite 生产构建通过。生产浏览器回跳保留 item 与锚点，移除 creator-preview 和模拟身份字段。重新接入开发 Dock 后，指定后端只显示隔离说明，切回应用原连接恢复账号和历史请求。
+
+包构建、发布元数据、包完整性、国际化、Creator 与 Operator 类型检查通过。Plugins 类型检查仍有 web-component-element.test.tsx 的 7 处 HTMLElement.config 错误。check:project-code 的格式差异与 3 处未使用声明同 P4。未跑全仓测试。

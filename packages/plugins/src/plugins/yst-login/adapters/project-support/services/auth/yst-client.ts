@@ -48,7 +48,12 @@ function safeTarget(path: string) {
       target.pathname !== landing &&
       !target.pathname.startsWith(ystConfig.api + '/')
     ) {
-      return target.pathname + target.search + target.hash;
+      // Only approved navigation keys and ordinary business anchors can leave this page.
+      for (const key of [...target.searchParams.keys()]) {
+        if (!ystConfig.returnQuery.includes(key)) target.searchParams.delete(key);
+      }
+      const anchor = /^#[\p{L}\p{N}._~/-]+$/u.test(target.hash) ? target.hash : '';
+      return target.pathname + target.search + anchor;
     }
   } catch {
     /* Fall back to the configured root. */
@@ -60,11 +65,14 @@ function source(agentId?: string) {
   if (!development) return 'application';
   const preview = getPreviewAgentEnvironment(true, agentId);
   if (preview) return preview.type === 'mock' ? 'mock' : 'connected';
+  // A handshake for a different Agent must not start application SSO in this tab.
+  if (window.__agentUIPreviewEnvironment) return 'connected';
   if (window.__agentUIPreviewEnvironmentReady) return 'application';
   const query = new URLSearchParams(location.search);
-  return query.has('creator-preview') ||
-    query.has('creator-dock') ||
-    document.getElementById('agent-ui-creator-dock')?.hasAttribute('data-connecting')
+  const dock = document.getElementById('agent-ui-creator-dock');
+  // A deferred Dock script can restore its open panel after React starts.
+  if (!dock && document.querySelector?.('script[data-creator-workspace]')) return 'waiting';
+  return query.has('creator-preview') || query.has('creator-dock') || dock?.hasAttribute('data-connecting')
     ? 'waiting'
     : 'application';
 }
@@ -89,6 +97,7 @@ export function createYstClient(agentId?: string) {
   let channel: BroadcastChannel | undefined;
   let confirmedAt = 0;
   let locked = false;
+  let started = false;
 
   function stop() {
     ++generation;
@@ -133,6 +142,7 @@ export function createYstClient(agentId?: string) {
   }
   function schedule(expires: unknown) {
     clearTimeout(renewal);
+    deadline = 0;
     if (typeof expires !== 'number' || !Number.isFinite(expires) || expires <= 0) return;
     const delay = Math.max(1000, expires * 1000 - (canRenew() ? Math.min(60000, expires * 200) : 0));
     deadline = Date.now() + delay;
@@ -159,7 +169,9 @@ export function createYstClient(agentId?: string) {
       if (current !== generation) return;
       if (!response.ok || !record(result) || result.returnCode !== 'SUC0000' || !record(result.body)) {
         refresh = undefined;
-        if (record(result) && result.returnCode === 'AUTH0401') return beginLogin();
+        if (response.status === 403) return block('forbidden');
+        if ((response.ok || response.status === 401) && record(result) && result.returnCode === 'AUTH0401')
+          return beginLogin();
         const code = record(result) && typeof result.returnCode === 'string' ? result.returnCode : '';
         return block(Object.hasOwn(failures, code) ? failures[code]! : 'unavailable');
       }
@@ -176,14 +188,14 @@ export function createYstClient(agentId?: string) {
       if (current === generation) block('unavailable');
     }
   }
-  function lock(at: number) {
+  function lock(at: number, pending = false) {
     if (at < confirmedAt || source(agentId) !== 'application') return;
     stop();
     locked = true;
     consumeCallback();
     try {
       sessionStorage.removeItem(attempt);
-      sessionStorage.setItem(signedOut, String(at));
+      sessionStorage.setItem(signedOut, pending ? 'pending' : String(at));
     } catch {
       return block('storage');
     }
@@ -214,8 +226,14 @@ export function createYstClient(agentId?: string) {
     deadline = 0;
     emit({ status: 'anonymous', user: null, busy: false, error: failed ? 'sign-out-failed' : null, issue });
   }
-  function grant(user: AuthUser) {
-    if (snapshot.user && snapshot.user.userId !== user.userId) block('signedOut');
+  function grant(user: AuthUser, lifetime?: unknown) {
+    if (snapshot.user && snapshot.user.userId !== user.userId) {
+      // Revoke the ready epoch even for A → B → A within the same document.
+      ++generation;
+      refresh = undefined;
+      block('signedOut');
+    }
+    schedule(lifetime);
     emit({ status: 'authenticated', busy: false, error: null, user });
   }
   function beginLogin() {
@@ -242,12 +260,13 @@ export function createYstClient(agentId?: string) {
   function mockUser(): AuthUser {
     return profile({ open_id: 'preview', user_name: 'Preview' })!;
   }
-  async function check(current: number, allowRenew = true, lifetime?: unknown) {
+  async function check(current: number, allowRenew = true, lifetime?: unknown, resuming = false) {
     let saved: unknown;
     try {
       const raw = sessionStorage.getItem(attempt);
       saved = raw && JSON.parse(raw);
-      if (locked || (sessionStorage.getItem(signedOut) && !saved)) return block('signedOut');
+      const marker = sessionStorage.getItem(signedOut);
+      if (locked || (marker && !saved)) return block('signedOut', marker === 'pending');
     } catch {
       return block('storage');
     }
@@ -258,7 +277,9 @@ export function createYstClient(agentId?: string) {
       const code = record(result) && typeof result.returnCode === 'string' ? result.returnCode : '';
       if (response.status === 403) return block('forbidden');
       if (code === 'AUTH0401' && (response.status === 401 || response.ok)) {
-        if (saved || callbackPending) return block('callback');
+        if (resuming) return lock(Date.now());
+        if (saved || callbackPending || sessionStorage.getItem(attempt)) return block('callback');
+        if (sessionStorage.getItem(signedOut)) return block('signedOut');
         if (allowRenew && snapshot.user && canRenew()) return renew(current);
         return beginLogin();
       }
@@ -286,8 +307,7 @@ export function createYstClient(agentId?: string) {
         confirmedAt = Date.now();
         locked = false;
       }
-      schedule(result.body.expires_in ?? lifetime);
-      grant(user);
+      grant(user, result.body.expires_in ?? lifetime);
     } catch {
       if (generation === current) block('unavailable');
     }
@@ -297,6 +317,7 @@ export function createYstClient(agentId?: string) {
     clearTimeout(timer);
     const current = ++generation;
     const mode = source(agentId);
+    previousMode = mode;
     if (mode === 'waiting') {
       emit({ status: 'checking', busy: false, error: null, user: null });
       timer = setTimeout(() => {
@@ -305,14 +326,14 @@ export function createYstClient(agentId?: string) {
       return;
     }
     if (mode === 'mock') return grant(mockUser());
-    if (mode === 'connected') return block('external');
+    if (mode === 'connected') return block('connected');
     await single(() => check(current));
   }
   async function signOut() {
     if (!refs || snapshot.busy) return;
     if (source(agentId) !== 'application') return block('signedOut');
     const at = Date.now();
-    lock(at);
+    lock(at, true);
     const current = generation;
     channel?.postMessage(at);
     emit({ ...snapshot, busy: true });
@@ -321,10 +342,22 @@ export function createYstClient(agentId?: string) {
       if (!response.ok || (response.status !== 204 && (!record(result) || result.returnCode !== 'SUC0000'))) {
         throw new Error('YST_LOGOUT');
       }
-      if (current === generation) block('signedOut');
+      if (current !== generation) return;
+      try {
+        sessionStorage.setItem(signedOut, String(at));
+      } catch {
+        return block('storage');
+      }
+      block('signedOut');
     } catch {
       if (current === generation) block('signedOut', true);
     }
+  }
+  function pageShown(event: PageTransitionEvent) {
+    if (!event.persisted) return wake();
+    if (!snapshot.user || source(agentId) !== 'application') return;
+    // A frozen page may have missed both logout and a subsequent account change.
+    void single(() => check(generation, false, undefined, true));
   }
   let previousMode = source(agentId);
   function switchSource() {
@@ -342,7 +375,7 @@ export function createYstClient(agentId?: string) {
         channel = new window.BroadcastChannel(scope);
         channel.onmessage = receive;
       }
-      window.addEventListener('pageshow', wake);
+      window.addEventListener('pageshow', pageShown);
       window.addEventListener('focus', wake);
       window.addEventListener('visibilitychange', wake);
     }
@@ -358,11 +391,14 @@ export function createYstClient(agentId?: string) {
       beginLogin,
       signOut,
       async signIn() {
-        beginLogin();
+        throw new Error('YST_PASSWORD_SIGN_IN_UNSUPPORTED');
       },
       retry: () => (snapshot.error ? signOut() : restore()),
       restore: async () => {
-        if (refs === 1) await restore();
+        if (!active) return;
+        if (started && refs > 1) return currentTask;
+        started = true;
+        await restore();
       },
       dispose() {
         if (!active) return;
@@ -370,7 +406,7 @@ export function createYstClient(agentId?: string) {
         if (--refs) return;
         stop();
         channel?.close();
-        window.removeEventListener('pageshow', wake);
+        window.removeEventListener('pageshow', pageShown);
         window.removeEventListener('focus', wake);
         window.removeEventListener('visibilitychange', wake);
         listeners.clear();
@@ -383,10 +419,11 @@ export function createYstClient(agentId?: string) {
   function observe() {
     const current = generation;
     const userId = snapshot.user?.userId;
+    if (!userId || gate.status !== 'ready') throw new DOMException('Session unavailable', 'AbortError');
     const valid = () => current === generation && userId === snapshot.user?.userId && source(agentId) === 'application';
     return async (response: Response) => {
       if (!valid()) throw new DOMException('Session changed', 'AbortError');
-      if (response.status !== 401 || !userId) return;
+      if (response.status !== 401) return;
       const body: unknown = response.headers.get('content-type')?.includes('json')
         ? await response
             .clone()
@@ -414,7 +451,11 @@ export function ystFetch(agentId?: string, transport: typeof fetch = globalThis.
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.origin);
     const mode = source(agentId);
-    if (mode === 'waiting') throw new DOMException('Preview pending', 'AbortError');
+    if (
+      mode === 'waiting' ||
+      (development && window.__agentUIPreviewEnvironment && !getPreviewAgentEnvironment(true, agentId))
+    )
+      throw new DOMException('Preview unavailable', 'AbortError');
     if (mode !== 'application') {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
       headers.delete('authorization');

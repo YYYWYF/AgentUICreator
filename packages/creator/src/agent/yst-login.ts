@@ -11,7 +11,11 @@ const id = "yst-login";
 const name = "connect_yst_login";
 
 function replaceOnce(text: string, from: string, to: string, file: string) {
-  if (text.includes(to)) return text;
+  if (text.includes(to)) {
+    const remaining = text.replace(to, "");
+    if (remaining.includes(to) || remaining.includes(from)) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED: " + file);
+    return text;
+  }
   if (text.split(from).length !== 2) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED: " + file);
   return text.replace(from, () => to);
 }
@@ -20,19 +24,19 @@ function replaceOnce(text: string, from: string, to: string, file: string) {
 export async function planYstHost(root: string) {
   const { source } = await projectCommandPaths(root);
   const html = await readCreatorFileState(root, "index.html");
-  if (html.content) {
-    const first = html.content.match(/<script\b[^>]*>/iu)?.[0];
-    if (!first || !/\bsrc=["']\/?src\/main\.tsx["']/u.test(first)) throw new Error("YST_IMPORT_ORDER_REVIEW_REQUIRED: index.html");
+  const scripts = html.content?.match(/<script\b[^>]*>/giu);
+  const entry = scripts?.length === 1 && scripts[0];
+  if (!entry || !/\ssrc=["']\/?src\/main\.tsx["']/u.test(entry) || !/\stype=["']module["']/u.test(entry)) {
+    throw new Error("YST_IMPORT_ORDER_REVIEW_REQUIRED: index.html");
   }
   if (!/^[\p{L}\p{N}_./ -]+$/u.test(source)) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED");
   const relative = path.posix.relative("src", source);
-  const prefix = (relative.startsWith(".") ? "" : "./") + relative + (relative ? "/" : "");
+  const prefix = (relative.startsWith("../") ? "" : "./") + relative + (relative ? "/" : "");
   const history = source + "/plugins/conversation-data-source/definition.ts";
   const data = source + "/services/conversations/data-source.ts";
   const changes = [];
   for (const file of ["src/main.tsx", "src/AgentMount.tsx", history, data, "vite.config.ts"]) {
     const before = await readCreatorFileState(root, file);
-    if (!before.exists && (file === "vite.config.ts" || file === history || file === data)) continue;
     if (!before.content) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED: " + file);
     const newline = before.content.includes("\r\n") ? "\r\n" : "\n";
     const original = before.content;
@@ -53,7 +57,7 @@ export async function planYstHost(root: string) {
       if (!text.includes("createRoot")) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED: " + file);
       prepend('import "' + prefix + 'services/auth/bootstrap-callback";');
     } else if (file === "src/AgentMount.tsx") {
-      if (/\b(?:user|request|beforeRequest)\s*=/u.test(text) || (/\bfetch\s*=/u.test(text) && !text.includes("fetch={ystRequest}"))) {
+      if (/\{\s*\.\.\./u.test(text) || /\b(?:user|request|beforeRequest)\s*=/u.test(text) || (/\bfetch\s*=/u.test(text) && !text.includes("fetch={ystRequest}"))) {
         throw new Error("YST_HOST_AUTH_REVIEW_REQUIRED");
       }
       prepend('import { ystFetch } from "' + prefix + 'services/auth/yst-client";');
@@ -80,7 +84,8 @@ export async function planYstHost(root: string) {
           diff.push(originalAccess + " → connection." + key);
         }
       }
-    } else if (!text.includes("/api/auth")) {
+    } else if (!text.includes('"/api/auth": { target: backend.origin, changeOrigin: true }')) {
+      if (text.includes("/api/auth")) throw new Error("YST_CUSTOM_HOST_REVIEW_REQUIRED: " + file);
       change("proxy: { [proxyPath]:", 'proxy: { "/api/auth": { target: backend.origin, changeOrigin: true }, [proxyPath]:');
     }
     if (original !== text) changes.push({ file, before, text, diff });
@@ -91,10 +96,12 @@ export async function planYstHost(root: string) {
 async function plan(root: string) {
   const preparation = await preparePluginEnablement(root, id);
   if (preparation.packages.length) throw new Error("PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED");
-  const { source } = await projectCommandPaths(root);
+  const { source, model } = await projectCommandPaths(root);
+  const modelHash = (await readCreatorFileState(root, model)).hash;
   for (const [file, required] of [
-    ["auth/session.ts", "YstUser"], ["hooks/useAuthSession.ts", "beginLogin"],
+    ["auth/session.ts", "YstUser"], ["auth/session.ts", "connected"], ["hooks/useAuthSession.ts", "beginLogin"],
     ["auth/yst-client.ts", "acquireYstSession"], ["auth/bootstrap-callback.ts", "consumeCallback"],
+    ["auth/bootstrap-callback.ts", "returnQuery"],
     ["hooks/useYstUser.ts", "useYstUser"],
   ] as const) {
     const state = await readCreatorFileState(root, source + "/services/" + file);
@@ -107,8 +114,8 @@ async function plan(root: string) {
   const summary = { create: preparation.files, applicationPlugins: insert ? [id] : [],
     edits: changes.map(({ file, diff }) => ({ file, diff })) };
   const html = await readCreatorFileState(root, "index.html");
-  const hash = creatorContentHash(JSON.stringify([preparation.stateHash, html.hash, summary, changes.map(change => change.before.hash)]));
-  return { preparation, changes, summary, hash, insert };
+  const hash = creatorContentHash(JSON.stringify([preparation.stateHash, modelHash, html.hash, summary, changes.map(change => change.before.hash)]));
+  return { preparation, changes, summary, hash, insert, modelHash };
 }
 
 /** Use the same confirmation, change tracking and recovery facilities as the other Creator tools. */
@@ -117,7 +124,10 @@ export function registerYstLogin(add: AddCreatorTool, context: ToolContext, conf
     z.object({ preview: z.boolean() }).strict(), async ({ preview }) => {
       if (context.readOnly && !preview) throw new Error("TOOL_PERMISSION_DENIED");
       const proposed = await plan(context.root);
-      if (preview || (!proposed.insert && !proposed.preparation.files.length && !proposed.changes.length)) return proposed.summary;
+      if (preview) return proposed.summary;
+      if (!proposed.insert && !proposed.preparation.files.length && !proposed.changes.length) {
+        return { changed: false, ...proposed.summary };
+      }
       const messages = context.messages ?? defaultAgentMessages;
       const key = "yst-" + proposed.hash;
       return confirm(name, [{ id: key, question: messages.ystQuestion, description: JSON.stringify(proposed.summary, null, 2),
@@ -146,7 +156,7 @@ export function registerYstLogin(add: AddCreatorTool, context: ToolContext, conf
           context.activity.revision++;
           await context.activity.observations.observe(file);
         }
-        if (current.insert) await run(async () => (await addAgentUIPlugin(context.root, id)).changedPaths);
+        if (current.insert) await run(async () => (await addAgentUIPlugin(context.root, id, current.modelHash)).changedPaths);
         return { status: "applied", ...current.summary };
       }, proposed.hash);
     });

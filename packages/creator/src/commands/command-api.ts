@@ -116,6 +116,7 @@ export function createCreatorCommandHandler(workspaces: CreatorWorkspaceManager 
           const available = await getAgentUIAvailablePluginIds(projectRoot);
           if (available.includes(pluginId)) {
             const preparation = await preparePluginEnablement(projectRoot, pluginId);
+            if (pluginId === "yst-login" && "pluginId" in input.args) throw new Error("YST_HOST_CONNECTION_REQUIRED");
             const preparationId = input.args.preparationId;
             if (preparationId) {
               const saved = preparations.get(preparationId);

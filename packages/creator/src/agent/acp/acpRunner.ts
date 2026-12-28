@@ -243,7 +243,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
           if (writes && !execution.pausing && execution.sessionId) execution.client?.cancel(execution.sessionId);
           throw acpError("CREATOR_INTERRUPT_PENDING");
         }
-        const proposes = sensitiveTools.has(name);
+        const proposes = sensitiveTools.has(name) || (name === "connect_yst_login" && args.preview === false);
         if (proposes) execution.preparingConfirmation = true;
         const task = execution.toolWork.then(async () => {
           signal.throwIfAborted();

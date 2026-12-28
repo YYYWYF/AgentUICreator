@@ -1,3 +1,4 @@
+import { checkYstEligibility } from "./yst-eligibility";
 import { resolve as resolveModule } from "import-meta-resolve";
 import { installedPackagePluginIds } from "./plugin-application";
 import { createHash } from "node:crypto";
@@ -44,6 +45,7 @@ export async function setAgentUIPluginEnabled(root: string, instanceId: string, 
     const matches = state.locations.filter(({ plugin }) => plugin.id === instanceId);
     if (matches.length !== 1) throw new Error("PLUGIN_INSTANCE_UNKNOWN");
     const plugin = matches[0]!.plugin;
+    if (enabled) await checkYstEligibility(root, plugin.pluginId);
     const raw = JSON.parse(state.source);
     const rawPlugin = collectAppUIPluginLocations(raw)[state.locations.indexOf(matches[0]!)]!.plugin;
     const changed = (plugin.enabled !== false) !== enabled;
@@ -96,9 +98,14 @@ export async function getAgentUIPluginPlacementGuide(root: string, pluginId: str
 }
 
 /** Add an official Plugin using the installed manifest and the canonical composition transaction. */
-export async function addAgentUIPlugin(root: string, pluginId: string) {
+export async function addAgentUIPlugin(root: string, pluginId: string, expectedModelHash?: string) {
   if (!(await installedPackagePluginIds(root))?.has(pluginId)) throw new Error("PLUGIN_UNAVAILABLE");
-  return placeProjectPlugin(root, pluginId);
+  const preview = await inspectPluginComposition(root);
+  if (expectedModelHash && createHash("sha256").update(preview.source).digest("hex") !== expectedModelHash) {
+    throw new Error("PLUGIN_COMMAND_STALE");
+  }
+  await checkYstEligibility(root, pluginId);
+  return placeProjectPlugin(root, pluginId, preview);
 }
 
 /** Place a definition already present in the project through the standard layout transaction. */

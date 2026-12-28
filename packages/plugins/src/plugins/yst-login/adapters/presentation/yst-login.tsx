@@ -12,6 +12,7 @@ export interface YstLoginPluginProps extends Omit<ComponentProps<'div'>, 'childr
     | 'unavailable'
     | 'forbidden'
     | 'preview'
+    | 'connected'
     | 'external'
     | 'storage'
     | undefined;
@@ -45,7 +46,7 @@ export function CanonicalYstLoginPlugin({
               ? messages[issue]
               : messages.notSignedIn}
       </p>
-      {!pending && (
+      {!pending && issue !== 'connected' && (
         <Button type='button' onClick={login ? onLogin : onRetry}>
           {login ? messages.ystSignIn : messages.retryYst}
         </Button>

@@ -1,4 +1,5 @@
 import { preparePluginEnablement, completePluginEnablement, type PluginEnablementPreparation } from "@za38.03/agent-ui-creator/project/commands";
+import { planYstHost } from "./yst-login.js";
 import { inspectProject } from "./inspection.js";
 import type { ToolContext } from "./tools.js";
 
@@ -27,6 +28,10 @@ export async function prepareCompositionApplications(context: ToolContext, input
     }
   }
   if (ids.has("yst-login") && ids.has("auth-gate")) throw new Error("YST_PROVIDER_CONFLICT");
+  // Generic placement does not confirm or install the Host callback and transports.
+  if (ids.has("yst-login") && (await planYstHost(context.root)).length) {
+    throw new Error("YST_HOST_CONNECTION_REQUIRED: use connect_yst_login");
+  }
   const plans: PluginEnablementPreparation[] = [];
   for (const pluginId of ids) {
     context.signal.throwIfAborted();
