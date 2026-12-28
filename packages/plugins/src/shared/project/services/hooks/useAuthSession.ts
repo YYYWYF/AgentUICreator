@@ -12,6 +12,8 @@ function useAuthSessionController() {
       signIn: (input: Parameters<AuthSessionService['signIn']>[0]) => service.signIn(input),
       signOut: () => service.signOut(),
     },
+    beginLogin: service?.beginLogin?.bind(service),
+    retry: service?.retry?.bind(service),
     serviceAvailable: service !== undefined,
     signIn: (input: Parameters<AuthSessionService['signIn']>[0]) => {
       if (!service) return Promise.reject(new Error('AUTH_SESSION_SERVICE_UNAVAILABLE'));

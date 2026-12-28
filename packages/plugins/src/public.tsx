@@ -1824,6 +1824,7 @@ export type { AgentIdentityPluginProps } from "./plugins/agent-identity/adapters
 export { CanonicalAuthAccountPlugin } from "./plugins/auth-account/adapters/presentation/auth-account.js";
 export type { AuthAccountPluginProps } from "./plugins/auth-account/adapters/presentation/auth-account.js";
 
+export { CanonicalYstLoginPlugin, type YstLoginPluginProps } from "./plugins/yst-login/adapters/presentation/yst-login.js";
 export { CanonicalAuthGatePlugin } from "./plugins/auth-gate/adapters/presentation/auth-gate.js";
 export type { AuthGatePluginProps } from "./plugins/auth-gate/adapters/presentation/auth-gate.js";
 

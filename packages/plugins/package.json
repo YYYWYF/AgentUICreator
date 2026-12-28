@@ -191,6 +191,11 @@
       "import": "./dist/auth-gate/index.js",
       "default": "./dist/auth-gate/index.js"
     },
+    "./yst-login": {
+      "types": "./dist/yst-login/index.d.ts",
+      "import": "./dist/yst-login/index.js",
+      "default": "./dist/yst-login/index.js"
+    },
     "./conversation-command-source": {
       "types": "./dist/conversation-command-source/index.d.ts",
       "import": "./dist/conversation-command-source/index.js",
@@ -1558,6 +1563,9 @@
       ],
       "auth-gate": [
         "./dist/auth-gate/index.d.ts"
+      ],
+      "yst-login": [
+        "./dist/yst-login/index.d.ts"
       ],
       "conversation-command-source": [
         "./dist/conversation-command-source/index.d.ts"

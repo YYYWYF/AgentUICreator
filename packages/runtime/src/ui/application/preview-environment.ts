@@ -3,6 +3,7 @@ import { useAgentIdentity } from "../../host/AgentUIAgentsProvider.js";
 /** Host-owned preview inputs. Production always uses the product configuration. */
 export interface PreviewAgentEnvironment {
   agentId?: string | undefined;
+  type?: "mock" | "connected";
   identity: string;
   runtimeEndpoint: string;
   conversationDataEndpointOverride?: string;

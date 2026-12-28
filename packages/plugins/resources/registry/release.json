@@ -116,6 +116,9 @@
     "thinking-indicator": {
       "version": "0.0.1"
     },
+    "yst-login": {
+      "version": "0.0.1"
+    },
     "auth-gate": {
       "version": "0.0.1"
     },

@@ -15,6 +15,7 @@ import {
 } from '../../../../public.js';
 export interface AuthAccountUser {
   userId?: string | undefined;
+  displayId?: string | null;
   userName?: string | undefined;
   avatar?: string | undefined;
 }
@@ -46,7 +47,7 @@ export function CanonicalAuthAccountPlugin({
   const busy = snapshot.busy;
   const [menu, setMenu] = useState(false);
   const userName = user?.userName?.trim() || messages.notSignedIn;
-  const userId = user?.userId?.trim();
+  const userId = user?.displayId === undefined ? user?.userId?.trim() : user.displayId?.trim();
   const avatarUrl = user?.avatar?.trim();
   const avatar = (
     <span className='auth-account-avatar' aria-hidden='true'>

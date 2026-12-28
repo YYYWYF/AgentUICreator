@@ -1,0 +1,21 @@
+{
+  "id": "yst-login",
+  "name": "一事通登录",
+  "description": "Standalone application SSO via YST",
+  "version": "0.0.1",
+  "capabilities": [
+    "authentication",
+    "plugin-service-provider"
+  ],
+  "authoring": {
+    "intents": [
+      "独立应用接入一事通登录",
+      "Add YST single sign-on"
+    ]
+  },
+  "application": {
+    "gate": {
+      "service": "auth.gate"
+    }
+  }
+}

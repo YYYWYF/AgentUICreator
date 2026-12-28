@@ -1,0 +1,25 @@
+{
+  "id": "plugin/yst-login",
+  "kind": "agent-component",
+  "description": "Standalone application SSO via YST",
+  "files": [
+    {
+      "source": "files/plugins/yst-login/definition.ts",
+      "target": "plugins/yst-login/definition.ts"
+    },
+    {
+      "source": "files/plugins/yst-login/index.tsx",
+      "target": "plugins/yst-login/index.tsx"
+    },
+    {
+      "source": "files/plugins/yst-login/manifest.json",
+      "target": "plugins/yst-login/manifest.json"
+    }
+  ],
+  "requires": [
+    "foundation/core"
+  ],
+  "packages": {
+    "react": ">=18 <20"
+  }
+}

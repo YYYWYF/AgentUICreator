@@ -128,6 +128,8 @@ export function installCreatorDock({ creatorUrl, workspaceId, messages, initiall
     if (opening && frame.getAttribute("src") === null) {
       const version = workspaceId && hostReactVersion();
       if (version) frameUrl.searchParams.set("reactVersion", version);
+      host.setAttribute("data-connecting", "");
+      window.dispatchEvent(new Event("agent-ui:preview-connecting"));
       frame.src = frameUrl.href;
     }
     frame.hidden = !opening;

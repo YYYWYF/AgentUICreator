@@ -14,3 +14,10 @@
 | T06–T07 | Operator 的 yst-project 覆盖三种 Shell 与缺失、多选和未知来源。conversation-hook-application 已有账号先装与保留定制样本。测试 Host 使用独立标签、可控响应和虚构身份 | 接入后的临时消费工程、真实浏览器与 Windows |
 
 基线已知问题包括 check:project-code 的已有格式差异、Plugins 的 web-component-element.test.tsx 类型错误，以及 Operator 中 platform 会话列表的 usePluginService 断言。新增失败应与基线逐项比对。构建会替换 Operator 产物，ACP 集成测试须在构建结束后执行。
+
+## P1 · 官方插件与登录闭环
+
+- T08–T17。沿用 auth.session 和 auth.gate 公开接口。重定向客户端直接实现这两个接口，保留密码提供者的投影与密码流程。共享类型与控制器提供可选能力，useYstUser 读当前用户的受限字段。
+- 本地证据为 Plugins 构建及生成应用模板严格类型检查、yst-login / use-auth-session / packaged-foundation-delivery 共 45 项、Renderer 认证 9 项、Creator Dock 与预览 13 项，国际化检查无失败。使用模拟响应，尚未连接内网。
+- D04 确认为优先服务端托管，允许仅当前页内存模式。M 在刷新和新页上过期后重新登录，不能计为跨页静默续期。默认配置不提取片段凭据。
+- ACP 模拟进程的源码接管场景出现 OPERATOR_TIMEOUT，独立于登录功能，后续单独复测。

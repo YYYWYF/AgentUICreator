@@ -2003,6 +2003,30 @@
       "source": "src/plugins/a2ui/CHANGELOG.json",
       "kind": "changelog",
       "pluginId": "a2ui"
+    },
+    {
+      "view": "resources/registry/items/plugin/yst-login/files/plugins/yst-login/definition.ts",
+      "source": "src/plugins/yst-login/adapters/application-definition.ts",
+      "kind": "project",
+      "pluginId": "yst-login"
+    },
+    {
+      "view": "resources/registry/items/plugin/yst-login/files/plugins/yst-login/index.tsx",
+      "source": "src/plugins/yst-login/adapters/application.tsx",
+      "kind": "project",
+      "pluginId": "yst-login"
+    },
+    {
+      "view": "resources/registry/items/plugin/yst-login/files/plugins/yst-login/manifest.json",
+      "source": "src/plugins/yst-login/plugin.json",
+      "kind": "project",
+      "pluginId": "yst-login"
+    },
+    {
+      "view": "resources/registry/items/plugin/yst-login/changelog.json",
+      "source": "src/plugins/yst-login/CHANGELOG.json",
+      "kind": "changelog",
+      "pluginId": "yst-login"
     }
   ]
 }

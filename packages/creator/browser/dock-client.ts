@@ -6,6 +6,7 @@ import "../src/host-preview/hostPreviewClient.js";
 const script = document.currentScript as HTMLScriptElement | null;
 if (script?.src) {
   const install = () => installCreatorDock({
+    initiallyOpen: new URLSearchParams(location.search).has("creator-dock"),
     creatorUrl: script.dataset.creatorUrl ?? script.src,
     workspaceId: script.dataset.creatorWorkspace,
     messages: creatorDockMessages(script.dataset.creatorLocale ?? document.documentElement.lang),

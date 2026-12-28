@@ -2014,5 +2014,70 @@
       "A2uiStandardProps",
       "A2uiComponentContext"
     ]
+  },
+  {
+    "id": "yst-login",
+    "component": "YstLoginPlugin",
+    "symbol": "ystLoginPlugin",
+    "support": "pluginSupport",
+    "presentation": [
+      "yst-login.tsx"
+    ],
+    "implementationExports": [
+      "CanonicalYstLoginPlugin",
+      "YstLoginPluginProps"
+    ],
+    "preserveLegacySource": true,
+    "supportEntry": "plugin-support",
+    "presentationOwner": "yst-login",
+    "implementationModule": "yst-login",
+    "applicationAlias": "Implementation",
+    "services": {
+      "provides": [
+        "auth.gate",
+        "auth.session"
+      ],
+      "inject": []
+    },
+    "publicPresentationTypes": true,
+    "componentSource": "adapters/component.tsx",
+    "definitionSource": "adapters/package-definition.ts",
+    "hostApplication": true,
+    "applicationFiles": [
+      [
+        "index.tsx",
+        "adapters/application.tsx"
+      ],
+      [
+        "definition.ts",
+        "adapters/application-definition.ts"
+      ]
+    ],
+    "projectFiles": [],
+    "definitionExports": [
+      "bindSetup"
+    ],
+    "applicationSharedFiles": [
+      [
+        "services/auth/session.ts",
+        "src/plugins/auth-gate/adapters/project-support/services/auth/session.ts"
+      ],
+      [
+        "services/hooks/useAuthSession.ts",
+        "src/shared/project/services/hooks/useAuthSession.ts"
+      ],
+      [
+        "services/auth/bootstrap-callback.ts",
+        "src/plugins/yst-login/adapters/project-support/services/auth/bootstrap-callback.ts"
+      ],
+      [
+        "services/auth/yst-client.ts",
+        "src/plugins/yst-login/adapters/project-support/services/auth/yst-client.ts"
+      ],
+      [
+        "services/hooks/useYstUser.ts",
+        "src/plugins/yst-login/adapters/project-support/services/hooks/useYstUser.ts"
+      ]
+    ]
   }
 ]
