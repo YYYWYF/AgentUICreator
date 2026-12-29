@@ -61,7 +61,7 @@ export function previewModulePaths(root: string, paths = path): string[] {
 }
 
 /** Mirror lookup precedence so a partial local install can still resolve hoisted dependencies. */
-async function stageHostModules(root: string, temp: string): Promise<string> {
+export async function stageHostModules(root: string, temp: string): Promise<string> {
   let stage = temp;
   for (const modules of previewModulePaths(root).reverse()) {
     if (!await pathExists(modules)) continue;

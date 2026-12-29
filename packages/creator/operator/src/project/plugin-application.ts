@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { ownPackageIdentity, readPackageIdentity } from "../updates/package-identity";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
+import ts from "typescript-ui-audit";
 import { officialPackagePlugin } from "../source-catalog/index.js";
 import { resourcePaths } from "./optional-resource-paths";
 import { readPluginSourceOwnership } from "./plugin-source-ownership";
@@ -188,29 +189,25 @@ export async function ensurePluginApplication(root: string, id: string, context?
 }
 
 /** Rewrite only parsed static module specifiers; preserve JSX, comments and CRLF. */
-export async function switchApplicationImport(file: string, from: string, to: string): Promise<Buffer> {
-  const { API } = await import("typescript/unstable/sync");
-  const { isImportDeclaration, isExportDeclaration, isStringLiteral } = await import("typescript/unstable/ast/is");
-  const api = new API();
-  const snapshot = api.updateSnapshot({ openFiles: [file] });
-  try {
-    const source = snapshot.getDefaultProjectForFile(file)?.program.getSourceFile(file);
-    if (!source) throw new Error("PLUGIN_APPLICATION_PARSE_FAILED");
-    const edits: { start: number; end: number }[] = [];
-    for (const node of source.statements) {
-      if (!isImportDeclaration(node) && !isExportDeclaration(node)) continue;
-      const specifier = node.moduleSpecifier;
-      if (specifier && isStringLiteral(specifier) && specifier.text === from) {
-        // Only ASCII public module paths are rewritten; escaped paths need review.
-        const start = specifier.end - 1 - from.length;
-        if (source.text.slice(start, specifier.end - 1) !== from) throw new Error("PLUGIN_APPLICATION_IMPORT_UNSUPPORTED");
-        edits.push({ start, end: specifier.end - 1 });
-      }
-    }
-    let text = source.text;
-    for (const edit of edits.reverse()) text = text.slice(0, edit.start) + to + text.slice(edit.end);
-    return Buffer.from(text);
-  } finally { snapshot.dispose(); api.close(); }
+export async function switchApplicationImport(file: string, from: string, to: string, bytes?: Buffer): Promise<Buffer> {
+  const current = bytes ?? await readFile(file);
+  const text = current.toString("utf8");
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const edits: { start: number; end: number }[] = [];
+  for (const node of source.statements) {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+    const specifier = node.moduleSpecifier;
+    if (!specifier || !ts.isStringLiteral(specifier) || specifier.text !== from) continue;
+    const start = specifier.getStart(source) + 1;
+    const end = specifier.end - 1;
+    // Escaped module paths need review. Never replace only a suffix of a literal.
+    if (text.slice(start, end) !== from) throw new Error("PLUGIN_APPLICATION_IMPORT_UNSUPPORTED");
+    edits.push({ start, end });
+  }
+  if (!edits.length) return current;
+  let result = text;
+  for (const edit of edits.reverse()) result = result.slice(0, edit.start) + to + result.slice(edit.end);
+  return Buffer.from(result);
 }
 
 /** Runtime and inventory both follow installed package metadata in npm mode. */

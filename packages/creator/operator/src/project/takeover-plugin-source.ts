@@ -1,11 +1,13 @@
 import { isPluginApplication, switchApplicationImport, readApplicationPackageManifest } from "./plugin-application";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import { resourcePaths } from "./optional-resource-paths";
+import { stageHostModules } from "./business-plugin-bundle";
+import { pathExists } from "./plugin-assets";
 import { PLUGIN_OWNERSHIP_FILE, pluginSourceTakeoverRestriction, readPluginSourceOwnership } from "./plugin-source-ownership";
 import { AgentUISourceError, assertNoSymbolicLinkTraversal, assertSafeProjectRelativePath } from "./source-registry/path-policy";
 import { readAgentUISourceLock, serializeAgentUISourceLock } from "./source-registry/lock";
@@ -54,7 +56,7 @@ async function stateHash(root: string, includeDependencies = true) {
   return hash.digest("hex");
 }
 
-async function prepare(root: string, id: string, sync = false, rewriteImport = switchApplicationImport) {
+async function prepare(root: string, id: string, sync = false) {
   planPluginSourceInputSchema.parse({ pluginId: id });
   const restriction = pluginSourceTakeoverRestriction(id);
   if (!sync && restriction) fail("PLUGIN_SOURCE_UNAVAILABLE", restriction);
@@ -120,7 +122,7 @@ async function prepare(root: string, id: string, sync = false, rewriteImport = s
       const destination = path.join(paths.pluginsRoot, id, file);
       const current = await readFile(destination).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; });
       if (current) {
-        const next = await rewriteImport(destination, `@za38.03/agent-ui-plugins/${id}`, `./source/${entry}`);
+        const next = await switchApplicationImport(destination, `@za38.03/agent-ui-plugins/${id}`, `./source/${entry}`, current);
         if (!current.equals(next)) applicationEdits.set(file, next);
       }
     }
@@ -153,26 +155,8 @@ export async function initializeCompatibilityPluginSources(root: string, ids: re
   if (!ids.length) return;
   const before = await stateHash(root);
   const prepared = [];
-  // These applications have just been generated from checked templates. Parse
-  // their imports without opening a full dependency project for every file.
-  const rewriteInitialImport = async (file: string, from: string, to: string): Promise<Buffer> => {
-    const source = await readFile(file, "utf8");
-    const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const edits: { start: number; end: number }[] = [];
-    for (const node of parsed.statements) {
-      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
-      const specifier = node.moduleSpecifier;
-      if (!specifier || !ts.isStringLiteral(specifier) || specifier.text !== from) continue;
-      const start = specifier.end - 1 - from.length;
-      if (source.slice(start, specifier.end - 1) !== from) fail("PLUGIN_APPLICATION_IMPORT_UNSUPPORTED", "Generated import requires review.");
-      edits.push({ start, end: specifier.end - 1 });
-    }
-    let result = source;
-    for (const edit of edits.reverse()) result = result.slice(0, edit.start) + to + result.slice(edit.end);
-    return Buffer.from(result);
-  };
   for (const id of [...new Set(ids)].sort()) {
-    const next = await prepare(root, id, false, rewriteInitialImport);
+    const next = await prepare(root, id);
     if (!next.application || next.plan.overwriteDirectory || next.ownership.plugins[id]) fail("PLUGIN_SOURCE_INITIALIZATION_CONFLICT", "Initial source extraction requires a new application without an existing implementation.");
     if (next.dependencies.changes.length) fail("PLUGIN_SOURCE_DEPENDENCIES_REQUIRED", "Install the confirmed producer dependencies before extracting source.");
     prepared.push(next);
@@ -230,6 +214,99 @@ export async function preparePluginSourceSyncDependencies(root: string, input: {
   await prepareDependencies(root, input.pluginId, true, prepared, run);
 }
 
+// The temporary project does not share the Host's parent directories.
+// Keep relative config paths inside it, and resolve workspace configs at their real location.
+async function stageProjectConfig(root: string, from: string, to: string) {
+  const parsed = ts.parseConfigFileTextToJson(from, await readFile(from, "utf8"));
+  const config: unknown = parsed.config;
+  const result = z.looseObject({
+    extends: z.union([z.string(), z.array(z.string())]).optional(),
+    references: z.array(z.looseObject({ path: z.string() })).optional(),
+    compilerOptions: z.looseObject({
+      baseUrl: z.string().optional(),
+      paths: z.record(z.string(), z.array(z.string())).optional(),
+    }).optional(),
+  }).safeParse(config);
+  if (parsed.error || !result.success) return copyFile(from, to);
+
+  const directory = path.dirname(from);
+  const resolve = (value: string, base = directory) => {
+    const absolute = path.resolve(base, value);
+    const relative = path.relative(root, absolute);
+    return relative === ".." || relative.startsWith(".." + path.sep)
+      ? absolute.split(path.sep).join("/")
+      : value;
+  };
+  const base = (value: string) => /^\.{1,2}[\\/]/u.test(value) ? resolve(value) : value;
+  const data = result.data;
+  if (data.extends) data.extends = Array.isArray(data.extends) ? data.extends.map(base) : base(data.extends);
+  for (const reference of data.references ?? []) reference.path = resolve(reference.path);
+  const options = data.compilerOptions;
+  if (options?.paths) {
+    const baseDir = path.resolve(directory, options.baseUrl ?? ".");
+    for (const [alias, targets] of Object.entries(options.paths)) {
+      options.paths[alias] = targets.map(target => resolve(target, baseDir));
+    }
+  }
+  if (options?.baseUrl) options.baseUrl = resolve(options.baseUrl);
+  await writeFile(to, JSON.stringify(data));
+}
+
+/** Stage the registry inputs without walking the Host's business directories. */
+async function stageTakeoverRegistry(
+  temporary: string,
+  { paths, config }: Awaited<ReturnType<typeof resourcePaths>>,
+  lock: Buffer | undefined,
+) {
+  const root = paths.projectRoot;
+  const staged = await stageHostModules(root, temporary);
+  const metadata = path.join(staged, config.agentUI.metadataRoot);
+  await mkdir(metadata, { recursive: true });
+  await copyFile(paths.projectConfigPath, path.join(metadata, path.basename(paths.projectConfigPath)));
+  if (lock) await writeFile(path.join(metadata, path.basename(paths.sourceLockPath)), lock);
+  const stage = await resourcePaths(staged);
+  if (stage.config.agentUI.sourceRoot !== config.agentUI.sourceRoot) {
+    fail("PLUGIN_SOURCE_PLAN_STALE", "Project changed while preparing Plugin source.");
+  }
+  await assertNoSymbolicLinkTraversal(staged, config.agentUI.sourceRoot);
+
+  // Keep the Host's tsconfig, project references and ambient declarations.
+  // Create private directories for all mutation targets before linking siblings.
+  // Expose other subtrees to the compiler without copying their contents.
+  const managed = [paths.pluginsRoot, path.join(paths.sourceRoot, "services")];
+  for (const source of managed) {
+    await mkdir(path.join(staged, path.relative(root, source)), { recursive: true });
+  }
+  for (let directory = paths.sourceRoot; ; directory = path.dirname(directory)) {
+    const destination = path.join(staged, path.relative(root, directory));
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (["node_modules", ".git", "dist"].includes(entry.name)) continue;
+      const from = path.join(directory, entry.name);
+      const to = path.join(destination, entry.name);
+      if (entry.isDirectory()) {
+        if (!await pathExists(to)) await symlink(from, to, process.platform === "win32" ? "junction" : "dir");
+      } else if (entry.isFile() && /\.(?:[cm]?[jt]sx?|json)$/iu.test(entry.name)) {
+        if (/^[jt]sconfig(?:\..*)?\.json$/iu.test(entry.name)) await stageProjectConfig(root, from, to);
+        else await copyFile(from, to);
+      }
+    }
+    if (directory === root) break;
+  }
+  for (const source of managed) {
+    if (!await pathExists(source)) continue;
+    await cp(source, path.join(staged, path.relative(root, source)), {
+      recursive: true,
+      async filter(file) {
+        const stat = await lstat(file);
+        if (stat.isSymbolicLink()) fail("PLUGIN_SOURCE_SYMLINK", "Managed source cannot contain symbolic links.");
+        if (stat.isDirectory()) return !["node_modules", ".git"].includes(path.basename(file));
+        return stat.isFile() && /\.(?:[cm]?[jt]sx?|json)$/iu.test(file);
+      },
+    });
+  }
+  return stage;
+}
+
 async function applySource(root: string, raw: z.infer<typeof takeoverPluginSourceInputSchema>, run: ResourcePackageRunner, resolutions?: Record<string, string | null>) {
   const sync = resolutions !== undefined;
   const input = takeoverPluginSourceInputSchema.parse(raw);
@@ -265,11 +342,16 @@ async function applySource(root: string, raw: z.infer<typeof takeoverPluginSourc
     ...(sync ? { lastSyncPlanHash: input.planHash } : {}),
     origins: Object.fromEntries(Object.entries(plan.origins).map(([file, origin]) => [application ? `source/${file}` : file, origin])), sharedDependencies: plan.sharedDependencies, compatibility: plan.compatibility };
   const ownershipBytes = Buffer.from(JSON.stringify(ownership, null, 2) + "\n");
-  const staged = await mkdtemp(path.join(tmpdir(), "agent-ui-takeover-"));
+  const temporary = await mkdtemp(path.join(tmpdir(), "agent-ui-takeover-"));
   try {
-    await cp(root, staged, { recursive: true, filter: source => !["node_modules", ".git", "dist"].includes(projectRelativePath(root, source).split("/")[0]!) && !isCreatorMetadataPath(root, source) });
-    await symlink(path.join(root, "node_modules"), path.join(staged, "node_modules"), process.platform === "win32" ? "junction" : "dir");
-    const stage = await resourcePaths(staged);
+    let stage: Awaited<ReturnType<typeof resourcePaths>>;
+    if (sync) {
+      await cp(root, temporary, { recursive: true, filter: source => !["node_modules", ".git", "dist"].includes(projectRelativePath(root, source).split("/")[0]!) && !isCreatorMetadataPath(root, source) });
+      await symlink(path.join(root, "node_modules"), path.join(temporary, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+      stage = await resourcePaths(temporary);
+    } else {
+      stage = await stageTakeoverRegistry(temporary, prepared.context, originalLock.source);
+    }
     const mutations: { target: string; content?: Buffer | undefined }[] = [...changes].map(([file, content]) => ({ target: `plugins/${input.pluginId}/${application ? "source/" : ""}${file}`, content }));
     mutations.push(...[...applicationEdits].map(([file, content]) => ({ target: `plugins/${input.pluginId}/${file}`, content })));
     for (const mutation of mutations) {
@@ -279,7 +361,7 @@ async function applySource(root: string, raw: z.infer<typeof takeoverPluginSourc
       else await writeFile(destination, mutation.content);
     }
     await writeFile(path.join(stage.paths.metadataRoot, PLUGIN_OWNERSHIP_FILE), ownershipBytes);
-    const generated = await generatePluginRegistry(staged, model, stage);
+    const generated = await generatePluginRegistry(stage.paths.projectRoot, model, stage);
     const registry = { target: path.relative(paths.sourceRoot, paths.generatedPluginRegistryPath).split(path.sep).join("/"), content: Buffer.from(generated.capabilityCatalog.source) };
     mutations.push(registry);
     await writeFile(stage.paths.generatedPluginRegistryPath, registry.content);
@@ -289,7 +371,7 @@ async function applySource(root: string, raw: z.infer<typeof takeoverPluginSourc
     await commitAgentUISourceTransaction(root, config, sync ? "sync_plugin_source" : "takeover_plugin_source", mutations.map(({ target, content }) => ({ target, ...(content === undefined ? {} : { content }) })), serializeAgentUISourceLock(originalLock.lock), { nextOwnership: ownershipBytes, cancelMarker: input.cancelMarker });
     return { pluginId: input.pluginId, ownership: "project_source" as const, packageVersion: plan.package.version,
       changedPaths: [...mutations.map(mutation => path.relative(root, path.join(paths.sourceRoot, ...mutation.target.split("/"))).split(path.sep).join("/")), path.relative(root, path.join(paths.metadataRoot, PLUGIN_OWNERSHIP_FILE)).split(path.sep).join("/")], checks };
-  } finally { await rm(staged, {recursive: true, force: true}); }
+  } finally { await rm(temporary, {recursive: true, force: true}); }
 }
 
 /** Called while holding the Operator project lock, after Host journal recovery. */
