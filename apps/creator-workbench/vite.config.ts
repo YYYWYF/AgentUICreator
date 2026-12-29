@@ -13,7 +13,7 @@ import { readCreatorHostConfigValue } from "../../packages/creator/src/creatorRu
 import { createCreatorDevServerPlugin } from "../../packages/creator/src/vitePlugin.js";
 import { CreatorWorkspaceManager } from "../../packages/creator/src/workspace/CreatorWorkspaceManager.js";
 import { CreatorProcessManager } from "../../packages/creator/src/CreatorProcessManager.js";
-import { createAgentUIInitializationHost, inspectCreatorProject } from "@za38.03/agent-ui-creator/project/dev";
+import { createAgentUIInitializationHost, inspectCreatorProject, inspectCreatorProjectForOpen } from "@za38.03/agent-ui-creator/project/dev";
 import { initializeAgentUIProject } from "@za38.03/agent-ui-creator/bootstrap";
 import { handleUIOperatorRequest } from "@za38.03/agent-ui-creator/project/dev";
 import type { MockProjectInspector } from "../../packages/creator/src/mock/demo-compatibility";
@@ -30,6 +30,7 @@ const initializationHost = createAgentUIInitializationHost();
 const workspaceManager = new CreatorWorkspaceManager({
     compatibility: true,
   inspectProject: inspectCreatorProject,
+  inspectProjectForOpen: inspectCreatorProjectForOpen,
   initializeProject: input => initializeAgentUIProject(input, initializationHost),
   validateProjectSetup: validateAgentUIProjectSetup,
   suggestSourceRoot: suggestAgentUISourceRoot,

@@ -17,7 +17,7 @@ import {
   isStringLiteral,
   isVariableDeclaration,
 } from "typescript/unstable/ast/is";
-import { API, SymbolFlags, type Project } from "typescript/unstable/sync";
+import { API, SymbolFlags, type Project, type Snapshot } from "typescript/unstable/sync";
 
 import { isValidDataMessageUIName } from "../framework/contracts/data-message-ui";
 import type { PluginAsset, ProjectIssue } from "./types";
@@ -174,64 +174,72 @@ export async function analyzeDataMessageUIs(
   projectRoot: string,
   assets: readonly PluginAsset[],
 ): Promise<ProjectIssue[]> {
-  const issues: ProjectIssue[] = [];
   const api = new API();
   try {
     const snapshot = api.updateSnapshot({
       openFiles: assets.map((asset) => path.join(projectRoot, asset.definitionPath)),
     });
     try {
-      for (const asset of assets) {
-        const definitionPath = path.join(projectRoot, asset.definitionPath);
-        const project = snapshot.getDefaultProjectForFile(definitionPath);
-        const sourceFile = project?.program.getSourceFile(definitionPath);
-        if (project === undefined || sourceFile === undefined) continue;
-        const declaration = definitionRenderers(project, sourceFile);
-        const names: string[] = [];
-        let rendererCount = 0;
-        let registrationsStatic = true;
-        if (declaration.status === "unresolved") {
-          registrationsStatic = false;
-          issues.push(issueAt(projectRoot, sourceFile, asset,
-            "DATA_MESSAGE_UI_DEFINITION_NOT_STATIC",
-            `Plugin "${asset.pluginId}" default definition must be a static object with a readable dataMessageUIs property.`,
-          ));
-        } else if (declaration.status === "found" && declaration.expression !== undefined) {
-          const renderers = resolveExpression(project, declaration.expression, new Set());
-          if (renderers === undefined || !isArrayLiteralExpression(renderers)) {
-            registrationsStatic = false;
-            issues.push(issueAt(projectRoot, declaration.expression, asset,
-              "DATA_MESSAGE_UI_DEFINITION_NOT_STATIC",
-              `Plugin "${asset.pluginId}" dataMessageUIs must be a static array.`,
-            ));
-          } else {
-            rendererCount = renderers.elements.length;
-            for (const element of renderers.elements) {
-              inspectRenderer(projectRoot, project, element, asset, names, issues);
-            }
-          }
-        }
-        asset.dataMessageUINames = names;
-        if (asset.manifest.data?.messageUI === true && rendererCount === 0 &&
-            registrationsStatic) {
-          issues.push({
-            code: "DATA_MESSAGE_UI_RENDERER_MISSING",
-            pluginId: asset.pluginId,
-            message: `Plugin "${asset.pluginId}" declares data.messageUI but its definition has no dataMessageUIs renderer.`,
-          });
-        } else if (asset.manifest.data?.messageUI !== true && rendererCount > 0) {
-          issues.push({
-            code: "DATA_MESSAGE_UI_MANIFEST_MISSING",
-            pluginId: asset.pluginId,
-            message: `Plugin "${asset.pluginId}" registers a Data Message UI renderer but does not declare data.messageUI in its manifest.`,
-          });
-        }
-      }
+      return readDataMessageUIs(projectRoot, assets, snapshot);
     } finally {
       snapshot.dispose();
     }
   } finally {
     api.close();
+  }
+}
+
+export function readDataMessageUIs(
+  projectRoot: string,
+  assets: readonly PluginAsset[],
+  snapshot: Snapshot,
+): ProjectIssue[] {
+  const issues: ProjectIssue[] = [];
+  for (const asset of assets) {
+    const definitionPath = path.join(projectRoot, asset.definitionPath);
+    const project = snapshot.getDefaultProjectForFile(definitionPath);
+    const sourceFile = project?.program.getSourceFile(definitionPath);
+    if (project === undefined || sourceFile === undefined) continue;
+    const declaration = definitionRenderers(project, sourceFile);
+    const names: string[] = [];
+    let rendererCount = 0;
+    let registrationsStatic = true;
+    if (declaration.status === "unresolved") {
+      registrationsStatic = false;
+      issues.push(issueAt(projectRoot, sourceFile, asset,
+        "DATA_MESSAGE_UI_DEFINITION_NOT_STATIC",
+        `Plugin "${asset.pluginId}" default definition must be a static object with a readable dataMessageUIs property.`,
+      ));
+    } else if (declaration.status === "found" && declaration.expression !== undefined) {
+      const renderers = resolveExpression(project, declaration.expression, new Set());
+      if (renderers === undefined || !isArrayLiteralExpression(renderers)) {
+        registrationsStatic = false;
+        issues.push(issueAt(projectRoot, declaration.expression, asset,
+          "DATA_MESSAGE_UI_DEFINITION_NOT_STATIC",
+          `Plugin "${asset.pluginId}" dataMessageUIs must be a static array.`,
+        ));
+      } else {
+        rendererCount = renderers.elements.length;
+        for (const element of renderers.elements) {
+          inspectRenderer(projectRoot, project, element, asset, names, issues);
+        }
+      }
+    }
+    asset.dataMessageUINames = names;
+    if (asset.manifest.data?.messageUI === true && rendererCount === 0 &&
+        registrationsStatic) {
+      issues.push({
+        code: "DATA_MESSAGE_UI_RENDERER_MISSING",
+        pluginId: asset.pluginId,
+        message: `Plugin "${asset.pluginId}" declares data.messageUI but its definition has no dataMessageUIs renderer.`,
+      });
+    } else if (asset.manifest.data?.messageUI !== true && rendererCount > 0) {
+      issues.push({
+        code: "DATA_MESSAGE_UI_MANIFEST_MISSING",
+        pluginId: asset.pluginId,
+        message: `Plugin "${asset.pluginId}" registers a Data Message UI renderer but does not declare data.messageUI in its manifest.`,
+      });
+    }
   }
   return issues;
 }

@@ -1,4 +1,4 @@
-export { inspectCreatorProject } from "./project/creator-project-inspector";
+export { inspectCreatorProject, inspectCreatorProjectForOpen } from "./project/creator-project-inspector";
 export { createAgentUIInitializationHost } from "./project/bootstrap-host";
 export { handleUIOperatorRequest, runUIOperatorCli } from "./handler";
 export { verifyUIProject, runUIProjectVerificationCli } from "./verify-ui";
@@ -24,7 +24,7 @@ export type { ThemeChange } from "./project/agent-ui-theme";
 
 export { synchronizeAgentUIPluginRegistry } from "./project/synchronize-plugin-registry";
 
-export { inspectIntegrationHost, planIntegrationRecipe, applyIntegrationRecipe, prepareIntegrationRecipeAsset, verifyIntegrationRecipe } from "./project/integration-recipe";
+export { inspectWorkspaceHost, inspectIntegrationHost, planIntegrationRecipe, applyIntegrationRecipe, prepareIntegrationRecipeAsset, verifyIntegrationRecipe } from "./project/integration-recipe";
 export type { IntegrationRecipe, IntegrationOptions } from "./project/integration-recipe";
 
 export { createCustomPlugin } from "./project/create-custom-plugin";

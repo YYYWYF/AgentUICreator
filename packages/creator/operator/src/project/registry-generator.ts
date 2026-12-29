@@ -10,7 +10,7 @@ import {
   isExportDeclaration,
   isNamedExports,
 } from "typescript/unstable/ast/is";
-import { API, ModifierFlags } from "typescript/unstable/sync";
+import { ModifierFlags, type Snapshot } from "typescript/unstable/sync";
 
 import {
   collectAppUIPluginLocations,
@@ -24,11 +24,11 @@ import {
 } from "../framework/contracts/app-ui-composition";
 import type { AgentUIProjectPaths } from "./agent-ui-project-paths";
 import { collectPluginAssets } from "./plugin-assets";
-import { analyzeDataMessageUIs } from "./data-message-ui-analyzer";
+import { readDataMessageUIs } from "./data-message-ui-analyzer";
 import {
-  analyzePluginServiceDeclarations,
+  openPluginAnalysis,
+  readPluginServiceDeclarations,
   inspectUIServiceDependenciesFromDeclarations,
-  type AnalyzedDeclarations,
 } from "./service-dependency-inspector";
 import type {
   GeneratePluginCatalogResult,
@@ -196,12 +196,9 @@ function issuesForSelectedPlugins(
 async function collectPluginDefinitionFacts(
   projectRoot: string,
   assets: readonly PluginAsset[],
+  snapshot: Snapshot,
 ): Promise<ReadonlyMap<string, readonly ProjectIssue[]>> {
   const issuesByPath = new Map<string, ProjectIssue[]>();
-  const definitionPaths: Array<{
-    asset: PluginAsset;
-    absolutePath: string;
-  }> = [];
 
   for (const asset of assets) {
     if (asset.ownership === "official_package") {
@@ -209,10 +206,9 @@ async function collectPluginDefinitionFacts(
       catch { addDefinitionIssue(issuesByPath, asset, { code: "OFFICIAL_PLUGIN_PACKAGE_MISSING", pluginId: asset.pluginId, message: `Install ${asset.runtimeImport} before selecting this Plugin.` }); }
       continue;
     }
-    const definitionPath = path.join(projectRoot, asset.definitionPath);
+    const absolutePath = path.join(projectRoot, asset.definitionPath);
     try {
-      await readFile(definitionPath, "utf8");
-      definitionPaths.push({ asset, absolutePath: definitionPath });
+      await readFile(absolutePath, "utf8");
     } catch (error) {
       addDefinitionIssue(issuesByPath, asset, {
         code: "selected-plugin-definition-missing",
@@ -221,57 +217,41 @@ async function collectPluginDefinitionFacts(
         }`,
         pluginId: asset.pluginId,
       });
+      continue;
     }
-  }
-
-  if (definitionPaths.length === 0) return issuesByPath;
-
-  const api = new API();
-  try {
-    const snapshot = api.updateSnapshot({
-      openFiles: definitionPaths.map(({ absolutePath }) => absolutePath),
-    });
-    try {
-      for (const { asset, absolutePath } of definitionPaths) {
-        const project = snapshot.getDefaultProjectForFile(absolutePath);
-        if (project === undefined) {
-          addDefinitionIssue(issuesByPath, asset, {
-            code: "selected-plugin-definition-parse",
-            message: `${asset.definitionPath} could not be parsed by TypeScript.`,
-            pluginId: asset.pluginId,
-          });
-          continue;
-        }
-        const sourceFile = project.program.getSourceFile(absolutePath);
-        if (sourceFile === undefined) {
-          addDefinitionIssue(issuesByPath, asset, {
-            code: "selected-plugin-definition-parse",
-            message: `${asset.definitionPath} is not part of the TypeScript project.`,
-            pluginId: asset.pluginId,
-          });
-          continue;
-        }
-        if (project.program.getSyntacticDiagnostics(absolutePath).length > 0) {
-          addDefinitionIssue(issuesByPath, asset, {
-            code: "selected-plugin-definition-parse",
-            message: `${asset.definitionPath} contains TypeScript syntax errors.`,
-            pluginId: asset.pluginId,
-          });
-          continue;
-        }
-        if (!hasDefaultExport(sourceFile)) {
-          addDefinitionIssue(issuesByPath, asset, {
-            code: "selected-plugin-default-export-missing",
-            message: `${asset.definitionPath} must default-export its UIPluginDefinition.`,
-            pluginId: asset.pluginId,
-          });
-        }
-      }
-    } finally {
-      snapshot.dispose();
+    const project = snapshot.getDefaultProjectForFile(absolutePath);
+    if (project === undefined) {
+      addDefinitionIssue(issuesByPath, asset, {
+        code: "selected-plugin-definition-parse",
+        message: `${asset.definitionPath} could not be parsed by TypeScript.`,
+        pluginId: asset.pluginId,
+      });
+      continue;
     }
-  } finally {
-    api.close();
+    const sourceFile = project.program.getSourceFile(absolutePath);
+    if (sourceFile === undefined) {
+      addDefinitionIssue(issuesByPath, asset, {
+        code: "selected-plugin-definition-parse",
+        message: `${asset.definitionPath} is not part of the TypeScript project.`,
+        pluginId: asset.pluginId,
+      });
+      continue;
+    }
+    if (project.program.getSyntacticDiagnostics(absolutePath).length > 0) {
+      addDefinitionIssue(issuesByPath, asset, {
+        code: "selected-plugin-definition-parse",
+        message: `${asset.definitionPath} contains TypeScript syntax errors.`,
+        pluginId: asset.pluginId,
+      });
+      continue;
+    }
+    if (!hasDefaultExport(sourceFile)) {
+      addDefinitionIssue(issuesByPath, asset, {
+        code: "selected-plugin-default-export-missing",
+        message: `${asset.definitionPath} must default-export its UIPluginDefinition.`,
+        pluginId: asset.pluginId,
+      });
+    }
   }
 
   return issuesByPath;
@@ -283,23 +263,16 @@ export async function collectPluginProjectFacts(
   paths: AgentUIProjectPaths,
 ): Promise<PluginProjectFacts> {
   const inventory = await collectPluginAssets(projectRoot, paths, config);
-  // Hosts without a root tsconfig still have service contracts. Analyze their
-  // open files in an inferred TypeScript project instead of emitting empty ones.
-  const declarations: AnalyzedDeclarations = analyzePluginServiceDeclarations(
-    projectRoot, inventory.assets, path.dirname(paths.pluginsRoot),
-  );
-  const definitionIssuesByPath = await collectPluginDefinitionFacts(
-    projectRoot,
-    inventory.assets,
-  );
-  const dataMessageUIIssues = await analyzeDataMessageUIs(projectRoot, inventory.assets.filter(asset => asset.ownership !== "official_package"));
-  return {
-    assets: inventory.assets,
-    inventoryIssues: inventory.errors,
-    declarations,
-    definitionIssuesByPath,
-    dataMessageUIIssues,
-  };
+  const { assets } = inventory;
+  const analysis = openPluginAnalysis(projectRoot, assets, path.dirname(paths.pluginsRoot));
+  try {
+    const declarations = readPluginServiceDeclarations(analysis);
+    const definitionIssuesByPath = await collectPluginDefinitionFacts(projectRoot, assets, analysis.snapshot);
+    const dataMessageUIIssues = readDataMessageUIs(projectRoot, analysis.localAssets, analysis.snapshot);
+    return { assets, inventoryIssues: inventory.errors, declarations, definitionIssuesByPath, dataMessageUIIssues };
+  } finally {
+    analysis.close();
+  }
 }
 
 /** Composition contracts come from declarations, independently of definition source health. */

@@ -1,4 +1,4 @@
-import { inspectIntegrationHost, readCompatibilityBinding, planCompatibilityProject, initializeCompatibilityProject, buildCompatibilityProject } from "@za38.03/agent-ui-creator/project/host";
+import { inspectWorkspaceHost, readCompatibilityBinding, planCompatibilityProject, initializeCompatibilityProject, buildCompatibilityProject } from "@za38.03/agent-ui-creator/project/host";
 import { ensureManagedOperator } from "@za38.03/agent-ui-creator/project";
 import { createHash } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
@@ -34,6 +34,7 @@ export class CreatorWorkspaceManager {
   readonly #compatibility: boolean;
   readonly #ensureOperator: typeof ensureManagedOperator;
   readonly #inspect: (projectRoot: string) => Promise<CreatorProjectInspection>;
+  readonly #inspectForOpen: (projectRoot: string) => Promise<CreatorProjectInspection>;
   readonly #initialize: (input: CreatorWorkspaceInitializeInput & { projectRoot: string }) => Promise<unknown>;
   readonly #validateSetup: (input: CreatorWorkspaceInitializeInput & { projectRoot: string }) => Promise<CreatorProjectSetupValidation>;
   readonly #suggestSourceRoot: (projectRoot: string) => Promise<string>;
@@ -48,6 +49,7 @@ export class CreatorWorkspaceManager {
 
   constructor(options: {
     inspectProject: (projectRoot: string) => Promise<CreatorProjectInspection>;
+    inspectProjectForOpen?: (projectRoot: string) => Promise<CreatorProjectInspection>;
     initializeProject: (input: CreatorWorkspaceInitializeInput & { projectRoot: string }) => Promise<unknown>;
     validateProjectSetup: (input: CreatorWorkspaceInitializeInput & { projectRoot: string }) => Promise<CreatorProjectSetupValidation>;
     suggestSourceRoot: (projectRoot: string) => Promise<string>;
@@ -58,6 +60,7 @@ export class CreatorWorkspaceManager {
     this.#compatibility = options.compatibility ?? false;
     this.#ensureOperator = options.ensureOperator ?? ensureManagedOperator;
     this.#inspect = options.inspectProject;
+    this.#inspectForOpen = options.inspectProjectForOpen ?? options.inspectProject;
     this.#initialize = options.initializeProject;
     this.#validateSetup = options.validateProjectSetup;
     this.#suggestSourceRoot = options.suggestSourceRoot;
@@ -132,10 +135,14 @@ export class CreatorWorkspaceManager {
     if (runtime !== undefined) await runtime.dispose();
   }
 
-  async #inspectCurrent(workspace: CreatorWorkspaceDescriptor, knownInspection?: CreatorProjectInspection): Promise<CreatorWorkspaceState> {
+  async #inspectCurrent(workspace: CreatorWorkspaceDescriptor, options: {
+    inspection?: CreatorProjectInspection;
+    opening?: boolean;
+  } = {}): Promise<CreatorWorkspaceState> {
     let inspection: CreatorProjectInspection;
     try {
-      inspection = knownInspection ?? await this.#inspect(workspace.projectRoot);
+      const inspect = options.opening ? this.#inspectForOpen : this.#inspect;
+      inspection = options.inspection ?? await inspect(workspace.projectRoot);
     } catch (error) {
       const toolOutdated = typeof error === "object" && error !== null && "code" in error && error.code === "CREATOR_OPERATOR_RESTART_REQUIRED";
       if (toolOutdated && this.#state.status === "ready" && this.#state.workspace.id === workspace.id) {
@@ -281,7 +288,7 @@ export class CreatorWorkspaceManager {
         this.#state = { status: "broken", workspace, issues: [{ code: "AGENT_UI_INITIALIZATION_POSTCONDITION_FAILED", message: `Initialized project inspected as ${inspection.status}.` }] };
         throw new CreatorWorkspaceError("AGENT_UI_INITIALIZATION_POSTCONDITION_FAILED", `Initialized Agent UI project inspected as ${inspection.status}.`);
       }
-      return this.#inspectCurrent(workspace, inspection);
+      return this.#inspectCurrent(workspace, { inspection });
     });
   }
 
@@ -315,13 +322,13 @@ export class CreatorWorkspaceManager {
         name: path.basename(canonicalRoot),
         displayPath: canonicalRoot,
       };
-      const host = this.#compatibility ? await inspectIntegrationHost(canonicalRoot) : undefined;
+      const host = this.#compatibility ? await inspectWorkspaceHost(canonicalRoot) : undefined;
       if (host?.recommendedResource === "web-component-bridge") {
         const binding = await readCompatibilityBinding(canonicalRoot);
         workspace = { ...workspace, hostProjectRoot: canonicalRoot, hostFramework: host.framework as "vue" | "react" | "html" | "legacy",
           ...(binding ? { projectRoot: binding.projectRoot, producerRoot: binding.producerRoot } : {}) };
       }
-      return this.#inspectCurrent(workspace);
+      return this.#inspectCurrent(workspace, { opening: true });
     });
   }
 

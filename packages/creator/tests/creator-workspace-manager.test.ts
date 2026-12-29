@@ -30,6 +30,35 @@ function setupDependencies() {
 }
 
 describe("CreatorWorkspaceManager", () => {
+  it("only inspects structure on selection and keeps full inspection for initialization and refresh", async () => {
+    const project = await root();
+    await writeFile(path.join(project, "package.json"), JSON.stringify({ dependencies: { react: "19.2.8" } }));
+    await mkdir(path.join(project, "src"));
+    // Reading full integration candidates would reject this large business entry.
+    await writeFile(path.join(project, "src", "App.tsx"), " ".repeat(25_000));
+    const inspectProjectForOpen = vi.fn(async () => ({ status: "uninitialized" as const }));
+    const inspectProject = vi.fn(async () => ({
+      status: "ready" as const, projectConfig: { mode: "assistant" as const, sourceRoot: "src/ui" },
+      paths: { sourceRoot: "src/ui" },
+    }));
+    const manager = new CreatorWorkspaceManager({
+      ...setupDependencies(), compatibility: true, inspectProjectForOpen, inspectProject,
+      ensureOperator: async () => [],
+      createRuntimeManager: () => ({
+        ensureStarted: async () => undefined, dispose: async () => undefined,
+      }) as unknown as CreatorProcessManager,
+    });
+    expect(await manager.selectProject(project)).toMatchObject({ status: "uninitialized" });
+    expect(inspectProjectForOpen).toHaveBeenCalledExactlyOnceWith(project);
+    expect(inspectProject).not.toHaveBeenCalled();
+    await manager.initializeProject({ mode: "assistant", sourceRoot: "src/ui", planId: "confirmed" });
+    expect(inspectProject).toHaveBeenCalledExactlyOnceWith(project);
+    await manager.refresh();
+    expect(inspectProject).toHaveBeenCalledTimes(2);
+    expect(inspectProjectForOpen).toHaveBeenCalledOnce();
+    await manager.clear();
+  });
+
   it("keeps dependency preparation uninitialized without starting the Agent", async () => {
     const createRuntimeManager = vi.fn();
     const inspectProject = vi.fn(async () => ({ status: "uninitialized" as const }));

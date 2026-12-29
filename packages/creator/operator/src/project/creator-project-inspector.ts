@@ -161,8 +161,20 @@ export async function inspectCreatorProject(
   projectRoot: string,
   config: UIOperatorConfig = uiOperatorConfig,
 ): Promise<CreatorProjectState> {
+  return inspectWithJournal(projectRoot, config, inspectCreatorProjectCore);
+}
+
+/** Keep build identity, path safety and initialization recovery on the open path.
+ * Plugin and TypeScript diagnostics belong to explicit inspection. */
+export function inspectCreatorProjectForOpen(projectRoot: string): Promise<CreatorProjectState> {
+  return inspectWithJournal(projectRoot, uiOperatorConfig, inspectCreatorProjectStructure);
+}
+
+async function inspectWithJournal(
+  projectRoot: string, config: UIOperatorConfig, inspect: typeof inspectCreatorProjectStructure,
+): Promise<CreatorProjectState> {
   assertRuntimeBuildCurrent(typeof __OPERATOR_BUILD_ID__ === "undefined" ? undefined : __OPERATOR_BUILD_ID__);
-  const state = await inspectCreatorProjectCore(projectRoot, config);
+  const state = await inspect(projectRoot, config);
   const metadataRoot = path.join(path.resolve(projectRoot), config.agentUI.metadataRoot);
   if (await optionalFile(path.join(metadataRoot, "project.json")) === undefined ||
       await optionalFile(path.join(metadataRoot, "init-transaction.json")) === undefined) {

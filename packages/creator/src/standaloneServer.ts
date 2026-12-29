@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { suggestAgentUISourceRoot } from "@za38.03/agent-ui-creator/bootstrap";
 import {
-  planReactAgentUIProject, initializeReactAgentUIProject, handleUIOperatorRequest, inspectCreatorProject,
+  planReactAgentUIProject, initializeReactAgentUIProject, handleUIOperatorRequest, inspectCreatorProject, inspectCreatorProjectForOpen,
 } from "@za38.03/agent-ui-creator/project/host";
 import { inspectScenarioResources, installOfficialAgentUIResource, mergeOptionalResourceInspection } from "@za38.03/agent-ui-creator/project/resources";
 import { createCreatorHttpService, type CreatorMiddleware, type CreatorMiddlewareRegistry } from "./creatorHttpService.js";
@@ -16,6 +16,7 @@ function defaultService(configRoot: string) {
   const workspaceManager = new CreatorWorkspaceManager({
     compatibility: true,
     inspectProject: inspectCreatorProject,
+    inspectProjectForOpen: inspectCreatorProjectForOpen,
     initializeProject: initializeReactAgentUIProject,
     validateProjectSetup: planReactAgentUIProject,
     suggestSourceRoot: suggestAgentUISourceRoot,

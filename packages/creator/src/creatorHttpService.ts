@@ -2,7 +2,7 @@ import { createCreatorCommandHandler } from "./commands/command-api.js";
 import { CREATOR_COMMANDS_API_PATH } from "./commands/types.js";
 import { createConnectionHandler } from "./agent-connection/connection-api.js";
 import { suggestAgentUISourceRoot } from "@za38.03/agent-ui-creator/bootstrap";
-import { planReactAgentUIProject, initializeReactAgentUIProject, inspectCreatorProject } from "@za38.03/agent-ui-creator/project/host";
+import { planReactAgentUIProject, initializeReactAgentUIProject, inspectCreatorProject, inspectCreatorProjectForOpen } from "@za38.03/agent-ui-creator/project/host";
 import { createCreatorUpdateHandler, CREATOR_UPDATES_API_PATH } from "./updates/update-api.js";
 import type { UpdateSourceProvider } from "@za38.03/agent-ui-creator/project/updates";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -86,6 +86,7 @@ export function createCreatorHttpService({
     workspaceManager = new CreatorWorkspaceManager({
       compatibility: true,
       inspectProject: inspectCreatorProject,
+      inspectProjectForOpen: inspectCreatorProjectForOpen,
       initializeProject: initializeReactAgentUIProject,
       validateProjectSetup: planReactAgentUIProject,
       suggestSourceRoot: suggestAgentUISourceRoot,

@@ -155,14 +155,15 @@ function parseServiceProperty(
   return names;
 }
 
-export function analyzePluginServiceDeclarations(
+/** One observation per request. Only the caller that opens it owns its lifetime. */
+export function openPluginAnalysis(
   projectRoot: string,
   assets: readonly PluginAsset[],
-  managedSourceRoot: string = projectRoot,
-): AnalyzedDeclarations {
+  managedSourceRoot: string,
+) {
   const officialAssets = assets.filter(asset => asset.ownership === "official_package");
-  assets = assets.filter(asset => asset.ownership !== "official_package");
-  const definitionPaths = assets.map((asset) =>
+  const localAssets = assets.filter(asset => asset.ownership !== "official_package");
+  const definitionPaths = localAssets.map((asset) =>
     path.join(projectRoot, asset.definitionPath),
   );
   const sharedServiceFiles: string[] = [];
@@ -175,12 +176,42 @@ export function analyzePluginServiceDeclarations(
     }
   }
   collectSharedServiceFiles(path.join(managedSourceRoot, "services"));
-  const api = new API();
   const configFilePath = path.join(projectRoot, "tsconfig.json");
-  const snapshot = api.updateSnapshot({
-    openProjects: existsSync(configFilePath) ? [configFilePath] : [],
-    openFiles: [...definitionPaths, ...sharedServiceFiles],
-  });
+  const api = new API();
+  try {
+    // Hosts without a root tsconfig still have contracts in the inferred project.
+    const snapshot = api.updateSnapshot({
+      openProjects: existsSync(configFilePath) ? [configFilePath] : [],
+      openFiles: [...definitionPaths, ...sharedServiceFiles],
+    });
+    return {
+      projectRoot, managedSourceRoot, officialAssets, localAssets, sharedServiceFiles, snapshot,
+      close() {
+        try { snapshot.dispose(); } finally { api.close(); }
+      },
+    };
+  } catch (error) {
+    api.close();
+    throw error;
+  }
+}
+
+export function analyzePluginServiceDeclarations(
+  projectRoot: string,
+  assets: readonly PluginAsset[],
+  managedSourceRoot: string = projectRoot,
+): AnalyzedDeclarations {
+  const analysis = openPluginAnalysis(projectRoot, assets, managedSourceRoot);
+  try {
+    return readPluginServiceDeclarations(analysis);
+  } finally {
+    analysis.close();
+  }
+}
+
+export function readPluginServiceDeclarations({
+  projectRoot, managedSourceRoot, officialAssets, localAssets, sharedServiceFiles, snapshot,
+}: ReturnType<typeof openPluginAnalysis>): AnalyzedDeclarations {
   const plugins: PluginServiceDeclaration[] = officialAssets.map(asset => {
     const { provides, inject } = officialPackagePlugin(asset.pluginId)!.services;
     return { pluginId: asset.pluginId, provides, inject, optionalInject: [] };
@@ -189,96 +220,90 @@ export function analyzePluginServiceDeclarations(
   const seamPaths = new Map<string, Set<string>>();
   const legacyOptionalInject = new Map<string, string[]>();
 
-  try {
-    // Both thin applications and npm definitions may expose their canonical
-    // contracts through services/** re-exports rather than local declarations.
-    for (const file of sharedServiceFiles) {
-      const project = snapshot.getDefaultProjectForFile(file);
-      const source = project?.program.getSourceFile(file);
-      if (!project || !source) continue;
-      const module = project.checker.getSymbolAtLocation(source);
-      if (!module) continue;
-      for (const exported of project.checker.getExportsOfModule(module)) {
-        const type = project.checker.getTypeOfSymbol(exported);
-        if (!type?.isStringLiteralType()) continue;
-        const paths = seamPaths.get(type.value) ?? new Set<string>();
-        paths.add(projectPath(projectRoot, file));
-        seamPaths.set(type.value, paths);
+  // Both thin applications and npm definitions may expose their canonical
+  // contracts through services/** re-exports rather than local declarations.
+  for (const file of sharedServiceFiles) {
+    const project = snapshot.getDefaultProjectForFile(file);
+    const source = project?.program.getSourceFile(file);
+    if (!project || !source) continue;
+    const module = project.checker.getSymbolAtLocation(source);
+    if (!module) continue;
+    for (const exported of project.checker.getExportsOfModule(module)) {
+      const type = project.checker.getTypeOfSymbol(exported);
+      if (!type?.isStringLiteralType()) continue;
+      const paths = seamPaths.get(type.value) ?? new Set<string>();
+      paths.add(projectPath(projectRoot, file));
+      seamPaths.set(type.value, paths);
+    }
+  }
+  localAssets.forEach((asset) => {
+    const definitionPath = path.join(projectRoot, asset.definitionPath);
+    const project = snapshot.getDefaultProjectForFile(definitionPath);
+    const sourceFile = project?.program.getSourceFile(definitionPath);
+    if (project === undefined || sourceFile === undefined) {
+      issues.push({
+        code: "plugin-service-definition-unresolved",
+        message: `${asset.definitionPath} is not part of the TypeScript project.`,
+        pluginId: asset.pluginId,
+      });
+      return;
+    }
+    if (project.program.getSyntacticDiagnostics(definitionPath).length > 0) {
+      issues.push({
+        code: "plugin-service-definition-unresolved",
+        message: `${asset.definitionPath} contains TypeScript syntax errors.`,
+        pluginId: asset.pluginId,
+      });
+      return;
+    }
+    const definition = findPluginDefinition(sourceFile);
+    if (definition === undefined) {
+      issues.push({
+        code: "plugin-service-definition-unresolved",
+        message: `${asset.definitionPath} does not contain a statically analyzable UIPluginDefinition.`,
+        pluginId: asset.pluginId,
+      });
+      return;
+    }
+    const provides = parseServiceProperty(
+        projectRoot,
+        managedSourceRoot,
+        project,
+        definition,
+        asset.pluginId,
+        "provides",
+        seamPaths,
+        issues,
+      );
+    const inject = parseServiceProperty(
+        projectRoot,
+        managedSourceRoot,
+        project,
+        definition,
+        asset.pluginId,
+        "inject",
+        seamPaths,
+        issues,
+      );
+    const pairs: Array<readonly [ServiceProperty, string[], ServiceProperty, string[]]> = [
+      ["provides", provides, "inject", inject],
+    ];
+    for (const [leftName, left, rightName, right] of pairs) {
+      const overlap = left.find((name) => right.includes(name));
+      if (overlap !== undefined) {
+        issues.push({
+          code: "plugin-service-declaration-overlap",
+          message: `UI plugin "${asset.pluginId}" cannot both ${leftName === "provides" ? "provide" : leftName} and ${rightName} "${overlap}".`,
+          pluginId: asset.pluginId,
+          service: overlap,
+        });
       }
     }
-    assets.forEach((asset, index) => {
-      const definitionPath = definitionPaths[index];
-      if (definitionPath === undefined) return;
-      const project = snapshot.getDefaultProjectForFile(definitionPath);
-      const sourceFile = project?.program.getSourceFile(definitionPath);
-      if (project === undefined || sourceFile === undefined) {
-        issues.push({
-          code: "plugin-service-definition-unresolved",
-          message: `${asset.definitionPath} is not part of the TypeScript project.`,
-          pluginId: asset.pluginId,
-        });
-        return;
-      }
-      if (project.program.getSyntacticDiagnostics(definitionPath).length > 0) {
-        issues.push({
-          code: "plugin-service-definition-unresolved",
-          message: `${asset.definitionPath} contains TypeScript syntax errors.`,
-          pluginId: asset.pluginId,
-        });
-        return;
-      }
-      const definition = findPluginDefinition(sourceFile);
-      if (definition === undefined) {
-        issues.push({
-          code: "plugin-service-definition-unresolved",
-          message: `${asset.definitionPath} does not contain a statically analyzable UIPluginDefinition.`,
-          pluginId: asset.pluginId,
-        });
-        return;
-      }
-      const provides = parseServiceProperty(
-          projectRoot,
-          managedSourceRoot,
-          project,
-          definition,
-          asset.pluginId,
-          "provides",
-          seamPaths,
-          issues,
-        );
-      const inject = parseServiceProperty(
-          projectRoot,
-          managedSourceRoot,
-          project,
-          definition,
-          asset.pluginId,
-          "inject",
-          seamPaths,
-          issues,
-        );
-      const pairs: Array<readonly [ServiceProperty, string[], ServiceProperty, string[]]> = [
-        ["provides", provides, "inject", inject],
-      ];
-      for (const [leftName, left, rightName, right] of pairs) {
-        const overlap = left.find((name) => right.includes(name));
-        if (overlap !== undefined) {
-          issues.push({
-            code: "plugin-service-declaration-overlap",
-            message: `UI plugin "${asset.pluginId}" cannot both ${leftName === "provides" ? "provide" : leftName} and ${rightName} "${overlap}".`,
-            pluginId: asset.pluginId,
-            service: overlap,
-          });
-        }
-      }
-      const optional = parseServiceProperty(projectRoot, managedSourceRoot, project, definition,
-        asset.pluginId, "optionalInject", new Map(), []);
-      if (optional.length) legacyOptionalInject.set(asset.pluginId, optional);
-      plugins.push({ pluginId: asset.pluginId, provides, inject, optionalInject: [] });
-    });
-  } finally {
-    snapshot.dispose();
-    api.close();
-  }
+    const optional = parseServiceProperty(projectRoot, managedSourceRoot, project, definition,
+      asset.pluginId, "optionalInject", new Map(), []);
+    if (optional.length) legacyOptionalInject.set(asset.pluginId, optional);
+    plugins.push({ pluginId: asset.pluginId, provides, inject, optionalInject: [] });
+  });
 
   plugins.sort((left, right) => left.pluginId.localeCompare(right.pluginId));
   return { plugins, issues, seamPaths, legacyOptionalInject };

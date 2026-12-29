@@ -51,7 +51,7 @@ async function read(root: string, file: string) {
   try { const value = await readFile(await safePath(root, file), "utf8"); if (value.length > 24_000) fail("INTEGRATION_FILE_TOO_LARGE"); return value; }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 }
-export async function inspectIntegrationHost(projectRoot: string) {
+async function readHostIdentity(projectRoot: string) {
   const root = await realpath(projectRoot);
   const source = await read(root, "package.json");
   const manifest = source === null ? {} : JSON.parse(source);
@@ -65,6 +65,20 @@ export async function inspectIntegrationHost(projectRoot: string) {
   const knownReact = nativeReact || (range && !intersects(range, ">=18"));
   const framework = otherFramework ?? (knownReact ? "react" : "legacy");
   const frameworkVersion = deps.vue ?? (knownReact ? reactVersion : undefined);
+  // Detecting React must not detach a previously initialized bridge project.
+  const useNative = nativeReact && !(await readCompatibilityBinding(root));
+  const identity = { framework, ...(frameworkVersion ? { frameworkVersion } : {}), ...(source !== null ? { packageJson: "package.json" } : {}),
+    recommendedResource: useNative ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
+  return { root, deps, identity };
+}
+
+export async function inspectWorkspaceHost(projectRoot: string) {
+  return (await readHostIdentity(projectRoot)).identity;
+}
+
+export async function inspectIntegrationHost(projectRoot: string) {
+  const { root, deps, identity } = await readHostIdentity(projectRoot);
+  const { framework } = identity;
   const configFiles = await readdir(root);
   const toolchain = deps.vite || deps["@vitejs/plugin-vue"] || configFiles.some(file => /^vite.config\.[cm]?[jt]s$/u.test(file)) ? "vite" : deps["@vue/cli-service"] || configFiles.some(file => /^vue.config\.[cm]?[jt]s$/u.test(file)) ? "vue-cli" : "other";
   const entries = [];
@@ -80,10 +94,7 @@ export async function inspectIntegrationHost(projectRoot: string) {
   } else if (framework === "react") {
     for (const file of ["src/App.tsx", "src/App.jsx", "src/App.js"]) if (await read(root, file) !== null) candidates.push(file);
   } else if (await read(root, "index.html") !== null) candidates.push("index.html");
-  // Detecting React must not detach a previously initialized bridge project.
-  const useNative = nativeReact && !(await readCompatibilityBinding(root));
-  return { framework, ...(frameworkVersion ? { frameworkVersion } : {}), toolchain, ...(source !== null ? { packageJson: "package.json" } : {}), ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true,
-    recommendedResource: useNative ? "canonical-react" : framework === "nuxt" ? "unsupported" : "web-component-bridge" };
+  return { ...identity, toolchain, ...(entries.length === 1 ? { entryFile: entries[0] } : {}), candidates: candidates.sort(), targetRequired: true };
 }
 
 /** Browser-owned module loading: public URLs never enter the Host bundler module graph. */
