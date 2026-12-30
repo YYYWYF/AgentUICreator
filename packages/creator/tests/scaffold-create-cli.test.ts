@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -133,4 +133,32 @@ describe("za38 create CLI", () => {
     await expect(runCreateCLI(["--backend-spec", path.join(os.tmpdir(), "za38-missing-spec.yaml"), "--frontend", "none", "target"]))
       .rejects.toThrow("无法读取 YAML");
   });
+});
+
+it("preserves a backend config, proxy origin and hooks without the account or installed dependencies", async () => {
+  const spec = await writeSpec("agent.yaml", "solo: {}\n");
+  const root = path.join(path.dirname(spec), "app");
+  const lines = captureOutput();
+  await runCreateCLI([root, "-y", "--auth", "yst-login", "--no-account", "--backend-config", spec, "--backend-port", "8123", "--no-install"]);
+  const src = path.join(root, "src");
+  expect(await readFile(spec, "utf8")).toBe("solo: {}\n");
+  expect(JSON.parse(await readFile(path.join(src, "backend-connection.json"), "utf8"))).toEqual({
+    endpoint: "/solo/chat-agui", origin: "http://127.0.0.1:8123",
+  });
+  const registry = await readFile(path.join(src, "agent-ui/plugins/registry.generated.ts"), "utf8");
+  expect(registry).toContain("auth.session");
+  expect(registry).toContain("agent-ui.thread-binding");
+  expect(registry).not.toContain("auth-account");
+  expect(await readFile(path.join(src, "agent-ui/services/hooks/useYstUser.ts"), "utf8")).toContain("useAuthSession");
+  expect(lines.join("")).toContain("/api/auth");
+});
+
+it.each([
+  ["--template", "assistant", "--auth", "yst-login"], ["--template", "embedded", "--auth", "yst-login"],
+  ["--frontend", "none", "--backend", "--auth", "yst-login"], ["--with-account"],
+  ["--auth", "other"], ["--auth", "yst-login", "--with-account", "--no-account"],
+])("rejects invalid YST combinations before creating files (%s)", async (...args: string[]) => {
+  const root = path.join(path.dirname(await writeSpec("config", "")), "target");
+  await expect(runCreateCLI([root, "-y", ...args])).rejects.toThrow(/一事通|--no-account/u);
+  await expect(readFile(root)).rejects.toMatchObject({ code: "ENOENT" });
 });

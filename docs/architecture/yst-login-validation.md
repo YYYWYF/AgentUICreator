@@ -140,3 +140,8 @@ Operator 定向 17 项通过。
 ## P6.4　Creator 工具发现与权限
 - 内置 Agent 复用统一输入类型，选中一事通工具的可写请求与 ACP 共用专项指导。只读与普通请求不注入。保留现有可编辑草稿和确认流程，未改变模型调用或压缩策略。
 - Creator 构建、两项类型检查和 check:i18n 通过。yst-login、CreatorWorkbenchQuestion 全量共 35 项通过，专项筛选另含 ACP 两种模式的确认、账号合并接入、撤销及只读保护。使用模拟 ACP 客户端，未验证真实模型选工具与耗时。
+
+## P6.5　新建独立工作台
+- 初次尝试在生成后补装时，未安装依赖的工作台报 Workspace declaration integrity。改为 Bootstrap 一次选择模板、服务与布局，复用已有接入的布局算法和 Host 改动。在无安装包、刚生成官方 definition 的首次初始化中，使用同一模板目录的服务声明，避免漏掉会话、语言与主题服务。已有项目仍读取实际工程声明。
+- 构建出的 za38 以 --template platform --auth yst-login --no-install -y 在中文空格路径生成。与已有工程接入结果对比，AppUIModel、服务、请求及注册表文件一致。移除 Creator 开发依赖，链接已安装前端依赖，tsc --noEmit、Vite 生产构建通过。
+- Creator 构建和类型检查、Operator 类型检查、check:i18n、docs:package 通过。脚手架 5 组 93 项与 Operator 3 组 17 项通过。覆盖默认值、取消、非工作台、仅后端、已有 YAML、定制端口、init 与 generate 参数和后端夹具内容。后端进程使用测试替身。

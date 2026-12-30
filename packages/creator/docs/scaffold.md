@@ -15,6 +15,21 @@ za38 create my-app --backend --no-install
 
 `--backend-port` 只设置前端开发代理使用的后端来源（`http://127.0.0.1:<端口>`），不会修改后端自身的监听端口，也不在创建后启动任何进程；它需要和 `--backend`、`--backend-spec` 或 `--backend-config` 一起使用。
 
+## 新建工作台时接入
+
+选择工作台后，脚手架询问「是否需要接入一事通登录？」。默认否。选择是后询问「是否在侧栏底部添加账号及退出登录入口？」。默认是。选否仍保留登录、会话服务和 Hooks。
+
+```sh
+za38 create my-app --template platform --auth yst-login -y
+za38 create my-app --template platform --auth yst-login --no-account --no-install -y
+```
+
+示例任选一条。非交互或使用 `-y` 时，省略 `--auth` 将沿用普通工作台。指定 `--auth yst-login` 时默认添加账号，可用 `--with-account` 或 `--no-account` 明确选择。助手、嵌入式和仅后端工程不提供该选项。
+
+登录选项只改前端，可配合 `--backend`、`--backend-spec` 或 `--backend-config`。前端生成后，终端会提示后端配置事项。后端仍需启用认证、登记回调并保护业务接口。使用 `--no-install` 时还需安装依赖。
+
+## 创建示例
+
 只选前端，直接生成到目标目录：
 
 ```text

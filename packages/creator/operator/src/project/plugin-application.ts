@@ -54,10 +54,10 @@ async function applicationPackageRequire(root: string): Promise<NodeJS.Require> 
 }
 
 /** Application files are deliberately absent from source-lock and implementation synchronization. */
-export async function ensurePluginApplication(root: string, id: string, context?: {paths: AgentUIProjectPaths; config: UIOperatorConfig; mode?: AgentUIMode | undefined}, options: { preview?: boolean; repair?: boolean; expectedFiles?: string[] } = {}) {
+export async function ensurePluginApplication(root: string, id: string, context?: {paths: AgentUIProjectPaths; config: UIOperatorConfig; mode?: AgentUIMode | undefined}, options: { preview?: boolean; repair?: boolean; initialConfig?: import("./project-mode").ResolvedAgentUIProjectConfig; expectedFiles?: string[] } = {}) {
   const official = officialPackagePlugin(id);
   if (!official?.application.enabled) return { changed: false, createdPaths: [] as string[] };
-  if (id === "yst-login") await checkYstEligibility(root, id);
+  if (id === "yst-login") await checkYstEligibility(root, id, options.initialConfig);
   const { paths, config } = context ?? await resourcePaths(root);
   const mode = context?.mode;
   if ((await readPluginSourceOwnership(paths.metadataRoot)).plugins[id]) return { changed: false, createdPaths: [] as string[] };

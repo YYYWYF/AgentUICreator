@@ -1136,3 +1136,46 @@ describe("scaffold @clack/prompts adapter", () => {
     }
   });
 });
+
+it("asks about standalone YST then defaults to the sidebar account and reports frontend-only setup", async () => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), "YST 新建 "));
+  tempDirs.push(parent);
+  const target = path.join(parent, "工作台");
+  const { adapter, calls } = createStubAdapter({ text: [target], select: ["1", "platform"], confirm: [true] });
+  const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+  await runCreateCLI(["--no-install"], { prompter });
+  expect(calls.confirm).toMatchObject([
+    { message: "是否需要接入一事通登录？", initialValue: false },
+    { message: zhCN.scaffold.ystAccount, initialValue: true },
+  ]);
+  expect(calls.info).toContain(zhCN.scaffold.ystBackendHint);
+  expect(calls.info).toContain(zhCN.scaffold.installSkipped);
+  const model = await readFile(path.join(target, "src/agent-ui/app-ui.json"), "utf8");
+  expect(model.match(/"yst-login"/gu)).toHaveLength(1);
+  expect(model.match(/"auth-account"/gu)).toHaveLength(1);
+  expect(await readFile(path.join(target, "src/main.tsx"), "utf8")).toMatch(/^import ".+bootstrap-callback";/);
+});
+
+it.each(["platform", "assistant", "embedded"])("keeps %s unchanged when accepting creation defaults", async template => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), "YST defaults "));
+  tempDirs.push(parent);
+  const target = path.join(parent, "app");
+  const { adapter, calls } = createStubAdapter({});
+  const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+  await runCreateCLI([target, "--template", template, "--frontend", "agent-ui", "--no-install"], { prompter });
+  expect(calls.confirm).toHaveLength(template === "platform" ? 1 : 0);
+  expect(calls.info).not.toContain(zhCN.scaffold.ystBackendHint);
+  expect(await readFile(path.join(target, "src/agent-ui/app-ui.json"), "utf8")).not.toContain("yst-login");
+});
+
+it("cancels before creating either workspace when the account prompt is dismissed", async () => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), "YST cancel "));
+  tempDirs.push(parent);
+  const target = path.join(parent, "both");
+  const { adapter, calls } = createStubAdapter({ confirm: [true, cancelSymbol] });
+  const prompter = createScaffoldPrompter({ messages: zhCN.scaffold, interactive: true, adapter });
+  await expect(runCreateCLI([target, "--backend", "--template", "platform"], { prompter }))
+    .rejects.toThrow(zhCN.scaffold.pluginOperationCancelled);
+  await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(calls.info).not.toContain(zhCN.scaffold.ystBackendHint);
+});

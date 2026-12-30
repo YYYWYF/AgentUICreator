@@ -6771,63 +6771,70 @@
       "path": "plugins/yst-login.md",
       "title": "一事通登录（yst-login）",
       "summary": "独立工作台通过一事通认证中心完成单点登录（SSO）。登录前暂缓加载业务会话，登录后恢复原地址并开放聊天。窗助手和嵌入式应用沿用宿主登录。 yst-login 提供 auth.gate 和 auth.session。同一应用只能启用一个登录提供者。已有通用登录认证时，先确认迁移方案。账号信息与退出登录负责展示姓名、工号和退出操作，可以与一事通配合使用。",
-      "sha256": "c851f6052fc95bd05e3419831dc22674a1791cb9221f4ae649b7569afbbc576a",
+      "sha256": "f65821137cb09ac18eb66af1cf7fab691f3427c8f2cc42c649884bb22b16adcd",
       "sections": [
         {
           "id": "s1",
           "title": "一事通登录（yst-login）",
           "level": 1,
           "start": 0,
-          "end": 5016
+          "end": 5534
         },
         {
           "id": "s7",
-          "title": "给已有工作台接入一事通",
+          "title": "新建工作台时接入",
           "level": 2,
           "start": 258,
-          "end": 653
+          "end": 776
         },
         {
           "id": "s20",
-          "title": "用 Creator 接入单点登录",
+          "title": "给已有工作台接入一事通",
           "level": 2,
-          "start": 653,
-          "end": 956
+          "start": 776,
+          "end": 1171
         },
         {
-          "id": "s26",
-          "title": "使用工程 API",
+          "id": "s33",
+          "title": "用 Creator 接入单点登录",
           "level": 2,
-          "start": 956,
+          "start": 1171,
           "end": 1474
         },
         {
-          "id": "s48",
-          "title": "手动绑定到 React 工程",
+          "id": "s39",
+          "title": "使用工程 API",
           "level": 2,
           "start": 1474,
-          "end": 3235
+          "end": 1992
         },
         {
-          "id": "s83",
+          "id": "s61",
+          "title": "手动绑定到 React 工程",
+          "level": 2,
+          "start": 1992,
+          "end": 3753
+        },
+        {
+          "id": "s96",
           "title": "在其他插件读取登录状态",
           "level": 2,
-          "start": 3235,
-          "end": 3881
+          "start": 3753,
+          "end": 4399
         },
         {
-          "id": "s106",
+          "id": "s119",
           "title": "回调、续期与联调",
           "level": 2,
-          "start": 3881,
-          "end": 4834
+          "start": 4399,
+          "end": 5352
         },
         {
-          "id": "s123",
+          "id": "s136",
           "title": "排查常见问题",
           "level": 2,
-          "start": 4834,
-          "end": 5016
+          "start": 5352,
+          "end": 5534
         }
       ]
     },

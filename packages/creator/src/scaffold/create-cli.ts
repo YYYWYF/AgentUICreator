@@ -6,6 +6,7 @@ import { parseScaffoldArgs } from "./cli-arguments.js";
 import { enUS } from "../ui/i18n/en-US.js";
 import { zhCN } from "../ui/i18n/zh-CN.js";
 import { invalidWindowsName, parentDirectoryIssue } from "./path-input.js";
+import { accountOptions, accountPreference, askAccount } from "./plugin-add.js";
 import { createWorkspace } from "./create-workspace.js";
 import { createScaffoldPrompter, type ScaffoldPrompter } from "./prompts.js";
 import { pythonInstallCommands, type PythonInstallation } from "./python-environment.js";
@@ -54,7 +55,7 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     template: { type: "string" }, frontend: { type: "string" }, backend: { type: "boolean" },
     "backend-config": { type: "string" }, "backend-spec": { type: "string" }, "backend-agent": { type: "string" },
     "backend-port": { type: "string" }, python: { type: "string" }, yes: { type: "boolean", short: "y" },
-    "no-install": { type: "boolean" },
+    "no-install": { type: "boolean" }, auth: { type: "string" }, ...accountOptions,
     "allow-plaintext-secrets": { type: "boolean" },
     locale: { type: "string" }, help: { type: "boolean", short: "h" },
   } });
@@ -172,6 +173,23 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     const template = selected as AgentUIMode;
     const locale: "en-US" | "zh-CN" = values.locale === "en-US" ? "en-US" : "zh-CN";
     if (backendOrigin && !backend && !values["backend-config"]) throw new Error(messages.backendPortRequiresBackend);
+
+    const account = accountPreference(values, messages);
+    if ((values.auth !== undefined && values.auth !== "yst-login") || (account !== undefined && !values.auth)) {
+      throw new Error(messages.ystUsage);
+    }
+    const standalone = frontend === "agent-ui" && template === "platform";
+    if (values.auth && !standalone) throw new Error(messages.ystStandalone);
+    const askLogin = !values.yes && Boolean(dependencies.prompter || process.stdin.isTTY);
+    let ystLogin: { account: boolean } | undefined;
+    if (standalone && (values.auth || askLogin)) {
+      process.once("SIGINT", stop);
+      try {
+        if (values.auth || await prompter.confirm({ message: messages.ystEnable, initialValue: false, fallbackDefault: "n" })) {
+          ystLogin = { account: account ?? (!askLogin || await askAccount(prompter, messages)) };
+        }
+      } finally { process.off("SIGINT", stop); }
+    }
 
     let backendSpec: BackendSpecInput | undefined;
     if (values["backend-spec"] !== undefined) {
@@ -325,6 +343,7 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     try {
       result = await createWorkspace({
         projectRoot, frontend, template, locale,
+        ...(ystLogin ? { ystLogin } : {}),
         readme: layout => {
           if (!layout.frontend) return messages.backendReadme;
           const directory = layout.frontend.directory;
@@ -354,6 +373,10 @@ export async function runCreateCLI(args: string[], dependencies: CreateCLIDepend
     } else {
       output(format(messages.created, result.projectRoot));
       if (result.frontend && (values["backend-config"] || result.backend)) output(format(messages.chatEndpoint, result.chatEndpoint));
+    }
+    if (ystLogin && result.frontend) {
+      if (prompter.isInteractive) prompter.info(messages.ystBackendHint);
+      else output(messages.ystBackendHint);
     }
     if (installDependencies) {
       let incomplete = false;

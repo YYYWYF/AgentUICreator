@@ -1,3 +1,5 @@
+import { officialPackagePlugin } from "./source-catalog/index";
+import { readPackageIdentity } from "./updates/package-identity";
 import { ensurePluginApplication } from "./project/plugin-application";
 import { collectAppUIPluginLocations } from "./framework/contracts/app-ui-model";
 import { randomUUID } from "node:crypto";
@@ -11,7 +13,7 @@ import type { AgentUIProjectConfig } from "./framework/contracts/agent-ui-projec
 import { resolveAgentUIProjectPaths, operatorConfigForPaths, projectRelativePath } from "./project/agent-ui-project-paths";
 import { assertCreatorCommitAllowed } from "./project/creator-cancel-marker";
 import {
-  generatePluginRegistry,
+  collectPluginProjectFacts, generatePluginRegistryFromFacts,
   pluginRegistrySourceMatches,
 } from "./project/registry-generator";
 
@@ -48,17 +50,30 @@ export async function writeGeneratedPluginRegistry(
   const model = parseAppUIModelJson(
     await readFile(paths.appUIModelPath, "utf8"),
   );
+  const initialized = new Set<string>();
   if (options.initializeApplications !== false) {
     for (const id of new Set(collectAppUIPluginLocations(model).map(location => location.plugin.pluginId))) {
-      const application = await ensurePluginApplication(projectRoot, id, {paths,config:operatorConfigForPaths(paths),mode:projectConfig.mode});
+      const application = await ensurePluginApplication(projectRoot, id, {paths,config:operatorConfigForPaths(paths),mode:projectConfig.mode},
+        options.projectConfigOverride?.mode ? { initialConfig: { ...options.projectConfigOverride, mode: options.projectConfigOverride.mode } } : {});
       if (application.createdPaths.length > 0) {
+        if (application.createdPaths.some(file => file.endsWith("/definition.ts"))) initialized.add(id);
         options.onCreatedPaths?.(application.createdPaths);
       }
     }
   }
-  const generation = await generatePluginRegistry(projectRoot, model, {
-    config: operatorConfigForPaths(paths), paths,
-  });
+  const facts = await collectPluginProjectFacts(projectRoot, operatorConfigForPaths(paths), paths);
+  // Before the first install, TypeScript cannot resolve service constants imported
+  // from Runtime. Only bootstrap definitions just created from our own catalog qualify.
+  if (options.projectConfigOverride && initialized.size && !await readPackageIdentity(projectRoot, "@za38.03/agent-ui-plugins")) {
+    for (const declaration of facts.declarations.plugins) {
+      if (!initialized.has(declaration.pluginId)) continue;
+      const services = officialPackagePlugin(declaration.pluginId)?.services;
+      if (!services) continue;
+      declaration.provides = [...services.provides];
+      declaration.inject = [...services.inject];
+    }
+  }
+  const generation = await generatePluginRegistryFromFacts(model, facts);
 
   // Newly registered plugins have no selected instance, so also check their source diagnostics.
   const ids = options.validatePluginId;

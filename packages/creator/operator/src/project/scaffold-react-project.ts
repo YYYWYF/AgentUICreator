@@ -1,3 +1,4 @@
+import { initializeYstHost, ystPreset } from "./yst-login.js";
 import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -16,6 +17,7 @@ export interface ScaffoldAgentUIConnection {
 export interface ScaffoldReactProjectInput {
   projectRoot: string;
   mode: AgentUIMode;
+  ystLogin?: { account: boolean };
   locale: "en-US" | "zh-CN";
   creatorConfigRoot?: "." | "..";
   /** The workspace reserved this new, empty root with an exclusive mkdir. */
@@ -33,6 +35,7 @@ const hostManifestSchema = z.object({
 /** Copy the complete, package-owned Host and reuse canonical UI initialization.
  * Creation is filesystem-only: it never resolves a package manager or installs. */
 export async function scaffoldReactAgentUIProject(input: ScaffoldReactProjectInput) {
+  if (input.ystLogin && input.mode !== "platform") throw new Error("YST_STANDALONE_REQUIRED");
   const creator = await ownPackageIdentity("@za38.03/agent-ui-creator");
   const templateRoot = path.join(creator.root, "templates", "agent-ui-host");
   const manifest = hostManifestSchema.parse(JSON.parse(await readFile(path.join(templateRoot, "package.json"), "utf8")));
@@ -41,7 +44,9 @@ export async function scaffoldReactAgentUIProject(input: ScaffoldReactProjectInp
 
   const registry = await loadAgentUISourceRegistry();
   const preset = createDefaultAgentUIPresetRegistry(parseAppUIModel).get(input.mode + "/default");
-  for (const item of resolveAgentUISourceItems(registry, preset.sourceItems ?? [])) {
+  const { ystLogin } = input;
+  const additionalSourceItems = ystLogin ? ["plugin/yst-login", ...(ystLogin.account ? ["plugin/auth-account"] : [])] : [];
+  for (const item of resolveAgentUISourceItems(registry, [...(preset.sourceItems ?? []), ...additionalSourceItems])) {
     for (const [name, required] of Object.entries(item.packages ?? {})) {
       if (name in manifest.dependencies || name in manifest.devDependencies) continue;
       const identity = name.startsWith("@za38.03/agent-ui-") ? await readPackageIdentity(creator.root, name) : undefined;
@@ -74,6 +79,11 @@ export async function scaffoldReactAgentUIProject(input: ScaffoldReactProjectInp
     }
   }
   await copyDirectory("");
-  await initializeAgentUIProject({ projectRoot: root, mode: input.mode, sourceRoot: "src/agent-ui" }, createAgentUIInitializationHost());
+  await initializeAgentUIProject({ projectRoot: root, mode: input.mode, sourceRoot: "src/agent-ui" }, {
+    ...createAgentUIInitializationHost(),
+    additionalSourceItems,
+    parseAppUIModel: value => ystLogin ? ystPreset(parseAppUIModel(value), ystLogin) : parseAppUIModel(value),
+  });
+  if (ystLogin) await initializeYstHost(root);
   return { projectRoot: root };
 }

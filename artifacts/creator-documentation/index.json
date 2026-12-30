@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.23",
     "@za38.03/agent-ui-creator": "0.0.23"
   },
-  "sourceDigest": "21066a95b29a5d38b3856bd7498df18771e6eb02e328211d38d7bf86cd0ff9bd",
+  "sourceDigest": "077003da20e1d3999d9f9b900239b661200dd9d112710bfdfd29b647a4150fa5",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 316676,
-      "sha256": "90cf311f324719339ca07026b9064356047433c99c5c0aa85929a822ad78711b"
+      "bytes": 316838,
+      "sha256": "760aa4fba3ee6ed90a6168442b28233cc8dfe9cd72c1912d1696d9b57e19425a"
     },
     {
       "path": "creator-index.md",
@@ -283,8 +283,8 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1102147,
-      "sha256": "b0df263cc79726cd59165c76f57622da3ee82d62bec1e09da22b5f23f8451f75"
+      "bytes": 1103089,
+      "sha256": "44799ff6e99d48f3c34261201e7836af0e54181c5044ca66854c93f6d5d329e8"
     },
     {
       "path": "llms.txt",
@@ -573,8 +573,8 @@
     },
     {
       "path": "plugins/yst-login.md",
-      "bytes": 8223,
-      "sha256": "c851f6052fc95bd05e3419831dc22674a1791cb9221f4ae649b7569afbbc576a"
+      "bytes": 9165,
+      "sha256": "f65821137cb09ac18eb66af1cf7fab691f3427c8f2cc42c649884bb22b16adcd"
     },
     {
       "path": "protocol/approval-and-interrupt.md",

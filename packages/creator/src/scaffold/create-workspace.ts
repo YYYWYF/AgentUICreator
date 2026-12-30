@@ -33,6 +33,7 @@ export interface CreateWorkspaceInput {
   projectRoot: string;
   frontend: "agent-ui" | "none";
   template: AgentUIMode;
+  ystLogin?: ScaffoldReactProjectInput["ystLogin"];
   locale: "en-US" | "zh-CN";
   readme: string | ((layout: WorkspaceLayout) => string);
   backendConfigPath?: string;
@@ -46,6 +47,7 @@ export interface CreateWorkspaceDependencies {
 }
 
 export async function createWorkspace(input: CreateWorkspaceInput, dependencies: CreateWorkspaceDependencies = {}) {
+  if (input.ystLogin && (input.frontend === "none" || input.template !== "platform")) throw new Error("YST_STANDALONE_REQUIRED");
   if (input.frontend === "none" && !dependencies.backend) throw new Error("ZA38_NO_TEMPLATE");
   const layout = resolveWorkspaceLayout(input.projectRoot, input.frontend === "agent-ui", Boolean(dependencies.backend));
   // Validate an explicitly supplied configuration before creating any files.
@@ -66,6 +68,7 @@ export async function createWorkspace(input: CreateWorkspaceInput, dependencies:
       locale: input.locale, creatorConfigRoot: layout.frontend.creatorConfigRoot,
       ...(layout.frontend.directory === "." ? { projectRootCreated: true } : {}),
       ...(connection ? { connection } : {}),
+      ...(input.ystLogin ? { ystLogin: input.ystLogin } : {}),
     };
     frontend = await (dependencies.frontend ?? scaffoldReactAgentUIProject)(frontendInput);
   }

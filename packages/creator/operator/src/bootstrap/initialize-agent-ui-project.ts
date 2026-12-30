@@ -27,6 +27,7 @@ export interface InitializeAgentUIProjectResult {
 export interface AgentUIInitializationHost<TModel> {
   inspectProject(projectRoot: string): Promise<{ status: string }>;
   parseAppUIModel(input: unknown): TModel;
+  readonly additionalSourceItems?: readonly string[];
   /** Resolve all Source Registry requirements and package dependencies before mutation. */
   preflightSources(projectRoot: string, itemIds: readonly string[], config: AgentUIProjectConfig): Promise<{
     readonly plannedPaths: readonly string[];
@@ -118,7 +119,7 @@ export async function initializeAgentUIProject<TModel>(
   const preset = createDefaultAgentUIPresetRegistry(host.parseAppUIModel)
     .getDefaultForMode(input.mode, agentUIModeRegistry);
   const model = preset.createAppUIModel();
-  const itemIds = preset.sourceItems ?? [];
+  const itemIds = [...new Set([...(preset.sourceItems ?? []), ...(host.additionalSourceItems ?? [])])];
   const preflight = await host.preflightSources(projectRoot, itemIds, projectConfig);
   const metadataRoot = path.join(projectRoot, ".agent-ui");
   const metadataRootWasMissing = !(await pathExists(metadataRoot));

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { readAgentUIProjectConfig } from "./project-mode";
+import { readAgentUIProjectConfig, type ResolvedAgentUIProjectConfig } from "./project-mode";
 import { assertNoSymbolicLinkTraversal } from "./source-registry/path-policy";
 import { resolveAgentUIProjectPaths } from "./agent-ui-project-paths";
 
@@ -9,12 +9,12 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 /** Admission is a tooling decision. Never install a mode router in production. */
-export async function checkYstEligibility(root: string, pluginId: string) {
+export async function checkYstEligibility(root: string, pluginId: string, initialConfig?: ResolvedAgentUIProjectConfig) {
   if (pluginId !== "yst-login" && pluginId !== "auth-gate") return;
-  const { config } = await readAgentUIProjectConfig(root).catch((error: unknown) => {
+  const config = initialConfig ?? (await readAgentUIProjectConfig(root).catch((error: unknown) => {
     if (object(error) && (error.code === "EACCES" || error.code === "EPERM")) throw error;
     throw new Error("YST_SHELL_REVIEW_REQUIRED: " + (error instanceof Error ? error.message : "unknown"), { cause: error });
-  });
+  })).config;
   if (pluginId === "yst-login" && config.mode !== "platform") {
     throw new Error("YST_STANDALONE_ONLY: keep Host login, Agent.user and business request credentials.");
   }

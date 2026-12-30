@@ -1,6 +1,6 @@
 import { rmdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { buildLayoutRefIndex } from "../framework/contracts/app-ui-model";
+import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel } from "../framework/contracts/app-ui-model";
 import { acquireOperatorLock } from "./operator-lock";
 import { commitPluginOperations, inspectPluginComposition, nextPluginInstanceId, planAgentUIPluginRegistry } from "./plugin-commands";
 import { ensurePluginApplication } from "./plugin-application";
@@ -8,7 +8,7 @@ import { preparePluginEnablement } from "./plugin-enablement";
 import { resourcePaths } from "./optional-resource-paths";
 import { checkYstEligibility } from "./yst-eligibility";
 import { planYstHost } from "./yst-host";
-import { type AppUIOperation } from "./app-ui-operations";
+import { applyAppUIOperations, type AppUIOperation } from "./app-ui-operations";
 import { type CreatorFileState, creatorContentHash, readCreatorFileState, removeCreatorFile,
   replaceCreatorFileAtomically, resolveCreatorProjectFile } from "./creator-file-state";
 
@@ -36,42 +36,49 @@ export interface YstLoginObserver {
   removedDirectory(dir: string): void;
 }
 
-async function prepare(root: string, options: YstLoginOptions, initializing = false) {
+function composeYst(model: AppUIModel, options: YstLoginOptions) {
+  const locations = collectAppUIPluginLocations(model);
+  const providers = locations.filter(item => item.plugin.pluginId === login);
+  if (providers.length > 1 || providers.some(item => item.target.type !== "application" || item.plugin.enabled === false))
+    throw new Error("YST_INSTANCE_REVIEW_REQUIRED");
+  const accounts = locations.filter(item => item.plugin.pluginId === account);
+  if (options.account && (accounts.length > 1 || accounts.some(item => item.plugin.enabled === false)))
+    throw new Error("YST_ACCOUNT_REVIEW_REQUIRED");
+  const sidebar = model.root.type === "row" ? model.root.children[0] : undefined;
+  const column = sidebar?.type === "panel" ? sidebar.child : undefined;
+  const bottom = column?.type === "column" ? column.children.at(-1) : undefined;
+  const lists = locations.filter(item => item.plugin.pluginId === "conversation-thread-list");
+  const target = lists.length === 1 ? lists[0]?.target : undefined;
+  const anchor = target?.type === "layout_slot" && target.slotNode === bottom && bottom.plugins.length === 1
+    ? buildLayoutRefIndex(model.root).byPath.get(target.slotPath) : undefined;
+  const addAccount = Boolean(options.account && !accounts.length);
+  if (addAccount && !anchor) throw new Error("YST_ACCOUNT_PLACEMENT_REQUIRED");
+  const operations: AppUIOperation[] = [];
+  const plugin = (pluginId: string) => ({ id: nextPluginInstanceId(pluginId, locations), pluginId, enabled: true });
+  if (!providers.length) operations.push({ type: "insert_plugin", plugin: plugin(login), target: { type: "application" } });
+  if (addAccount && anchor) operations.push({ type: "insert_layout_relative", anchorRef: anchor, direction: "below",
+    size: "max-content", node: { type: "slot", plugins: [plugin(account)] } });
+  return { operations, providers, accounts, anchor, addAccount };
+}
+
+/** Compose the same placements during Bootstrap, before installed declarations exist. */
+export function ystPreset(model: AppUIModel, options: YstLoginOptions) {
+  const { operations } = composeYst(model, options);
+  return applyAppUIOperations(model, operations);
+}
+
+async function prepare(root: string, options: YstLoginOptions) {
   await checkYstEligibility(root, login);
   const state = await inspectPluginComposition(root);
   const { config } = await resourcePaths(root);
   const source = config.agentUI.sourceRoot;
-  const providers = state.locations.filter(item => item.plugin.pluginId === login);
-  if (providers.length > 1 || providers.some(item => item.target.type !== "application" || item.plugin.enabled === false))
-    throw new Error("YST_INSTANCE_REVIEW_REQUIRED");
-  const accounts = state.locations.filter(item => item.plugin.pluginId === account);
-  if (options.account && (accounts.length > 1 || accounts.some(item => item.plugin.enabled === false)))
-    throw new Error("YST_ACCOUNT_REVIEW_REQUIRED");
-  const sidebar = state.model.root.type === "row" ? state.model.root.children[0] : undefined;
-  const column = sidebar?.type === "panel" ? sidebar.child : undefined;
-  const bottom = column?.type === "column" ? column.children.at(-1) : undefined;
-  const lists = state.locations.filter(item => item.plugin.pluginId === "conversation-thread-list");
-  const target = lists.length === 1 ? lists[0]?.target : undefined;
-  const anchor = target?.type === "layout_slot" && target.slotNode === bottom && bottom.plugins.length === 1
-    ? buildLayoutRefIndex(state.model.root).byPath.get(target.slotPath) : undefined;
-  const addAccount = Boolean(options.account && !accounts.length);
-  if (addAccount && !anchor) throw new Error("YST_ACCOUNT_PLACEMENT_REQUIRED");
-  const operations: AppUIOperation[] = [];
-  const plugin = (pluginId: string) => ({ id: nextPluginInstanceId(pluginId, state.locations), pluginId, enabled: true });
-  if (!providers.length) operations.push({ type: "insert_plugin", plugin: plugin(login), target: { type: "application" } });
-  if (addAccount && anchor) operations.push({ type: "insert_layout_relative", anchorRef: anchor, direction: "below",
-    size: "max-content", node: { type: "slot", plugins: [plugin(account)] } });
+  const { operations, providers, accounts, anchor, addAccount } = composeYst(state.model, options);
   const changes = await planYstHost(root);
   const preparations = [];
   for (const id of options.account ? [login, account] : [login]) {
-    if (initializing) {
-      const preview = await ensurePluginApplication(root, id, undefined, { preview: true, repair: true });
-      preparations.push({ pluginId: id, files: preview.createdPaths, stateHash: "" });
-    } else {
-      const result = await preparePluginEnablement(root, id);
-      if (result.packages.length) throw new Error("PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED: " + result.packages.map(p => p.name).join(", "));
-      preparations.push(result);
-    }
+    const result = await preparePluginEnablement(root, id);
+    if (result.packages.length) throw new Error("PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED: " + result.packages.map(p => p.name).join(", "));
+    preparations.push(result);
   }
   const create = [...new Set(preparations.flatMap(item => item.files))];
   for (const [file, required] of [
@@ -128,9 +135,11 @@ export async function applyYstLogin(root: string, confirmed: YstLoginPlan, optio
   } finally { await release(); }
 }
 
-/** Only for the new, exclusively created scaffold before its first dependency install. */
-export async function initializeYstLogin(root: string, options: YstLoginOptions) {
-  return writePlan(root, await prepare(root, options, true), {});
+/** Connect the newly generated Host using the same guarded edits as existing projects. */
+export async function initializeYstHost(root: string) {
+  for (const { file, before, text } of await planYstHost(root)) {
+    await replaceCreatorFileAtomically(root, file, text, before);
+  }
 }
 
 async function writePlan(root: string, current: Awaited<ReturnType<typeof prepare>>, { signal, observer }: ApplyOptions) {
@@ -177,6 +186,7 @@ async function writePlan(root: string, current: Awaited<ReturnType<typeof prepar
       const before = await snapshot(files);
       if ([...before.values()].some(s => s.exists)) throw new Error("YST_PLAN_STALE");
       const applied = await ensurePluginApplication(root, item.pluginId, undefined, { repair: true, expectedFiles: files });
+      if (!applied.changed) throw new Error("YST_PLAN_STALE");
       for (const file of applied.createdPaths) {
         journal.set(file, { before: before.get(file)!, written: { exists: true, hash: applied.createdHashes![file]! } });
       }

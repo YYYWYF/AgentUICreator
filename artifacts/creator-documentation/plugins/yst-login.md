@@ -4,6 +4,19 @@
 
 `yst-login` 提供 `auth.gate` 和 `auth.session`。同一应用只能启用一个登录提供者。已有[通用登录认证](/plugins/auth-gate.md)时，先确认迁移方案。[账号信息与退出登录](/plugins/auth-account.md)负责展示姓名、工号和退出操作，可以与一事通配合使用。
 
+## 新建工作台时接入
+
+选择工作台后，脚手架询问「是否需要接入一事通登录？」。默认否。选择是后询问「是否在侧栏底部添加账号及退出登录入口？」。默认是。选否仍保留登录、会话服务和 Hooks。
+
+```sh
+za38 create my-app --template platform --auth yst-login -y
+za38 create my-app --template platform --auth yst-login --no-account --no-install -y
+```
+
+示例任选一条。非交互或使用 `-y` 时，省略 `--auth` 将沿用普通工作台。指定 `--auth yst-login` 时默认添加账号，可用 `--with-account` 或 `--no-account` 明确选择。助手、嵌入式和仅后端工程不提供该选项。
+
+登录选项只改前端，可配合 `--backend`、`--backend-spec` 或 `--backend-config`。前端生成后，终端会提示后端配置事项。后端仍需启用认证、登记回调并保护业务接口。使用 `--no-install` 时还需安装依赖。
+
 ## 给已有工作台接入一事通
 
 在双端工作区根目录或独立前端目录，使用已安装的 `za38` 工具。前端项目的 Plugins 包须包含 `yst-login`。无需配置大模型。

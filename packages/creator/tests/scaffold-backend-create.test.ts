@@ -125,3 +125,24 @@ it("prints exact project paths when dependency installation fails", async () => 
   expect(output).toContain(`Run uv sync in ${path.join(root, "backend")} to retry.`);
   expect(output).toContain(`Run pnpm install in ${path.join(root, "frontend")} to retry.`);
 });
+
+it.each(["init", "generate"])("keeps backend %s arguments unchanged when adding YST", async action => {
+  const spec = path.join(parent, "源.yaml");
+  await writeFile(spec, "solo: {}\n");
+  const args = action === "init" ? ["--backend"] : ["--backend-spec", spec];
+  for (const enabled of [false, true]) {
+    const target = enabled ? root : root + "-plain";
+    const backend = path.join(target, "backend");
+    await runCreateCLI([target, ...args, "-y", "--no-install", "--backend-port", "8123",
+      ...(enabled ? ["--auth", "yst-login", "--no-account"] : [])], { probeLatest: async () => undefined });
+    expect(execute).toHaveBeenLastCalledWith(python.executable, [
+      "-m", "za38_02_agent_core_cli", ...(action === "init" ? ["init", backend] : ["generate", spec, "-o", backend, "--force"]),
+    ], expect.objectContaining({ cwd: backend }), expect.any(Function));
+    const src = path.join(target, "frontend/src");
+    const model = await readFile(path.join(src, "agent-ui/app-ui.json"), "utf8");
+    expect(model.includes("yst-login")).toBe(enabled);
+    expect(model).not.toContain("auth-account");
+    expect(await readFile(path.join(src, "backend-connection.json"), "utf8")).toContain("127.0.0.1:8123");
+  }
+  expect(execute).toHaveBeenCalledTimes(2);
+}, 30000);

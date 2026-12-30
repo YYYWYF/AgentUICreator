@@ -136,3 +136,18 @@ describe("portable project layout", () => {
     });
   });
 });
+
+it("only forwards login settings to the frontend and preserves backend fixture bytes", async () => {
+  const files = [];
+  for (const enabled of [false, true]) {
+    const options = await input();
+    const createFrontend = frontend();
+    await createWorkspace({ ...options, template: "platform", ...(enabled ? { ystLogin: { account: true } } : {}) },
+      { frontend: createFrontend, backend });
+    expect(createFrontend.mock.calls[0]?.[0].ystLogin).toEqual(enabled ? { account: true } : undefined);
+    const folder = path.join(options.projectRoot, "backend");
+    expect(await readdir(folder)).toEqual(["my.yaml"]);
+    files.push(await readFile(path.join(folder, "my.yaml")));
+  }
+  expect(files[0]).toEqual(files[1]);
+});
