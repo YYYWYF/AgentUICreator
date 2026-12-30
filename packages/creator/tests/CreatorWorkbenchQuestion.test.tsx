@@ -567,6 +567,11 @@ it.each(["assistant", "embedded"] as const)("stops YST installation locally on %
   await send("请问能不能帮我接入一事通登录？");
   await send("给这个应用做个一事通登录");
   await send("启用一事通");
+  await send("一事通登录，帮我接入");
+  await send("接入一事通登录，并告诉我怎么联调");
+  await send("给当前应用接入一事通登录，顺便说明一下后端如何配置");
+  await send("先说明联调步骤，再接入一事通登录");
+  await send("Enable YST login and explain how to test it.");
   expect(requests).toHaveLength(0);
   expect(input.value).toBe("");
   expect(container.textContent).toContain("沿用宿主登录");
@@ -575,6 +580,11 @@ it.each(["assistant", "embedded"] as const)("stops YST installation locally on %
     "一事通登录怎么接入？",
     "窗助手为什么不能接入一事通登录？",
     "这个应用支持接入一事通登录吗？",
+    "解释下接入一事通登录的流程",
+    "说明接入一事通登录的步骤",
+    "请介绍接入一事通登录的方法",
+    "请解释一下如何接入一事通登录",
+    "一事通登录怎么接入，另外帮我添加一个搜索框",
     "How do I integrate YST login?",
   ];
   for (const question of questions) await send(question);
