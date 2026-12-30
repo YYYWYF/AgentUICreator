@@ -1,3 +1,4 @@
+import { accountOptions, accountPreference, addYstLogin } from "./plugin-add.js";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -51,6 +52,7 @@ interface PluginDependencies extends BackendPluginDependencies {
 
 function parsePluginArgs(args: string[]) {
   return parseScaffoldArgs({ args, allowPositionals: true, options: {
+    ...accountOptions, project: { type: "string" }, "dry-run": { type: "boolean" }, yes: { type: "boolean", short: "y" },
     id: { type: "string" }, out: { type: "string" }, locale: { type: "string" },
     name: { type: "string" }, release: { type: "string" }, python: { type: "string" },
     "backend-archive": { type: "string" }, "backend-project": { type: "string" },
@@ -102,6 +104,16 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
   const ownPrompt = dependencies.prompter ? undefined : authoringPrompt(abort.signal, messages);
   const prompt = dependencies.prompter ?? ownPrompt!;
   try {
+    const addOptions = ["project", "dry-run", "yes", ...Object.keys(accountOptions)];
+    if (action === "add") {
+      if (second !== "yst-login" || Object.keys(values).some(key => ![...addOptions, "locale"].includes(key))) throw new Error(messages.pluginHelp);
+      const account = accountPreference(values, messages);
+      const target = await frontendRoot(path.resolve(context.root, values.project ?? "."));
+      return await addYstLogin(target, prompt, messages, {
+        account, preview: Boolean(values["dry-run"]), yes: Boolean(values.yes),
+      }, abort.signal);
+    }
+    if (addOptions.some(key => Object.hasOwn(values, key))) throw new Error(messages.pluginHelp);
     const privateAgent = values["backend-agent"];
     if ((privateAgent || values["backend-all-agents"]) && (action !== "install" || values.scope === "frontend"
       || (privateAgent && (values["backend-all-agents"] || !agentScope.safeParse(privateAgent).success)))) {

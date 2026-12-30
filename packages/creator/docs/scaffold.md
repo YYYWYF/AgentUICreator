@@ -144,6 +144,22 @@ za38 backend upgrade --python "C:\Python312\python.exe"   # 指定要升级的�
 
 只创建前端时不检查 Python 或后端包；`--backend-config` 只用于读取已有 YAML 并替换前端对话接口，也不会触发后端环境检查或后端创建。
 
+## 给已有工作台接入一事通登录
+
+在前端工程或双端工作区根目录运行。命令使用目标工程已安装的官方 Plugins 包，不启动模型和后端工具。
+
+```sh
+za38 plugin add yst-login
+za38 plugin add yst-login --project ./frontend --dry-run
+za38 plugin add yst-login --project ./frontend --with-account --yes
+```
+
+默认询问是否在侧栏底部添加账号及退出入口，建议添加。用 `--with-account` 或 `--no-account` 明确选择。保留已有位置，跳过账号时请通过 `useAuthSession().signOut` 提供退出操作。窗助手与嵌入式沿用宿主登录。
+
+`--dry-run` 仅显示当前计划。无交互时可先预览，再使用相同参数加 `--yes` 允许执行当次计划。未指定账号选项时，预览和 `--yes` 在标准侧栏上默认添加。开发者已定制的入口、认证或代理若不兼容，请先核对提示路径再重试。重复执行可补账号，不重复创建实例。
+
+完成后核对后端认证、回调、`/api/auth` 路由和业务接口鉴权。命令只改造前端。
+
 ## 与业务插件命令的关系
 
 `za38 plugin create frontend`、`pack`、`install` 使用已有工程。`create frontend` 默认不生成 `locales/` 词典与语言切换读取代码，需要多语言词典时显式传入 `--with-locales`。单端和双端目标沿用 `.agent-ui/workspace.json`。纯前端操作和封装已有的 `--backend-archive` 均不探测 Python。内网脚手架的 `init` 和 `generate` 只负责新建工程。导出与安装使用所选 Python 3.11+ 中的 `za38-02-agent-core-cli` 0.1.15 或以上，工程创建的最低版本仍为 0.1.8。可用 `--python <路径>` 覆盖 `ZA38_PYTHON`。缺包或版本过旧时只提示安装或升级命令。

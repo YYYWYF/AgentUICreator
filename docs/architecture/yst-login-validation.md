@@ -128,3 +128,7 @@ pnpm --filter @za38.03/agent-ui-creator exec vitest run tests/creator-agent-runt
 
 在临时工程验证无模型接入、单独补账号、重复运行、缺失回调导入、过期计划、并发保护和撤销重做。首轮测试读取了正在迁移的旧 Operator，重建后还发现代理写入过早触发了新建文件观察回调，已将 Host 和 Operator 观察分开。Creator 构建和两项类型检查通过，Creator 定向 39 项通过。仓库代码检查仍报告 Plugins 格式及未使用声明，Plugins 类型检查仍为 Web Component 的 7 项诊断。
 Operator 定向 17 项通过。
+
+## P6.2　已有工程 CLI
+- 构建 Creator 后，yst-cli 和 scaffold-plugin-cli 共 27 项通过。覆盖账号选择、预览、授权、冲突、独立工程与双端目录，原插件子命令回归通过。Creator 类型检查、check:i18n 通过。
+- 使用 dist/za38-cli.js 在带中文和空格的临时前端执行 dry-run、yes、重复执行。预览未创建登录目录，第二次应用无需修改。无 Creator 声明的前端通过 tsc --noEmit 和 Vite 生产构建。
