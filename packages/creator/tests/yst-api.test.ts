@@ -1,0 +1,32 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, it, onTestFinished } from "vitest";
+import { applyYstLogin, inspectYstLogin, planYstLogin, verifyYstLogin, getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/commands";
+import { initializeYstHost } from "./support/yst-host.js";
+
+it.each([true, false])("connects without an Agent, account=%s, and handles incremental changes", async (account) => {
+  const root = await mkdtemp(path.join(tmpdir(), "登录 API "));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  await initializeYstHost(root);
+  const entry = path.join(root, "src/main.tsx");
+  const original = (await readFile(entry, "utf8")).replace(/\r?\n/g, "\r\n");
+  await writeFile(entry, original);
+  const first = await planYstLogin(root, { account });
+  expect(first.status).toBe("ready");
+  expect(await readFile(entry, "utf8")).toBe(original);
+  await writeFile(entry, original + "\r\n");
+  await expect(applyYstLogin(root, first)).rejects.toThrow("YST_PLAN_STALE");
+  await writeFile(entry, original);
+  await applyYstLogin(root, first);
+  expect(await verifyYstLogin(root, { account })).toMatchObject({ status: "already_current", verified: true });
+  if (!account) await applyYstLogin(root, await planYstLogin(root, { account: true }));
+  const repeat = await planYstLogin(root, { account: true });
+  expect(repeat.status).toBe("already_current");
+  expect((await applyYstLogin(root, repeat)).changedPaths).toEqual([]);
+  const items = await getAgentUIPluginInstances(root);
+  for (const id of ["auth-account", "yst-login"]) expect(items.filter(p => p.pluginId === id)).toHaveLength(1);
+  expect((await applyYstLogin(root, await planYstLogin(root))).changed).toBe(false);
+  await writeFile(entry, original);
+  expect((await inspectYstLogin(root)).status).toBe("ready");
+}, 120000);

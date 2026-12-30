@@ -18,3 +18,4 @@ export { inspectWorkspaceHost, inspectIntegrationHost } from "./project/integrat
 export { readCompatibilityBinding } from "./project/compatibility-binding.js";
 export { planCompatibilityProject, initializeCompatibilityProject, buildCompatibilityProject } from "./project/compatibility-project.js";
 export { planReactAgentUIProject, initializeReactAgentUIProject } from "./project/react-project-initialization.js";
+export * from "./project/creator-file-state.js";

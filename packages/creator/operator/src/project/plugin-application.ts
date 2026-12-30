@@ -54,7 +54,7 @@ async function applicationPackageRequire(root: string): Promise<NodeJS.Require> 
 }
 
 /** Application files are deliberately absent from source-lock and implementation synchronization. */
-export async function ensurePluginApplication(root: string, id: string, context?: {paths: AgentUIProjectPaths; config: UIOperatorConfig; mode?: AgentUIMode | undefined}, options: { preview?: boolean; repair?: boolean } = {}) {
+export async function ensurePluginApplication(root: string, id: string, context?: {paths: AgentUIProjectPaths; config: UIOperatorConfig; mode?: AgentUIMode | undefined}, options: { preview?: boolean; repair?: boolean; expectedFiles?: string[] } = {}) {
   const official = officialPackagePlugin(id);
   if (!official?.application.enabled) return { changed: false, createdPaths: [] as string[] };
   if (id === "yst-login") await checkYstEligibility(root, id);
@@ -182,6 +182,9 @@ export async function ensurePluginApplication(root: string, id: string, context?
   const { lock } = await readAgentUISourceLock(root, config);
   const edits = [...[...files].map(([file, content]) => ({ target: `${target}/${file}`, content: Buffer.from(content) })), ...sharedEdits];
   const createdPaths = edits.map(file => path.relative(paths.projectRoot, path.join(paths.sourceRoot, ...file.target.split("/"))).split(path.sep).join("/"));
+  if (options.expectedFiles && (createdPaths.length !== options.expectedFiles.length || createdPaths.some(file => !options.expectedFiles!.includes(file)))) {
+    throw new Error("YST_PLAN_STALE");
+  }
   if (options.preview) return { changed: true, createdPaths };
   // The Host can detect concurrent edits even before its first read of the committed files.
   const createdHashes = Object.fromEntries(edits.map((file, index) => [

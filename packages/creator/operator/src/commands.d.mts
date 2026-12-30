@@ -23,3 +23,5 @@ export function preparePluginEnablement(root: string, pluginId: string): Promise
 export function completePluginEnablement(root: string, expected: PluginEnablementPreparation): Promise<{ changed: boolean; createdPaths: string[]; createdHashes?: Record<string, string> }>;
 export { getAgentUIPluginSourceTargets, planAgentUIPluginSourceTakeover, applyAgentUIPluginSourceTakeover } from "./project/plugin-source-commands.js";
 export type { PluginSourceTakeoverPlan } from "./project/plugin-source-commands.js";
+export { inspectYstLogin, planYstLogin, applyYstLogin, verifyYstLogin, type YstLoginPlan, type YstLoginOptions } from "./project/yst-login.js";
+export { planYstHost } from "./project/yst-host.js";

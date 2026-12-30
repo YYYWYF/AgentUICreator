@@ -58,3 +58,6 @@ export type { PluginSourceTakeoverPlan } from "./project/plugin-source-commands"
 export { planBusinessBundleInstall } from "./project/business-plugin-bundle.js";
 export { acquireInstallationLock } from "./project/operator-lock.js";
 export { businessProjectState, recoverBusinessTransaction, reconcileBusinessWrites } from "./project/business-plugin-recovery.js";
+export * from "./project/creator-file-state";
+export { inspectYstLogin, planYstLogin, applyYstLogin, verifyYstLogin, type YstLoginPlan, type YstLoginOptions } from "./project/yst-login.js";
+export { planYstHost } from "./project/yst-host.js";

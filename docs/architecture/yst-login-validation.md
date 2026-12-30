@@ -121,3 +121,10 @@ pnpm --filter @za38.03/agent-ui-creator exec vitest run tests/creator-agent-runt
 **浏览器复验**　macOS Chrome 的临时窗助手工程中，接入请求触发 0 次 Agent 调用，下一次咨询只发送了该问题。独立应用在无 Creator 依赖下通过 TypeScript 检查和 Vite 生产构建。模拟 10 秒会话，约第 8 秒续期失败，复查仍有效，约第 10 秒复查失效后跳转登录。
 
 **验证结果**　251 项定向测试通过，包括 Creator 123 项、ACP 4 项、Operator 17 项、Plugins 107 项。五包构建、发布元数据、包完整性、国际化、Creator 和 Operator 类型检查通过。Plugins 全量类型检查中的 7 处 `HTMLElement.config` 错误在 P5.6 单独复现。项目代码检查的 113 个格式差异和 3 处未使用声明与 P5.6 相同。未运行全仓测试，真实内网 SDK、真实 Harness 和 Windows 环境仍待验证。
+
+## P6.1　统一接入 API
+
+在 `7e19e587` 基础上拉取远端并 rebase，实施基线为 `13bb9bcf`。公开工程 API 复用 Operator 的应用模板、锁与 AppUIModel 事务。五个 Host 文件的检查和修改由同一层维护。Agent 只保留确认、取消、变更记录与恢复适配。
+
+在临时工程验证无模型接入、单独补账号、重复运行、缺失回调导入、过期计划、并发保护和撤销重做。首轮测试读取了正在迁移的旧 Operator，重建后还发现代理写入过早触发了新建文件观察回调，已将 Host 和 Operator 观察分开。Creator 构建和两项类型检查通过，Creator 定向 39 项通过。仓库代码检查仍报告 Plugins 格式及未使用声明，Plugins 类型检查仍为 Web Component 的 7 项诊断。
+Operator 定向 17 项通过。
