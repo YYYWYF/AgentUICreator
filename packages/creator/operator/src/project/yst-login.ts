@@ -3,6 +3,7 @@ import path from "node:path";
 import { buildLayoutRefIndex, collectAppUIPluginLocations, type AppUIModel } from "../framework/contracts/app-ui-model";
 import { acquireOperatorLock } from "./operator-lock";
 import { commitPluginOperations, inspectPluginComposition, nextPluginInstanceId, planAgentUIPluginRegistry } from "./plugin-commands";
+import { pluginRegistrySourceMatches } from "./registry-generator";
 import { ensurePluginApplication } from "./plugin-application";
 import { preparePluginEnablement } from "./plugin-enablement";
 import { resourcePaths } from "./optional-resource-paths";
@@ -18,7 +19,7 @@ export interface YstLoginOptions { account?: boolean }
 export interface YstLoginPlan {
   status: "ready" | "already_current";
   hash: string;
-  account: "add" | "existing" | "omit";
+  account: "add" | "existing" | "omit" | "review";
   includeAccount: boolean;
   sidebarAvailable: boolean;
   create: string[];
@@ -42,8 +43,8 @@ function composeYst(model: AppUIModel, options: YstLoginOptions) {
   if (providers.length > 1 || providers.some(item => item.target.type !== "application" || item.plugin.enabled === false))
     throw new Error("YST_INSTANCE_REVIEW_REQUIRED");
   const accounts = locations.filter(item => item.plugin.pluginId === account);
-  if (options.account && (accounts.length > 1 || accounts.some(item => item.plugin.enabled === false)))
-    throw new Error("YST_ACCOUNT_REVIEW_REQUIRED");
+  const accountReviewRequired = accounts.length > 1 || accounts.some(item => item.plugin.enabled === false);
+  if (options.account && accountReviewRequired) throw new Error("YST_ACCOUNT_REVIEW_REQUIRED");
   const sidebar = model.root.type === "row" ? model.root.children[0] : undefined;
   const column = sidebar?.type === "panel" ? sidebar.child : undefined;
   const bottom = column?.type === "column" ? column.children.at(-1) : undefined;
@@ -58,7 +59,7 @@ function composeYst(model: AppUIModel, options: YstLoginOptions) {
   if (!providers.length) operations.push({ type: "insert_plugin", plugin: plugin(login), target: { type: "application" } });
   if (addAccount && anchor) operations.push({ type: "insert_layout_relative", anchorRef: anchor, direction: "below",
     size: "max-content", node: { type: "slot", plugins: [plugin(account)] } });
-  return { operations, providers, accounts, anchor, addAccount };
+  return { operations, providers, accounts, accountReviewRequired, anchor, addAccount };
 }
 
 /** Compose the same placements during Bootstrap, before installed declarations exist. */
@@ -72,7 +73,7 @@ async function prepare(root: string, options: YstLoginOptions) {
   const state = await inspectPluginComposition(root);
   const { config } = await resourcePaths(root);
   const source = config.agentUI.sourceRoot;
-  const { operations, providers, accounts, anchor, addAccount } = composeYst(state.model, options);
+  const { operations, providers, accounts, accountReviewRequired, anchor, addAccount } = composeYst(state.model, options);
   const changes = await planYstHost(root);
   const preparations = [];
   for (const id of options.account ? [login, account] : [login]) {
@@ -96,7 +97,8 @@ async function prepare(root: string, options: YstLoginOptions) {
   const hash = creatorContentHash(JSON.stringify([preparations, state.source, operations, inputs.map(s => s.hash)]));
   const plan: YstLoginPlan = {
     status: create.length || operations.length || changes.length ? "ready" : "already_current",
-    hash, create, includeAccount: Boolean(options.account), sidebarAvailable: Boolean(anchor), account: accounts.length ? "existing" : addAccount ? "add" : "omit",
+    hash, create, includeAccount: Boolean(options.account), sidebarAvailable: Boolean(anchor),
+    account: accountReviewRequired ? "review" : accounts.length ? "existing" : addAccount ? "add" : "omit",
     applicationPlugins: providers.length ? [] : [login], edits: changes.map(({ file, diff }) => ({ file, diff })),
   };
   return { plan, preparations, changes, operations, state, source };
@@ -120,8 +122,12 @@ export async function inspectYstLogin(root: string, options: YstLoginOptions = {
 export async function verifyYstLogin(root: string, options: YstLoginOptions = {}) {
   const result = await inspectYstLogin(root, options);
   if (result.status !== "already_current") return { ...result, verified: false };
-  const registry = await planAgentUIPluginRegistry(root, (await inspectPluginComposition(root)).source);
-  return { ...result, verified: registry.before === registry.after };
+  try {
+    const registry = await planAgentUIPluginRegistry(root, (await inspectPluginComposition(root)).source);
+    return { ...result, verified: pluginRegistrySourceMatches(registry.before, registry.after) };
+  } catch (error) {
+    return { status: "blocked" as const, reason: error instanceof Error ? error.message : String(error), verified: false };
+  }
 }
 
 interface ApplyOptions { signal?: AbortSignal; observer?: YstLoginObserver }

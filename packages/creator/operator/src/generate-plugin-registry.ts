@@ -64,7 +64,12 @@ export async function writeGeneratedPluginRegistry(
   const facts = await collectPluginProjectFacts(projectRoot, operatorConfigForPaths(paths), paths);
   // Before the first install, TypeScript cannot resolve service constants imported
   // from Runtime. Only bootstrap definitions just created from our own catalog qualify.
-  if (options.projectConfigOverride && initialized.size && !await readPackageIdentity(projectRoot, "@za38.03/agent-ui-plugins")) {
+  if (
+    options.projectConfigOverride &&
+    initialized.size &&
+    (!await readPackageIdentity(projectRoot, "@za38.03/agent-ui-plugins") ||
+      !await readPackageIdentity(projectRoot, "@za38.03/agent-ui-runtime"))
+  ) {
     for (const declaration of facts.declarations.plugins) {
       if (!initialized.has(declaration.pluginId)) continue;
       const services = officialPackagePlugin(declaration.pluginId)?.services;

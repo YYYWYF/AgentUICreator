@@ -1145,8 +1145,11 @@ function referencesYstLogin(request: string): boolean {
 }
 
 function requestsYstInstallation(request: string): boolean {
-  const text = request.replace(/^(?:请问|请教)[，,\s]*/u, "");
-  if (/^(?:想了解|解释|说明|介绍|怎么|怎样|如何|为什么|是否支持|what\b|why\b|how\b|explain\b)/iu.test(text)) return false;
+  const text = request.trim().replace(/^(?:请问|请教)[，,\s]*/u, "");
+  if (/(?:想了解|解释一下?|说明一下?|介绍一下?|怎么|怎样|如何|为什么|为何|是否支持|支不支持|能不能|可不可以|支持.+吗|\b(?:what|why|how|explain|does .+ support)\b)/iu.test(text)
+    && !/(?:帮我|请帮|麻烦|给我|为这个|给这个|can you|could you|please)\s*(?:接入|对接|集成|安装|启用|开启|添加|加上|加到|加个|做个|做一个|配置|实现|开通|改成|切换到|把|将|connect|integrate|install|enable|add|configure|implement|set up)/iu.test(text)) {
+    return false;
+  }
   return /接入|对接|集成|安装|启用|开启|添加|加上|加到|加个|做个|做一个|配置|实现|开通|改成|切换到|\b(?:connect|integrate|install|enable|add|configure|implement|set up)\b/iu.test(text);
 }
 

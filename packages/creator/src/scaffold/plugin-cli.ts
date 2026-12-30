@@ -108,7 +108,12 @@ export async function runPluginCLI(args: string[], dependencies: PluginDependenc
     if (action === "add") {
       if (second !== "yst-login" || Object.keys(values).some(key => ![...addOptions, "locale"].includes(key))) throw new Error(messages.pluginHelp);
       const account = accountPreference(values, messages);
-      const target = await frontendRoot(path.resolve(context.root, values.project ?? "."));
+      const target = await frontendRoot(path.resolve(context.root, values.project ?? ".")).catch((error: unknown) => {
+        if (error instanceof Error && error.message === "BUSINESS_PLUGIN_TARGET_REQUIRED") {
+          throw new Error(messages.ystFrontendRequired, { cause: error });
+        }
+        throw error;
+      });
       return await addYstLogin(target, prompt, messages, {
         account, preview: Boolean(values["dry-run"]), yes: Boolean(values.yes),
       }, abort.signal);

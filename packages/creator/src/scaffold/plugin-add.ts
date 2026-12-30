@@ -22,18 +22,26 @@ export async function addYstLogin(root: string, prompt: ScaffoldPrompter, messag
   options: { account: boolean | undefined; preview: boolean; yes: boolean }, signal: AbortSignal) {
   const write = (line: string) => process.stdout.write(line + "\n");
   try {
-    const inspection = await planYstLogin(root);
     let account = options.account;
-    if (inspection.account === "existing") account = false;
-    else if (account === undefined) {
-      if (!inspection.sidebarAvailable) {
-        write(messages.ystPlacement);
+    let plan: Awaited<ReturnType<typeof planYstLogin>>;
+    if (account !== undefined) {
+      plan = await planYstLogin(root, { account });
+    } else {
+      const inspection = await planYstLogin(root);
+      if (inspection.account === "review") throw new Error("YST_ACCOUNT_REVIEW_REQUIRED");
+      if (inspection.account === "existing") {
         account = false;
+        plan = inspection;
+      } else if (!inspection.sidebarAvailable) {
+        if (options.preview || options.yes || !prompt.isInteractive) throw new Error("YST_ACCOUNT_PLACEMENT_REQUIRED");
+        write(messages.ystPlacementLoginOnly);
+        account = false;
+        plan = inspection;
       } else {
         account = !options.preview && !options.yes && prompt.isInteractive ? await askAccount(prompt, messages) : true;
+        plan = account ? await planYstLogin(root, { account }) : inspection;
       }
     }
-    const plan = account ? await planYstLogin(root, { account }) : inspection;
     if (plan.status === "already_current") {
       if (!(await verifyYstLogin(root, { account })).verified) throw new Error(messages.ystVerifyFailed);
       write(messages.ystCurrent);
@@ -62,6 +70,7 @@ export async function addYstLogin(root: string, prompt: ScaffoldPrompter, messag
     const code = error.message.split(":")[0];
     const hint = code === "YST_STANDALONE_ONLY" ? messages.ystStandalone
       : code === "YST_ACCOUNT_PLACEMENT_REQUIRED" ? messages.ystPlacement
+      : code === "YST_ACCOUNT_REVIEW_REQUIRED" ? messages.ystAccountReview
       : code === "PLUGIN_UNAVAILABLE" || code === "PLUGIN_ENABLEMENT_DEPENDENCIES_REQUIRED" ? messages.ystDependencies
       : code?.startsWith("YST_") ? messages.ystConflict : undefined;
     if (!hint) throw error;

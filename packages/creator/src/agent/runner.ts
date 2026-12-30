@@ -322,9 +322,10 @@ export class CreatorAgentRuntime {
       // Assemble the explicit harness. Context summaries are input projections;
       // do not enable checkpoint-replacing default summarization,
       // subagents, unrestricted shell tools, or a cumulative call/step budget.
+      const ystGuidance = ystLoginGuidance(input.forwardedProps?.creatorTools === "yst-login", readOnly, "connect_yst_login");
       graph = createAgent({ model: createModel(this.environment, threadId), tools,
         systemPrompt: (readOnly ? prompts.DOMAIN_INSPECT_AGENT_PROMPT : prompts.DOMAIN_WRITE_AGENT_PROMPT)
-          + ystLoginGuidance(input.forwardedProps?.creatorTools === "yst-login", readOnly, "connect_yst_login")
+          + (ystGuidance ? "\n" + ystGuidance : "")
           + (this.verificationMode === "static_only" ? "\n" + prompts.STATIC_ONLY_VERIFICATION_POLICY_PROMPT : "")
           + `\nThe selected project's Agent UI source root is /${await sourceRoot(this.root)}. Use virtual project paths.\nAvailable read-only Skills (load relevant files on demand):\n${skills.join("\n")}`
           + "\nUse create_ui_source_file for authorized new source files. Tool expansion only changes visibility; it never grants permissions. inspect_ui_edit_context locates official or custom Plugin owners and returns fresh source, manifest/definition, instances, services, installed APIs and documentation navigation. Reuse this context, follow returned continuation links for missing detail, and read relevant documentation sections with read_creator_documentation before guessing an API. Ordinary coding and inspection remain available."

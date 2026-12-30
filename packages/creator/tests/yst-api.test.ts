@@ -20,6 +20,13 @@ it.each([true, false])("connects without an Agent, account=%s, and handles incre
   await writeFile(entry, original);
   await applyYstLogin(root, first);
   expect(await verifyYstLogin(root, { account })).toMatchObject({ status: "already_current", verified: true });
+  const registryPath = path.join(root, "src/agent-ui/plugins/registry.generated.ts");
+  const originalRegistry = await readFile(registryPath, "utf8");
+  await writeFile(registryPath, originalRegistry.replace(/\r?\n/g, "\r\n"));
+  expect(await verifyYstLogin(root, { account })).toMatchObject({ status: "already_current", verified: true });
+  await rm(registryPath);
+  expect(await verifyYstLogin(root, { account })).toMatchObject({ status: "blocked", verified: false });
+  await writeFile(registryPath, originalRegistry);
   await expectYstScaffoldParity(root, account);
   if (!account) await applyYstLogin(root, await planYstLogin(root, { account: true }));
   const repeat = await planYstLogin(root, { account: true });
@@ -28,6 +35,18 @@ it.each([true, false])("connects without an Agent, account=%s, and handles incre
   const items = await getAgentUIPluginInstances(root);
   for (const id of ["auth-account", "yst-login"]) expect(items.filter(p => p.pluginId === id)).toHaveLength(1);
   expect((await applyYstLogin(root, await planYstLogin(root))).changed).toBe(false);
+  const modelPath = path.join(root, "src/agent-ui/app-ui.json");
+  const originalModel = await readFile(modelPath, "utf8");
+  const parsedModel = JSON.parse(originalModel) as {
+    root: { children: { child: { children: { plugins?: { pluginId: string; enabled?: boolean }[] }[] } }[] };
+  };
+  const accountNode = parsedModel.root.children[0]!.child.children.flatMap(child => child.plugins ?? []).find(p => p.pluginId === "auth-account");
+  expect(accountNode).toBeDefined();
+  accountNode!.enabled = false;
+  await writeFile(modelPath, JSON.stringify(parsedModel, null, 2) + "\n");
+  expect((await planYstLogin(root)).account).toBe("review");
+  await expect(planYstLogin(root, { account: true })).rejects.toThrow("YST_ACCOUNT_REVIEW_REQUIRED");
+  await writeFile(modelPath, originalModel);
   await writeFile(entry, original);
   expect((await inspectYstLogin(root)).status).toBe("ready");
 }, 120000);

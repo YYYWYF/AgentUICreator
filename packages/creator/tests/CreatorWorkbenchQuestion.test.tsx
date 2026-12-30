@@ -564,13 +564,20 @@ it.each(["assistant", "embedded"] as const)("stops YST installation locally on %
   await send("帮我把 yst-login 插件加到页面");
   await send("Can you enable YST login?");
   await send("请问能帮我接入一事通登录吗？");
+  await send("请问能不能帮我接入一事通登录？");
   await send("给这个应用做个一事通登录");
   await send("启用一事通");
   expect(requests).toHaveLength(0);
   expect(input.value).toBe("");
   expect(container.textContent).toContain("沿用宿主登录");
-  const question = "为什么一事通登录只支持独立应用？";
-  await send(question);
-  expect(requests).toHaveLength(1);
-  expect(requests[0]).toMatchObject({ messages: [{ role: "user", content: question }] });
+  const questions = [
+    "为什么一事通登录只支持独立应用？",
+    "一事通登录怎么接入？",
+    "窗助手为什么不能接入一事通登录？",
+    "这个应用支持接入一事通登录吗？",
+    "How do I integrate YST login?",
+  ];
+  for (const question of questions) await send(question);
+  expect(requests).toHaveLength(questions.length);
+  expect(requests.map(item => (item as { messages: { content: string }[] }).messages.at(-1)?.content)).toEqual(questions);
 });

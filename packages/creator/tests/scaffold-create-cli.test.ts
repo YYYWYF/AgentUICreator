@@ -34,6 +34,9 @@ describe("za38 create CLI", () => {
     await runCreateCLI(["--help"]);
     const help = lines.join("");
     expect(help).toContain("za38 create <目录>");
+    expect(help).toContain("--auth yst-login");
+    expect(help).toContain("--with-account");
+    expect(help).toContain("--no-account");
     expect(help).toContain("--backend-port");
     expect(help).toContain("--no-install");
     expect(help).toContain("--allow-plaintext-secrets");
