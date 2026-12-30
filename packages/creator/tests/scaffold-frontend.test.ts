@@ -1,12 +1,38 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { build } from "esbuild";
 import { afterEach, expect, it } from "vitest";
 import { scaffoldReactAgentUIProject } from "@za38.03/agent-ui-creator/project/dev";
 import { AGENT_UI_MODES } from "@za38.03/agent-ui-creator/bootstrap";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
+
+// Run the generated Host's connection setup without mounting React or starting a backend.
+async function historyEndpoints(root: string) {
+  const bundled = await build({
+    stdin: {
+      resolveDir: path.join(root, "src"),
+      contents: `
+        import "./AgentMount";
+        import { resolveConversationDataEndpoint } from "./agent-ui/services/conversations/endpoint";
+        export const application = resolveConversationDataEndpoint({});
+        export const preview = resolveConversationDataEndpoint({ configuredEndpoint: "/__agent-ui/mock-data" });
+      `,
+    },
+    bundle: true, write: false, format: "esm", platform: "node", tsconfigRaw: {},
+    plugins: [{
+      name: "stub-agent-view",
+      setup(builder) {
+        builder.onLoad({ filter: /[\\\\/]agent-ui[\\\\/]index\.ts$/ }, () => ({ contents: "export const Agent = () => null;" }));
+      },
+    }],
+  });
+  return import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0]!.text).toString("base64")}`) as Promise<{
+    application: string | undefined; preview: string;
+  }>;
+}
 
 it("rejects a nonempty root even when it was reserved by the workspace", async () => {
   const parent = await mkdtemp(path.join(tmpdir(), "za38 reserved root "));
@@ -40,7 +66,19 @@ it.each(AGENT_UI_MODES)("copies a complete Host and initializes only the %s shel
   expect(mount).toContain('locale="en-US"');
   expect(mount).toContain('attachments={{ accept: "*", maxSizeBytes: Number.MAX_SAFE_INTEGER }}');
   expect(mount).not.toContain("attachmentAdapter=");
-  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/chat-agui" });
+  expect(await historyEndpoints(root)).toMatchObject({ application: undefined, preview: "/__agent-ui/mock-data" });
+  expect(JSON.parse(await readFile(path.join(root, "src/backend-connection.json"), "utf8"))).toEqual({ endpoint: "/chat-agui", autoConnectHistory: false });
+});
+
+it.each([
+  { endpoint: "/chat-agui", origin: "http://127.0.0.1:8080", history: "/chat" },
+  { endpoint: "/personal_agent/chat-agui", history: "/personal_agent/chat" },
+])("uses the configured backend for history at $history and keeps Mock independent", async ({ history, ...connection }) => {
+  const parent = await mkdtemp(path.join(tmpdir(), "za38 history "));
+  roots.push(parent);
+  const root = path.join(parent, "agent-ui");
+  await scaffoldReactAgentUIProject({ projectRoot: root, mode: "platform", locale: "zh-CN", connection });
+  expect(await historyEndpoints(root)).toMatchObject({ application: history, preview: "/__agent-ui/mock-data" });
 });
 
 it("replaces only the chat endpoint, preserving history requests and exact proxy paths", async () => {

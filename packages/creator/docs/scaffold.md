@@ -74,6 +74,10 @@ my-app/
 
 ## 对话接口
 
+只创建前端且未指定已有后端时，`src/backend-connection.json` 中的 `autoConnectHistory` 默认为 `false`。应用使用空数据源，不请求历史会话。Creator Mock 预览仍使用模拟数据。后续接通后端后，可将 `autoConnectHistory` 设为 `true`，或直接在 `src/agent-ui/services/conversations/data-source.ts` 中指定 `conversationConnection.endpoint`。
+
+创建时使用 `--backend`、`--backend-spec` 或 `--backend-config` 会自动接入历史会话。若接口请求失败，页面会显示错误并允许重试。
+
 如果已经有后端 YAML，创建时可以显式指定：
 
 ```sh

@@ -1,3 +1,4 @@
 {
-  "endpoint": "/chat-agui"
+  "endpoint": "/chat-agui",
+  "autoConnectHistory": false
 }

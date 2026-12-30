@@ -2,8 +2,10 @@ import { Agent } from "./agent-ui";
 import { conversationConnection } from "./agent-ui/services/conversations/data-source";
 import connection from "./backend-connection.json";
 
-// Default the history service to the route beside the chat endpoint; projects can override it.
-conversationConnection.endpoint ??= connection.endpoint.replace(/\/chat-agui$/, "/chat");
+// Only the frontend-only template opts out. A same-origin backend may have no proxy origin.
+if (!("autoConnectHistory" in connection) || connection.autoConnectHistory) {
+  conversationConnection.endpoint ??= connection.endpoint.replace(/\/chat-agui$/, "/chat");
+}
 
 export function AgentMount() {
   return (
