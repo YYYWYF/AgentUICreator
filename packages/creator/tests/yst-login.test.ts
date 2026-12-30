@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ystLoginGuidance } from "../src/agent/yst-guidance.js";
 import { expect, it, vi } from "vitest";
 import { initializeYstHost } from "./support/yst-host.js";
 import { addAgentUIPlugin, getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/commands";
@@ -180,3 +181,12 @@ it("accepts leading comments before bootstrap-callback and rolls back partial wr
   await writeFile(entry, originalEntry);
   expect(await isNoChangeEvidenceCurrent(context, outcome!)).toBe(false);
 }, 120000);
+
+it("scopes YST guidance to explicitly selected writable turns and the active tool namespace", () => {
+  for (const name of ["connect_yst_login", "creator_connect_yst_login"] as const) {
+    expect(ystLoginGuidance(false, false, name)).toBe("");
+    expect(ystLoginGuidance(true, true, name)).toBe("");
+    expect(ystLoginGuidance(true, false, name)).toContain(name + "（preview=true）");
+    expect(ystLoginGuidance(true, false, name)).toContain("account=true");
+  }
+});

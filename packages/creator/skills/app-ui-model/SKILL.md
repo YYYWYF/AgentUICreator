@@ -1,6 +1,6 @@
 ---
 name: app-ui-model
-description: Load for low-level AppUIModel composition changes, including custom add, remove, hide, move, resize, placement, Layout, or nested Plugin Slot changes. The Host-owned insert_plugin_default semantic fast path does not require this Skill.
+description: 一事通登录 (yst-login) and sidebar account integration. Load for low-level AppUIModel composition changes, including custom add, remove, hide, move, resize, placement, Layout, or nested Plugin Slot changes. The Host-owned insert_plugin_default semantic fast path does not require this Skill.
 compatibility: Agent UI Plugin Creator authoring model.
 allowed-tools: connect_yst_login enable_creator_tools read_file ls glob grep inspect_ui_project inspect_app_ui_model inspect_ui_slots list_ui_plugins inspect_ui_plugin inspect_agent_ui_sources mutate_app_ui_model purge_ui_plugin ask_user_question
 ---
@@ -445,9 +445,11 @@ when hiding the panel to preserve the conversation. The Provider is framework in
 AppUIModel plugin. Do not add a gate or request adapter edits for display-only mode.
 
 For 一事通 / YST single sign-on on a standalone Platform, use the official
-`yst-login` provider. Inspect the Host, earlier HTML telemetry, existing
-identity and business endpoints. Use `connect_yst_login` with preview=true
-before offering the changes. With preview=false this same tool requests
+`yst-login` provider. Start with `connect_yst_login` and preview=true.
+Use the preview to narrow inspection to concrete conflicts. If the account
+is absent and the sidebar supports it, ask about the account and logout
+entry unless the user already decided. Preview and apply the same account
+boolean. With preview=false this same tool requests
 confirmation, installs missing npm application files, connects the standard
 Host, and places the application gate once. Do not also place auth-gate.
 Never try to bypass a refused or stale plan. Preserve custom services,

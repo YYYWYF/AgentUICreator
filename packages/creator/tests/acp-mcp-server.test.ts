@@ -420,7 +420,7 @@ test("default ACP keeps YST tools read-only and never falls back to native write
   const delta = events.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta;
   if (typeof delta !== "string") throw new Error("Missing tool inventory");
   expect(JSON.parse(delta)).toMatchObject({
-    firstPrompt: expect.stringContaining("creator_connect_yst_login"),
+    firstPrompt: expect.not.stringContaining("creator_connect_yst_login"),
     tools: expect.not.arrayContaining([expect.objectContaining({ name: "connect_yst_login" })]),
   });
   const unsupported = await fixture(context, "domain-write", false, "static_only", {

@@ -1,3 +1,4 @@
+import { ystLoginGuidance } from "../yst-guidance.js";
 import path from "node:path";
 import { sourceRoot } from "../activity.js";
 import { inspectEditingContext, requestedEditingPlugin } from "../edit-context.js";
@@ -12,9 +13,7 @@ export async function buildAcpPrompt(
 ): Promise<string> {
   const navigation = await preparePluginDirectory(context);
   if ("plugins" in navigation) context.pluginNames = navigation.plugins;
-  const guidance = options.ystLogin
-    ? "一事通登录仅支持独立应用。浮窗和嵌入请提示沿用宿主登录。提及插件不等于授权。仅当用户要求接入且允许写入时，用 creator_connect_yst_login 预览差异（preview=true），再用 preview=false 发起宿主确认，等待确认结果。保留现有定制，按需组合 auth-account。后端仅按实际接口给简短提示，不改后端或生成文档。"
-    : undefined;
+  const guidance = ystLoginGuidance(Boolean(options.ystLogin), context.readOnly, "creator_connect_yst_login");
   if (!first) return guidance ? guidance + "\n用户当前请求\n" + context.userMessage : context.userMessage;
   const owner = "plugins" in navigation ? requestedEditingPlugin(context, navigation) : undefined;
   const editing = owner ? await inspectEditingContext(context, { pluginId: owner, focus: context.userMessage.slice(0, 160) })

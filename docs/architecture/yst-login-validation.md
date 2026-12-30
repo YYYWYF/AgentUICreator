@@ -136,3 +136,7 @@ Operator 定向 17 项通过。
 ## P6.3　官网与离线索引
 - 对照实际 Plugins catalog、生成 definition、Hooks 与请求适配文件，临时前端加入手动注册与账号示例通过类型检查。pnpm docs:package、Creator 构建与类型检查通过。自动生成的资料同时同步了原有认证服务页。
 - 修复迁移测试夹具遗漏的构建资源后，pnpm test:documentation 通过 17 项。creator-documentation 通过 14 项。仅复制 dist/documentation 后六个关键词均能定位 public:plugins/yst-login 并读到正文。
+
+## P6.4　Creator 工具发现与权限
+- 内置 Agent 复用统一输入类型，选中一事通工具的可写请求与 ACP 共用专项指导。只读与普通请求不注入。保留现有可编辑草稿和确认流程，未改变模型调用或压缩策略。
+- Creator 构建、两项类型检查和 check:i18n 通过。yst-login、CreatorWorkbenchQuestion 全量共 35 项通过，专项筛选另含 ACP 两种模式的确认、账号合并接入、撤销及只读保护。使用模拟 ACP 客户端，未验证真实模型选工具与耗时。

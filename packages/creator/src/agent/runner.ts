@@ -1,3 +1,5 @@
+import { isRecord, type AgentInput } from "./runtimeContract.js";
+import { ystLoginGuidance } from "./yst-guidance.js";
 import { installAbortSignalAny } from "./abort-signals.js";
 import { agentMessages } from "./messages.js";
 import { readFile } from "node:fs/promises";
@@ -24,7 +26,7 @@ import { pluginDirectoryNavigation, preparePluginDirectory } from "./plugin-dire
 import { checkCreatorPostconditions, isNoChangeEvidenceCurrent } from "./outcome.js";
 import { assertExecutionOpen } from "./execution-decision.js";
 
-export interface AgentInput { threadId: string; runId: string; messages: any[]; forwardedProps?: { command?: { resume?: { interruptId: string; answers: Record<string, string[]> } } } }
+export type { AgentInput } from "./runtimeContract.js";
 export type Publish = (event: Record<string, any>) => Promise<void>;
 function conversationText(content: unknown): string {
   if (typeof content === "string") return content;
@@ -32,7 +34,7 @@ function conversationText(content: unknown): string {
   return "";
 }
 const containsToolMarkup = (content: unknown) => /<tool_call>|<function=|"tool_calls"\s*:/iu.test(conversationText(content));
-const transcriptMessage = (item: any) => ["user", "assistant"].includes(item.role) && conversationText(item.content).trim() && !(item.role === "assistant" && containsToolMarkup(item.content));
+const transcriptMessage = (item: Record<string, unknown>) => (item.role === "user" || item.role === "assistant") && conversationText(item.content).trim() && !(item.role === "assistant" && containsToolMarkup(item.content));
 async function recordedNoChange(context: ToolContext) {
   if (context.executionDecision) return { toolName: context.executionDecision.toolName, status: context.executionDecision.status };
   const outcome = context.noChangeOutcome;
@@ -89,7 +91,7 @@ export class CreatorAgentRuntime {
     if (this.mode === "echo") {
       const id = randomUUID();
       await publish({ type: "TEXT_MESSAGE_START", messageId: id, role: "assistant" });
-      await publish({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: String(input.messages.at(-1)?.content ?? "") });
+      await publish({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: String(input.messages.filter(isRecord).at(-1)?.content ?? "") });
       await publish({ type: "TEXT_MESSAGE_END", messageId: id });
       await publish({ type: "RUN_FINISHED", threadId, runId, result: { runtime: "typescript", completion: "success" } });
       return;
@@ -119,7 +121,7 @@ export class CreatorAgentRuntime {
     } else {
       await publish({ type: "STEP_STARTED", stepName: "creator.resolve", metadata: { phase: "understanding", status: "running" } });
       context = { root: this.root, skills: this.skills, contracts: this.contracts, activity, readOnly: this.mode === "domain-read",
-        userMessage: String(input.messages.filter(item => item.role === "user").at(-1)?.content ?? ""),
+        userMessage: String(input.messages.filter(isRecord).filter(item => item.role === "user").at(-1)?.content ?? ""),
         threadId, signal, messages: presentation, groups: new Set(), authorizedPlugins: new Set(), diagnostics: this.diagnostics, verificationMode: this.verificationMode, behaviorVerificationEnabled: this.behaviorVerificationEnabled };
       context.requestRuntimeObservation = request => publish({ type: "CUSTOM", name: "creator_runtime_observation_requested", value: { ...request, threadId } });
       if (cancelMarker) context.cancelMarker = cancelMarker;
@@ -163,7 +165,7 @@ export class CreatorAgentRuntime {
         workingContext: budget => workingContext(context, budget),
         log: (event, data) => activity.log(event, data) } satisfies import("./context-window.js").ContextWindowOptions;
       context.contextWindow = new CreatorContextWindow(windowOptions);
-      const transcript = input.messages.filter(transcriptMessage).map(item => item.role === "user" ? new HumanMessage(conversationText(item.content)) : new AIMessage(conversationText(item.content)));
+      const transcript = input.messages.filter(isRecord).filter(transcriptMessage).map(item => item.role === "user" ? new HumanMessage(conversationText(item.content)) : new AIMessage(conversationText(item.content)));
       const projectConversation = await this.conversations.prepare({ root: this.root, threadId, messages: transcript,
         window: windowOptions, artifacts: context.contextWindow.artifacts, stats: context.contextWindow.stats });
       let completionRepairs = 0, completionRevision = activity.revision;
@@ -322,6 +324,7 @@ export class CreatorAgentRuntime {
       // subagents, unrestricted shell tools, or a cumulative call/step budget.
       graph = createAgent({ model: createModel(this.environment, threadId), tools,
         systemPrompt: (readOnly ? prompts.DOMAIN_INSPECT_AGENT_PROMPT : prompts.DOMAIN_WRITE_AGENT_PROMPT)
+          + ystLoginGuidance(input.forwardedProps?.creatorTools === "yst-login", readOnly, "connect_yst_login")
           + (this.verificationMode === "static_only" ? "\n" + prompts.STATIC_ONLY_VERIFICATION_POLICY_PROMPT : "")
           + `\nThe selected project's Agent UI source root is /${await sourceRoot(this.root)}. Use virtual project paths.\nAvailable read-only Skills (load relevant files on demand):\n${skills.join("\n")}`
           + "\nUse create_ui_source_file for authorized new source files. Tool expansion only changes visibility; it never grants permissions. inspect_ui_edit_context locates official or custom Plugin owners and returns fresh source, manifest/definition, instances, services, installed APIs and documentation navigation. Reuse this context, follow returned continuation links for missing detail, and read relevant documentation sections with read_creator_documentation before guessing an API. Ordinary coding and inspection remain available."

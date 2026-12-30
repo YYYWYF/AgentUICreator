@@ -1,14 +1,14 @@
 ---
 name: ag-ui-frontend
-description: Use for AG-UI messages, A2UI surfaces and custom components, shared state, executions, interrupts, Application Events, and Frontend Tools through the project Runtime.
+description: 一事通登录 (yst-login) and sidebar account integration. Use for AG-UI messages, A2UI surfaces and custom components, shared state, executions, interrupts, Application Events, and Frontend Tools through the project Runtime.
 compatibility: One AG-UI Agent connection per Thread; multiple isolated frontend instances reuse canonical Conversation Runtime. Project-owned application, Plugin and supporting Service source are editable; Runtime remains read-only.
 allowed-tools: connect_yst_login enable_creator_tools read_file ls glob grep edit_file
 ---
 
 # AG-UI Frontend
 
-For standalone 一事通 login follow the app-ui-model YST guidance and use
-`connect_yst_login`. Keep the Host's transport, workflow URL and abort signal.
+For standalone 一事通 login start with `connect_yst_login` preview=true.
+Read only sections needed for unresolved integration details. Keep the Host's transport, workflow URL and abort signal.
 Connect additional approved same-origin business requests through the project
 ystFetch wrapper. Never replay writes. Check preview traffic separately.
 Use the existing useAuthSession controller and selector, and useYstUser for
