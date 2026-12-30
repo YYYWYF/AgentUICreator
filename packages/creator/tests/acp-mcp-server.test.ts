@@ -243,6 +243,9 @@ test("applies composition and exact source edits, repairs introduced TS errors, 
   ]));
   expect(list.tools.length).toBeGreaterThanOrEqual(45);
   expect(list.tools.every(tool => !("allOf" in tool.inputSchema))).toBe(true);
+  // Zero-argument Operator contracts omit `properties`; MCP must normalize it to `{}`
+  // so consumers such as LangChain BaseTool.args do not fail on schema["properties"].
+  expect(list.tools.filter(tool => !isRecord(tool.inputSchema.properties))).toEqual([]);
   const runId = "composition-source";
   const events = await f.run(runId, "mutate:" + JSON.stringify({ appUIModelHash: createHash("sha256").update(original).digest("hex"),
     operations: [{ type: "set_plugin_enabled", instanceId: copy.id, enabled: false }] }));

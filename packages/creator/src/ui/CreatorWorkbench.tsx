@@ -10,7 +10,7 @@ import { CreatorCommandMenu } from "./commands/CreatorCommandMenu.js";
 import { CreatorPluginPlacementNotice, parsePluginPlacementGuide } from "./commands/CreatorPluginPlacementNotice.js";
 import { useRef as useLocaleMessagesRef } from "react";
 import { localizeCreatorPresentation, CreatorLocaleProvider, type CreatorLocaleCode, useCreatorLocale, DEFAULT_CREATOR_MESSAGES, type CreatorLocaleMessages, formatLocaleMessage } from "./i18n/locale.js";
-import { creatorRunOutcomeText } from "./run-outcome.js";
+import { creatorRunOutcomeText, formatCreatorErrorPresentation, resolveDisplayedCreatorError } from "./run-outcome.js";
 import { creatorRuntimeErrorMessage } from "./creatorRuntimeError.js";
 import { AgentConnectionPanel, CONNECTION_CHANGED, readAgentConnection } from "./AgentConnectionPanel.js";
 import { publishCreatorRefresh, readRefreshJson, type CreatorRefreshData } from "./creatorRefresh.js";
@@ -165,8 +165,16 @@ interface CreatorMessage {
   id: string;
   role: "user" | "assistant" | "error";
   content: string;
+  errorCode?: string | undefined;
+  errorHeadline?: string | undefined;
   receipt?: CreatorRunReceipt | undefined;
   streaming?: boolean | undefined;
+}
+
+interface CreatorErrorBanner {
+  id: string;
+  code?: string | undefined;
+  headline: string;
 }
 
 interface CreatorToolActivity {
@@ -507,6 +515,12 @@ function storedItem(value: unknown, localeMessages: CreatorLocaleMessages = DEFA
       id: value.id,
       role,
       content: value.content,
+      ...(typeof value.errorCode === "string" && value.errorCode.trim()
+        ? { errorCode: value.errorCode.trim() }
+        : {}),
+      ...(typeof value.errorHeadline === "string" && value.errorHeadline.trim()
+        ? { errorHeadline: value.errorHeadline.trim() }
+        : {}),
       ...(isCreatorRunReceipt(value.receipt) ? { receipt: value.receipt } : {}),
       streaming: false,
     };
@@ -1192,6 +1206,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
   const [refreshMessage, setRefreshMessage] = useState("");
   const refreshInFlight = useRef(false);
   const [stopBusy, setStopBusy] = useState(false);
+  const [latestErrorBanner, setLatestErrorBanner] = useState<CreatorErrorBanner | null>(null);
   const [undoRunId, setUndoRunId] = useState<string | null>(null);
   const [updateCheckRequest, setUpdateCheckRequest] = useState(0);
   const [updatePageOpen, setUpdatePageOpen] = useState(false);
@@ -1284,6 +1299,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     runInFlightRef.current = false;
     setRunAccepted(false);
     setStopBusy(false);
+    setLatestErrorBanner(null);
     setRecoveringRunId(pending?.runId ?? null);
     setWorkspaceState(next);
     rememberWorkspacePath(next.status === "none" ? null : next.workspace.displayPath);
@@ -1550,7 +1566,25 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     const runWorkspaceId = workspaceIdRef.current;
     if (runWorkspaceId === undefined) return;
     if (reconnectRunId === undefined && storedRun(runWorkspaceId, agent.threadId, localeMessages)) {
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
+      const presentation = formatCreatorErrorPresentation({
+        code: "CREATOR_RUN_CONNECTION_LOST",
+        message: localeMessages.creatorWorkbench.runConnectionLost,
+        messages: localeMessages,
+      });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
       return;
     }
     if (reconnectRunId === undefined && response === undefined && requestOverride === undefined &&
@@ -1571,6 +1605,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     };
 
     if (response === undefined && reconnectRunId === undefined) setInput("");
+    setLatestErrorBanner(null);
     setIsRunning(true);
     setRunAccepted(false);
     if (response === undefined && reconnectRunId === undefined) {
@@ -1746,6 +1781,34 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           runErrorCode = event.code;
           const questionExpired = questionContextIsGone(event.code) || questionContextIsGone(event.message);
           const errorReceipt = isRecord(event.metadata) && isCreatorRunReceipt(event.metadata.receipt) ? event.metadata.receipt : undefined;
+          const presentation = questionExpired
+            ? {
+                ...(event.code ? { code: event.code } : {}),
+                headline: localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart,
+                details: [] as string[],
+                content: localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart,
+              }
+            : event.code === "CREATOR_ACP_HTTP_MCP_UNSUPPORTED"
+              ? {
+                  code: event.code,
+                  headline: localeMessages.commands.ystMcpUnavailable,
+                  details: [] as string[],
+                  content: localeMessages.commands.ystMcpUnavailable,
+                }
+              : formatCreatorErrorPresentation({
+                  code: event.code,
+                  message: event.message,
+                  metadata: event.metadata,
+                  messages: localeMessages,
+                });
+          const errorId = randomUUID();
+          if (sessionRef.current === runSession) {
+            setLatestErrorBanner({
+              id: errorId,
+              ...(presentation.code ? { code: presentation.code } : {}),
+              headline: presentation.headline,
+            });
+          }
           if (response !== undefined) {
             updateRunItems(current => current.map(item => item.kind === "question" && item.id === response.question.id && item.status !== "resolved"
               ? { ...item, status: (questionExpired ? "stale" : "pending") as CreatorQuestionActivity["status"] } : item));
@@ -1756,18 +1819,18 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                 ? { ...item, streaming: false }
                 : item.kind === "tool" &&
                     (item.status === "preparing" || item.status === "running")
-                ? { ...item, status: "failed" as const, error: event.message }
+                ? { ...item, status: "failed" as const, error: presentation.headline }
                 : item.kind === "stage" && item.status === "running"
-                  ? interruptCreatorStage(item, event.message, localeMessages)
+                  ? interruptCreatorStage(item, presentation.headline, localeMessages)
                 : item,
             ),
             {
               kind: "message",
-              id: randomUUID(),
+              id: errorId,
               role: "error",
-              content: questionExpired ? localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart
-                : event.code === "CREATOR_ACP_HTTP_MCP_UNSUPPORTED" ? localeMessages.commands.ystMcpUnavailable
-                : creatorRunOutcomeText(event.metadata, event.message, localeMessages),
+              content: presentation.content,
+              ...(presentation.code ? { errorCode: presentation.code } : {}),
+              errorHeadline: presentation.headline,
               ...(errorReceipt ? { receipt: errorReceipt } : {}),
             },
           ]);
@@ -1796,10 +1859,26 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         return;
       }
       if (isRecord(result.result) && result.result.completion === "blocked") {
-        updateRunItems(current => current.map(item =>
-          item.kind === "message" && item.id === latestAssistantMessageId
-            ? { ...item, content: creatorRunOutcomeText(result.result, item.content, localeMessages) }
-            : item));
+        let blockedFallback = localeMessages.creatorRunOutcome.failed;
+        updateRunItems(current => current.map(item => {
+          if (item.kind === "message" && item.id === latestAssistantMessageId) {
+            blockedFallback = item.content || blockedFallback;
+            return { ...item, content: creatorRunOutcomeText(result.result, item.content, localeMessages) };
+          }
+          return item;
+        }));
+        const presentation = formatCreatorErrorPresentation({
+          message: blockedFallback,
+          metadata: result.result,
+          messages: localeMessages,
+        });
+        if (sessionRef.current === runSession) {
+          setLatestErrorBanner({
+            id: randomUUID(),
+            ...(presentation.code ? { code: presentation.code } : {}),
+            headline: presentation.headline,
+          });
+        }
       }
       if (response !== undefined && !runErrorHandled) {
         updateRunItems(current => current.map(item => item.kind === "question" && item.id === response.question.id
@@ -1859,24 +1938,44 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           ? { ...item, status: (questionExpired ? "stale" : "pending") as CreatorQuestionActivity["status"] } : item));
       }
       if (!runErrorHandled) {
-        const message = questionExpired ? localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart
-          : creatorRuntimeErrorMessage(code, errorMessage, localeMessages);
+        const presentation = questionExpired
+          ? {
+              ...(code ? { code } : {}),
+              headline: localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart,
+              details: [] as string[],
+              content: localeMessages.creatorQuestion.thisQuestionSAgentExecutionHasExpiredStart,
+            }
+          : formatCreatorErrorPresentation({
+              code,
+              message: errorMessage,
+              messages: localeMessages,
+            });
+        const errorId = randomUUID();
+        if (sessionRef.current === runSession) {
+          setLatestErrorBanner({
+            id: errorId,
+            ...(presentation.code ? { code: presentation.code } : {}),
+            headline: presentation.headline,
+          });
+        }
         updateRunItems((current) => [
           ...current.map((item) =>
             item.kind === "message" && item.streaming === true
               ? { ...item, streaming: false }
               : item.kind === "tool" &&
                   (item.status === "preparing" || item.status === "running")
-                ? { ...item, status: "failed" as const, error: message }
+                ? { ...item, status: "failed" as const, error: presentation.headline }
                 : item.kind === "stage" && item.status === "running"
-                  ? interruptCreatorStage(item, message, localeMessages)
+                  ? interruptCreatorStage(item, presentation.headline, localeMessages)
                 : item,
           ),
           {
             kind: "message",
-            id: randomUUID(),
+            id: errorId,
             role: "error",
-            content: message,
+            content: presentation.content,
+            ...(presentation.code ? { errorCode: presentation.code } : {}),
+            errorHeadline: presentation.headline,
           },
         ]);
       }
@@ -1906,8 +2005,26 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       await agent.control("stop");
     } catch (error) {
       setStopBusy(false);
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
-        content: error instanceof Error ? error.message : String(error) }]);
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      const presentation = formatCreatorErrorPresentation({
+        code,
+        message: error instanceof Error ? error.message : String(error),
+        messages: localeMessages,
+      });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
     }
   };
 
@@ -1928,8 +2045,21 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           ? { ...item, status: "stale" as const } : item));
         return;
       }
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
-        content: message }]);
+      const presentation = formatCreatorErrorPresentation({ code, message, messages: localeMessages });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
     }
   };
 
@@ -1944,8 +2074,26 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         : item));
       setSetupValidationEpoch(current => current + 1);
     } catch (error) {
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
-        content: error instanceof Error ? error.message : String(error) }]);
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      const presentation = formatCreatorErrorPresentation({
+        code,
+        message: error instanceof Error ? error.message : String(error),
+        messages: localeMessages,
+      });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
     } finally {
       setUndoRunId(null);
     }
@@ -1962,8 +2110,26 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         : item));
       setSetupValidationEpoch(current => current + 1);
     } catch (error) {
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error",
-        content: error instanceof Error ? error.message : String(error) }]);
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      const presentation = formatCreatorErrorPresentation({
+        code,
+        message: error instanceof Error ? error.message : String(error),
+        messages: localeMessages,
+      });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
     } finally {
       setReapplyRunId(null);
     }
@@ -1975,7 +2141,25 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
       return;
     }
     if (storedRun(workspaceIdRef.current!, agentRef.current!.threadId, localeMessages)) {
-      updateItems(current => [...current, { kind: "message", id: randomUUID(), role: "error", content: localeMessages.creatorWorkbench.runConnectionLost }]);
+      const presentation = formatCreatorErrorPresentation({
+        code: "CREATOR_RUN_CONNECTION_LOST",
+        message: localeMessages.creatorWorkbench.runConnectionLost,
+        messages: localeMessages,
+      });
+      const errorId = randomUUID();
+      setLatestErrorBanner({
+        id: errorId,
+        ...(presentation.code ? { code: presentation.code } : {}),
+        headline: presentation.headline,
+      });
+      updateItems(current => [...current, {
+        kind: "message",
+        id: errorId,
+        role: "error",
+        content: presentation.content,
+        ...(presentation.code ? { errorCode: presentation.code } : {}),
+        errorHeadline: presentation.headline,
+      }]);
       return;
     }
     const nextThreadId = randomUUID();
@@ -1984,6 +2168,7 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
     itemsRef.current = [];
     setItems([]);
     setInput("");
+    setLatestErrorBanner(null);
     setThreadId(nextThreadId);
     if (workspaceIdRef.current !== undefined) saveConversation(agent, [], workspaceIdRef.current);
   };
@@ -2482,13 +2667,61 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                     <CreatorQuestionCard activity={item} key={item.id}
                       onAnswer={answers => { void submit(undefined, { question: item, answers }); }}
                       onAbandon={() => { void abandonQuestion(item); }} />
+                  ) : item.role === "error" ? (
+                    (() => {
+                      const displayedError = resolveDisplayedCreatorError(item, localeMessages);
+                      return (
+                        <article
+                          className="creator-panel-message creator-panel-message--error"
+                          key={item.id}
+                          role="alert"
+                          aria-live="assertive"
+                        >
+                          <header className="creator-error-header">
+                            <span className="creator-error-title">
+                              <AlertCircle aria-hidden="true" />
+                              <strong>{localeMessages.creatorWorkbench.errorBannerTitle}</strong>
+                            </span>
+                            {displayedError.code ? (
+                              <code
+                                className="creator-error-code-badge"
+                                aria-label={localeMessages.creatorWorkbench.errorCodeLabel}
+                                title={displayedError.code}
+                              >
+                                {displayedError.code}
+                              </code>
+                            ) : null}
+                          </header>
+                          <div className="creator-error-body">
+                            <p className="creator-error-headline">{displayedError.headline}</p>
+                            {displayedError.details.length > 0 ? (
+                              <div
+                                className="creator-error-details"
+                                aria-label={localeMessages.creatorWorkbench.errorDetailsLabel}
+                              >
+                                {displayedError.details.map((line, index) => (
+                                  <p key={`${item.id}-detail-${index}`}>{line}</p>
+                                ))}
+                              </div>
+                            ) : null}
+                            {item.receipt === undefined ? null : (
+                              <CreatorRunReceiptPresentation receipt={item.receipt} debug={creatorDebug}
+                                onUndo={!commandBusy && !isRunning && !hasPendingCreatorQuestion(items) ? (runId) => { void undoCreatorRun(runId); } : undefined}
+                                onReapply={!commandBusy && !isRunning && !hasPendingCreatorQuestion(items) ? (runId) => { void reapplyCreatorRun(runId); } : undefined}
+                                undoBusy={undoRunId === item.receipt.transaction?.runId}
+                                reapplyBusy={reapplyRunId === item.receipt.transaction?.runId} />
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })()
                   ) : (
                     <article
                       className={`creator-panel-message creator-panel-message--${item.role}`}
                       key={item.id}
                     >
                       <div className="creator-message-meta">
-                        {item.role === "assistant" ? <Bot aria-hidden="true" /> : item.role === "user" ? <UserRound aria-hidden="true" /> : <AlertCircle aria-hidden="true" />}
+                        {item.role === "assistant" ? <Bot aria-hidden="true" /> : <UserRound aria-hidden="true" />}
                         <span>{getRoleLabels(localeMessages)[item.role]}</span>
                       </div>
                       {item.role === "assistant" ? (
@@ -2523,6 +2756,35 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
           </div>
 
           {workspaceState?.status === "ready" && !updatePageOpen ? <div className="creator-panel-footer">
+            {latestErrorBanner !== null ? (
+              <div className="creator-composer-error-banner" role="alert" aria-live="assertive">
+                <div className="creator-composer-error-icon" aria-hidden="true">
+                  <AlertCircle />
+                </div>
+                <div className="creator-composer-error-content">
+                  <div className="creator-composer-error-heading">
+                    <strong>{localeMessages.creatorWorkbench.errorBannerTitle}</strong>
+                    {latestErrorBanner.code ? (
+                      <code className="creator-composer-error-code" title={latestErrorBanner.code}>
+                        {latestErrorBanner.code}
+                      </code>
+                    ) : null}
+                  </div>
+                  <p className="creator-composer-error-text">{latestErrorBanner.headline}</p>
+                </div>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  type="button"
+                  className="creator-composer-error-dismiss"
+                  aria-label={localeMessages.creatorWorkbench.dismissErrorNotice}
+                  title={localeMessages.creatorWorkbench.dismissErrorNotice}
+                  onClick={() => setLatestErrorBanner(null)}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+            ) : null}
             {workspaceState?.status === "ready" ? <form className="creator-panel-composer" style={updatePageOpen ? { display: "none" } : undefined} onSubmit={submit}>
               <label htmlFor="creator-request">{localeMessages.creatorWorkbench.tellCreator}</label>
               {commandState.open && !commandBusy && !isRunning && !questionPending ? <CreatorCommandMenu key={commandState.menuKey} optionDomId={commandState.optionDomId} items={commandState.items} active={commandState.active} title={commandState.title} notice={commandState.notice} onPick={pickCommand} onSelect={commandState.select} /> : null}

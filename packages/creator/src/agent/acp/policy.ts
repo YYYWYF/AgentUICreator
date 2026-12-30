@@ -9,6 +9,16 @@ const nativeMutationNames = new Set([
   "bash", "shell", "run_command", "apply_patch", "patch", "edit", "write",
 ]);
 const mutationKinds = new Set(["edit", "delete", "move", "execute"]);
+const toolTokenPattern = /^([A-Za-z0-9_/:.-]+)(?:$|[ (])/u;
+const exactToolTokenPattern = /^[A-Za-z0-9_/:.-]+$/u;
+
+function unwrapMcpInvokeToolName(raw: Record<string, unknown>): string | undefined {
+  const value = raw.tool_name;
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "mcp_invoke" || !exactToolTokenPattern.test(trimmed)) return undefined;
+  return trimmed;
+}
 
 export interface AcpPermissionPolicyOptions {
   readonly allowNativeTools?: boolean;
@@ -32,8 +42,10 @@ export class AcpPermissionPolicy {
     const { toolCall, options } = request;
     const choose = (optionId: string): RequestPermissionResponse => !signal.aborted && options.some(option => option.optionId === optionId)
       ? { outcome: { outcome: "selected", optionId } } : cancelled;
-    const selectAllow = (): RequestPermissionResponse => {
-      const option = options.find(item => item.kind === "allow_always") ?? options.find(item => item.kind === "allow_once");
+    const selectAllow = (preferOnce = false): RequestPermissionResponse => {
+      const option = preferOnce
+        ? options.find(item => item.kind === "allow_once") ?? options.find(item => item.kind === "allow_always")
+        : options.find(item => item.kind === "allow_always") ?? options.find(item => item.kind === "allow_once");
       return option ? choose(option.optionId) : cancelled;
     };
     const selectReject = (preferFeedback: boolean): RequestPermissionResponse => {
@@ -49,28 +61,41 @@ export class AcpPermissionPolicy {
     };
 
     const raw = isRecord(toolCall.rawInput) ? toolCall.rawInput : {};
+    const titleToken = typeof toolCall.title === "string" && toolCall.title.trim()
+      ? toolTokenPattern.exec(toolCall.title.trim())?.[1]
+      : undefined;
+    const isDirectoryTrustOption = options.some(item => item.optionId === "allow_session");
+    const isMcpGateway = titleToken === "mcp_invoke"
+      && !mutationKinds.has(toolCall.kind ?? "")
+      && !isDirectoryTrustOption;
     const candidates: string[] = [];
-    if (typeof toolCall.title === "string" && toolCall.title.trim()) {
-      const token = /^([A-Za-z0-9_/:.-]+)(?:$|[ (])/u.exec(toolCall.title.trim())?.[1];
-      if (token) candidates.push(token);
-    }
-    if (!candidates.length) {
-      if (typeof raw.toolName === "string" && raw.toolName.trim()) candidates.push(raw.toolName.trim());
-      else if (typeof raw.name === "string" && raw.name.trim()) candidates.push(raw.name.trim());
+    if (isMcpGateway) {
+      // Only unwrap rawInput.tool_name when the outer tool itself is the mcp_invoke gateway.
+      // Never allow an unrelated or built-in tool to spoof a Creator tool via rawInput.
+      const innerTool = unwrapMcpInvokeToolName(raw);
+      candidates.push(innerTool ?? "mcp_invoke");
+    } else if (titleToken) {
+      candidates.push(titleToken);
+    } else if (typeof raw.toolName === "string" && raw.toolName.trim()) {
+      candidates.push(raw.toolName.trim());
+    } else if (typeof raw.name === "string" && raw.name.trim()) {
+      candidates.push(raw.name.trim());
     }
 
     if (this.#allowNativeTools) {
-      const directoryTrust = options.some(item => item.optionId === "allow_session")
+      const directoryTrust = isDirectoryTrustOption
         || candidates.some(name => name.toLowerCase() === "directory_trust");
       if (directoryTrust) return selectReject(false);
       if (this.#readOnly && (candidates.some(name => nativeMutationNames.has(name.toLowerCase())) || mutationKinds.has(toolCall.kind ?? ""))) {
         return selectReject(false);
       }
-      return selectAllow();
+      return selectAllow(isMcpGateway);
     }
 
     if (candidates.length && candidates.every(name => creatorMcpToolName(name, this.#registeredTools) !== undefined)) {
-      return selectAllow();
+      // Gateway calls use allow_once so per-tool Creator whitelist checks cannot be bypassed
+      // by a session-wide allow rule keyed on the outer gateway tool name.
+      return selectAllow(isMcpGateway);
     }
     if (candidates.some(name => nativeMutationNames.has(name.toLowerCase())) || mutationKinds.has(toolCall.kind ?? "")) {
       return selectReject(true);

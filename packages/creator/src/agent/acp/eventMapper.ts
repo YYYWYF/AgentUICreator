@@ -1,9 +1,26 @@
 import { randomUUID } from "node:crypto";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import type { Publish } from "../runtimeContract.js";
+import { isRecord, type Publish } from "../runtimeContract.js";
 import { creatorMcpToolName } from "./mcpToolName.js";
 
 const emptyTools: ReadonlySet<string> = new Set();
+const titleTokenPattern = /^([A-Za-z0-9_/:.-]+)(?:$|[ (])/u;
+const exactToolTokenPattern = /^[A-Za-z0-9_/:.-]+$/u;
+
+function resolveDisplayToolName(
+  title: string,
+  rawInput: unknown,
+  registeredTools: ReadonlySet<string>,
+): string {
+  const token = titleTokenPattern.exec(title.trim())?.[1];
+  if (token === "mcp_invoke" && isRecord(rawInput) && typeof rawInput.tool_name === "string") {
+    const inner = rawInput.tool_name.trim();
+    if (inner && inner !== "mcp_invoke" && exactToolTokenPattern.test(inner)) {
+      return creatorMcpToolName(inner, registeredTools) ?? inner;
+    }
+  }
+  return creatorMcpToolName(title, registeredTools) ?? title;
+}
 
 export class AcpEventMapper {
   #messageId: string | undefined;
@@ -49,7 +66,7 @@ export class AcpEventMapper {
           this.#tools.set(toolCallId, call);
           this.toolCalls++;
           const title = update.title ?? "tool";
-          await this.publish({ type: "TOOL_CALL_START", toolCallId: call.id, toolCallName: creatorMcpToolName(title, this.#registeredTools) ?? title });
+          await this.publish({ type: "TOOL_CALL_START", toolCallId: call.id, toolCallName: resolveDisplayToolName(title, rawInput, this.#registeredTools) });
         }
         const { id } = call;
         if (!call.argsSent && rawInput !== undefined && rawInput !== null) {

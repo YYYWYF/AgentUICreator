@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { RequestError } from "@agentclientprotocol/sdk";
+import { normalizeAcpError } from "../src/agent/acp/acpRunner.js";
 import { AcpClient } from "../src/agent/acp/client.js";
 import { AcpEventMapper } from "../src/agent/acp/eventMapper.js";
 
@@ -101,4 +103,63 @@ test("omits additionalDirectories when unsupported and surfaces non-default init
   } finally {
     await limited.dispose();
   }
+});
+
+test("unwraps mcp_invoke tool_call titles in AcpEventMapper without affecting other tools", async () => {
+  const events: Record<string, unknown>[] = [];
+  const mapper = new AcpEventMapper(
+    async event => { events.push(event); },
+    undefined,
+    new Set(["mutate_app_ui_model"]),
+  );
+  await mapper.update({
+    sessionUpdate: "tool_call",
+    toolCallId: "gw-1",
+    title: "mcp_invoke",
+    status: "in_progress",
+    rawInput: { tool_name: "creator_mutate_app_ui_model", arguments: {} },
+  });
+  await mapper.update({
+    sessionUpdate: "tool_call",
+    toolCallId: "non-gw",
+    title: "write_file",
+    status: "in_progress",
+    rawInput: { tool_name: "creator_mutate_app_ui_model" },
+  });
+  await mapper.close();
+
+  const starts = events.filter(event => event.type === "TOOL_CALL_START");
+  expect(starts.map(event => event.toolCallName)).toEqual(["mutate_app_ui_model", "write_file"]);
+});
+
+test("normalizeAcpError preserves string codes from ACP RequestError while leaving AbortError and stop untouched", () => {
+  const err485 = new RequestError(-32603, "PROVIDER_HTTP_485", {
+    code: "PROVIDER_HTTP_485",
+    message: "PROVIDER_HTTP_485",
+    retryable: false,
+  });
+  const normalized485 = normalizeAcpError(err485);
+  expect(normalized485).toBeInstanceOf(Error);
+  expect("code" in normalized485 ? normalized485.code : undefined).toBe("PROVIDER_HTTP_485");
+  expect(normalized485.message).toBe("PROVIDER_HTTP_485");
+
+  const err429 = new RequestError(-32603, "Internal error", {
+    code: "PROVIDER_RATE_LIMITED",
+    message: "HTTP 429 rate limited",
+    retryable: false,
+  });
+  const normalized429 = normalizeAcpError(err429);
+  expect("code" in normalized429 ? normalized429.code : undefined).toBe("PROVIDER_RATE_LIMITED");
+  expect(normalized429.message).toBe("HTTP 429 rate limited");
+
+  const plain = normalizeAcpError({ code: -32603, message: "TRANSCRIPT_RECORD_CONFLICT" });
+  expect("code" in plain ? plain.code : undefined).toBe("TRANSCRIPT_RECORD_CONFLICT");
+
+  const abortErr = new DOMException("The operation was aborted", "AbortError");
+  expect(normalizeAcpError(abortErr)).toBe(abortErr);
+
+  const stopErr = new Error("CREATOR_RUN_STOPPED");
+  const normalizedStop = normalizeAcpError(stopErr);
+  expect(normalizedStop).toBe(stopErr);
+  expect("code" in normalizedStop).toBe(false);
 });

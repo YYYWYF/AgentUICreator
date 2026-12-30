@@ -33,15 +33,20 @@ export interface AcpToolContext {
   invoke(name: string, input: Input): Promise<string>;
 }
 
-function stripMetaSchema(schema: Record<string, unknown>): Record<string, unknown> {
+export function normalizeInputSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const { $schema: _metaSchema, ...rest } = schema;
-  return typeof rest.type === "string" ? rest : { type: "object", ...rest };
+  const normalized: Record<string, unknown> = { ...rest };
+  if (typeof normalized.type !== "string") normalized.type = "object";
+  // Zero-argument Operator schemas omit `properties`; consumers such as LangChain
+  // BaseTool.args read `schema["properties"]` directly and fail without it.
+  if (!isRecord(normalized.properties)) normalized.properties = {};
+  return normalized;
 }
 
 function jsonSchemaFor(name: string, handler: CreatorToolHandler): Record<string, unknown> {
-  if (name === "purge_ui_plugin") return stripMetaSchema(z.toJSONSchema(purgeInputSchema));
-  if (handler.schema instanceof z.ZodType) return stripMetaSchema(z.toJSONSchema(handler.schema));
-  return stripMetaSchema(handler.schema);
+  if (name === "purge_ui_plugin") return normalizeInputSchema(z.toJSONSchema(purgeInputSchema));
+  if (handler.schema instanceof z.ZodType) return normalizeInputSchema(z.toJSONSchema(handler.schema));
+  return normalizeInputSchema(handler.schema);
 }
 
 export function exposedAcpToolNames(

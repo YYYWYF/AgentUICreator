@@ -27,6 +27,55 @@ const cancelForm = { action: "cancel" } as const;
 const allGroups = new Set(Object.keys(TOOL_GROUPS));
 const sensitiveTools = new Set(["takeover_plugin_source", "purge_ui_plugin", "prepare_ui_plugin_development"]);
 const unsafeModes = new Set(["auto", "auto-edit", "yolo", "bypass", "bypasspermissions", "accept-edits", "acceptedits", "full-auto", "dontask"]);
+const UPPERCASE_ERROR_CODE = /^[A-Z][A-Z0-9_]{2,}$/u;
+
+export function normalizeAcpError(error: unknown): Error {
+  const record = isRecord(error) ? error : undefined;
+  const rawCode = record && "code" in record ? record.code : undefined;
+  const rawMessage = error instanceof Error
+    ? error.message
+    : record && typeof record.message === "string"
+      ? record.message
+      : undefined;
+  const rawData = record && "data" in record ? record.data : undefined;
+  const data = isRecord(rawData) ? rawData : undefined;
+  const dataString = typeof rawData === "string" && rawData.trim() ? rawData.trim() : undefined;
+  const dataCode = data && typeof data.code === "string" && data.code.trim()
+    ? data.code.trim()
+    : dataString && UPPERCASE_ERROR_CODE.test(dataString)
+      ? dataString
+      : undefined;
+  const dataMessage = data && typeof data.message === "string" && data.message.trim()
+    ? data.message.trim()
+    : dataString;
+
+  if (error instanceof Error && error.name === "AbortError" && dataCode === undefined) {
+    return error;
+  }
+
+  if (typeof rawCode === "string" && rawCode.trim()) {
+    return error instanceof Error ? error : acpError(rawCode.trim(), rawMessage?.trim() || rawCode.trim());
+  }
+
+  const trimmedMessage = rawMessage?.trim();
+  const messageCode = trimmedMessage && UPPERCASE_ERROR_CODE.test(trimmedMessage) ? trimmedMessage : undefined;
+
+  if ((typeof rawCode === "number" && (rawCode < 0 || rawData !== undefined || messageCode !== undefined)) || dataCode !== undefined) {
+    const resolvedCode = dataCode ?? messageCode ?? "CREATOR_ACP_RUN_FAILED";
+    const resolvedMessage = dataMessage
+      ?? (trimmedMessage && trimmedMessage !== "Internal error" ? trimmedMessage : resolvedCode);
+    return acpError(resolvedCode, resolvedMessage);
+  }
+
+  if (error instanceof Error) {
+    if (messageCode && messageCode !== "CREATOR_RUN_STOPPED") {
+      return acpError(messageCode, trimmedMessage);
+    }
+    return error;
+  }
+
+  return acpError(messageCode ?? "CREATOR_ACP_RUN_FAILED", trimmedMessage || "CREATOR_ACP_RUN_FAILED");
+}
 
 function userMessage(input: AgentInput): string {
   const message = input.messages.filter(item => isRecord(item) && item.role === "user").at(-1);
@@ -162,9 +211,14 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     current.tail = this.#execute(current).catch(async error => {
       const receipt = await activity.persist();
       const changedPaths = [...new Set([...receipt.files.map(file => file.path), ...activity.recoveries.flatMap(item => item.changedPaths)])];
-      const failure = error instanceof Error ? error : acpError("CREATOR_ACP_RUN_FAILED");
+      const isStoppedAbort = controller.signal.aborted && error instanceof Error && (
+        error.name === "AbortError" || error.message === "CREATOR_RUN_STOPPED" || !("code" in error)
+      );
+      const failure = isStoppedAbort ? error : normalizeAcpError(error);
+      const failureCode = "code" in failure && typeof failure.code === "string" ? failure.code : undefined;
       throw Object.assign(failure, { creatorMetadata: { receipt, ...(activity.recoveries.length ? { recoveries: activity.recoveries } : {}),
-        creatorRunOutcome: { status: controller.signal.aborted && !("code" in failure) ? "stopped" : "failed",
+        creatorRunOutcome: { status: controller.signal.aborted && failureCode === undefined ? "stopped" : "failed",
+          ...(failureCode !== undefined ? { code: failureCode } : {}),
           changeStatus: activity.unrecoverablePaths.size || receipt.transaction.conflicts.length ? "unknown" : changedPaths.length ? "committed" : "none",
           changedPaths, toolErrors: context.toolObservations?.filter(item => item.status === "error").slice(-3) ?? [] },
       } });

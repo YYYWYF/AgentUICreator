@@ -105,3 +105,57 @@ test("allows workspace built-in tools in bare mode while still blocking director
   expect(await bareReadOnly.request(request({ toolCallId: "4", title: "edit_file", kind: "edit" }, [...options]), signal))
     .toEqual({ outcome: { outcome: "selected", optionId: "reject" } });
 });
+
+test("authorizes Creator tools via mcp_invoke with allow_once while blocking spoofing and unregistered targets", async () => {
+  const registered = new Set([...writeRunTools, "connect_yst_login"]);
+  const policy = new AcpPermissionPolicy(registered);
+  const options = [
+    { optionId: "approve_once", name: "Allow Once", kind: "allow_once" },
+    { optionId: "approve_thread", name: "Allow Thread", kind: "allow_always" },
+    { optionId: "reject", name: "Reject", kind: "reject_once" },
+    { optionId: "reject_with_feedback", name: "Reject with feedback", kind: "reject_once" },
+  ] as const;
+  const allowOnce = { outcome: { outcome: "selected", optionId: "approve_once" } };
+  const reject = { outcome: { outcome: "selected", optionId: "reject" } };
+  const rejectFeedback = { outcome: { outcome: "selected", optionId: "reject_with_feedback" } };
+  const gateway = (rawInput: Record<string, unknown>, title = "mcp_invoke") =>
+    request({ toolCallId: "gw-1", title, kind: "other", rawInput }, [...options]);
+
+  // Registered Creator tools routed through mcp_invoke -> allowed with allow_once (not allow_always).
+  expect(await policy.request(gateway({ tool_name: "creator_connect_yst_login", arguments: { preview: true } }), signal)).toEqual(allowOnce);
+  expect(await policy.request(gateway({ tool_name: "mcp__creator__connect_yst_login", arguments_json: '{"preview":true}' }), signal)).toEqual(allowOnce);
+  expect(await policy.request(gateway({ tool_name: "mutate_app_ui_model", arguments: {} }), signal)).toEqual(allowOnce);
+  expect(await policy.request(gateway({ tool_name: "creator_edit_file", arguments: {} }, "mcp_invoke creator_edit_file"), signal)).toEqual(allowOnce);
+
+  // Unregistered, other-server, nested gateway, or missing/malformed tool_name -> fail closed.
+  expect(await policy.request(gateway({ tool_name: "creator_unknown_tool", arguments: {} }), signal)).toEqual(reject);
+  expect(await policy.request(gateway({ tool_name: "other__mutate_app_ui_model", arguments: {} }), signal)).toEqual(reject);
+  expect(await policy.request(gateway({ tool_name: "mcp_invoke", arguments: {} }), signal)).toEqual(reject);
+  expect(await policy.request(gateway({ tool_name: "creator_edit_file extra", arguments: {} }), signal)).toEqual(reject);
+  expect(await policy.request(gateway({ arguments: {} }), signal)).toEqual(reject);
+  expect(await policy.request(gateway({ tool_name: "edit_file", arguments: {} }), signal)).toEqual(rejectFeedback);
+
+  // Spoofing defense: non-gateway tools must NEVER unwrap rawInput.tool_name to bypass rejection.
+  expect(await policy.request(
+    request({ toolCallId: "spoof-1", title: "write_file", kind: "edit", rawInput: { tool_name: "creator_mutate_app_ui_model" } }, [...options]),
+    signal,
+  )).toEqual(rejectFeedback);
+  expect(await policy.request(
+    request({ toolCallId: "spoof-2", title: "execute", kind: "execute", rawInput: { tool_name: "creator_connect_yst_login" } }, [...options]),
+    signal,
+  )).toEqual(rejectFeedback);
+  expect(await policy.request(
+    request({ toolCallId: "spoof-3", title: "evil_tool", kind: "other", rawInput: { tool_name: "creator_mutate_app_ui_model" } }, [...options]),
+    signal,
+  )).toEqual(reject);
+  expect(await policy.request(
+    request({ toolCallId: "spoof-4", title: "mcp_invoke", kind: "execute", rawInput: { tool_name: "creator_mutate_app_ui_model" } }, [...options]),
+    signal,
+  )).toEqual(rejectFeedback);
+
+  // Bare read-only mode still blocks mutating inner tools via mcp_invoke; bare write prefers allow_once for gateway.
+  const bareReadOnly = new AcpPermissionPolicy(new Set(), { allowNativeTools: true, readOnly: true });
+  expect(await bareReadOnly.request(gateway({ tool_name: "edit_file", arguments: {} }), signal)).toEqual(reject);
+  const bareWrite = new AcpPermissionPolicy(new Set(), { allowNativeTools: true, readOnly: false });
+  expect(await bareWrite.request(gateway({ tool_name: "code-query_search_code", arguments: {} }), signal)).toEqual(allowOnce);
+});
