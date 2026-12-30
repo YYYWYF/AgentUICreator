@@ -230,6 +230,10 @@
         "link": "/plugins/locale-switch.html"
       },
       {
+        "label": "一事通登录",
+        "link": "/plugins/yst-login.html"
+      },
+      {
         "label": "账号信息与退出登录（高级）",
         "link": "/plugins/auth-account.html"
       },

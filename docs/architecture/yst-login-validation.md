@@ -132,3 +132,7 @@ Operator 定向 17 项通过。
 ## P6.2　已有工程 CLI
 - 构建 Creator 后，yst-cli 和 scaffold-plugin-cli 共 27 项通过。覆盖账号选择、预览、授权、冲突、独立工程与双端目录，原插件子命令回归通过。Creator 类型检查、check:i18n 通过。
 - 使用 dist/za38-cli.js 在带中文和空格的临时前端执行 dry-run、yes、重复执行。预览未创建登录目录，第二次应用无需修改。无 Creator 声明的前端通过 tsc --noEmit 和 Vite 生产构建。
+
+## P6.3　官网与离线索引
+- 对照实际 Plugins catalog、生成 definition、Hooks 与请求适配文件，临时前端加入手动注册与账号示例通过类型检查。pnpm docs:package、Creator 构建与类型检查通过。自动生成的资料同时同步了原有认证服务页。
+- 修复迁移测试夹具遗漏的构建资源后，pnpm test:documentation 通过 17 项。creator-documentation 通过 14 项。仅复制 dist/documentation 后六个关键词均能定位 public:plugins/yst-login 并读到正文。

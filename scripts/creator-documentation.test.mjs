@@ -152,11 +152,16 @@ test('repository ZIP keeps only portable metadata from the three example Hosts',
 
 async function copyIntranetAssets(root) {
   const creator = path.join(root, 'packages/creator');
-  for (const name of ['src/ui/creator-workbench.css', 'src/ui/components/creator-ui.css', 'src/ui/components/LICENSE.md', 'src/ui/setup/creator-project-setup.css', 'src/agent/prompts.json', 'src/mock-agent/builtins/context-retrieval-sample.json', 'dist/cli.js']) {
+  for (const name of ['src/ui/creator-workbench.css', 'src/ui/components/creator-ui.css', 'src/ui/components/LICENSE.md', 'src/ui/setup/creator-project-setup.css', 'src/agent/prompts.json', 'src/mock-agent/builtins/context-retrieval-sample.json', 'src/mock-agent/builtins/tool-result-content-array-sample.json', 'dist/cli.js', 'dist/za38-cli.js']) {
     const file = path.join(creator, name);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, name.endsWith('.json') ? '{}' : '// prepared asset');
+    await writeFile(file, name.endsWith('.json') ? '{}' : '/* prepared asset */');
   }
+  // Use the installed compiler without copying node_modules into the offline fixture.
+  await mkdir(path.join(root, 'scripts'), { recursive: true });
+  await writeFile(path.join(root, 'scripts/browser-css-compat.mjs'),
+    `export { compileBrowserCss } from ${JSON.stringify(new URL('./browser-css-compat.mjs', import.meta.url).href)};`);
+  await mkdir(path.join(creator, 'contracts'), { recursive: true });
   // The real TypeScript build creates this directory before asset copying.
   await mkdir(path.join(creator, 'dist/mock-agent/builtins'), { recursive: true });
   await mkdir(path.join(creator, 'scripts'), { recursive: true });

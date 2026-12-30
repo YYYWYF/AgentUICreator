@@ -1291,7 +1291,7 @@
       "path": "development/service-integration.md",
       "title": "业务服务接入总览",
       "summary": "各项业务服务的接入入口、鉴权方式与能力边界说明。",
-      "sha256": "a5a1a8aea306a97e033eb0d301b49b2e97469e31fadb0507bda2aa4165f910d5",
+      "sha256": "f6122e31dadea0993c9eecd129d2108cd67eafbce95c8e5b25006d66f7cedfba",
       "sections": [
         {
           "id": "s1",
@@ -1614,23 +1614,30 @@
       "source": "public",
       "topic": "开发文档",
       "path": "development/auth-service.md",
-      "title": "一号通登录（开发中）",
-      "summary": "一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。",
-      "sha256": "eb9fa06e7491be6c117bd76b3096eeb57ef06f579c7cde17e3f6e8944e05120a",
+      "title": "一事通登录",
+      "summary": "独立应用可选官方插件 yst-login。未登录时浏览器跳转到一事通认证中心，认证成功后回到原应用地址。主动退出后点击重新登录才再次跳转。同一应用不能同时启用密码登录插件 auth-gate。",
+      "sha256": "626628b49b4fd494ed79a203a0e0b1d83b8c045f133a15f7d04efdebea506a43",
       "sections": [
         {
           "id": "s1",
-          "title": "一号通登录（开发中）",
+          "title": "一事通登录",
           "level": 1,
           "start": 0,
-          "end": 973
+          "end": 2107
         },
         {
           "id": "s5",
+          "title": "用 Creator 接入",
+          "level": 2,
+          "start": 111,
+          "end": 1207
+        },
+        {
+          "id": "s33",
           "title": "外部登录凭据与用户信息",
           "level": 2,
-          "start": 73,
-          "end": 973
+          "start": 1207,
+          "end": 2107
         }
       ]
     },
@@ -6758,104 +6765,171 @@
       ]
     },
     {
+      "id": "public:plugins/yst-login",
+      "source": "public",
+      "topic": "插件库",
+      "path": "plugins/yst-login.md",
+      "title": "一事通登录（yst-login）",
+      "summary": "独立工作台通过一事通认证中心完成单点登录（SSO）。登录前暂缓加载业务会话，登录后恢复原地址并开放聊天。窗助手和嵌入式应用沿用宿主登录。 yst-login 提供 auth.gate 和 auth.session。同一应用只能启用一个登录提供者。已有通用登录认证时，先确认迁移方案。账号信息与退出登录负责展示姓名、工号和退出操作，可以与一事通配合使用。",
+      "sha256": "c851f6052fc95bd05e3419831dc22674a1791cb9221f4ae649b7569afbbc576a",
+      "sections": [
+        {
+          "id": "s1",
+          "title": "一事通登录（yst-login）",
+          "level": 1,
+          "start": 0,
+          "end": 5016
+        },
+        {
+          "id": "s7",
+          "title": "给已有工作台接入一事通",
+          "level": 2,
+          "start": 258,
+          "end": 653
+        },
+        {
+          "id": "s20",
+          "title": "用 Creator 接入单点登录",
+          "level": 2,
+          "start": 653,
+          "end": 956
+        },
+        {
+          "id": "s26",
+          "title": "使用工程 API",
+          "level": 2,
+          "start": 956,
+          "end": 1474
+        },
+        {
+          "id": "s48",
+          "title": "手动绑定到 React 工程",
+          "level": 2,
+          "start": 1474,
+          "end": 3235
+        },
+        {
+          "id": "s83",
+          "title": "在其他插件读取登录状态",
+          "level": 2,
+          "start": 3235,
+          "end": 3881
+        },
+        {
+          "id": "s106",
+          "title": "回调、续期与联调",
+          "level": 2,
+          "start": 3881,
+          "end": 4834
+        },
+        {
+          "id": "s123",
+          "title": "排查常见问题",
+          "level": 2,
+          "start": 4834,
+          "end": 5016
+        }
+      ]
+    },
+    {
       "id": "public:plugins/auth-account",
       "source": "public",
       "topic": "插件库",
       "path": "plugins/auth-account.md",
       "title": "账号信息与退出登录（auth-account）",
       "summary": "",
-      "sha256": "be9d93b58bbbda2c2806302618f480c8b25db90549ef4283224e8c55b3e71ae2",
+      "sha256": "01abb4c88b117e8683a8a223704ad64e625d605e578a20304004a1b172792f68",
       "sections": [
         {
           "id": "s1",
           "title": "账号信息与退出登录（auth-account）",
           "level": 1,
           "start": 0,
-          "end": 4109
+          "end": 4159
         },
         {
           "id": "s3",
           "title": "功能与效果",
           "level": 2,
           "start": 27,
-          "end": 169
+          "end": 219
         },
         {
-          "id": "s8",
+          "id": "s10",
           "title": "账号展示",
           "level": 3,
-          "start": 66,
-          "end": 169
+          "start": 116,
+          "end": 219
         },
         {
-          "id": "s15",
+          "id": "s17",
           "title": "常见定制",
           "level": 2,
-          "start": 169,
-          "end": 1768
+          "start": 219,
+          "end": 1818
         },
         {
-          "id": "s21",
+          "id": "s23",
           "title": "业务用户资料 \\{#由业务页面提供身份}",
           "level": 3,
-          "start": 182,
-          "end": 797
+          "start": 232,
+          "end": 847
         },
         {
-          "id": "s42",
+          "id": "s44",
           "title": "账户菜单向右展开 \\{#账户菜单向右展开}",
           "level": 3,
-          "start": 797,
-          "end": 1299
+          "start": 847,
+          "end": 1349
         },
         {
-          "id": "s57",
+          "id": "s59",
           "title": "读取当前登录用户 \\{#读取当前登录用户}",
           "level": 3,
-          "start": 1299,
-          "end": 1768
+          "start": 1349,
+          "end": 1818
         },
         {
-          "id": "s75",
+          "id": "s77",
           "title": "属性与 API",
           "level": 2,
-          "start": 1768,
-          "end": 3982
+          "start": 1818,
+          "end": 4032
         },
         {
-          "id": "s79",
+          "id": "s81",
           "title": "API",
           "level": 3,
-          "start": 1782,
-          "end": 3982
+          "start": 1832,
+          "end": 4032
         },
         {
-          "id": "s98",
+          "id": "s100",
           "title": "将业务用户资料显示在账号区 \\{#authaccountuser}",
           "level": 4,
-          "start": 3189,
-          "end": 3878
+          "start": 3239,
+          "end": 3928
         },
         {
-          "id": "s109",
+          "id": "s111",
           "title": "服务方法 \\{#服务}",
           "level": 4,
-          "start": 3878,
-          "end": 3982
-        },
-        {
-          "id": "s114",
-          "title": "常见问题",
-          "level": 2,
-          "start": 3982,
-          "end": 4109
+          "start": 3928,
+          "end": 4032
         },
         {
           "id": "s116",
+          "title": "常见问题",
+          "level": 2,
+          "start": 4032,
+          "end": 4159
+        },
+        {
+          "id": "s118",
           "title": "为什么设置 hostUser 后没有退出菜单？ \\{#为什么设置-hostuser-后没有退出菜单}",
           "level": 3,
-          "start": 3991,
-          "end": 4109
+          "start": 4041,
+          "end": 4159
         }
       ]
     },
@@ -6866,84 +6940,84 @@
       "path": "plugins/auth-gate.md",
       "title": "登录认证（开发中）",
       "summary": "",
-      "sha256": "d5698ccc4a153cfc66a1d5ec7753832b98fd6452c68e98c39ffaf903d343bb6c",
+      "sha256": "dd0cee05725350d0ceee1586b24b3122bcc960575c6060c25858ef4ae907195b",
       "sections": [
         {
           "id": "s1",
           "title": "登录认证（开发中）",
           "level": 1,
           "start": 0,
-          "end": 7062
+          "end": 7119
         },
         {
           "id": "s3",
           "title": "功能与效果",
           "level": 2,
           "start": 13,
-          "end": 164
+          "end": 221
         },
         {
-          "id": "s8",
+          "id": "s10",
           "title": "登录门禁",
           "level": 3,
-          "start": 61,
-          "end": 164
+          "start": 118,
+          "end": 221
         },
         {
-          "id": "s15",
+          "id": "s17",
           "title": "登录状态怎样影响界面 \\{#authsessionsnapshot}",
           "level": 2,
-          "start": 164,
-          "end": 1494
+          "start": 221,
+          "end": 1551
         },
         {
-          "id": "s41",
+          "id": "s43",
           "title": "常见定制",
           "level": 2,
-          "start": 1494,
-          "end": 3330
+          "start": 1551,
+          "end": 3387
         },
         {
-          "id": "s47",
+          "id": "s49",
           "title": "浏览器自动填写账号密码 \\{#浏览器自动填写账号密码}",
           "level": 3,
-          "start": 1507,
-          "end": 2029
+          "start": 1564,
+          "end": 2086
         },
         {
-          "id": "s64",
+          "id": "s66",
           "title": "登录按钮与表单宽度 \\{#登录按钮与表单宽度}",
           "level": 3,
-          "start": 2029,
-          "end": 2532
+          "start": 2086,
+          "end": 2589
         },
         {
-          "id": "s79",
+          "id": "s81",
           "title": "退出登录 \\{#在业务菜单中退出登录}",
           "level": 3,
-          "start": 2532,
-          "end": 3330
+          "start": 2589,
+          "end": 3387
         },
         {
-          "id": "s105",
+          "id": "s107",
           "title": "属性与 API",
           "level": 2,
-          "start": 3330,
-          "end": 7062
+          "start": 3387,
+          "end": 7119
         },
         {
-          "id": "s109",
+          "id": "s111",
           "title": "API",
           "level": 3,
-          "start": 3344,
-          "end": 7062
+          "start": 3401,
+          "end": 7119
         },
         {
-          "id": "s129",
+          "id": "s131",
           "title": "服务方法 \\{#服务}",
           "level": 4,
-          "start": 5018,
-          "end": 7062
+          "start": 5075,
+          "end": 7119
         }
       ]
     },

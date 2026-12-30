@@ -31,7 +31,7 @@
 - [附件上传服务](/development/attachment-upload.md): 新建项目的 src/AgentMount.tsx 默认接受所有文件类型，使用 Number.MAX_SAFE_INTEGER 放开前端单文件大小限制。附件以 Base64 随消息发送，浏览器内存和服务端请求大小限制仍然适用。 要限制类型或大小，在 <Agent attachments={...} /> 中设置 accept 和 maxSizeBytes。省略 maxSizeBytes 时，Runtime 默认每个文件最多 20 MiB。 如果业务系统已经有文件 URL，无需上传，直接通过 sendMessage() 发送即可（见发送已有附件 URL）。
 - [语音转写服务](/development/speech-to-text.md): 给现有语音按钮配置 dictation.websocketUrl，即可连接使用 Start / Stop 协议的流式 ASR 服务。识别文字实时写入草稿，停止听写后仍需用户点击发送，才会提交 Agent 对话请求。
 - [回复评价服务](/development/feedback-service.md): 默认点赞／点踩只保留当前会话界面的选择。需要保存到业务系统时，通过 feedback 配置。配置不会自动在历史加载时恢复服务端的评价选择。
-- [一号通登录（开发中）](/development/auth-service.md): 一号通登录接入开发中。当前只支持业务系统在外部自行完成登录，再将用户凭据和用户信息传给 Agent UI。
+- [一事通登录](/development/auth-service.md): 独立应用可选官方插件 yst-login。未登录时浏览器跳转到一事通认证中心，认证成功后回到原应用地址。主动退出后点击重新登录才再次跳转。同一应用不能同时启用密码登录插件 auth-gate。
 - [提及搜索与快捷命令](/development/composer-sources.md): 输入框输入 @ 搜索业务对象（员工、文档等），输入 / 唤起快捷命令菜单。使用前请先在 app-ui.json 启用 mention-trigger，或 slash-command-trigger + conversation-command-source（见启用插件）。
 - [用业务页面控制 Agent](/development/react-host-control.md): Code-First 指南：在 React 业务页面中用 AgentUIProvider 与 useAgent 打开助手、发送消息、停止生成、切换会话与监听事件。
 - [多 Agent 与工作流入口](/development/multiple-agents.md): 单助手页面直接用 ./agent-ui 导出的 <Agent />；需要在同一页面组合多个独立助手、按 agentId 切换或控制后台任务时，使用 <AgentUIProvider> + <AgentUIApplication>。
@@ -89,6 +89,7 @@
 - [Agent 名称与头像（agent-identity）](/plugins/agent-identity.md)
 - [主题切换（theme-switch）](/plugins/theme-switch.md)
 - [界面语言切换（locale-switch）](/plugins/locale-switch.md)
+- [一事通登录（yst-login）](/plugins/yst-login.md): 独立工作台通过一事通认证中心完成单点登录（SSO）。登录前暂缓加载业务会话，登录后恢复原地址并开放聊天。窗助手和嵌入式应用沿用宿主登录。 yst-login 提供 auth.gate 和 auth.session。同一应用只能启用一个登录提供者。已有通用登录认证时，先确认迁移方案。账号信息与退出登录负责展示姓名、工号和退出操作，可以与一事通配合使用。
 - [账号信息与退出登录（auth-account）](/plugins/auth-account.md)
 - [登录认证（开发中）](/plugins/auth-gate.md)
 - [会话数据源（conversation-data-source）](/plugins/conversation-data-source.md)

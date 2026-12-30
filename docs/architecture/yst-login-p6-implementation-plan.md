@@ -32,8 +32,8 @@
 | 阶段 | 编号 | 依赖 | 里程碑 | 状态 | 提交 |
 | --- | --- | --- | --- | --- | --- |
 | P6.1 | T38–T43 | P5.7 | 公开工程 API 可以独立完成接入，原工具回归通过 | 已完成 | b2239759 |
-| P6.2 | T44–T46 | P6.1 | 已有工程可用 CLI 完成接入 | 已完成 | P6.2 |
-| P6.3 | T47–T49 | P6.1、P6.2 | 官网和打包后的离线检索均可找到接入方法 | 待办 | — |
+| P6.2 | T44–T46 | P6.1 | 已有工程可用 CLI 完成接入 | 已完成 | c381771b |
+| P6.3 | T47–T49 | P6.1、P6.2 | 官网和打包后的离线检索均可找到接入方法 | 已完成 | P6.3 |
 | P6.4 | T50–T52 | P6.1、P6.3 | 两个 Agent 引擎识别同一能力，保留现有确认方式 | 待办 | — |
 | P6.5 | T53–T55 | P6.1、P6.2 | 新工程可选登录，兼容跳过安装和前后端同建 | 待办 | — |
 | P6.6 | T56–T58 | P6.1–P6.5 | 交叉回归、独立构建、迁移包及外部验收记录 | 待办 | — |
@@ -102,9 +102,9 @@
 
 ### P6.3　官网和随包离线知识库
 
-- [ ] **T47 · M · 依赖 T46**　在仓库 `website/docs/plugins/yst-login.mdx`、`_meta.json` 和相关认证页面添加入口与互链。说明适用范围、CLI、登录流程、账号插件、Hook、代理、回调、预览及续期。明确 `auth-gate` 和 `yst-login` 互斥，`auth-account` 只负责账号交互。
-- [ ] **T48 · M · 依赖 T47**　补充公开 Node API 与完全手动接入两条路径。用实际 Plugins 包模板核对 Host 绑定、服务、组件、注册和组合方式。验证无 Creator 运行时依赖的示例能构建。避免引导用户直接注册会抛出 `PLUGIN_HOST_BINDINGS_REQUIRED` 的默认实现或手改生成文件。
-- [ ] **T49 · M · 依赖 T48**　按既有流程执行 `pnpm docs:package`，更新仓库 `artifacts/creator-documentation/`，再构建 Creator。扩展 `tests/creator-documentation.test.ts`，在无 website 的临时交付目录中实际检索「一事通」「一事通登录」「单点登录」「SSO」「yst-login」「connect_yst_login」，确认命中正确章节且可读取正文。
+- [x] **T47 · M · 依赖 T46**　在仓库 `website/docs/plugins/yst-login.mdx`、`_meta.json` 和相关认证页面添加入口与互链。说明适用范围、CLI、登录流程、账号插件、Hook、代理、回调、预览及续期。明确 `auth-gate` 和 `yst-login` 互斥，`auth-account` 只负责账号交互。
+- [x] **T48 · M · 依赖 T47**　补充公开 Node API 与完全手动接入两条路径。用实际 Plugins 包模板核对 Host 绑定、服务、组件、注册和组合方式。验证无 Creator 运行时依赖的示例能构建。避免引导用户直接注册会抛出 `PLUGIN_HOST_BINDINGS_REQUIRED` 的默认实现或手改生成文件。
+- [x] **T49 · M · 依赖 T48**　按既有流程执行 `pnpm docs:package`，更新仓库 `artifacts/creator-documentation/`，再构建 Creator。扩展 `tests/creator-documentation.test.ts`，在无 website 的临时交付目录中实际检索「一事通」「一事通登录」「单点登录」「SSO」「yst-login」「connect_yst_login」，确认命中正确章节且可读取正文。
 
 **检查点 D**　通读官网示例并在临时工程复做。检查生成差异，避免直接编辑离线索引。P6.5 交付后再补新建命令并重建离线资料，确保文档与发布能力一致。
 

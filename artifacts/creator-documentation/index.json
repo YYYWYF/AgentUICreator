@@ -9,12 +9,12 @@
     "@za38.03/agent-ui-plugins": "0.0.23",
     "@za38.03/agent-ui-creator": "0.0.23"
   },
-  "sourceDigest": "e88dcf924934ca48b89eb6453367b0c8e210975b2040cdaf14d95692a53b61ab",
+  "sourceDigest": "21066a95b29a5d38b3856bd7498df18771e6eb02e328211d38d7bf86cd0ff9bd",
   "files": [
     {
       "path": "agent-index.json",
-      "bytes": 314367,
-      "sha256": "0d7656b4c23055a79a9c926b06de3c5e09f82c8c35730d4261f8fe74825c378d"
+      "bytes": 316676,
+      "sha256": "90cf311f324719339ca07026b9064356047433c99c5c0aa85929a822ad78711b"
     },
     {
       "path": "creator-index.md",
@@ -38,8 +38,8 @@
     },
     {
       "path": "development/auth-service.md",
-      "bytes": 1537,
-      "sha256": "eb9fa06e7491be6c117bd76b3096eeb57ef06f579c7cde17e3f6e8944e05120a"
+      "bytes": 3675,
+      "sha256": "626628b49b4fd494ed79a203a0e0b1d83b8c045f133a15f7d04efdebea506a43"
     },
     {
       "path": "development/business-context.md",
@@ -148,8 +148,8 @@
     },
     {
       "path": "development/service-integration.md",
-      "bytes": 7218,
-      "sha256": "a5a1a8aea306a97e033eb0d301b49b2e97469e31fadb0507bda2aa4165f910d5"
+      "bytes": 7214,
+      "sha256": "f6122e31dadea0993c9eecd129d2108cd67eafbce95c8e5b25006d66f7cedfba"
     },
     {
       "path": "development/shell-customization.md",
@@ -283,13 +283,13 @@
     },
     {
       "path": "llms-full.txt",
-      "bytes": 1091538,
-      "sha256": "caf203b5d118d119d2482fc76428878bce7dac3217a1cd6dc115a504c3c00bf2"
+      "bytes": 1102147,
+      "sha256": "b0df263cc79726cd59165c76f57622da3ee82d62bec1e09da22b5f23f8451f75"
     },
     {
       "path": "llms.txt",
-      "bytes": 22152,
-      "sha256": "33a80fa60991523aa12a3829d5df93b2f33e07c5e427a649a1cc2a62727367e8"
+      "bytes": 22756,
+      "sha256": "f9c9da5a681bbb33835fd404e08af50b1d90bcaa43f22bb3a332b9e85384b1dd"
     },
     {
       "path": "mock/builtin-scenarios.md",
@@ -348,13 +348,13 @@
     },
     {
       "path": "plugins/auth-account.md",
-      "bytes": 5771,
-      "sha256": "be9d93b58bbbda2c2806302618f480c8b25db90549ef4283224e8c55b3e71ae2"
+      "bytes": 5867,
+      "sha256": "01abb4c88b117e8683a8a223704ad64e625d605e578a20304004a1b172792f68"
     },
     {
       "path": "plugins/auth-gate.md",
-      "bytes": 9462,
-      "sha256": "d5698ccc4a153cfc66a1d5ec7753832b98fd6452c68e98c39ffaf903d343bb6c"
+      "bytes": 9579,
+      "sha256": "dd0cee05725350d0ceee1586b24b3122bcc960575c6060c25858ef4ae907195b"
     },
     {
       "path": "plugins/chart-message.md",
@@ -570,6 +570,11 @@
       "path": "plugins/workbench-panel.md",
       "bytes": 12575,
       "sha256": "cf9f7822b6ec254a058ffc53b3131b12558d36a86ef642c3732eb05244edc2f6"
+    },
+    {
+      "path": "plugins/yst-login.md",
+      "bytes": 8223,
+      "sha256": "c851f6052fc95bd05e3419831dc22674a1791cb9221f4ae649b7569afbbc576a"
     },
     {
       "path": "protocol/approval-and-interrupt.md",

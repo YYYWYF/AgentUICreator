@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -219,4 +219,18 @@ it("searches dotted API fragments and anchors editing navigation to the selected
   expect(editing).toHaveProperty('entries.0.documentId', document.id);
   expect(editing).toHaveProperty('entries.0.nextRead.input.sectionId', 's2');
   expect(editing.entries?.some(entry => entry.documentId === 'public:development/plugin-api')).toBe(true);
+});
+
+it("finds and reads YST integration guidance in a distribution without website sources", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "离线文档 YST "));
+  roots.push(root);
+  await cp(fileURLToPath(new URL("../dist/documentation/", import.meta.url)), root, { recursive: true });
+  for (const query of ["一事通", "一事通登录", "单点登录", "SSO", "yst-login", "connect_yst_login"]) {
+    const found = await readCreatorDocumentation({ query }, root);
+    if (!("entries" in found)) throw new Error(JSON.stringify(found));
+    const entry = found.entries?.find(item => item.documentId === "public:plugins/yst-login");
+    if (!entry) throw new Error("Missing offline YST entry for " + query);
+    const section = await readCreatorDocumentation(entry.nextRead.input, root);
+    expect(section, query).toMatchObject({ status: "available", content: expect.stringMatching(/一事通|yst-login|SSO/u) });
+  }
 });
