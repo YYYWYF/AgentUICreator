@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { applyYstLogin, inspectYstLogin, planYstLogin, verifyYstLogin, getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/commands";
-import { initializeYstHost } from "./support/yst-host.js";
+import { expectYstScaffoldParity, initializeYstHost } from "./support/yst-host.js";
 
 it.each([true, false])("connects without an Agent, account=%s, and handles incremental changes", async (account) => {
   const root = await mkdtemp(path.join(tmpdir(), "登录 API "));
@@ -20,6 +20,7 @@ it.each([true, false])("connects without an Agent, account=%s, and handles incre
   await writeFile(entry, original);
   await applyYstLogin(root, first);
   expect(await verifyYstLogin(root, { account })).toMatchObject({ status: "already_current", verified: true });
+  await expectYstScaffoldParity(root, account);
   if (!account) await applyYstLogin(root, await planYstLogin(root, { account: true }));
   const repeat = await planYstLogin(root, { account: true });
   expect(repeat.status).toBe("already_current");

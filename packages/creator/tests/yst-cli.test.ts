@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/commands";
-import { initializeYstHost } from "./support/yst-host.js";
+import { expectYstScaffoldParity, initializeYstHost } from "./support/yst-host.js";
 import { runPluginCLI } from "../src/scaffold/plugin-cli.js";
 import { createScaffoldPrompter } from "../src/scaffold/prompts.js";
 import { zhCN } from "../src/ui/i18n/zh-CN.js";
@@ -32,6 +32,7 @@ it("previews safely, requires approval and resolves only the frontend in a combi
   expect(await ids()).toContain("yst-login");
   expect(await ids()).not.toContain("auth-account");
   await run("--project", "frontend", "--yes", "--with-account");
+  await expectYstScaffoldParity(frontend, true);
   await run("--yes");
   expect((await ids()).filter(id => id === "auth-account")).toHaveLength(1);
 }, 120000);

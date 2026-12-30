@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ystLoginGuidance } from "../src/agent/yst-guidance.js";
 import { expect, it, vi } from "vitest";
-import { initializeYstHost } from "./support/yst-host.js";
+import { expectYstScaffoldParity, initializeYstHost } from "./support/yst-host.js";
 import { addAgentUIPlugin, getAgentUIPluginInstances } from "@za38.03/agent-ui-creator/project/commands";
 import { RunActivity, restoreTransaction } from "../src/agent/activity.js";
 import { createCreatorToolHandlers, type ConfirmCreatorTool, type ToolContext } from "../src/agent/tool-handlers.js";
@@ -52,6 +52,7 @@ it("confirms a bounded Host plan, rejects stale approval and supports undo and r
   const approve = await tool(async (_name, steps, apply) => apply({ [steps[0]!.id]: ["approve"] }));
   expect(await approve.login.invoke({ preview: true })).toMatchObject({ applicationPlugins: ["yst-login"] });
   expect(await approve.login.invoke({ preview: false })).toMatchObject({ status: "applied" });
+  await expectYstScaffoldParity(root, false);
   const receipt = await activity.persist();
   expect(receipt.transaction.changedPaths[0]).toBe("vite.config.ts");
   expect((await getAgentUIPluginInstances(root)).filter(item => item.pluginId === "yst-login")).toHaveLength(1);

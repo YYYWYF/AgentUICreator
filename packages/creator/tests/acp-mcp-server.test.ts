@@ -8,7 +8,7 @@ import { initializeAgentUIProject } from "@za38.03/agent-ui-creator/bootstrap";
 import { createAgentUIInitializationHost } from "@za38.03/agent-ui-creator/project/dev";
 import { CreatorProcessManager } from "../src/CreatorProcessManager.js";
 import { requestOperator } from "../src/agent/operator.js";
-import { initializeYstHost } from "./support/yst-host.js";
+import { expectYstScaffoldParity, initializeYstHost } from "./support/yst-host.js";
 import { isRecord } from "../src/agent/runtimeContract.js";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -395,6 +395,7 @@ test.for(["controlled", "default"] as const)("%s ACP confirms YST Host edits and
   });
   expect(await readFile(entry, "utf8")).toMatch(/^import ".+bootstrap-callback";/);
   const applied = await readFile(model, "utf8");
+  await expectYstScaffoldParity(f.root, true);
   expect(applied.match(/"yst-login"/gu)).toHaveLength(1);
   expect(applied.match(/"auth-account"/gu)).toHaveLength(1);
   expect((await f.post("/creator-control", { threadId: "fixture", runId: "yst-connect", action: "undo" })).ok).toBe(true);

@@ -145,3 +145,28 @@ Operator 定向 17 项通过。
 - 初次尝试在生成后补装时，未安装依赖的工作台报 Workspace declaration integrity。改为 Bootstrap 一次选择模板、服务与布局，复用已有接入的布局算法和 Host 改动。在无安装包、刚生成官方 definition 的首次初始化中，使用同一模板目录的服务声明，避免漏掉会话、语言与主题服务。已有项目仍读取实际工程声明。
 - 构建出的 za38 以 --template platform --auth yst-login --no-install -y 在中文空格路径生成。与已有工程接入结果对比，AppUIModel、服务、请求及注册表文件一致。移除 Creator 开发依赖，链接已安装前端依赖，tsc --noEmit、Vite 生产构建通过。
 - Creator 构建和类型检查、Operator 类型检查、check:i18n、docs:package 通过。脚手架 5 组 93 项与 Operator 3 组 17 项通过。覆盖默认值、取消、非工作台、仅后端、已有 YAML、定制端口、init 与 generate 参数和后端夹具内容。后端进程使用测试替身。
+
+## P6.6　交付回归
+
+### 本地结果
+
+在 macOS 使用 Node 24 和仓库锁定的 pnpm 运行。实施基线为 `13bb9bcf`，功能交付基准为 `bfc84c14`。P6.6 只更新等价性测试和验收记录。所有工程均为临时副本，三个示例 Host 保持原样。
+
+| 验收 | 操作及证据 |
+| --- | --- |
+| A13–A16 | 新建登录模板作为参照，以同样的账号选择分别通过 CLI、公开 API、内置工具和模拟 ACP 接入。逐文件比较 AppUIModel、注册表、插件定义、认证服务、Hooks、历史与聊天请求、代理和入口。忽略模板语言占位符和换行差异。五组定向测试共 10 项通过。另跑 Creator 运行时、插件应用、脚手架前端和文档共 83 项通过 |
+| 已有工程 | 构建出的 za38 先创建普通工作台，分两次执行 plugin add yst-login，先 --no-account 后 --with-account。布局与直接新建带账号的工作台相同。重跑无修改，增加早发脚本后 CLI 拒绝写入并定位 index.html |
+| A17 | 独立工程去掉 Creator 开发依赖后类型检查和 Vite 生产构建通过。Chrome 访问带 view 及未批准查询参数的页面，模拟 AUTH0401 后只跳一次 login，回调恢复 view 并清理片段和额外字段。成功显示历史、姓名与工号。发送消息后收到模拟 AG-UI 流式回复 |
+| A18 | 两个标签页中主动退出一页，另一页同步退出，刷新仍显示重新登录。服务端模式使用 10 秒会话，模拟 refresh 不可用后先复查会话，在实际过期后才跳登录。内存模式在临时账号组件调用 useYstUser 和 useAuthSession，首次续期成功，URL 与两种浏览器存储均无测试凭据。刷新后到期重登，账号 B 替换 A，页面无旧用户姓名 |
+| A19 | Chrome 与开发服务器模拟延迟 Dock 脚本和带 creator-preview 参数的预览入口。握手前、Mock、connected 都没有请求 /api/auth，切到应用原连接才调用 current-status。此处模拟预览环境变化，未启动内网 Creator 服务。Plugins 认证、Hook、历史及交付相关 4 组 107 项通过，含预览隔离和业务请求不重放 |
+| A20 | 生产资源文本扫描未发现 Creator 包名、Operator 源码路径、node:fs、node:child_process 或 Creator 密钥变量。CLI、手动绑定示例和离线文档验证见 P6.2、P6.3。文档工具测试 17 项通过 |
+
+### 迁移复验
+
+- 基于 `bfc84c14` 的压缩包为 6,490,669 字节。仅排除仓库根目录 website 和 design，包含锁文件、兼容记录、离线文档和源码。用中文空格目录解压，执行 `pnpm install --offline --frozen-lockfile`，复用本机依赖缓存。首次安装会提示尚未生成 Creator 的 bin 文件，构建后直接运行生成的 CLI 成功。
+- 工作树和解压副本的 `pnpm build:package`、`pnpm check:release-metadata`、`pnpm check:package-integrity` 均通过。副本通过六词正文检索，使用 `za38 create <目录> --auth yst-login -y --no-install` 成功生成工作台。源码 ZIP 不含依赖缓存，首次安装仍需可用的包源或预热缓存。
+- Creator 与 Operator 类型检查、check:i18n 通过。与拉取后基线逐字对照，`pnpm check:project-code` 仍报告 Plugins 格式差异和 3 个未使用声明，`pnpm --dir packages/plugins typecheck` 仍报告 web-component-element.test.tsx 中 7 个 HTMLElement.config 类型错误。未改动这些无关文件。
+
+### 外部待验
+
+A21–A23 保留待验。真实内置模型及 ACP 的自然语言工具选择、上下文压缩和耗时需要内网复测。Windows 真机、真实 SDK、浏览器 Cookie 策略、认证中心回调、后端注销和跨账号业务数据隔离尚未验证。后端脚手架本期未接入一事通。未发布或推送。
