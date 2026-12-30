@@ -14,9 +14,10 @@ import { inspectRuntime } from "../runtime-evidence.js";
 import { isRecord, type AgentInput, type CreatorRuntimeLike, type Publish } from "../runtimeContract.js";
 import { createCreatorToolHandlers, TOOL_GROUPS, visibleTool, type ConfirmCreatorTool, type ToolContext } from "../tool-handlers.js";
 import { AcpClient, acpError } from "./client.js";
-import { acpHandshakeTimeout, resolveAcpCommand } from "./discovery.js";
+import { acpHandshakeTimeout, readCreatorHarnessAgentConfig, resolveAcpCommand, type CreatorHarnessAgentConfig } from "./discovery.js";
 import { translateElicitation, validateAnswers } from "./elicitation.js";
 import { AcpEventMapper } from "./eventMapper.js";
+import { startKernelSync, type KernelSyncHandle } from "./kernelUpdater.js";
 import { exposedAcpToolNames, handleCreatorMcp, type AcpToolContext } from "./mcpServer.js";
 import { AcpPermissionPolicy } from "./policy.js";
 import { buildAcpPrompt } from "./promptBuilder.js";
@@ -92,6 +93,18 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+function awaitWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason ?? Object.assign(new Error("Aborted"), { name: "AbortError" }));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? Object.assign(new Error("Aborted"), { name: "AbortError" }));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      value => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      error => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
+  });
+}
+
 type Answers = Record<string, string[]>;
 interface Interrupt {
   id: string;
@@ -138,10 +151,14 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
   readonly behaviorVerificationEnabled: boolean;
   readonly bare: boolean;
   readonly #environment: NodeJS.ProcessEnv;
+  readonly #harnessConfig: CreatorHarnessAgentConfig;
   readonly #sessions = new Map<string, { sessionId: string; additionalDirectoriesRoot?: string }>();
   readonly #executions = new Map<string, Execution>();
   readonly #toolContexts = new Map<string, AcpToolContext>();
   #client: AcpClient | undefined;
+  #kernelVersion: string | undefined;
+  #kernelSync: KernelSyncHandle | undefined;
+  #initialSyncConsumed = false;
   #disposed = false;
   #mcp?: { url: string; token: string };
 
@@ -157,7 +174,20 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     if (!["0", "1"].includes(bare)) throw acpError("CREATOR_ACP_BARE_INVALID");
     this.bare = bare === "1";
     acpHandshakeTimeout(this.#environment);
+    this.#harnessConfig = readCreatorHarnessAgentConfig();
+    if (this.mode !== "echo") {
+      const probe = resolveAcpCommand(this.#environment, { versionRange: this.#harnessConfig.versionRange });
+      this.#kernelVersion = probe.available ? probe.kernelVersion : undefined;
+      this.#kernelSync = startKernelSync({
+        environment: this.#environment,
+        mode: this.mode,
+        initialResolution: probe,
+        config: this.#harnessConfig,
+      });
+    }
   }
+
+  get kernelVersion(): string | undefined { return this.#kernelVersion; }
 
   configureMcp(url: string, token: string) { this.#mcp = { url, token }; }
 
@@ -252,8 +282,31 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     if (this.#client?.usable) return this.#client;
     await this.#client?.dispose();
     this.#sessions.clear();
-    const resolution = resolveAcpCommand(this.#environment);
+    let resolution = resolveAcpCommand(this.#environment, { versionRange: this.#harnessConfig.versionRange });
+    if (!resolution.available && resolution.code === "CREATOR_ACP_AGENT_NOT_FOUND") {
+      if (this.#initialSyncConsumed) {
+        this.#kernelSync?.dispose();
+        this.#kernelSync = startKernelSync({
+          environment: this.#environment,
+          mode: this.mode,
+          initialResolution: resolution,
+          config: this.#harnessConfig,
+        });
+      }
+      const pendingSync = this.#kernelSync?.initialReady;
+      if (pendingSync) {
+        this.#initialSyncConsumed = true;
+        const outcome = await awaitWithAbort(pendingSync, signal);
+        signal.throwIfAborted();
+        if (this.#disposed) throw acpError("CREATOR_RUNTIME_DISPOSED");
+        resolution = resolveAcpCommand(this.#environment, { versionRange: this.#harnessConfig.versionRange });
+        if (!resolution.available && outcome.message) {
+          throw acpError(resolution.code, `${outcome.message} (${resolution.reason})`);
+        }
+      }
+    }
     if (!resolution.available) throw acpError(resolution.code, resolution.reason);
+    if (resolution.kernelVersion) this.#kernelVersion = resolution.kernelVersion;
     const root = await realpath(this.root);
     signal.throwIfAborted();
     if (this.#disposed) throw acpError("CREATOR_RUNTIME_DISPOSED");
@@ -602,6 +655,7 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
 
   async dispose() {
     this.#disposed = true;
+    this.#kernelSync?.dispose();
     for (const item of this.#executions.values()) {
       this.pending.get(item.context.threadId)?.settle(undefined);
       item.controller.abort(acpError("CREATOR_RUNTIME_DISPOSED"));

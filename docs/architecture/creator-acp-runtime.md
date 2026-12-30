@@ -160,12 +160,12 @@ export type AcpCommandResolution =
 2. **随 npm 安装的平台内核包（`source: "npm"`，备选通道）**：通过 `createRequire` 解析 `@za38.03/harness-agent-${process.platform}-${process.arch}/bundle-manifest.json`（保留给手工安装 `.tgz` 或未来 npm 源单包上限放开后复用）：
    - Windows：`python/python.exe` + `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`（使用 `-B` 严禁向只读/pnpm 硬链接的 `node_modules` 写入 `__pycache__`，使用 `-X utf8` 在 `-I` 隔离模式下强制 UTF-8，同时设置 `PYTHONNOUSERSITE=1`、`PYTHONUTF8=1`、`PYTHONDONTWRITEBYTECODE=1`）；
    - POSIX：`python/bin/python3`（或 `python`）+ `["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"]`。
-3. **本机独立运行包（`source: "bundled"`，`postinstall` / `pnpm fetch:agent` 主分发落点）**：按序检查 `HARNESS_AGENT_DIR`、`HARNESS_BUNDLED_AGENT_DIR`、Windows 下的 `%LOCALAPPDATA%\HarnessWorkbench\agent` 与 `%USERPROFILE%\.harness-workbench\agent`、macOS/Linux 下的 `~/.harness-workbench/agent`，复用上述隔离启动参数；否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
+3. **本机独立运行包（`source: "bundled"`，`postinstall` / `pnpm fetch:agent` / 启动后台预下载主分发落点）**：先检查显式覆盖 `HARNESS_AGENT_DIR`、`HARNESS_BUNDLED_AGENT_DIR`；再按序检查 Windows `%LOCALAPPDATA%\HarnessWorkbench` / `%USERPROFILE%\.harness-workbench` 与 POSIX `~/.harness-workbench` 下的多版本缓存（先读 `current.json` 指向的 `versions/<version>-<sha8>/` 并校验 `harnessAgent.versionRange`，缺省扫描 `versions/*` 最高兼容版，最后兜底旧单目录 `agent/`），复用上述隔离启动参数；否则检查 `bin/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）+ `["acp"]`。
 4. **当前激活虚拟环境 `VIRTUAL_ENV`**：检查 `Scripts/harness-agent.exe`（Windows）或 `bin/harness-agent`（POSIX）（不做 `realpathSync`，保留 `pyvenv.cfg` 定位）。
 5. **系统 `PATH` 检索**：Windows 检查 `harness-agent.exe`（禁止无 shell 直接执行 `.cmd`），POSIX 检查 `harness-agent`。
-6. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "Harness ACP is unavailable. Run \"pnpm fetch:agent\" ..." }`。
+6. 全部未命中时返回 `{ available: false, code: "CREATOR_ACP_AGENT_NOT_FOUND", reason: "Harness ACP is unavailable. Run \"pnpm fetch:agent\" ..." }`；若配置了 `manifestUrl` 且未禁用 `HARNESS_AUTO_UPDATE`，`CreatorAcpRuntime` 启动期会自动触发后台下载并在首次 `#connect()` 前无缝等待就绪。
 
-> **内网 Windows x64 分发顺序**：先在 `harness-code` 仓库打包并上传 Windows x64 内核 `.tgz` 与 `agent-manifest.json` 到对象存储；再在 `AgentUICreator` 仓库的 `packages/creator/package.json` 中填写 `harnessAgent.version` 与 `harnessAgent.manifestUrl`（公共/外网仓库保持 `manifestUrl: ""` 留空，运行期可由 `HARNESS_AGENT_MANIFEST_URL` 覆盖），执行 `pnpm build:package` 后发布 `@za38.03/agent-ui-creator`；终端用户安装后由 `postinstall --best-effort` 或 `pnpm fetch:agent` 自动拉取并校验内核。
+> **内网 Windows x64 分发与升级顺序**：在 `harness-code` 仓库打包产出带版本号的 `harness-agent-<ver>-win32-x64.tgz` 与 `agent-manifest.json`，手工上传到对象存储固定目录（先传 `.tgz` 保留旧版，再覆盖 `agent-manifest.json`）；`AgentUICreator` 侧仅需一次性在 `packages/creator/package.json` 填写 `harnessAgent.versionRange`（默认 `>=0.2.0-0 <0.3.0`）与固定 `manifestUrl`（公共/外网仓库保持 `manifestUrl: ""` 留空，运行期可由 `HARNESS_AGENT_MANIFEST_URL` 覆盖）。后续 `0.2.x` 小版本升级无需修改或重发 `@za38.03/agent-ui-creator`，用户启动 Creator 时自动在后台无阻塞预下载、原子切换 `current.json` 并 GC 保留最多 2 份历史版本，下次重启自动生效。
 
 ---
 

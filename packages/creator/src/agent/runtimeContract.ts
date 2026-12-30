@@ -14,6 +14,7 @@ export type Publish = (event: Record<string, unknown>) => Promise<void>;
 
 export interface CreatorRuntimeLike {
   readonly engine: CreatorRuntimeEngine;
+  readonly kernelVersion?: string | undefined;
   readonly mode: string;
   readonly verificationMode: string;
   readonly behaviorVerificationEnabled: boolean;

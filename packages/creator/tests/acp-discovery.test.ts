@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { harnessAgentNpmPackageName, resolveAcpCommand } from "../src/agent/acp/discovery.js";
+import {
+  extractManagedVersionDirName,
+  harnessAgentNpmPackageName,
+  resolveAcpCommand,
+} from "../src/agent/acp/discovery.js";
+import { satisfiesVersionRange } from "../src/agent/acp/semverRange.js";
 import { resolveCreatorRuntimeEngine } from "../src/creatorRuntimeConfig.js";
 
 test("defaults to acp, allows builtin fallback, and reports invalid engine choices", () => {
@@ -167,4 +172,108 @@ test("honors HARNESS_AGENT_DIR before HARNESS_BUNDLED_AGENT_DIR for fetched bund
       args: ["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"],
     },
   });
+});
+
+test("resolves Windows versioned cache via current.json, falls back to highest compatible versions/*, and supports legacy agent/", () => {
+  const localAppData = "C:\\Users\\dev\\AppData\\Local";
+  const baseDir = `${localAppData}\\HarnessWorkbench`;
+  const v021 = `${baseDir}\\versions\\0.2.1-11111111`;
+  const v022 = `${baseDir}\\versions\\0.2.2-22222222`;
+  const v030 = `${baseDir}\\versions\\0.3.0-33333333`;
+  const legacy = `${baseDir}\\agent`;
+
+  // 1. current.json points to compatible 0.2.1 -> uses current.json even if 0.2.2 exists.
+  const fromPointer = resolveAcpCommand({}, {
+    platform: "win32",
+    arch: "x64",
+    environment: { LOCALAPPDATA: localAppData },
+    home: "C:\\Users\\dev",
+    versionRange: ">=0.2.0-0 <0.3.0",
+    resolvePackageDir: () => undefined,
+    directoryEntries: dir => dir === `${baseDir}\\versions` ? ["0.2.1-11111111", "0.2.2-22222222", "0.3.0-33333333"] : [],
+    fileExists: file => [
+      `${v021}\\bundle-manifest.json`,
+      `${v021}\\python\\python.exe`,
+      `${v022}\\bundle-manifest.json`,
+      `${v022}\\python\\python.exe`,
+      `${v030}\\bundle-manifest.json`,
+      `${v030}\\python\\python.exe`,
+    ].includes(file),
+    readTextFile: file => {
+      if (file === `${baseDir}\\current.json`) {
+        return JSON.stringify({ schemaVersion: 1, version: "0.2.1", sha256: "1".repeat(64), dir: "0.2.1-11111111" });
+      }
+      if (file === `${v021}\\bundle-manifest.json`) return JSON.stringify({ version: "0.2.1" });
+      if (file === `${v022}\\bundle-manifest.json`) return JSON.stringify({ version: "0.2.2" });
+      if (file === `${v030}\\bundle-manifest.json`) return JSON.stringify({ version: "0.3.0" });
+      return undefined;
+    },
+  });
+  expect(fromPointer).toMatchObject({
+    available: true,
+    source: "bundled",
+    kernelVersion: "0.2.1",
+    command: { executable: `${v021}\\python\\python.exe` },
+  });
+
+  // 2. current.json points to breaking 0.3.0 -> skips incompatible pointer and picks highest compatible 0.2.2 from versions/*.
+  const fromScan = resolveAcpCommand({}, {
+    platform: "win32",
+    arch: "x64",
+    environment: { LOCALAPPDATA: localAppData },
+    home: "C:\\Users\\dev",
+    versionRange: ">=0.2.0-0 <0.3.0",
+    resolvePackageDir: () => undefined,
+    directoryEntries: dir => dir === `${baseDir}\\versions` ? [".staging-1-1", "0.2.1-11111111", "0.2.2-22222222", "0.3.0-33333333"] : [],
+    fileExists: file => [
+      `${v021}\\bundle-manifest.json`,
+      `${v021}\\python\\python.exe`,
+      `${v022}\\bundle-manifest.json`,
+      `${v022}\\python\\python.exe`,
+      `${v030}\\bundle-manifest.json`,
+      `${v030}\\python\\python.exe`,
+    ].includes(file),
+    readTextFile: file => {
+      if (file === `${baseDir}\\current.json`) {
+        return JSON.stringify({ schemaVersion: 1, version: "0.3.0", sha256: "3".repeat(64), dir: "0.3.0-33333333" });
+      }
+      if (file === `${v021}\\bundle-manifest.json`) return JSON.stringify({ version: "0.2.1" });
+      if (file === `${v022}\\bundle-manifest.json`) return JSON.stringify({ version: "0.2.2" });
+      if (file === `${v030}\\bundle-manifest.json`) return JSON.stringify({ version: "0.3.0" });
+      return undefined;
+    },
+  });
+  expect(fromScan).toMatchObject({
+    available: true,
+    source: "bundled",
+    kernelVersion: "0.2.2",
+    command: { executable: `${v022}\\python\\python.exe` },
+  });
+
+  // 3. No current.json or versions/* -> falls back cleanly to legacy agent/.
+  const fromLegacy = resolveAcpCommand({}, {
+    platform: "win32",
+    arch: "x64",
+    environment: { LOCALAPPDATA: localAppData },
+    home: "C:\\Users\\dev",
+    versionRange: ">=0.2.0-0 <0.3.0",
+    resolvePackageDir: () => undefined,
+    directoryEntries: () => [],
+    fileExists: file => [`${legacy}\\bundle-manifest.json`, `${legacy}\\python\\python.exe`].includes(file),
+    readTextFile: file => file === `${legacy}\\bundle-manifest.json` ? JSON.stringify({ version: "0.2.0" }) : undefined,
+  });
+  expect(fromLegacy).toMatchObject({
+    available: true,
+    source: "bundled",
+    kernelVersion: "0.2.0",
+    command: { executable: `${legacy}\\python\\python.exe` },
+  });
+
+  // 4. Version directory extraction and SemVer range helpers.
+  expect(extractManagedVersionDirName(`${v021}\\python\\python.exe`, baseDir, "win32")).toBe("0.2.1-11111111");
+  expect(extractManagedVersionDirName(`${legacy}\\python\\python.exe`, baseDir, "win32")).toBeUndefined();
+  expect(extractManagedVersionDirName("/home/dev/.harness-workbench/versions/0.2.1-abcdef12/python/bin/python3", "/home/dev/.harness-workbench", "linux")).toBe("0.2.1-abcdef12");
+  expect(satisfiesVersionRange("0.2.0-beta.1", ">=0.2.0-0 <0.3.0")).toBe(true);
+  expect(satisfiesVersionRange("0.2.1-beta.1", ">=0.2.0-0 <0.3.0")).toBe(true);
+  expect(satisfiesVersionRange("0.3.0-alpha.1", ">=0.2.0-0 <0.3.0")).toBe(false);
 });

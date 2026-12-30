@@ -32,6 +32,7 @@ export class CreatorProcessManager {
   #endpoint: CreatorEndpoint | undefined;
   #starting: Promise<CreatorEndpoint> | undefined;
   #engine: "builtin" | "acp" = "builtin";
+  #kernelVersion: string | undefined;
   #disposed = false;
   #watcher: ReturnType<typeof setInterval> | undefined;
   #fingerprint: string | undefined;
@@ -96,7 +97,9 @@ export class CreatorProcessManager {
       });
       const endpoint = await this.#checkHealth({ host: "127.0.0.1", port, authToken: token });
       if (this.#disposed) throw new Error("CREATOR_RUNTIME_DISPOSED");
-      this.#endpoint = endpoint; options.log?.(`typescript runtime ready pid=${child.pid} port=${port}`);
+      this.#endpoint = endpoint;
+      const kernelLabel = this.#kernelVersion ? ` kernel=${this.#kernelVersion}` : "";
+      options.log?.(`typescript runtime ready pid=${child.pid} port=${port}${kernelLabel}`);
       if (sourceEntry && !this.#watcher) {
         this.#fingerprint = await this.#sourceFingerprint(distribution);
         this.#watcher = setInterval(() => { void this.#pollSource(distribution); }, 1000);
@@ -149,6 +152,9 @@ export class CreatorProcessManager {
       !("projectRoot" in health) || typeof health.projectRoot !== "string" || path.resolve(health.projectRoot) !== this.#root ||
       !("agentMode" in health) || (health.agentMode !== "echo" && health.agentMode !== "minimal" && health.agentMode !== "domain-read" && health.agentMode !== "domain-write")) throw new CreatorRuntimeError("CREATOR_HEALTH_INVALID", "Creator runtime identity or project root is invalid.");
     this.#engine = "engine" in health && health.engine === "acp" ? "acp" : "builtin";
+    this.#kernelVersion = "kernelVersion" in health && typeof health.kernelVersion === "string" && health.kernelVersion.trim()
+      ? health.kernelVersion.trim()
+      : undefined;
     return { ...endpoint, agentMode: health.agentMode };
   }
   async dispose(): Promise<void> {

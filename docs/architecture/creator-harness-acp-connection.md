@@ -54,8 +54,9 @@ CREATOR_ACP_EXECUTABLE=D:\你的路径\harness\agent\.venv\Scripts\harness-agent
 | `CREATOR_ACP_EXECUTABLE` | 空 | `harness-agent` 绝对路径（Windows 必须是 `.exe`）；为空时走自动发现 |
 | `CREATOR_ACP_ARGS_JSON` | `["acp"]` | JSON 字符串数组；只能在设置 `CREATOR_ACP_EXECUTABLE` 时使用 |
 | `CREATOR_ACP_HANDSHAKE_TIMEOUT_MS` | `15000` | `initialize` / `session/new` 等握手超时（毫秒） |
-| `HARNESS_AGENT_DIR` / `HARNESS_BUNDLED_AGENT_DIR` | 空 | 显式指定已解压内核包根目录（与 `pnpm fetch:agent` 落点一致） |
+| `HARNESS_AGENT_DIR` / `HARNESS_BUNDLED_AGENT_DIR` | 空 | 显式指定已解压内核包根目录（绕过多版本缓存与自动更新） |
 | `HARNESS_AGENT_MANIFEST_URL` | 空 | 覆盖 `packages/creator/package.json` 中的 `harnessAgent.manifestUrl` |
+| `HARNESS_AUTO_UPDATE` | `1` | 设为 `0` 时关闭 Creator 启动期的后台静默内核检查与预下载 |
 
 ## 3. 可执行文件发现顺序
 
@@ -63,11 +64,13 @@ CREATOR_ACP_EXECUTABLE=D:\你的路径\harness\agent\.venv\Scripts\harness-agent
 
 1. `CREATOR_ACP_EXECUTABLE`（必须绝对路径且可执行；Windows 只接受 `.exe`）
 2. 已安装的 npm 平台内核包 `@za38.03/harness-agent-<platform>-<arch>`（备选通道）
-3. 本机独立内核目录（`postinstall` / `pnpm fetch:agent` 对象存储分发的主落点）：
-   - `HARNESS_AGENT_DIR`
-   - `HARNESS_BUNDLED_AGENT_DIR`
-   - `%LOCALAPPDATA%\HarnessWorkbench\agent`（Windows）
-   - `~/.harness-workbench/agent`（跨平台兜底）
+3. 本机独立内核目录（`postinstall` / `pnpm fetch:agent` / 启动后台更新的主落点）：
+   - `HARNESS_AGENT_DIR`（显式单目录覆盖）
+   - `HARNESS_BUNDLED_AGENT_DIR`（显式单目录覆盖）
+   - 本机多版本缓存（Windows 为 `%LOCALAPPDATA%\HarnessWorkbench\` 与 `%USERPROFILE%\.harness-workbench\`，POSIX 为 `~/.harness-workbench/`）：
+     1. 优先读取 `current.json` 指向的 `versions/<version>-<sha8>/`（校验满足 `harnessAgent.versionRange`）；
+     2. 若缺失或超出兼容范围，扫描 `versions/*` 取最高兼容版本；
+     3. 最后兜底兼容旧单目录 `agent/`。
    以 `python.exe -I -B -X utf8 -m harness_agent acp`（POSIX 为 `python3`）隔离启动，禁止向只读目录写 `__pycache__`。
 4. 当前激活的 Python 虚拟环境：`%VIRTUAL_ENV%\Scripts\harness-agent.exe`（POSIX 为 `bin/harness-agent`）
 5. 系统 `PATH`

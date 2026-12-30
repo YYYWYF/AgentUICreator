@@ -1,4 +1,4 @@
-import { accessSync, constants, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -6,10 +6,21 @@ import { creatorDistributionRoot } from "../../creatorRuntimeDistribution.js";
 import {
   CREATOR_ACP_ARGS_JSON_ENV, CREATOR_ACP_EXECUTABLE_ENV, CREATOR_ACP_HANDSHAKE_TIMEOUT_MS_ENV,
 } from "../../shared.js";
+import { isRecord } from "../runtimeContract.js";
+import { compareSemver, parseSemver, satisfiesVersionRange } from "./semverRange.js";
 
 export const HARNESS_AGENT_NPM_PACKAGE_PREFIX = "@za38.03/harness-agent";
 const DEFAULT_CREATOR_MODEL_NAME = "mimo-v2.5-pro";
+const CURRENT_POINTER_FILE = "current.json";
+const VERSIONS_DIR_NAME = "versions";
+const SAFE_SEGMENT = /^[A-Za-z0-9._+-]+$/u;
 const moduleRequire = createRequire(import.meta.url);
+
+export interface CreatorHarnessAgentConfig {
+  readonly manifestUrl: string;
+  readonly version: string;
+  readonly versionRange: string;
+}
 
 export interface AcpAgentCommand {
   executable: string;
@@ -18,7 +29,12 @@ export interface AcpAgentCommand {
 }
 
 export type AcpCommandResolution =
-  | { available: true; source: "env" | "npm" | "bundled" | "venv" | "path"; command: AcpAgentCommand }
+  | {
+      available: true;
+      source: "env" | "npm" | "bundled" | "venv" | "path";
+      command: AcpAgentCommand;
+      kernelVersion?: string;
+    }
   | { available: false; code: "CREATOR_ACP_AGENT_NOT_FOUND" | "CREATOR_ACP_CONFIGURATION_INVALID"; reason: string };
 
 export function harnessAgentNpmPackageName(
@@ -28,12 +44,48 @@ export function harnessAgentNpmPackageName(
   return `${HARNESS_AGENT_NPM_PACKAGE_PREFIX}-${platform}-${arch}`;
 }
 
+export function readCreatorHarnessAgentConfig(packageRoot: string = creatorDistributionRoot()): CreatorHarnessAgentConfig {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8"));
+    const config = isRecord(parsed) && isRecord(parsed.harnessAgent) ? parsed.harnessAgent : undefined;
+    return {
+      manifestUrl: config && typeof config.manifestUrl === "string" ? config.manifestUrl.trim() : "",
+      version: config && typeof config.version === "string" ? config.version.trim() : "",
+      versionRange: config && typeof config.versionRange === "string" ? config.versionRange.trim() : "",
+    };
+  } catch {
+    return { manifestUrl: "", version: "", versionRange: "" };
+  }
+}
+
+export function extractManagedVersionDirName(
+  executablePath: string,
+  baseDir: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  const native = platform === "win32" ? path.win32 : path.posix;
+  const versionsRoot = native.join(baseDir, VERSIONS_DIR_NAME);
+  const relative = native.relative(versionsRoot, executablePath);
+  if (!relative || relative.startsWith("..") || native.isAbsolute(relative)) return undefined;
+  const firstSegment = relative.split(platform === "win32" ? /[\\/]/u : "/")[0];
+  if (!firstSegment || !isSafeSingleSegment(firstSegment)) return undefined;
+  return firstSegment;
+}
+
+function isSafeSingleSegment(name: string): boolean {
+  return name.length > 0 && name !== "." && name !== ".." && !name.includes("..") && SAFE_SEGMENT.test(name);
+}
+
 function exists(file: string, mode = constants.F_OK): boolean {
   try { accessSync(file, mode); return statSync(file).isFile(); } catch { return false; }
 }
 
 function listEntries(directory: string): string[] {
   try { return readdirSync(directory); } catch { return []; }
+}
+
+function readUtf8File(file: string): string | undefined {
+  try { return readFileSync(file, "utf8"); } catch { return undefined; }
 }
 
 function resolveInstalledPackageDir(packageName: string, native: typeof path.posix | typeof path.win32): string | undefined {
@@ -110,13 +162,30 @@ function buildAcpEnvironment(config: NodeJS.ProcessEnv, environment: NodeJS.Proc
   return env;
 }
 
+function parseJsonObject(text: string | undefined): Record<string, unknown> | undefined {
+  if (!text) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function versionHintFromDirName(dirName: string): string | undefined {
+  const candidate = dirName.replace(/-[a-f0-9]{8}$/iu, "");
+  return parseSemver(candidate) ? candidate : undefined;
+}
+
 export interface ResolveAcpCommandOptions {
   environment?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
   arch?: string;
   home?: string;
+  versionRange?: string;
   fileExists?: (file: string, mode?: number) => boolean;
   directoryEntries?: (directory: string) => string[];
+  readTextFile?: (file: string) => string | undefined;
   resolvePackageDir?: (packageName: string) => string | undefined;
 }
 
@@ -127,8 +196,10 @@ export function resolveAcpCommand(
     platform = process.platform,
     arch = process.arch,
     home = homedir(),
+    versionRange,
     fileExists = exists,
     directoryEntries = listEntries,
+    readTextFile = readUtf8File,
     resolvePackageDir,
   }: ResolveAcpCommandOptions = {},
 ): AcpCommandResolution {
@@ -136,9 +207,20 @@ export function resolveAcpCommand(
   const native = windows ? path.win32 : path.posix;
   const env = buildAcpEnvironment(config, environment, windows);
   const executableName = windows ? "harness-agent.exe" : "harness-agent";
+  const effectiveRange = versionRange !== undefined ? versionRange.trim() : readCreatorHarnessAgentConfig().versionRange;
   const executable = (file: string) => (!windows || /\.exe$/iu.test(file)) && fileExists(file, windows ? constants.F_OK : constants.X_OK);
-  const found = (source: "env" | "npm" | "bundled" | "venv" | "path", file: string, args = ["acp"], extra?: NodeJS.ProcessEnv): AcpCommandResolution =>
-    ({ available: true, source, command: { executable: file, args, env: { ...env, ...extra } } });
+  const found = (
+    source: "env" | "npm" | "bundled" | "venv" | "path",
+    file: string,
+    args = ["acp"],
+    extra?: NodeJS.ProcessEnv,
+    kernelVersion?: string,
+  ): AcpCommandResolution => ({
+    available: true,
+    source,
+    command: { executable: file, args, env: { ...env, ...extra } },
+    ...(kernelVersion ? { kernelVersion } : {}),
+  });
   const invalid = (reason: string): AcpCommandResolution => ({ available: false, code: "CREATOR_ACP_CONFIGURATION_INVALID", reason });
   const override = config[CREATOR_ACP_EXECUTABLE_ENV];
   const args = config[CREATOR_ACP_ARGS_JSON_ENV];
@@ -153,25 +235,42 @@ export function resolveAcpCommand(
   }
   if (args !== undefined) return invalid("CREATOR_ACP_ARGS_JSON requires CREATOR_ACP_EXECUTABLE.");
 
-  const resolveBundleDir = (source: "npm" | "bundled", dir: string | undefined): AcpCommandResolution | undefined => {
+  const readBundleVersion = (dir: string): string | undefined => {
+    const bundle = parseJsonObject(readTextFile(native.join(dir, "bundle-manifest.json")));
+    return bundle && typeof bundle.version === "string" && bundle.version.trim()
+      ? bundle.version.trim()
+      : undefined;
+  };
+
+  const resolveBundleDir = (
+    source: "npm" | "bundled",
+    dir: string | undefined,
+    fallbackVersion?: string,
+  ): AcpCommandResolution | undefined => {
     if (!dir || !native.isAbsolute(dir)) return undefined;
     const python = windows ? ["python/python.exe"] : ["python/bin/python3", "python/bin/python"];
     const lib = native.join(dir, "python", windows ? "Lib" : "lib");
     const versionedLibs = windows ? [] : directoryEntries(lib)
       .filter(name => /^python[0-9]+\.[0-9]+$/u.test(name)).map(name => native.join(lib, name));
-    if (fileExists(native.join(dir, "bundle-manifest.json"))
+    const manifestPath = native.join(dir, "bundle-manifest.json");
+    const hasManifest = fileExists(manifestPath);
+    if (hasManifest
       || [lib, ...versionedLibs].some(directory => fileExists(native.join(directory, "site-packages", "harness_agent", "__main__.py")))) {
       const file = python.map(item => native.join(dir, ...item.split("/"))).find(executable);
       if (file) {
+        const kernelVersion = (hasManifest ? readBundleVersion(dir) : undefined) ?? fallbackVersion;
         return found(source, file, ["-I", "-B", "-X", "utf8", "-m", "harness_agent", "acp"], {
           PYTHONNOUSERSITE: "1",
           PYTHONUTF8: "1",
           PYTHONDONTWRITEBYTECODE: "1",
-        });
+        }, kernelVersion);
       }
     }
     const file = native.join(dir, "bin", executableName);
-    if (executable(file)) return found(source, file);
+    if (executable(file)) {
+      const kernelVersion = (hasManifest ? readBundleVersion(dir) : undefined) ?? fallbackVersion;
+      return found(source, file, ["acp"], undefined, kernelVersion);
+    }
     return undefined;
   };
 
@@ -185,17 +284,72 @@ export function resolveAcpCommand(
   const getEnv = (name: string) => windows
     ? Object.entries(environment).find(([key]) => key.toUpperCase() === name)?.[1]
     : environment[name];
-  const local = getEnv("LOCALAPPDATA");
-  const bundled = [
+
+  // Explicit single-directory overrides always take precedence over managed caches.
+  for (const explicitDir of [
     readEnvValue([config, environment], "HARNESS_AGENT_DIR", windows),
     readEnvValue([config, environment], "HARNESS_BUNDLED_AGENT_DIR", windows),
-    windows && local ? native.join(local, "HarnessWorkbench", "agent") : undefined,
-    native.join(windows ? getEnv("USERPROFILE") ?? home : home, ".harness-workbench", "agent"),
-  ];
-  for (const dir of bundled) {
-    const resolved = resolveBundleDir("bundled", dir);
+  ]) {
+    const resolved = resolveBundleDir("bundled", explicitDir);
     if (resolved) return resolved;
   }
+
+  const local = getEnv("LOCALAPPDATA");
+  const baseDirs = [
+    windows && local ? native.join(local, "HarnessWorkbench") : undefined,
+    native.join(windows ? getEnv("USERPROFILE") ?? home : home, ".harness-workbench"),
+  ].filter((value): value is string => Boolean(value));
+
+  const matchesRange = (version: string | undefined): boolean => {
+    if (!effectiveRange || !version) return true;
+    return satisfiesVersionRange(version, effectiveRange);
+  };
+
+  for (const baseDir of baseDirs) {
+    // 1. Versioned cache pointer (`current.json` -> `versions/<dir>/`).
+    const pointer = parseJsonObject(readTextFile(native.join(baseDir, CURRENT_POINTER_FILE)));
+    if (pointer && pointer.schemaVersion === 1 && typeof pointer.dir === "string" && isSafeSingleSegment(pointer.dir)) {
+      const pointerVersion = typeof pointer.version === "string" && pointer.version.trim()
+        ? pointer.version.trim()
+        : undefined;
+      if (matchesRange(pointerVersion)) {
+        const candidateDir = native.join(baseDir, VERSIONS_DIR_NAME, pointer.dir);
+        const resolved = resolveBundleDir("bundled", candidateDir, pointerVersion);
+        if (resolved && resolved.available && matchesRange(resolved.kernelVersion)) return resolved;
+      }
+    }
+
+    // 2. Fallback scan of `versions/*` (picks the highest compatible local build when current.json is absent or incompatible).
+    const versionsDir = native.join(baseDir, VERSIONS_DIR_NAME);
+    const candidates = directoryEntries(versionsDir)
+      .filter(entry => !entry.startsWith(".") && isSafeSingleSegment(entry))
+      .map(entry => {
+        const dir = native.join(versionsDir, entry);
+        const detectedVersion = readBundleVersion(dir) ?? versionHintFromDirName(entry);
+        return { entry, dir, detectedVersion, parsed: detectedVersion ? parseSemver(detectedVersion) : undefined };
+      })
+      .filter(item => matchesRange(item.detectedVersion))
+      .sort((left, right) => {
+        if (left.parsed && right.parsed) {
+          const diff = compareSemver(right.parsed, left.parsed);
+          if (diff !== 0) return diff;
+        } else if (right.parsed) {
+          return 1;
+        } else if (left.parsed) {
+          return -1;
+        }
+        return right.entry.localeCompare(left.entry);
+      });
+    for (const candidate of candidates) {
+      const resolved = resolveBundleDir("bundled", candidate.dir, candidate.detectedVersion);
+      if (resolved && resolved.available && matchesRange(resolved.kernelVersion)) return resolved;
+    }
+
+    // 3. Legacy single-directory layout (`<baseDir>/agent`) for seamless upgrade from older installs.
+    const legacy = resolveBundleDir("bundled", native.join(baseDir, "agent"));
+    if (legacy) return legacy;
+  }
+
   const venv = getEnv("VIRTUAL_ENV");
   if (venv && native.isAbsolute(venv)) {
     const file = native.join(venv, windows ? "Scripts" : "bin", executableName);

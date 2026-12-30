@@ -38,6 +38,10 @@
         "engine": {
           "enum": ["builtin", "acp"]
         },
+        "kernelVersion": {
+          "type": "string",
+          "minLength": 1
+        },
         "agentMode": {
           "enum": [
             "echo",
