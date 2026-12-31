@@ -230,4 +230,37 @@ describe("CreatorWorkbench prominent error UI", () => {
     expect(cards[1]?.querySelector(".creator-error-headline")?.textContent).toContain("HTTP 429");
     expect(container.querySelector(".creator-composer-error-banner")?.textContent).toContain("PROVIDER_RATE_LIMITED");
   });
+
+  it("keeps blocked business outcomes in the transcript without showing the runtime error banner", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { threadId: string; runId: string };
+      return sseStream([
+        { type: "RUN_STARTED", threadId: body.threadId, runId: body.runId },
+        { type: "TEXT_MESSAGE_START", messageId: "blocked-1", role: "assistant" },
+        { type: "TEXT_MESSAGE_CONTENT", messageId: "blocked-1", delta: "当前请求仍有未完成的交付项，尚不能确认完成。" },
+        { type: "TEXT_MESSAGE_END", messageId: "blocked-1" },
+        {
+          type: "RUN_FINISHED",
+          threadId: body.threadId,
+          runId: body.runId,
+          result: {
+            completion: "blocked",
+            creatorRunOutcome: {
+              status: "failed",
+              changeStatus: "none",
+              changedPaths: [],
+              toolErrors: [{ toolName: "connect_yst_login", reason: "YST_CUSTOM_HOST_REVIEW_REQUIRED" }],
+            },
+          },
+        },
+      ]);
+    }));
+
+    const { container } = await mountWorkbench("zh-CN");
+    await submitPrompt(container, "帮我接入一事通登录");
+
+    expect(container.textContent).toContain("本次任务未完成");
+    expect(container.textContent).toContain("YST_CUSTOM_HOST_REVIEW_REQUIRED");
+    expect(container.querySelector(".creator-composer-error-banner")).toBeNull();
+  });
 });

@@ -1859,26 +1859,12 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
         return;
       }
       if (isRecord(result.result) && result.result.completion === "blocked") {
-        let blockedFallback = localeMessages.creatorRunOutcome.failed;
-        updateRunItems(current => current.map(item => {
-          if (item.kind === "message" && item.id === latestAssistantMessageId) {
-            blockedFallback = item.content || blockedFallback;
-            return { ...item, content: creatorRunOutcomeText(result.result, item.content, localeMessages) };
-          }
-          return item;
-        }));
-        const presentation = formatCreatorErrorPresentation({
-          message: blockedFallback,
-          metadata: result.result,
-          messages: localeMessages,
-        });
-        if (sessionRef.current === runSession) {
-          setLatestErrorBanner({
-            id: randomUUID(),
-            ...(presentation.code ? { code: presentation.code } : {}),
-            headline: presentation.headline,
-          });
-        }
+        // The model finished normally; keep the factual delivery outcome in the transcript without
+        // raising the red runtime/model error banner reserved for transport or execution failures.
+        updateRunItems(current => current.map(item =>
+          item.kind === "message" && item.id === latestAssistantMessageId
+            ? { ...item, content: creatorRunOutcomeText(result.result, item.content, localeMessages) }
+            : item));
       }
       if (response !== undefined && !runErrorHandled) {
         updateRunItems(current => current.map(item => item.kind === "question" && item.id === response.question.id
@@ -2802,9 +2788,20 @@ function CreatorWorkbenchContent({ children, previewWorkspaceId, layout = "workb
                 rows={2}
                 value={input}
               />
-              {ystMentioned && workspaceState?.status === "ready" ? <small role="status">{workspaceState.project.mode === "platform"
-                ? localeMessages.commands.ystHint : localeMessages.commands.ystStandalone}</small> : null}
-              <div>
+              {ystMentioned && workspaceState?.status === "ready" ? (
+                <small
+                  className={
+                    workspaceState.project.mode === "platform"
+                      ? "creator-composer-notice"
+                      : "creator-composer-notice creator-composer-notice-warning"
+                  }
+                  role="status"
+                >
+                  {workspaceState.project.mode === "platform"
+                    ? localeMessages.commands.ystHint : localeMessages.commands.ystStandalone}
+                </small>
+              ) : null}
+              <div className={ystRequest ? "creator-composer-actions creator-composer-actions-wide" : "creator-composer-actions"}>
                 <div className="creator-composer-tools">
                   <Button variant="ghost" size="xs" className="creator-composer-clear" type="button"
                     disabled={!creatorRuntimeReady || commandBusy || isRunning || questionPending}

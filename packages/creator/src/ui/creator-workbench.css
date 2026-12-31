@@ -1726,6 +1726,24 @@
   line-height: 1.5;
 }
 
+.creator-panel-composer .creator-composer-notice {
+  display: block;
+  margin: 0 10px 10px;
+  padding: 7px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.creator-panel-composer .creator-composer-notice-warning {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
 .creator-panel-composer button {
   flex: 0 0 auto;
   margin-left: auto;
@@ -2616,13 +2634,27 @@
 
 .creator-composer-tools {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
+.creator-composer-tools small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @container creator-panel (max-width: 420px) {
   .creator-composer-tools small {
+    display: none;
+  }
+}
+
+@container creator-panel (max-width: 560px) {
+  .creator-composer-actions-wide .creator-composer-tools small {
     display: none;
   }
 }
