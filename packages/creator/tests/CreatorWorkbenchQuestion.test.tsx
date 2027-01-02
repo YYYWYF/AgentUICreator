@@ -591,3 +591,61 @@ it.each(["assistant", "embedded"] as const)("stops YST installation locally on %
   expect(requests).toHaveLength(questions.length);
   expect(requests.map(item => (item as { messages: { content: string }[] }).messages.at(-1)?.content)).toEqual(questions);
 });
+
+it("lets users submit a custom 'other' answer directly on allowOther questions without abandoning", async () => {
+  sessionStorage.setItem("agent-ui-creator-conversation:workspace-1", JSON.stringify({
+    threadId: "thread-other",
+    items: [{
+      kind: "question",
+      id: "question-other-1",
+      interruptId: "interrupt-other-1",
+      status: "pending",
+      steps: [{
+        id: "q_0",
+        question: "想要哪种红色调?",
+        selectionMode: "single",
+        minSelections: 1,
+        maxSelections: 1,
+        allowOther: true,
+        otherLabel: "其他（自定义输入）",
+        options: [
+          { id: "classic", label: "经典正红（约 #DC2626），醒目" },
+          { id: "wine", label: "深红/酒红（约 #B91C1C），沉稳" },
+          { id: "coral", label: "亮红/珊瑚红（约 #EF4444），活泼" },
+        ],
+      }],
+    }],
+    agentMessages: [{ id: "user-1", role: "user", content: "把主题色改为红色" }],
+  }));
+
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { threadId: string; runId: string };
+    return stream([
+      { type: "RUN_STARTED", threadId: body.threadId, runId: body.runId },
+      { type: "RUN_FINISHED", threadId: body.threadId, runId: body.runId, result: { completion: "success" } },
+    ]);
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  const { container } = await mount();
+  const confirmButton = container.querySelector('.creator-question-actions button') as HTMLButtonElement;
+  expect(confirmButton.disabled).toBe(true);
+
+  const otherInput = container.querySelector(".creator-question-other-input") as HTMLTextAreaElement | null;
+  expect(otherInput).not.toBeNull();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(otherInput, "想要低饱和度的暗砖红，或者再给我几个方案");
+    otherInput?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(confirmButton.disabled).toBe(false);
+
+  await act(async () => { confirmButton.click(); });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const body = JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+  expect(body.forwardedProps.command.resume).toEqual({
+    interruptId: "interrupt-other-1",
+    answers: { q_0: ["__other__:想要低饱和度的暗砖红，或者再给我几个方案"] },
+  });
+  expect(container.textContent).toContain("想要低饱和度的暗砖红，或者再给我几个方案");
+  expect(container.textContent).not.toContain("__other__:");
+});

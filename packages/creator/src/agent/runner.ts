@@ -1,4 +1,9 @@
 import { isRecord, type AgentInput } from "./runtimeContract.js";
+import {
+  CREATOR_QUESTION_OTHER_MAX_CHARS,
+  extractCreatorQuestionOtherAnswer,
+  type CreatorQuestionStep,
+} from "./creatorInterruptTypes.js";
 import { ystLoginGuidance } from "./yst-guidance.js";
 import { installAbortSignalAny } from "./abort-signals.js";
 import { agentMessages } from "./messages.js";
@@ -448,10 +453,27 @@ export class CreatorAgentRuntime {
   }
 }
 
-export function validateAnswers(steps: any[], answers: Record<string, string[]>) {
+export function validateAnswers(steps: CreatorQuestionStep[], answers: Record<string, string[]>) {
   if (!Array.isArray(steps) || !answers || Object.keys(answers).length !== steps.length) throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
   for (const step of steps) {
     const selected = answers[step.id];
-    if (!Array.isArray(selected) || new Set(selected).size !== selected.length || selected.length < step.minSelections || selected.length > step.maxSelections || (step.selectionMode === "single" && selected.length !== 1) || selected.some(id => !step.options.some((option: any) => option.id === id))) throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
+    if (!Array.isArray(selected) || new Set(selected).size !== selected.length || selected.length < step.minSelections || selected.length > step.maxSelections || (step.selectionMode === "single" && selected.length !== 1)) {
+      throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
+    }
+    let otherCount = 0;
+    for (const entry of selected) {
+      if (typeof entry !== "string") throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
+      if (step.options.some(option => option.id === entry)) continue;
+      const rawCustom = step.allowOther ? extractCreatorQuestionOtherAnswer(entry) : undefined;
+      if (rawCustom !== undefined) {
+        const custom = rawCustom.trim();
+        otherCount += 1;
+        if (!custom || custom.length > CREATOR_QUESTION_OTHER_MAX_CHARS || custom.includes("\0") || otherCount > 1) {
+          throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
+        }
+        continue;
+      }
+      throw new Error("CREATOR_INTERRUPT_ANSWER_INVALID");
+    }
   }
 }

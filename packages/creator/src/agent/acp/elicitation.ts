@@ -1,5 +1,9 @@
 import type { CreateElicitationRequest, CreateElicitationResponse, ElicitationPropertySchema } from "@agentclientprotocol/sdk";
-import { parseCreatorQuestion, type CreatorQuestionStep } from "../creatorInterruptTypes.js";
+import {
+  extractCreatorQuestionOtherAnswer,
+  parseCreatorQuestion,
+  type CreatorQuestionStep,
+} from "../creatorInterruptTypes.js";
 import { isRecord } from "../runtimeContract.js";
 import { acpError } from "./client.js";
 
@@ -27,30 +31,91 @@ function options(field: ElicitationPropertySchema) {
   return ("enum" in choices && choices.enum ? choices.enum : []).map(id => ({ id, label: id }));
 }
 
+function isFreeTextStringField(field: ElicitationPropertySchema | undefined): boolean {
+  return Boolean(field && field.type === "string" && options(field).length === 0);
+}
+
 export function translateElicitation(request: CreateElicitationRequest) {
   if (request.mode !== "form") return;
   const { properties = {}, required = [] } = request.requestedSchema;
+  const entries = Object.entries(properties);
+  const consumedOtherIds = new Set<string>();
+  const otherFieldByStep = new Map<string, string>();
   const steps: CreatorQuestionStep[] = [];
-  for (const [id, field] of Object.entries(properties)) {
+
+  for (const [id, field] of entries) {
+    if (consumedOtherIds.has(id)) continue;
     const items = options(field);
-    // Some ACP Agents include an optional free-text companion for allow_other. The
-    // existing Creator question UI can still submit the supported selections.
-    if (!items.length && !required?.includes(id)) continue;
+    if (!items.length) {
+      if (required?.includes(id) && field.type === "string") {
+        otherFieldByStep.set(id, id);
+        steps.push({
+          id,
+          question: field.title || request.message,
+          options: [],
+          selectionMode: "single",
+          minSelections: 1,
+          maxSelections: 1,
+          allowOther: true,
+          ...(field.description ? { description: field.description } : {}),
+        });
+      }
+      continue;
+    }
+
+    const companionId = `${id}_other`;
+    const companionField = properties[companionId];
+    const hasCompanionOther = isFreeTextStringField(companionField);
+    if (hasCompanionOther) {
+      consumedOtherIds.add(companionId);
+      otherFieldByStep.set(id, companionId);
+    }
+
     const multiple = field.type === "array";
-    steps.push({ id, question: field.title || request.message, options: items,
+    const maxSelections = multiple
+      ? (field.maxItems ?? items.length + (hasCompanionOther ? 1 : 0))
+      : 1;
+    steps.push({
+      id,
+      question: field.title || request.message,
+      options: items,
       selectionMode: multiple ? "multiple" : "single",
       minSelections: multiple ? field.minItems ?? (required?.includes(id) ? 1 : 0) : 1,
-      maxSelections: multiple ? field.maxItems ?? items.length : 1,
+      maxSelections,
       ...(field.description ? { description: field.description } : {}),
+      ...(hasCompanionOther ? { allowOther: true } : {}),
+      ...(hasCompanionOther && companionField?.title ? { otherLabel: companionField.title } : {}),
     });
   }
+
   const question = parseCreatorQuestion({ kind: "question", id: "validation", interruptId: "validation", status: "pending", steps });
   if (!question) return;
   return {
     steps: question.steps,
     answer(answers: Answers): CreateElicitationResponse {
-      return { action: "accept", content: Object.fromEntries(question.steps.map(step => [step.id,
-        step.selectionMode === "single" ? answers[step.id]![0]! : answers[step.id]!])) };
+      const content: Record<string, string | string[]> = {};
+      for (const step of question.steps) {
+        const selected = answers[step.id] ?? [];
+        const presets: string[] = [];
+        let customText = "";
+        for (const entry of selected) {
+          const other = extractCreatorQuestionOtherAnswer(entry);
+          if (other !== undefined) customText = other.trim();
+          else presets.push(entry);
+        }
+        const otherFieldId = otherFieldByStep.get(step.id);
+        if (step.options.length === 0) {
+          if (customText) content[step.id] = customText;
+          continue;
+        }
+        if (presets.length > 0) {
+          content[step.id] = step.selectionMode === "single" ? presets[0]! : presets;
+        }
+        if (customText && otherFieldId) {
+          content[otherFieldId] = customText;
+        }
+      }
+      return { action: "accept", content };
     },
   };
 }

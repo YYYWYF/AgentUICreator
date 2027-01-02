@@ -273,14 +273,30 @@ test.concurrent("suspends an ACP form, rejects invalid answers, resumes the same
   const resume = answerFrom(events, [["blue"], ["sm", "lg"]]);
   const invalid = await f.run("invalid-answer", "ask", { ...resume, answers: { q_0: ["forged"], q_1: ["sm"] } });
   expect(invalid.at(-1)).toMatchObject({ type: "RUN_ERROR", code: "CREATOR_INTERRUPT_ANSWER_INVALID" });
+  const invalidOther = await f.run("invalid-other-answer", "ask", { ...resume, answers: { q_0: ["__other__:forged"], q_1: ["sm"] } });
+  expect(invalidOther.at(-1)).toMatchObject({ type: "RUN_ERROR", code: "CREATOR_INTERRUPT_ANSWER_INVALID" });
   const continued = await f.run("resume", "ask", resume);
   expect(continued.some(event => event.name === "on_interrupt_resumed")).toBe(true);
   expect(continued.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta).toContain('"prompts":1,"answer":{"action":"accept","content":{"q_0":"blue","q_1":["sm","lg"]}}');
   expect(continued.at(-1)).toMatchObject({ result: { completion: "success" } });
+
+  const otherEvents = await f.run("ask-other", "ask-other");
+  expect(otherEvents.at(-1)).toMatchObject({ result: { completion: "needs_user_input" } });
+  const otherResume = answerFrom(otherEvents, [["__other__:暗砖红"], ["sm", "__other__:特大号"]]);
+  const emptyOther = await f.run("empty-other", "ask-other", { ...otherResume, answers: { q_0: ["__other__:   "], q_1: ["sm"] } });
+  expect(emptyOther.at(-1)).toMatchObject({ type: "RUN_ERROR", code: "CREATOR_INTERRUPT_ANSWER_INVALID" });
+  const otherContinued = await f.run("resume-other", "ask-other", otherResume);
+  expect(otherContinued.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta)
+    .toContain('"answer":{"action":"accept","content":{"q_0_other":"暗砖红","q_1":["sm"],"q_1_other":"特大号"}}');
+  expect(otherContinued.at(-1)).toMatchObject({ result: { completion: "success" } });
+
   const next = answerFrom(await f.run("ask-again", "ask"), [["red"], ["sm"]]);
   expect((await f.post("/creator-control", { threadId: "fixture", interruptId: next.interruptId, action: "abandon" })).ok).toBe(true);
   expect(await f.manager.isBusy()).toBe(false);
-  expect((await f.run("after-abandon", "next")).at(-1)).toMatchObject({ result: { completion: "success" } });
+  const afterAbandon = await f.run("after-abandon", "next");
+  expect(afterAbandon.at(-1)).toMatchObject({ result: { completion: "success" } });
+  // Abandon cancels only the pending turn; the ACP session and prior turns remain intact.
+  expect(afterAbandon.find(event => event.type === "TEXT_MESSAGE_CONTENT")?.delta).toBe("mock-1:4:next");
 
   const interrupted = answerFrom(await f.run("ask-before-disconnect", "ask-then-exit"), [["red"], ["sm"]]);
   await disconnectPendingAgent(f);

@@ -647,7 +647,8 @@ export class CreatorAcpRuntime implements CreatorRuntimeLike {
     const execution = this.#executions.get(threadId);
     if (!pending || pending.id !== interruptId || !execution) throw acpError("CREATOR_INTERRUPT_NOT_FOUND");
     this.pending.delete(threadId);
-    this.#sessions.delete(execution.sessionKey);
+    // Keep the ACP session mapping intact: cancelling one pending question/turn does not
+    // clear the conversation, so follow-up messages continue with prior context preserved.
     pending.settle(undefined);
     execution.controller.abort(acpError("CREATOR_INTERRUPT_ABANDONED"));
     await execution.tail.catch(() => {});

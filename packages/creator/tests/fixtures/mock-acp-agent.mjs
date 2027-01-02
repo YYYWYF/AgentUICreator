@@ -138,6 +138,18 @@ async function handle({ id, method, params, result: reply }) {
       result(id, { stopReason: answer?.action === "cancel" ? "cancelled" : "end_turn" });
       return;
     }
+    if (text === "ask-other") {
+      const answer = await ask("elicitation/create", { sessionId, mode: "form", message: "Choose with other",
+        requestedSchema: { type: "object", required: ["q_0", "q_1"], properties: {
+          q_0: { type: "string", title: "Color", oneOf: [{ const: "red", title: "Red" }, { const: "blue", title: "Blue" }] },
+          q_0_other: { type: "string", title: "其他（可选）" },
+          q_1: { type: "array", title: "Sizes", items: { anyOf: [{ const: "sm", title: "Small" }, { const: "lg", title: "Large" }] } },
+          q_1_other: { type: "string", title: "其他（可选）" },
+        } } });
+      textUpdate(sessionId, JSON.stringify({ sessionId, prompts: session.prompts, answer }));
+      result(id, { stopReason: answer?.action === "cancel" ? "cancelled" : "end_turn" });
+      return;
+    }
     if (text === "list" || text === "inventory") {
       const serverInfo = await mcp(session, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "fixture", version: "1" } });
       const { tools } = await mcp(session, "tools/list", {});
